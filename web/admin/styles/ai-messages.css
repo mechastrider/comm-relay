@@ -92,3 +92,22 @@
 #ai-review .dialog-body {
   overflow-wrap: anywhere;
 }
+
+/* The desktop shell caps the workspace height. Keep its navigation visible
+   while the active form scrolls. The compact shell scrolls the document. */
+@media (min-width: 861px) {
+  .interactive-workspace {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .interactive-workspace > header {
+    flex: none;
+  }
+
+  .interactive-workspace > .audience-panel,
+  #command-mode-direct-panel {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}

@@ -284,7 +284,14 @@ test("character artwork and direct command persist independently of provider set
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
   await page.locator("#interactive-commands-tab").click();
-  await page.getByRole("link",{name:"Character reply"}).click();
+  const prepared = page.getByRole("tab", { name: "Prepared reactions" });
+  const direct = page.getByRole("tab", { name: "Character reply" });
+  await expect(prepared).toHaveAttribute("aria-selected", "true");
+  await prepared.focus();
+  await prepared.press("ArrowRight");
+  await expect(direct).toBeFocused();
+  await expect(direct).toHaveAttribute("aria-selected", "true");
+  await expect(direct).toHaveCSS("background-image", /linear-gradient/);
   await page.getByRole("button",{name:"Add character command"}).click();
   await page.getByLabel("Trigger",{exact:true}).fill("jake");
   await page.getByRole("button",{name:"Save",exact:true}).click();
@@ -299,4 +306,22 @@ test("character artwork and direct command persist independently of provider set
   expect(cfg.ai_messages.llm.model).toBe("secondary-client-model");
   expect(cfg.ai_messages.commands[0].character_id).toBe(cfg.ai_messages.characters[0].id);
   expect(cfg.ai_messages.characters[0].images[0].asset).toBeTruthy();
+});
+
+test("long interactive forms scroll with the wheel in the desktop shell", async ({page,runtime}) => {
+  await page.setViewportSize({width:1100,height:600});
+  for (const section of ["speech", "characters"]) {
+    await page.goto(runtime.url + "/#/interactive/" + section);
+    if (section === "characters") {
+      await page.getByRole("button",{name:"Add character",exact:true}).click();
+      await page.getByRole("button",{name:"Add image",exact:true}).click();
+    }
+    const panel = page.locator("#interactive-" + section + "-panel");
+    const bounds = await panel.boundingBox();
+    await page.mouse.move(bounds!.x + 20, bounds!.y + 40);
+    await page.mouse.wheel(0,8000);
+    await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(panel.getByRole("button",{name:"Save",exact:true})).toBeInViewport();
+    await expect(page.locator("#interactive-" + section + "-tab")).toBeInViewport();
+  }
 });

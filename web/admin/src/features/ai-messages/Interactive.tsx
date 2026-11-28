@@ -51,10 +51,10 @@ export function Interactive() {
   const navigate = useNavigate();
   const { section, mode } = useParams();
   const selected = sections.find((item) => item === section) ?? "queue";
-  const direct = mode === "direct";
+  const commandMode = mode === "direct" ? "direct" : "prepared";
   return (
     <section id="workspace-interactive" className="workspace workspace--active">
-      <div className="audience-workspace">
+      <div className="audience-workspace interactive-workspace">
         <header className="audience-toolbar audience-toolbar--primary">
           <h1 className="workspace-heading">{t("nav.interactive")}</h1>
           <Tabs
@@ -75,24 +75,23 @@ export function Interactive() {
           role="tabpanel"
           aria-labelledby={`interactive-${selected}-tab`}
         >
-          {selected === "commands" && (
-            <nav className="ai-actions">
-              <a
-                aria-current={!direct ? "page" : undefined}
-                href="#/interactive/commands"
-              >
-                {t("ai.preparedCommands")}
-              </a>
-              <a
-                aria-current={direct ? "page" : undefined}
-                href="#/interactive/commands/direct"
-              >
-                {t("ai.direct")}
-              </a>
-            </nav>
-          )}
-          {selected === "commands" && !direct ? (
-            <Catalog kind="commands" />
+          {selected === "commands" ? (
+            <>
+              <Tabs
+                items={[
+                  { id: "prepared", label: t("ai.preparedCommands") },
+                  { id: "direct", label: t("ai.direct") },
+                ]}
+                selected={commandMode}
+                onSelect={(id) => void navigate(id === "direct" ? "/interactive/commands/direct" : "/interactive/commands")}
+                label={t("interactive.commands")}
+                idPrefix="command-mode"
+                className="dialog-tabs settings-platform-tabs"
+              />
+              <div className="audience-panel" role="tabpanel" id={`command-mode-${commandMode}-panel`} aria-labelledby={`command-mode-${commandMode}-tab`}>
+                {commandMode === "prepared" ? <Catalog kind="commands" /> : <InteractiveEditor surface="commands" />}
+              </div>
+            </>
           ) : (
             <InteractiveEditor key={selected} surface={selected} />
           )}
