@@ -43,6 +43,8 @@ comm-relay/
 5. **Small, explicit changes**: match existing package layout; plan behavior changes as OpenSpec deltas; triage stream/session ideas through `docs/interactive/backlog.md`; update `docs/concept.md` / `docs/roadmap.md` only when the product contract or committed horizon changes; capture unresolved product/UX questions in `docs/open-questions.md` instead of coding or roadmap churn.
 6. **Changelog for user-visible work**: when a task changes **product behavior** a streamer or OBS operator would notice — config, API contract, admin/overlay/dock UX, connectors as experienced in the UI, or README/FAQ text that changes install, setup, or how to use the app — append concise Russian bullets to `CHANGELOG.md` under `## [Unreleased]` (skill `changelog`). **Skip** marketing and repo-only edits: promo/hero images, banners, screenshots, typos in README that do not change instructions, refactors, file/module splits, tests-only, lint, or internal agent/tooling — even if `web/admin`, `web/overlay`, or README files changed. Never erase or rewrite existing `## [X.Y.Z]` sections while editing Unreleased.
 
+For every new or changed live operator decision, the existing OBS messages dock must support discovery, full decision context, the action, and confirmation or failure recovery. Specify the dock scenario in OpenSpec and verify it in OBS.
+
 ## Language Conventions
 
 - Code identifiers and Go comments: English.

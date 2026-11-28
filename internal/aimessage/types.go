@@ -71,6 +71,8 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
+	TargetID        string            `json:"target_id,omitempty"`
+	Kind            string            `json:"kind,omitempty"`
 	ID              string            `json:"id"`
 	Revision        int               `json:"revision"`
 	State           string            `json:"state"`
@@ -116,6 +118,25 @@ func Parse(line string) (string, bool) {
 	}
 	return strings.TrimSpace(line[i:]), strings.EqualFold(line[:i], "!m")
 }
+
+// ParseInteraction matches an exact chat token before interpreting its payload.
+func ParseInteraction(line string, cfg config.Config) (text, target string, matched bool) {
+	if speech, ok := Parse(line); ok && cfg.Features.ExperimentalAIMessages {
+		return speech, "", true
+	}
+	line = strings.TrimSpace(line)
+	token := line
+	if i := strings.IndexFunc(line, unicode.IsSpace); i >= 0 {
+		token, text = line[:i], strings.TrimSpace(line[i:])
+	}
+	for _, cmd := range cfg.AIMessages.Commands {
+		if cmd.Enabled && strings.EqualFold(token, "!"+cmd.Trigger) {
+			return text, cmd.CharacterID, true
+		}
+	}
+	return "", "", false
+}
+
 func validText(s string, limit int) bool {
 	if strings.TrimSpace(s) == "" || !utf8.ValidString(s) || utf8.RuneCountInString(s) > limit {
 		return false

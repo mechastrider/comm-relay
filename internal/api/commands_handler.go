@@ -142,7 +142,7 @@ func (h *commandsHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if aiTriggerConflict(h.cfg, request.Trigger, request.Aliases) {
-		writeError(w, 400, "m is reserved by experimental AI messages")
+		writeError(w, 400, "Trigger is reserved by an AI interaction")
 		return
 	}
 	cmd, err := h.viewerStore.CreateCommand(store.CreateCommandInput{
@@ -267,7 +267,7 @@ func (h *commandsHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if aiTriggerConflict(h.cfg, request.Trigger, request.Aliases) {
-		writeError(w, 400, "m is reserved by experimental AI messages")
+		writeError(w, 400, "Trigger is reserved by an AI interaction")
 		return
 	}
 	cmd, err := h.viewerStore.UpdateCommand(store.UpdateCommandInput{

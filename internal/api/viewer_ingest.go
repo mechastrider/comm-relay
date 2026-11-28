@@ -81,8 +81,8 @@ func (v *ViewerIngest) Run(ctx context.Context, b *bus.Bus) {
 }
 
 func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
-	if v.ai != nil && v.cfgStore.Snapshot().Features.ExperimentalAIMessages {
-		if text, ok := aimessage.Parse(msg.Message); ok {
+	if v.ai != nil {
+		if text, target, ok := aimessage.ParseInteraction(msg.Message, v.cfgStore.Snapshot()); ok {
 			viewerID := ""
 			if msg.Platform != "" && msg.UserID != "" {
 				viewerID = msg.Platform + ":" + msg.UserID
@@ -90,7 +90,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 					viewerID = id
 				}
 			}
-			if _, err := v.ai.Admit(ctx, msg.Platform, msg.ID, viewerID, command.DisplayName(msg.Username, msg.DisplayName), text); err != nil {
+			if _, err := v.ai.AdmitInteraction(ctx, msg.Platform, msg.ID, viewerID, command.DisplayName(msg.Username, msg.DisplayName), text, target); err != nil {
 				v.ai.ReportAdmission(msg.Platform, msg.ID)
 				clog.Debug(ctx, "AI message admission declined", slog.String("message_id", msg.ID), slog.String("reason", err.Error()))
 			}

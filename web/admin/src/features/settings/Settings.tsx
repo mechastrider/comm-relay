@@ -24,7 +24,7 @@ import {
 } from "./Fields";
 import { DiagnosticsView } from "./Diagnostics";
 
-const allSections = [...sections, "experimental", "diagnostics"] as const;
+const allSections = [...sections, "providers", "diagnostics"] as const;
 const components = {
   platforms: PlatformsFields,
   network: NetworkFields,
@@ -60,7 +60,7 @@ export function Settings() {
   const oauth = useRef<AbortController | null>(null);
   useEffect(() => () => oauth.current?.abort(), []);
   const [experimentalDirty, setExperimentalDirty] = useState(false);
-  const editable = section !== "diagnostics" && section !== "experimental";
+  const editable = section !== "diagnostics" && section !== "providers";
   const currentDraft = editable ? drafts[section] : undefined;
   const dirty =
     !!currentDraft &&
@@ -344,7 +344,7 @@ export function Settings() {
                 {feedback}
               </p>
             )}
-            {section === "experimental" ? (<AIMessages onDirtyChange={setExperimentalDirty} />) : section === "diagnostics" ? (
+            {section === "providers" ? (<AIMessages surface="providers" onDirtyChange={setExperimentalDirty} />) : section === "diagnostics" ? (
               <DiagnosticsView />
             ) : !config ? (
               <p role="status">{runtime.configError || t("state.loading")}</p>

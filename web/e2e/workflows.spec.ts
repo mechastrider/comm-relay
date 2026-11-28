@@ -114,7 +114,7 @@ test("React catalog CRUD, aliases, action-specific payload and draft navigation"
       .action,
   ).toBe("show_leaderboard");
   await page.locator("#command-trigger-input").fill("draft");
-  await page.locator("#audience-awards-tab").click();
+  await page.locator("#interactive-speech-tab").click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
   await expect(page.locator("#command-trigger-input")).toHaveValue("draft");
@@ -122,7 +122,7 @@ test("React catalog CRUD, aliases, action-specific payload and draft navigation"
   await page.locator("#commands-delete-button").click();
   await page.locator("#catalog-delete-confirm").click();
   await expect(created).toHaveCount(0);
-  await page.locator("#audience-awards-tab").click();
+  await page.goto(runtime.url + "/#/audience/awards");
   await page.locator("#awards-create-button").click();
   await page.locator("#award-name-input").fill("React Award");
   await page.locator("#award-splash-input").fill("Thank you {viewer}");

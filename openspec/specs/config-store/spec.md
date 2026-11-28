@@ -353,3 +353,10 @@ Config SHALL add `features.experimental_ai_messages` default false, and a separa
 - **THEN** panels, headings, fields, checkboxes and tabs use the shared settings visual language and theme tokens
 - **AND** tabs support arrow-key navigation and expose their selected panel
 - **AND** populated character forms remain scrollable without horizontal overflow at desktop and narrow widths
+
+### Requirement: Persistent character artwork and command bindings
+Each character SHALL have a stable ID, voice, role and ordered image variations. The first image is the default. A character command SHALL bind a unique trigger to a character ID. Legacy command image bindings with resolvable media SHALL retain their artwork, fit, sizing, volume and layout on upgrade.
+
+#### Scenario: Renaming a character
+- **WHEN** the operator changes the display name of a character with a configured command
+- **THEN** the binding continues to address the same character ID

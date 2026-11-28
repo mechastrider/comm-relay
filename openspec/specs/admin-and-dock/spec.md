@@ -43,7 +43,7 @@ The admin SHALL expose one labelled, keyboard-accessible setting for playing com
 - **THEN** playback uses a bounded queue with the existing alert scheduling policy, avoids overlapping command clips, never restores historical sounds, and releases timers and audio resources on shutdown
 
 ### Requirement: Admin console manages live operation, audience, OBS setup, and settings
-The admin page at `/` SHALL provide persistent workspaces named Live, Audience, Studio, and Settings. Live SHALL contain current operational status and switchable Messages, Leaderboard, and current Statistics views, including the hot active-preset control. Audience SHALL provide the implemented viewer search, detail, merge, leaderboard, and stream-session workflows, plus command and award catalogs. Studio SHALL provide a surface-centric preview and appearance editor, Publish for overlay drafts, and Add to OBS for OBS source URLs including `/overlay/alert` and `/dock/messages`. Settings SHALL provide Twitch, YouTube, VK, network proxy, interface language, message sound, `hide_command_messages`, `hide_command_cooldown_overlay`, `streamer_display_name`, activity XP settings, diagnostics, about information, and implemented data-management controls.
+The admin page at `/` SHALL provide persistent workspaces named Live, Audience, Interactive, Studio, Settings, and About. Live SHALL contain current operational status and switchable Messages, Leaderboard, and current Statistics views, including the hot active-preset control. Audience SHALL provide the implemented viewer search, detail, merge, leaderboard, and stream-session workflows, plus the award catalog. Studio SHALL provide a surface-centric preview and appearance editor, Publish for overlay drafts, and Add to OBS for OBS source URLs including `/overlay/alert` and `/dock/messages`. Settings SHALL provide Twitch, YouTube, VK, network proxy, interface language, message sound, `hide_command_messages`, `hide_command_cooldown_overlay`, `streamer_display_name`, activity XP settings, diagnostics, about information, and implemented data-management controls.
 
 #### Scenario: Open admin without a route
 - **WHEN** the operator opens `/` without a recognized hash route
@@ -346,11 +346,11 @@ Every workflow available before the redesign SHALL remain reachable from one of 
 - **WHEN** the redesigned console is loaded with all supported connectors and viewer storage enabled
 - **THEN** each implemented pre-redesign workflow has a visible entry point and no mock-only command or splash control is presented as functional
 
-### Requirement: Audience hosts two catalogs
-Audience SHALL offer Commands and Awards lists separate from the viewers people workspace. Each catalog SHALL support create, edit, enable (commands), cooldown (commands), aliases (commands), points (awards), splash text, sound, custom image, custom sound file, volume, layout, image fit, image size, and delete. Catalog editors MUST NOT appear in the dock.
+### Requirement: Interactive hosts commands and Audience hosts awards
+Interactive SHALL offer Commands and Audience SHALL offer Awards lists separate from the viewers people workspace. Each catalog SHALL support create, edit, enable (commands), cooldown (commands), aliases (commands), points (awards), splash text, sound, custom image, custom sound file, volume, layout, image fit, image size, and delete. Catalog editors MUST NOT appear in the dock.
 
 #### Scenario: Open commands
-- **WHEN** the operator opens Audience Commands
+- **WHEN** the operator opens Interactive Commands
 - **THEN** seeded or operator-defined commands are listed and can be edited without leaving `/`
 
 #### Scenario: Edit aliases
@@ -649,13 +649,13 @@ Settings SHALL expose policy, display duration, cooldown, dirty interval, award 
 - **THEN** controls wrap or compact without horizontal scrolling and icon-only variants have hover/focus tooltips and accessible names
 
 ### Requirement: Command editor supports like and buff actions
-The Audience command editor SHALL let the operator choose Alert, Show leaderboard, Like, or Buff. Like SHALL keep trigger, aliases, enabled, and cooldown, require an award-type selector (`award_id`), and hide splash presentation fields. Buff SHALL keep trigger, aliases, enabled, and cooldown, require a positive `points` field, and hide splash presentation fields. The catalog list MAY show the action as secondary text.
+The Interactive command editor SHALL let the operator choose Alert, Show leaderboard, Like, or Buff. Like SHALL keep trigger, aliases, enabled, and cooldown, require an award-type selector (`award_id`), and hide splash presentation fields. Buff SHALL keep trigger, aliases, enabled, and cooldown, require a positive `points` field, and hide splash presentation fields. The catalog list MAY show the action as secondary text.
 
-#### Scenario: Create like command in Audience
+#### Scenario: Create like command in Interactive
 - **WHEN** the operator chooses Like, selects award `viewer_like`, and saves trigger `like`
 - **THEN** the catalog row is distinguishable as Like and `!like` matches after save
 
-#### Scenario: Create buff command in Audience
+#### Scenario: Create buff command in Interactive
 - **WHEN** the operator chooses Buff, sets points 5, and saves trigger `buff`
 - **THEN** the catalog row is distinguishable as Buff and `!buff` matches after save
 
@@ -674,7 +674,7 @@ The Audience level editor SHALL show `like_quota` and `buff_quota` beside existi
 - **THEN** later buffs from a veteran viewer use quota 6
 
 ### Requirement: Command editor supports leaderboard actions
-The Audience command editor SHALL let the operator choose Alert or Show leaderboard. Alert SHALL retain all current splash, media, sound, and duration fields. Show leaderboard SHALL keep trigger, aliases, enabled, and per-viewer cooldown controls, hide irrelevant alert presentation fields, and explain that the command shows the board for its configured global display duration. No leaderboard command SHALL be created automatically.
+The Interactive command editor SHALL let the operator choose Alert or Show leaderboard. Alert SHALL retain all current splash, media, sound, and duration fields. Show leaderboard SHALL keep trigger, aliases, enabled, and per-viewer cooldown controls, hide irrelevant alert presentation fields, and explain that the command shows the board for its configured global display duration. No leaderboard command SHALL be created automatically.
 
 #### Scenario: Create leaderboard command
 - **WHEN** the operator creates enabled trigger `leaderboard` with action Show leaderboard and a 180-second cooldown
@@ -685,7 +685,7 @@ The Audience command editor SHALL let the operator choose Alert or Show leaderbo
 - **THEN** irrelevant fields are no longer required, aliases remain editable, and the visible form describes the new effect before save
 
 ### Requirement: Command editor manages aliases
-The Audience command editor SHALL let the operator view and edit aliases for the selected command. Aliases SHALL use a dedicated labeled field (not mixed into the canonical trigger input), accept slug tokens without a leading `!`, and show field errors adjacent to that control on uniqueness or slug failures. Save MUST send the complete `aliases` list with create/update. The catalog list MAY show aliases as secondary text under the canonical `!trigger`. Overlay, dock, and Live Messages MUST NOT gain an aliases editor.
+The Interactive command editor SHALL let the operator view and edit aliases for the selected command. Aliases SHALL use a dedicated labeled field (not mixed into the canonical trigger input), accept slug tokens without a leading `!`, and show field errors adjacent to that control on uniqueness or slug failures. Save MUST send the complete `aliases` list with create/update. The catalog list MAY show aliases as secondary text under the canonical `!trigger`. Overlay, dock, and Live Messages MUST NOT gain an aliases editor.
 
 #### Scenario: Save alias
 - **WHEN** the operator adds `heate` on command `heat` and saves
@@ -814,7 +814,7 @@ The OBS messages dock SHALL present the ordinary Show for N seconds, Pin/Resume,
 - **THEN** contract controls disappear and ordinary leaderboard controls and visibility policy resume unchanged
 
 ### Requirement: Audience contains a dedicated Greetings catalog
-Audience SHALL add a `Greetings` tab between `Commands` and `Awards`. Its desktop layout MUST reuse the catalog list/editor pattern: a left list containing fixed `New viewer` and `Returning viewer` rows and a right editor for the selected definition. Rows MUST show name, trigger summary, and enabled state. The catalog MUST NOT expose Create or Delete actions.
+Audience SHALL add a `Greetings` tab between `Progression` and `Awards`. Its desktop layout MUST reuse the catalog list/editor pattern: a left list containing fixed `New viewer` and `Returning viewer` rows and a right editor for the selected definition. Rows MUST show name, trigger summary, and enabled state. The catalog MUST NOT expose Create or Delete actions.
 
 #### Scenario: Open Greetings
 - **WHEN** the operator activates Audience → Greetings
@@ -872,7 +872,7 @@ The Audience viewer inspector SHALL expose `Exclude from automatic greetings` be
 - **THEN** the saved state remains visible after reopening the viewer and future qualifying messages are silent
 
 ### Requirement: Audience provides a dedicated progression workspace
-Audience SHALL expose top-level tabs in the order Viewers, Archive, Journal, Progression, Commands, Greetings, and Awards. Progression SHALL contain Achievements, Levels, and Unlock alerts sections. The tab strip MUST scroll horizontally at constrained widths and bring the selected tab into view without wrapping or clipping its accessible label. Archive MUST NOT reuse the Journal tab or the Viewers Streams column.
+Audience SHALL expose top-level tabs in the order Viewers, Archive, Journal, Progression, Greetings, and Awards. Progression SHALL contain Achievements, Levels, and Unlock alerts sections. The tab strip MUST scroll horizontally at constrained widths and bring the selected tab into view without wrapping or clipping its accessible label. Archive MUST NOT reuse the Journal tab or the Viewers Streams column.
 
 #### Scenario: Open progression after greetings shipped
 - **WHEN** the operator opens Audience and selects Progression
@@ -1196,3 +1196,19 @@ The desktop application SHALL prepare enabled message notification audio without
 #### Scenario: Browser and Test compatibility
 - **WHEN** the operator tests a selected preset or opens admin in a standalone browser
 - **THEN** Test preserves the selected tone and volume and browser audio retains user-interaction recovery
+
+### Requirement: Interactive workspace and OBS decision queue
+Operators SHALL manage viewer speech, characters, commands and the review queue from Interactive. Settings SHALL contain the LLM and TTS provider connections. Existing links to experimental settings and Interactive Commands SHALL open the corresponding Interactive page.
+
+#### Scenario: Review from OBS
+- **WHEN** an actionable message has scrolled out of the OBS messages dock
+- **THEN** the queue button opens the operator queue in the same dock and an operator can inspect, approve, reject, cancel, explicitly retry or resume as applicable
+- **AND** actions use the same revision and state as the admin queue
+
+### Requirement: Interactive workspace and OBS decision queue
+Operators SHALL manage viewer speech, characters, commands and the review queue from Interactive. Settings SHALL contain the LLM and TTS provider connections. Existing links to experimental settings and Audience Commands SHALL open the corresponding Interactive page.
+
+#### Scenario: Review from OBS
+- **WHEN** an actionable message has scrolled out of the OBS messages dock
+- **THEN** the queue button opens the operator queue in the same dock and an operator can inspect, approve, reject, cancel, explicitly retry or resume as applicable
+- **AND** actions use the same revision and state as the admin queue

@@ -52,7 +52,7 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	incoming.Features = prev.Features
 	incoming.AIMessages = config.DefaultAIMessages()
 	if prev.AIMessages.LLM.BaseURL != "" {
-		incoming.AIMessages = prev.AIMessages
+		incoming.AIMessages = prev.AIMessages.Clone()
 	}
 	incoming.Admin.CommandSoundEnabled = prev.Admin.CommandSoundEnabled
 	if fields := config.ValidateIncomingJSONFields(body); len(fields) > 0 {
@@ -62,6 +62,36 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	if err := json.Unmarshal(body, &incoming); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON")
 		return
+	}
+
+	// Merge each interactive form against the current configuration under
+	// aiConfigurationMu, including saves originating from different clients.
+	if section := r.URL.Query().Get("ai_section"); section != "" {
+		submitted := incoming
+		incoming = prev
+		switch section {
+		case "providers":
+			incoming.AIMessages.LLM, incoming.AIMessages.TTS = submitted.AIMessages.LLM, submitted.AIMessages.TTS
+		case "commands":
+			incoming.AIMessages.Commands = submitted.AIMessages.Commands
+		case "characters":
+			incoming.AIMessages.Characters = submitted.AIMessages.Characters
+			mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
+		case "speech":
+			incoming.Features.ExperimentalAIMessages = submitted.Features.ExperimentalAIMessages
+			incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
+			incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
+			incoming.AIMessages.Limits = submitted.AIMessages.Limits
+			mergeSpeechEligibility(incoming.AIMessages.Characters, submitted.AIMessages.Characters)
+		case "stop":
+			incoming.Features.ExperimentalAIMessages = false
+			for i := range incoming.AIMessages.Commands {
+				incoming.AIMessages.Commands[i].Enabled = false
+			}
+		default:
+			writeError(w, http.StatusBadRequest, "unknown interactive settings section")
+			return
+		}
 	}
 
 	incoming.MergeYouTubeOAuthFrom(prev)
@@ -162,4 +192,15 @@ func loggingPresent(data []byte) bool {
 		return false
 	}
 	return doc.Logging != nil
+}
+
+func mergeSpeechEligibility(characters, source []config.AICharacter) {
+	for i, ch := range characters {
+		for _, entry := range source {
+			if entry.ID == ch.ID {
+				characters[i].SpeechDisabled = entry.SpeechDisabled
+				break
+			}
+		}
+	}
 }

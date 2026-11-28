@@ -10,6 +10,7 @@ import { formatUptime, formatPipeline } from "../features/settings/Diagnostics";
 const destinations = [
   "live",
   "audience",
+  "interactive",
   "studio",
   "settings",
   "about",
@@ -46,6 +47,7 @@ const icons = {
       <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path>
     </svg>
   ),
+  interactive: <svg className="shell-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 4h18v12H9l-6 5z"/><path d="M7 9h10"/></svg>,
   studio: (
     <svg
       className="shell-nav__icon"

@@ -67,8 +67,8 @@ func (h *MessageHistory) Run(ctx context.Context, b *bus.Bus) {
 }
 
 func (h *MessageHistory) append(msg bus.ChatMessage) {
-	if h.cfgStore != nil && h.cfgStore.Snapshot().Features.ExperimentalAIMessages {
-		_, msg.IsAIMessage = aimessage.Parse(msg.Message)
+	if h.cfgStore != nil {
+		_, _, msg.IsAIMessage = aimessage.ParseInteraction(msg.Message, h.cfgStore.Snapshot())
 	}
 	msg = fillChatMessageAvatar(h.viewerStore, h.cfgStore, msg)
 

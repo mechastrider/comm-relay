@@ -24,15 +24,27 @@ type AIProvider struct {
 	TimeoutSeconds int    `json:"timeout_seconds"`
 }
 
-// AIImage identifies an operator-approved command image.
+// AIImageStyle preserves the presentation of imported command artwork.
+type AIImageStyle struct {
+	Layout       string `json:"layout"`
+	ImageFit     string `json:"image_fit"`
+	ImageSizePct int    `json:"image_size_pct"`
+	SoundVolume  int    `json:"sound_volume"`
+}
+
+// AIImage is an operator-approved visual variation.
 type AIImage struct {
-	ID          string `json:"id"`
-	CommandID   string `json:"command_id"`
-	Description string `json:"description"`
+	Style       AIImageStyle `json:"style,omitzero"`
+	Asset       string       `json:"asset,omitempty"`
+	ID          string       `json:"id"`
+	CommandID   string       `json:"command_id"`
+	Description string       `json:"description"`
 }
 
 // AICharacter binds a selectable persona to a voice and image catalog.
 type AICharacter struct {
+	UseWhen         string    `json:"use_when,omitempty"`
+	SpeechDisabled  bool      `json:"speech_disabled,omitempty"`
 	ID              string    `json:"id"`
 	Label           string    `json:"label"`
 	Description     string    `json:"description"`
@@ -54,8 +66,17 @@ type AILimits struct {
 	ReviewTTLSeconds      int `json:"review_ttl_seconds"`
 }
 
-// AIMessages contains provider-independent experiment settings.
+// AICommand routes an exact trigger to a configured character.
+type AICommand struct {
+	Trigger     string `json:"trigger"`
+	CharacterID string `json:"character_id"`
+	Enabled     bool   `json:"enabled"`
+}
+
+// AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
+	Commands []AICommand `json:"commands,omitempty"`
+
 	LLM           AIProvider    `json:"llm"`
 	TTS           AIProvider    `json:"tts"`
 	StreamContext string        `json:"stream_context"`
@@ -74,6 +95,7 @@ func DefaultAIMessages() AIMessages {
 	}
 }
 
+var aiImageExtension = regexp.MustCompile(`(?i)\.(png|jpe?g|webp)$`)
 var aiIdentifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 var aiEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 
@@ -90,10 +112,23 @@ func ValidAIEndpoint(raw string) bool {
 	return u.Scheme == "http" && (u.Hostname() == "localhost" || (ip != nil && ip.IsLoopback()))
 }
 
+// AIEnabled reports whether any speech-producing interaction is enabled.
+func (c Config) AIEnabled() bool {
+	if c.Features.ExperimentalAIMessages {
+		return true
+	}
+	for _, binding := range c.AIMessages.Commands {
+		if binding.Enabled {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Config) validateAI(fields FieldErrors) {
 	a := c.AIMessages
 	// Zero-value configs used by legacy callers do not configure the experiment.
-	if !c.Features.ExperimentalAIMessages && a.LLM.BaseURL == "" && a.TTS.BaseURL == "" {
+	if !c.AIEnabled() && len(a.Commands) == 0 && a.LLM.BaseURL == "" && a.TTS.BaseURL == "" {
 		return
 	}
 	for name, p := range map[string]AIProvider{"llm": a.LLM, "tts": a.TTS} {
@@ -110,7 +145,7 @@ func (c *Config) validateAI(fields FieldErrors) {
 		if !aiEnvName.MatchString(p.APIKeyEnv) {
 			fields["ai_messages."+name+".api_key_env"] = "Enter an environment variable name, never a key value."
 		}
-		if utf8.RuneCountInString(p.Model) > 200 || (c.Features.ExperimentalAIMessages && strings.TrimSpace(p.Model) == "") {
+		if utf8.RuneCountInString(p.Model) > 200 || (c.AIEnabled() && strings.TrimSpace(p.Model) == "") {
 			fields["ai_messages."+name+".model"] = "Choose a model (maximum 200 characters)."
 		}
 	}
@@ -144,7 +179,7 @@ func (c *Config) validateAI(fields FieldErrors) {
 	}
 	seen := map[string]bool{}
 	for _, ch := range a.Characters {
-		if !aiIdentifier.MatchString(ch.ID) || seen[ch.ID] || !aiIdentifier.MatchString(ch.VoiceID) || strings.TrimSpace(ch.Label) == "" || utf8.RuneCountInString(ch.Label) > 100 || utf8.RuneCountInString(ch.Description) > 1000 || len(ch.Images) == 0 || len(ch.Images) > 50 {
+		if !aiIdentifier.MatchString(ch.ID) || seen[ch.ID] || !aiIdentifier.MatchString(ch.VoiceID) || strings.TrimSpace(ch.Label) == "" || utf8.RuneCountInString(ch.Label) > 100 || utf8.RuneCountInString(ch.UseWhen) > 1000 || utf8.RuneCountInString(ch.Description) > 1000 || len(ch.Images) == 0 || len(ch.Images) > 50 {
 			fields["ai_messages.characters"] = "Each character needs a unique ID, label, voice and 1–50 described images."
 		}
 		seen[ch.ID] = true
@@ -153,11 +188,19 @@ func (c *Config) validateAI(fields FieldErrors) {
 		}
 		images := map[string]bool{}
 		for _, im := range ch.Images {
-			if !aiIdentifier.MatchString(im.ID) || images[im.ID] || im.CommandID == "" || utf8.RuneCountInString(im.Description) > 1000 {
+			if !aiIdentifier.MatchString(im.ID) || images[im.ID] || (im.CommandID == "" && im.Asset == "") || (im.Asset != "" && (!ValidOverlayAssetName(im.Asset) || !aiImageExtension.MatchString(im.Asset))) || utf8.RuneCountInString(im.Description) > 1000 {
 				fields["ai_messages.characters"] = "Image IDs must be unique per character and reference a command."
 			}
 			images[im.ID] = true
 		}
+	}
+	triggers := map[string]bool{"m": true}
+	for _, cmd := range a.Commands {
+		trigger := strings.ToLower(cmd.Trigger)
+		if !aiIdentifier.MatchString(cmd.Trigger) || triggers[trigger] || !seen[cmd.CharacterID] {
+			fields["ai_messages.commands"] = "Choose a unique trigger and an existing character."
+		}
+		triggers[trigger] = true
 	}
 	if c.Features.ExperimentalAIMessages && len(a.Characters) == 0 {
 		fields["ai_messages.characters"] = "Add at least one character before enabling."
@@ -176,6 +219,7 @@ func ValidAIDelivery(s string) bool {
 // Clone returns a settings snapshot with independent slice storage.
 func (a AIMessages) Clone() AIMessages {
 	a.Denylist = append([]string{}, a.Denylist...)
+	a.Commands = append([]AICommand(nil), a.Commands...)
 	a.Characters = append([]AICharacter{}, a.Characters...)
 	for i := range a.Characters {
 		a.Characters[i].Images = append([]AIImage{}, a.Characters[i].Images...)

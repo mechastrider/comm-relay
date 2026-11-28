@@ -289,3 +289,10 @@ When `features.experimental_ai_messages` is enabled, the system SHALL recognize 
 #### Scenario: Existing trigger conflict
 - **WHEN** an operator enables the feature with an existing command or alias `m`
 - **THEN** saving is rejected with instructions to resolve the conflict and existing behavior remains active
+
+### Requirement: Address a character using a bound exact token
+An explicitly enabled character binding SHALL match a case-insensitive leading bang token and take the remaining text as its payload. It SHALL use AI admission and moderation, sharing the viewer cooldown, capacity and asynchronous status used for viewer speech. Empty text MUST NOT trigger a provider call.
+
+#### Scenario: Viewer addresses a named character
+- **WHEN** a viewer writes `!jake threat left` and the enabled jake binding names a character
+- **THEN** the service reserves one character_reply job for that character and original viewer

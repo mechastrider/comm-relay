@@ -17,7 +17,7 @@ test("experimental AI settings persist disabled and protect unsaved changes", as
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page
-      .getByRole("tabpanel", { name: "Experimental features" })
+      .getByRole("tabpanel", { name: "Viewer speech" })
       .getByText("Settings saved", { exact: true }),
   ).toBeVisible();
   await page.reload();
@@ -27,16 +27,16 @@ test("experimental AI settings persist disabled and protect unsaved changes", as
   await page
     .getByLabel("Stream context", { exact: true })
     .fill("Unsaved context");
-  await page.locator("#settings-application-tab").click();
+  await page.locator("#interactive-queue-tab").click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
   await expect(page.getByLabel("Stream context", { exact: true })).toHaveValue(
     "Unsaved context",
   );
-  await page.locator("#settings-application-tab").click();
+  await page.locator("#interactive-queue-tab").click();
   await page.locator("#discard-changes-confirm").click();
   await page.goto(runtime.url + "/#/settings/experimental");
-  await page.getByRole("tab", { name: "Review" }).click();
+  await page.locator("#interactive-queue-tab").click();
   await expect(
     page.getByText("No messages yet.", { exact: false }),
   ).toBeVisible();
@@ -93,7 +93,7 @@ test("AI review keeps exact content visible after stale approval and allows retr
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(runtime.url + "/#/settings/experimental");
-  await page.getByRole("tab", { name: /Review/ }).click();
+  await page.locator("#interactive-queue-tab").click();
   await page.getByRole("button", { name: "Viewer · Needs review" }).click();
   const dialog = page.locator("#ai-review");
   await expect(dialog).toContainText("Саша, опять руку оторвало?");
@@ -137,38 +137,21 @@ test("AI empty character errors are localized, red and focused", async ({ page, 
 
 test("AI settings use shared panels and keyboard tabs at desktop and narrow widths", async ({ page, runtime }, info) => {
   await page.goto(runtime.url + "/#/settings/experimental");
-  const tabs = page.getByRole("tablist", { name: "AI messages" });
-  const settings = tabs.getByRole("tab", { name: "Settings", exact: true });
-  await expect(settings).toHaveClass("dialog-tab");
-  await settings.focus();
-  await settings.press("ArrowRight");
-  await expect(tabs.getByRole("tab", { name: /Review/ })).toBeFocused();
-  await expect(page.locator("#ai-review-panel")).toBeVisible();
-  await page.keyboard.press("Home");
-  await expect(settings).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator("#ai-settings-panel")).toBeVisible();
+  const tabs = page.getByRole("tablist", {name:"Interactive", exact:true});
+  const speech = tabs.getByRole("tab", {name:"Viewer speech"});
+  await speech.focus();
+  await speech.press("ArrowRight");
+  await expect(page.locator("#interactive-characters-panel")).toBeVisible();
   await page.getByRole("button", { name: "Add character", exact: true }).click();
   await page.getByRole("button", { name: "Add image", exact: true }).click();
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
-    await settings.scrollIntoViewIfNeeded();
-    const overflow = await page.locator("#settings-sections-mount").evaluate((el) => el.scrollWidth - el.clientWidth);
+    await expect(page.locator(".ai-panel").first().locator(".panel__header h3")).toBeVisible();
+    const overflow = await page.locator("#workspace-interactive").evaluate(el => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
-    const panel = page.locator(".ai-panel").first();
-    await expect(panel.locator(".panel__header h3")).toBeVisible();
-    const checkbox = page.getByRole("checkbox", { name: /!m/ });
-    await expect(checkbox).toHaveCSS("accent-color", await checkbox.evaluate((el) => {
-      const probe = document.createElement("span");
-      probe.style.color = "var(--success)";
-      el.parentElement!.append(probe);
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return color;
-    }));
-    await page.screenshot({ path: info.outputPath(`ai-settings-${width}.png`) });
-    // Reach the end of a populated form through its ordinary settings scroller.
-    await page.locator(".ai-fields input").last().scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
+    await page.getByRole("button", {name:"Save", exact:true}).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", {name:"Save", exact:true})).toBeInViewport();
+    await page.screenshot({ path: info.outputPath(`interactive-characters-${width}.png`) });
   }
 });
 
@@ -241,14 +224,79 @@ for (const width of [390, 1280]) {
       return route.fulfill({ json: job });
     });
     await page.goto(runtime.url + "/#/settings/experimental");
-    await page.getByRole("tab", { name: /recent|history/i }).click();
+    await page.locator("#interactive-queue-tab").click();
+    await page.locator("#ai-recent-tab").click();
     await expect(page.getByText(/Verifying.*output token limit.*queue continued/)).toBeVisible();
     const retry = page.getByRole("button", { name: /retry processing/i });
     await retry.focus();
     await expect(retry).toBeFocused();
     await retry.press("Enter");
+    await page.locator("#ai-paid-retry").getByRole("button", {name:/retry processing/i}).click();
     await expect(retry).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Viewer.*Queued/i })).toBeVisible();
     expect(attempts).toBe(1);
   });
 }
+
+test("OBS queue can approve an offscreen character request and return to chat", async ({page,runtime}) => {
+  const job = {
+    id:"char-1",revision:2,kind:"character_reply",target_id:"jake",state:"review_pending",
+    name:"Viewer",original_text:"Contact left!",created_at:new Date().toISOString(),
+    prepared:{display_text:"Thanks!",segments:[{text:"Thanks!",delivery:"warm"}],character_id:"jake",image_id:"ready"},
+    presentation:{image_asset:""},usage:[],reason:"Check target"
+  };
+  await page.route("**/api/ai-messages?*",route => route.fulfill({json:{
+    items:job.state === "review_pending" ? [job] : [], service_state:"ready", credentials:{}
+  }}));
+  await page.route("**/api/ai-messages/approve",route => {
+    expect(route.request().postDataJSON()).toEqual({job_id:"char-1",expected_revision:2});
+    job.state="synthesizing";
+    return route.fulfill({json:job});
+  });
+  await page.setViewportSize({width:340,height:440});
+  await page.goto(runtime.url+"/dock/messages");
+  await expect(page.locator("#queue-count")).toHaveText("1");
+  await page.locator("#open-queue").click();
+  const frame=page.frameLocator("#queue-frame");
+  await frame.getByRole("button",{name:/Viewer/}).click();
+  const detail=frame.locator("#ai-review");
+  await expect(detail).toContainText("Contact left!");
+  await expect(detail).toContainText("Thanks!");
+  await detail.getByRole("button",{name:"Approve speech"}).press("Enter");
+  await expect(detail).not.toBeVisible();
+  await page.locator("#interactive-queue form button").click();
+  await expect(page.locator("#open-queue")).toBeFocused();
+  await expect(page.locator("#queue-count")).toHaveText("0");
+});
+
+test("character artwork and direct command persist independently of provider settings", async ({page,runtime}) => {
+  const stale = await (await page.request.get(runtime.url+"/api/config")).json();
+  await page.goto(runtime.url + "/#/interactive/characters");
+  await page.getByRole("button",{name:"Add character",exact:true}).click();
+  await page.getByLabel("Name",{exact:true}).fill("Jake");
+  await page.getByLabel("ElevenLabs voice ID").fill("voice_jake");
+  await page.getByRole("button",{name:"Add image",exact:true}).click();
+  await page.getByLabel("Default image").setInputFiles({
+    name:"portrait.png",mimeType:"image/png",
+    buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFO0AAAAASUVORK5CYII=","base64")
+  });
+  await expect(page.locator(".ai-image-binding img")).toBeVisible();
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
+  await page.locator("#interactive-commands-tab").click();
+  await page.getByRole("link",{name:"Character reply"}).click();
+  await page.getByRole("button",{name:"Add character command"}).click();
+  await page.getByLabel("Trigger",{exact:true}).fill("jake");
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Trigger",{exact:true})).toHaveValue("jake");
+  await expect(page.getByLabel("Enabled",{exact:true})).not.toBeChecked();
+  stale.ai_messages.llm.model = "secondary-client-model";
+  const saved = await page.request.post(runtime.url+"/api/config/update?ai_section=providers",{data:stale});
+  expect(saved.ok()).toBeTruthy();
+  const cfg=await (await page.request.get(runtime.url+"/api/config")).json();
+  expect(cfg.ai_messages.llm.model).toBe("secondary-client-model");
+  expect(cfg.ai_messages.commands[0].character_id).toBe(cfg.ai_messages.characters[0].id);
+  expect(cfg.ai_messages.characters[0].images[0].asset).toBeTruthy();
+});

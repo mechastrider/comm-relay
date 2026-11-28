@@ -8,11 +8,14 @@ export interface AIProvider {
   timeout_seconds: number;
 }
 export interface AIImage {
+  asset?: string;
   id: string;
   command_id: string;
   description: string;
 }
 export interface AICharacter {
+  use_when?: string;
+  speech_disabled?: boolean;
   id: string;
   label: string;
   description: string;
@@ -21,6 +24,7 @@ export interface AICharacter {
   images: AIImage[];
 }
 export interface AISettings {
+  commands?: { trigger: string; character_id: string; enabled: boolean }[];
   llm: AIProvider;
   tts: AIProvider;
   stream_context: string;
@@ -29,6 +33,8 @@ export interface AISettings {
   characters: AICharacter[];
 }
 export interface AIJob {
+  kind?: string;
+  target_id?: string;
   id: string;
   revision: number;
   state: string;

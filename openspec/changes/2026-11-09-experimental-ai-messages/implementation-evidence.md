@@ -29,10 +29,14 @@ Race detector: `aimessage`, `command` and `api` passed, including final AI/start
 
 `internal/aimessage/testdata/moderation.json` contains 40 synthetic Russian/mixed-language cases: allowed fictional banter, explicit and masked profanity, real-person insults, ambiguous targets, meaning changes and injection attempts. Deterministic tests check orchestration with fixed provider verdicts, including local rejection of invisible control characters. They do **not** measure real-model false allows/rejects or prove meaning preservation.
 
-No paid provider calls were made. OpenAI/OpenRouter/RouterAI/Polza model/output-mode combinations and ElevenLabs voice/tag behavior require operator-authorized live evaluation before enabling on stream. Model IDs, voice IDs, live latency and actual cost coverage: **none**. Unknown cost remains unknown.
+During the automated verification run, no paid provider calls were made. OpenAI/OpenRouter/RouterAI/Polza model/output-mode combinations and ElevenLabs voice/tag behavior were outside that run. Model IDs, voice IDs, live latency and actual cost coverage for that run: **none**. Unknown cost remains unknown.
 
 ## Distribution and remaining gates
 
-Legacy-config default-off/save/reload and additive DB migration/restart are exercised automatically. Existing package workflows, release matrix and dependencies are unchanged. Backup/downgrade instructions are documented; an actual installed-version downgrade was not executed. Windows packaged environment inheritance, macOS Intel/ARM, Linux Wails and real OBS audible playback/cancellation have not been exercised in this headless environment. Those checks and live-provider evaluation remain open in tasks.md; no archive, release or rollout is claimed.
+Legacy-config default-off/save/reload and additive DB migration/restart are exercised automatically. Existing package workflows, release matrix and dependencies are unchanged. Backup/downgrade instructions are documented; an actual installed-version downgrade was not executed. Windows packaged environment inheritance, macOS Intel/ARM, Linux Wails and real OBS audible playback/cancellation have not been exercised in this headless environment. The operator trial below adds field evidence for playback and provider connectivity; tasks.md tracks the remaining checks; no archive, release or rollout is claimed.
 
 Review used the final diff and current contracts. Tests specifically cover concurrent approvals, rejection dominance, immutable approval, late TTS after disable, overlength audio, unknown IDs/audio-tag injection, required JSON fields/nulls, sanitized usage/error bodies, cooldowns, queue-full review recovery, retained dedupe, imported-media preservation, restart cancellation and corrupt audit isolation. No provider credentials or private command-pack contents were added to the repository.
+
+## Operator stream trial — 2026-11-28
+
+The operator confirmed that viewer speech worked on Windows with OBS and the configured providers. Some messages failed for an unknown reason. Diagnostic logging was added; on subsequent streams, review any recurrence against the logs. The trial did not identify specific models or voices, evaluate the moderation corpus, or report on packaged lifecycle and upgrade scenarios.

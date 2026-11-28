@@ -57,6 +57,9 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 			s.speech = adapters[0].TTS
 		}
 	}
+	if err := s.migrateCharacterImages(); err != nil {
+		clog.Errorf(context.Background(), "migrate character images: %w", err)
+	}
 	records, err := db.AIRecords(context.Background())
 	if err != nil {
 		s.paused = "storage_error"
@@ -68,6 +71,9 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 			s.paused = "storage_error"
 			clog.Errorf(context.Background(), "decode stored AI job: %w", err)
 			continue
+		}
+		if job.Kind == "" {
+			job.Kind = "speech"
 		}
 		s.jobs[job.ID] = &job
 		if !terminal(job.State) {
@@ -87,6 +93,34 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 	}
 	return s, nil
 }
+
+// migrateCharacterImages retains legacy command artwork and its presentation
+// when the operator later edits or removes the originating command.
+func (s *Service) migrateCharacterImages() error {
+	cfg := s.cfg.Snapshot()
+	changed := false
+	for i, ch := range cfg.AIMessages.Characters {
+		for k, im := range ch.Images {
+			if im.Asset != "" || im.CommandID == "" {
+				continue
+			}
+			presentation, err := s.resolve(ch, im)
+			if err != nil {
+				continue
+			}
+			im.Asset = presentation.ImageAsset
+			im.Style = config.AIImageStyle{Layout: presentation.Layout, ImageFit: presentation.ImageFit, ImageSizePct: presentation.ImageSizePct, SoundVolume: presentation.SoundVolume}
+			im.CommandID = ""
+			cfg.AIMessages.Characters[i].Images[k] = im
+			changed = true
+		}
+	}
+	if changed {
+		return s.cfg.Replace(cfg)
+	}
+	return nil
+}
+
 func configRevision(c config.Config) string {
 	data, _ := json.Marshal(struct {
 		Enabled  bool
@@ -138,14 +172,14 @@ func (s *Service) saveLocked(ctx context.Context, j *Job) error {
 
 // ValidateConfig performs runtime checks without contacting any paid provider.
 func (s *Service) ValidateConfig(c config.Config) error {
-	if !c.Features.ExperimentalAIMessages {
+	if !c.AIEnabled() && len(c.AIMessages.Commands) == 0 {
 		return nil
 	}
 	if err := c.Validate(); err != nil {
 		return err
 	}
 	for _, p := range []config.AIProvider{c.AIMessages.LLM, c.AIMessages.TTS} {
-		if os.Getenv(p.APIKeyEnv) == "" {
+		if c.AIEnabled() && os.Getenv(p.APIKeyEnv) == "" {
 			return errors.Errorf("%w: missing credential environment variable %s", ErrInvalid, p.APIKeyEnv)
 		}
 	}
@@ -154,14 +188,24 @@ func (s *Service) ValidateConfig(c config.Config) error {
 		return err
 	}
 	for _, cmd := range commands {
-		if cmd.Trigger == "m" {
+		for _, binding := range c.AIMessages.Commands {
+			for _, name := range append([]string{cmd.Trigger}, cmd.Aliases...) {
+				if strings.EqualFold(binding.Trigger, name) {
+					return errors.Errorf("%w: command trigger already in use", ErrInvalid)
+				}
+			}
+		}
+		if c.AIEnabled() && cmd.Trigger == "m" {
 			return errors.Errorf("%w: catalog trigger m is reserved while enabled", ErrInvalid)
 		}
 		for _, a := range cmd.Aliases {
-			if a == "m" {
+			if c.AIEnabled() && a == "m" {
 				return errors.Errorf("%w: catalog alias m is reserved while enabled", ErrInvalid)
 			}
 		}
+	}
+	if !c.AIEnabled() {
+		return nil
 	}
 	for _, ch := range c.AIMessages.Characters {
 		for _, im := range ch.Images {
@@ -173,6 +217,16 @@ func (s *Service) ValidateConfig(c config.Config) error {
 	return nil
 }
 func (s *Service) resolve(ch config.AICharacter, im config.AIImage) (Presentation, error) {
+	if im.Asset != "" {
+		if !overlayassets.FileExists(s.dir, im.Asset) {
+			return Presentation{}, ErrInvalid
+		}
+		style := im.Style
+		if style.Layout == "" {
+			style = config.AIImageStyle{Layout: "banner", ImageFit: "contain", ImageSizePct: 100, SoundVolume: 100}
+		}
+		return Presentation{ImageAsset: im.Asset, Layout: style.Layout, ImageFit: style.ImageFit, ImageSizePct: style.ImageSizePct, SoundVolume: style.SoundVolume, VoiceID: ch.VoiceID}, nil
+	}
 	cmd, err := s.db.GetCommand(im.CommandID)
 	if err != nil {
 		return Presentation{}, errors.Errorf("%w: image command missing", ErrInvalid)
@@ -197,12 +251,20 @@ func (s *Service) presentation(c config.AIMessages, p Prepared) (Presentation, e
 
 // Admit runs local checks and reserves capacity before any provider call.
 func (s *Service) Admit(ctx context.Context, platform, messageID, viewerID, name, text string) (Job, error) {
+	return s.AdmitInteraction(ctx, platform, messageID, viewerID, name, text, "")
+}
+
+// AdmitInteraction reserves one job for viewer speech or an addressed character.
+func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, viewerID, name, text, target string) (Job, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.syncLocked(ctx)
 	c := s.cfg.Snapshot()
 	now := s.now()
-	if !c.Features.ExperimentalAIMessages || s.paused != "" || now.Before(s.backoff) {
+	if !c.AIEnabled() || s.paused != "" || now.Before(s.backoff) {
+		return Job{}, ErrUnavailable
+	}
+	if target == "" && !c.Features.ExperimentalAIMessages {
 		return Job{}, ErrUnavailable
 	}
 	if viewerID == "" || !validText(text, c.AIMessages.Limits.InputMaxChars) {
@@ -221,7 +283,11 @@ func (s *Service) Admit(ctx context.Context, platform, messageID, viewerID, name
 	if messageID == "" {
 		sourceKey = "ephemeral:" + uuid.NewString()
 	}
-	job := &Job{ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
+	kind := "speech"
+	if target != "" {
+		kind = "character_reply"
+	}
+	job := &Job{TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
 	for _, word := range c.AIMessages.Denylist {
 		if strings.Contains(strings.ToLower(text), strings.ToLower(word)) {
 			job.State = "rejected"
@@ -395,7 +461,7 @@ func (s *Service) List(ctx context.Context, state, before string, limit int) Pag
 	s.expireLocked(ctx)
 	c := s.cfg.Snapshot()
 	page := Page{Items: []Job{}, ServiceState: "ready", Credentials: map[string]bool{"llm": os.Getenv(c.AIMessages.LLM.APIKeyEnv) != "", "tts": os.Getenv(c.AIMessages.TTS.APIKeyEnv) != ""}}
-	if !c.Features.ExperimentalAIMessages {
+	if !c.AIEnabled() {
 		page.ServiceState = "disabled"
 	} else if s.paused != "" {
 		page.ServiceState = s.paused
@@ -437,6 +503,9 @@ func (s *Service) emitStatus(j *Job) {
 	frame := map[string]any{"type": "ai_message_status", "message_platform": j.Platform, "message_id": j.MessageID, "state": j.State}
 	if j.State == "dispatched" && j.Prepared != nil {
 		frame["display_text"] = j.Prepared.DisplayText
+		if j.TargetID != "" {
+			frame["display_text"] = j.OriginalText
+		}
 		frame["name"] = j.Name
 	}
 	s.emit(frame)

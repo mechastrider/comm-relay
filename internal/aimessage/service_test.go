@@ -411,7 +411,7 @@ func TestProviderHTTPFailures_NoRetryOrUpstreamSecretExposure(t *testing.T) {
 				r.Header.Set("Retry-After", "999999")
 				return r, nil
 			})}
-			_, _, err := s.provider.Prepare(context.Background(), s.cfg.Snapshot().AIMessages, "Test")
+			_, _, err := s.provider.Prepare(context.Background(), s.cfg.Snapshot().AIMessages, Utterance{Text: "Test"})
 			require.Error(t, err)
 			require.NotContains(t, err.Error(), "private")
 			require.Equal(t, 1, calls)
@@ -539,4 +539,36 @@ func TestFailedJob_DiagnosticsAndRevisionGuardedRetry(t *testing.T) {
 	rejected := s.List(ctx, "rejected", "", 1).Items[0]
 	_, err = s.Action(ctx, j.ID, rejected.Revision, "retry")
 	require.ErrorIs(t, err, ErrConflict)
+}
+
+func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) {
+	s, cs, frames := fixture(t)
+	require.NoError(t, cs.Mutate(func(c *config.Config) error {
+		c.Features.ExperimentalAIMessages = false
+		c.AIMessages.Commands = []config.AICommand{{Trigger: "jake", Enabled: true, CharacterID: "jake"}}
+		return nil
+	}))
+	s.Sync(context.Background())
+	*frames = nil
+	cfg := cs.Snapshot()
+	text, id, ok := ParseInteraction("!Jake  угроза слева!", cfg)
+	require.True(t, ok)
+	require.Equal(t, "jake", id)
+	require.Equal(t, "угроза слева!", text)
+	_, _, ok = ParseInteraction("!m привет", cfg)
+	require.False(t, ok)
+	_, _, ok = ParseInteraction("!jake2 test", cfg)
+	require.False(t, ok)
+	require.Equal(t, "asset_test.png", cfg.AIMessages.Characters[0].Images[0].Asset)
+	require.Equal(t, 70, cfg.AIMessages.Characters[0].Images[0].Style.SoundVolume)
+	calls := mockProvider(t, s, "allow")
+	ctx := context.Background()
+	job, err := s.AdmitInteraction(ctx, "twitch", "m1", "viewer", "Viewer", text, id)
+	require.NoError(t, err)
+	s.process(ctx, job.ID)
+	require.Equal(t, 3, *calls)
+	require.Len(t, *frames, 1)
+	require.Contains(t, (*frames)[0]["text"], "угроза слева!\nJake:")
+	require.Equal(t, "character_reply", (*frames)[0]["kind"])
+	require.NotContains(t, s.List(ctx, "", "", 50).Items[0].Prepared.SpokenText(), text)
 }

@@ -40,7 +40,9 @@
 
 | ID | Результат | Область | Статус | Приоритет | Источник | Следующий шаг / канон |
 |---|---|---|---|---|---|---|
-| <a id="int-039"></a>INT-039 | Озвучивать произвольные сообщения зрителей через `!m`, сохраняя смысл, выбирая персонажа и проверяя содержание | Commands / AI / overlay | `in_progress` | — | Реализация эксперимента в PR #108; автоматические проверки и настройка описаны, live-provider и native OBS проверки ещё требуются | [OpenSpec: experimental-ai-messages](../../openspec/changes/2026-11-09-experimental-ai-messages/proposal.md) |
+| <a id="int-039"></a>INT-039 | Озвучивать произвольные сообщения зрителей через `!m`, сохраняя смысл, выбирая персонажа и проверяя содержание | Commands / AI / overlay | `in_progress` | — | 2026-11-28 оператор подтвердил работу озвучки в Windows и OBS с настроенными провайдерами. Для отдельных реплик возникали ошибки с неизвестной причиной; добавлено логирование для наблюдения на следующих эфирах | [OpenSpec: experimental-ai-messages](../../openspec/changes/2026-11-09-experimental-ai-messages/proposal.md) |
+| <a id="int-041"></a>INT-041 | Управлять озвучкой зрителей и существующими командами в разделе «Интерактив» | Admin / AI / commands | `in_progress` | — | Отзыв оператора 2026-11-28 о [пробе озвучки](#int-039) | [OpenSpec](../../openspec/changes/interactive-workspace/proposal.md); ожидает проверки новой сборки в Windows OBS |
+| <a id="int-042"></a>INT-042 | Обратиться к персонажу из чата и услышать его ответ в эфире | AI / overlay | `in_progress` | — | По наблюдению оператора 2026-11-28, текущие команды редко востребованы; [концепт и пример](vision.md#голосовые-реакции-персонажей) | [OpenSpec](../../openspec/changes/character-replies/proposal.md); ожидает проверки новой сборки в Windows OBS |
 
 ## Требуют исследования или решения
 
@@ -52,7 +54,7 @@
 | <a id="int-018"></a>INT-018 | Проводить прогнозы перед миссией с ручным выбором результата | Interaction model | `candidate` | — | Локальная сессия «Phantom Reapers 15» | Отделить prediction от расходуемой экономики |
 | <a id="int-019"></a>INT-019 | Проводить голосования зрителей без прямого управления игрой | Interaction model | `candidate` | — | Локальная сессия «Phantom Reapers 15» | Исследовать кроссплатформенный ввод и тайминг |
 | <a id="int-020"></a>INT-020 | Добавить роли и специализации зрителей поверх общего XP | Viewer progression | `candidate` | — | Локальная сессия «Phantom Reapers 15» | Сопоставить с будущими уровнями и achievements |
-| <a id="int-021"></a>INT-021 | Принимать ручные внешние события, например через Stream Deck | Rules / integrations | `needs_research` | — | Локальная сессия «Phantom Reapers 15» | Исследовать безопасную локальную boundary без управления игрой |
+| <a id="int-021"></a>INT-021 | Принимать ручные внешние события, например через Stream Deck | Rules / integrations | `needs_research` | — | Локальная сессия «Phantom Reapers 15» | Исследовать безопасный локальный приём событий без управления игрой; возможный источник для [INT-042](#int-042) — голосовое обращение стримера из mech-comm |
 | <a id="int-024"></a>INT-024 | Расширить форматы локальных alert-медиа после проверки OBS и desktop runtime | Media | `needs_research` | — | [Разбор интерфейса](../research/archive/2026-09-03-stream-interface-review.md) | Собирать реальные потребности; текущие безопасные форматы уже специфицированы |
 | <a id="int-026"></a>INT-026 | Награждать зрителей за серии последовательных стримов с настраиваемыми порогами | Viewer progression | `candidate` | — | Обсуждение после стрима 2026-09-08 | Уточнить, что считается участием и что прерывает серию; сопоставить с [`Veteran`](vision.md#achievements) и [INT-012](#int-012) |
 | <a id="int-027"></a>INT-027 | Начислять зрителю XP за донаты | Viewer progression / integrations | `needs_decision` | — | Локальная сессия «Phantom Reapers 16» | [OQ-004](../open-questions.md#oq-004) |

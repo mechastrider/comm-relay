@@ -1,0 +1,103 @@
+import { useState } from "react";
+import { useBlocker, useNavigate, useParams } from "react-router";
+import { useLocale } from "../../app/locale";
+import { Tabs } from "../../components/Tabs";
+import { Dialog } from "../../components/Dialog";
+import { Button } from "../../components/Button";
+import { Catalog } from "../catalog/Catalog";
+import { AIMessages } from "./AIMessages";
+
+const sections = ["queue", "speech", "characters", "commands"] as const;
+type Section = (typeof sections)[number];
+
+function InteractiveEditor({ surface }: { surface: Section }) {
+  const { t } = useLocale();
+  const [dirty, setDirty] = useState(false);
+  const blocker = useBlocker(dirty);
+  return (
+    <>
+      <AIMessages surface={surface} onDirtyChange={setDirty} />
+      <Dialog
+        id="discard-changes-dialog"
+        open={blocker.state === "blocked"}
+        title={t("dialog.discardUnsavedTitle")}
+        onClose={() => blocker.reset?.()}
+        actions={
+          <>
+            <Button
+              id="discard-changes-cancel"
+              onClick={() => blocker.reset?.()}
+            >
+              {t("dialog.keepEditing")}
+            </Button>
+            <Button
+              id="discard-changes-confirm"
+              variant="danger"
+              onClick={() => blocker.proceed?.()}
+            >
+              {t("dialog.discardChanges")}
+            </Button>
+          </>
+        }
+      >
+        <p>{t("settings.discardConfirm")}</p>
+      </Dialog>
+    </>
+  );
+}
+
+export function Interactive() {
+  const { t } = useLocale();
+  const navigate = useNavigate();
+  const { section, mode } = useParams();
+  const selected = sections.find((item) => item === section) ?? "queue";
+  const direct = mode === "direct";
+  return (
+    <section id="workspace-interactive" className="workspace workspace--active">
+      <div className="audience-workspace">
+        <header className="audience-toolbar audience-toolbar--primary">
+          <h1 className="workspace-heading">{t("nav.interactive")}</h1>
+          <Tabs
+            items={sections.map((id) => ({
+              id,
+              label: t("interactive." + id),
+            }))}
+            selected={selected}
+            onSelect={(id) => void navigate("/interactive/" + id)}
+            label={t("nav.interactive")}
+            idPrefix="interactive"
+            className="audience-tabs console-tabs"
+          />
+        </header>
+        <div
+          className="audience-panel"
+          id={`interactive-${selected}-panel`}
+          role="tabpanel"
+          aria-labelledby={`interactive-${selected}-tab`}
+        >
+          {selected === "commands" && (
+            <nav className="ai-actions">
+              <a
+                aria-current={!direct ? "page" : undefined}
+                href="#/interactive/commands"
+              >
+                {t("ai.preparedCommands")}
+              </a>
+              <a
+                aria-current={direct ? "page" : undefined}
+                href="#/interactive/commands/direct"
+              >
+                {t("ai.direct")}
+              </a>
+            </nav>
+          )}
+          {selected === "commands" && !direct ? (
+            <Catalog kind="commands" />
+          ) : (
+            <InteractiveEditor key={selected} surface={selected} />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

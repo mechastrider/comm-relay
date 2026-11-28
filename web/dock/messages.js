@@ -23,6 +23,29 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
 "use strict";
 
+  const queueDialog = document.getElementById("interactive-queue");
+  const queueFrame = document.getElementById("queue-frame");
+  document.getElementById("open-queue").addEventListener("click", () => {
+    queueFrame.title = t("interactive.queue");
+    queueFrame.src = "/#/dock-queue";
+    queueDialog.showModal();
+  });
+  queueDialog.addEventListener("close", () => queueFrame.removeAttribute("src"));
+  async function refreshQueueCount() {
+    const count = document.getElementById("queue-count");
+    try {
+      const response = await fetch("/api/ai-messages?state=review_pending&limit=100", {cache:"no-store"});
+      if (!response.ok) throw new Error("queue unavailable");
+      const page = await response.json();
+      count.textContent = String(page.items.length);
+    } catch {
+      count.textContent = "—";
+    } finally {
+      window.setTimeout(refreshQueueCount, 3000);
+    }
+  }
+  void refreshQueueCount();
+
   const MESSAGE_LIMIT = 100;
   const SCROLL_THRESHOLD_PX = 48;
   const INITIAL_RECONNECT_MS = 500;

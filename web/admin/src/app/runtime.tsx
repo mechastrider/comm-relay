@@ -26,6 +26,7 @@ interface Runtime {
   refreshDiagnostics: () => Promise<void>;
   updateConfig: (
     compose: (latest: PublicConfig) => unknown,
+    aiSection?: string,
   ) => Promise<PublicConfig>;
   applyConfig: (next: PublicConfig) => void;
   subscribe: (handler: (event: WireEvent) => void) => () => void;
@@ -87,13 +88,13 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const updateConfig = useCallback(
-    (compose: (latest: PublicConfig) => unknown) => {
+    (compose: (latest: PublicConfig) => unknown, aiSection?: string) => {
       const save = pendingSave.current
         .catch(() => undefined)
         .then(async () => {
           const latest = await request<PublicConfig>("/api/config");
           const next = await post<PublicConfig>(
-            "/api/config/update",
+            aiSection ? "/api/config/update?ai_section=" + encodeURIComponent(aiSection) : "/api/config/update",
             compose(latest),
           );
           applyConfig(next);

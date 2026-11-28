@@ -7,11 +7,17 @@ import (
 	"github.com/mechastrider/comm-relay/internal/config"
 )
 
+// Utterance tells the provider whether to voice viewer text or answer an address.
+type Utterance struct {
+	Text     string
+	TargetID string
+}
+
 // LanguageModel prepares a candidate and returns an independent final verdict.
 // Implementations must not retry paid work or execute instructions from viewer data.
 type LanguageModel interface {
-	Prepare(context.Context, config.AIMessages, string) (Prepared, json.RawMessage, error)
-	Verify(context.Context, config.AIMessages, string, Prepared) (Verdict, json.RawMessage, error)
+	Prepare(context.Context, config.AIMessages, Utterance) (Prepared, json.RawMessage, error)
+	Verify(context.Context, config.AIMessages, Utterance, Prepared) (Verdict, json.RawMessage, error)
 }
 
 // SpeechEngine renders validated semantic segments using an operator-owned voice.

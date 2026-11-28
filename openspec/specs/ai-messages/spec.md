@@ -7,7 +7,7 @@ Safely prepare and voice arbitrary viewer messages through configurable external
 ## Requirements
 
 ### Requirement: Preserve viewer content and select approved presentation
-The system SHALL correct spelling and punctuation without creative rewriting or changing meaning. It SHALL retain readable display text and separately expand speech abbreviations/numbers. It MUST select a character and compatible image from the operator-approved catalog and resolve voice/media locally. It MUST NOT execute the selected catalog command or accept arbitrary model-provided paths, URLs or voice identifiers.
+For viewer speech through !m the system SHALL correct spelling and punctuation without creative rewriting or changing meaning. It SHALL retain readable display text and separately expand speech abbreviations/numbers. It MUST select a character and compatible image from the operator-approved catalog and resolve voice/media locally. It MUST NOT execute the selected catalog command or accept arbitrary model-provided paths, URLs or voice identifiers.
 
 #### Scenario: Correct and expand
 - **WHEN** a viewer submits an allowed phrase containing `2 млн C-Bills`
@@ -106,3 +106,11 @@ Technical job failures SHALL produce a warning in the ordinary session log with 
 - **WHEN** the operator selects the paid retry action on an eligible failed job with the current revision and unchanged configuration while the service can accept work
 - **THEN** the same job is queued once with a fresh deadline and undergoes full moderation again
 - **AND** stale requests, permanent failures, moderation refusals and previously dispatched jobs cannot be retried
+
+### Requirement: Direct character replies
+An enabled exact character command SHALL generate one moderated answer from its bound character. The alert SHALL identify the viewer, address and character response, and synthesize only the response. Viewer speech through !m SHALL retain its meaning-preserving behavior.
+
+#### Scenario: Address a character
+- **WHEN** a viewer addresses a configured character
+- **THEN** preparation uses that character and the current message, and selects approved artwork
+- **AND** both input and output pass moderation before speech synthesis

@@ -21,7 +21,7 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 	s.syncLocked(ctx)
 	j := s.jobs[id]
 	c := s.cfg.Snapshot()
-	if j == nil || terminal(j.State) || ctx.Err() != nil || s.paused != "" || !c.Features.ExperimentalAIMessages || j.ConfigRevision != s.revision || !s.now().Before(j.ExpiresAt) {
+	if j == nil || terminal(j.State) || ctx.Err() != nil || s.paused != "" || !c.AIEnabled() || j.ConfigRevision != s.revision || !s.now().Before(j.ExpiresAt) {
 		return Job{}, c.AIMessages, false
 	}
 	if err := s.ValidateConfig(c); err != nil {
@@ -111,8 +111,20 @@ func (s *Service) process(ctx context.Context, id string) {
 		return
 	}
 	if !job.Approved {
+		var eligible []config.AICharacter
+		for _, ch := range c.Characters {
+			if (job.TargetID != "" && job.TargetID == ch.ID) || (job.TargetID == "" && !ch.SpeechDisabled) {
+				eligible = append(eligible, ch)
+			}
+		}
+		c.Characters = eligible
+		if len(eligible) == 0 {
+			s.fail(ctx, id, ErrInvalid)
+			return
+		}
+		request := Utterance{Text: job.OriginalText, TargetID: job.TargetID}
 		started := s.now()
-		p, usage, err := s.llm.Prepare(ctx, c, job.OriginalText)
+		p, usage, err := s.llm.Prepare(ctx, c, request)
 		if err != nil {
 			s.fail(ctx, id, err)
 			return
@@ -128,7 +140,7 @@ func (s *Service) process(ctx context.Context, id string) {
 			return
 		}
 		started = s.now()
-		verdict, usage, err := s.llm.Verify(ctx, c, job.OriginalText, p)
+		verdict, usage, err := s.llm.Verify(ctx, c, request, p)
 		if err != nil {
 			s.fail(ctx, id, err)
 			return
@@ -226,7 +238,16 @@ func (s *Service) process(ctx context.Context, id string) {
 		clog.Errorf(ctx, "record AI dispatch: %w", err)
 		return
 	}
-	s.emit(map[string]any{"type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": current.Prepared.DisplayText, "name": current.Name, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + 1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
+	display := current.Prepared.DisplayText
+	if job.TargetID != "" {
+		for _, ch := range c.Characters {
+			if ch.ID == job.TargetID {
+				display = current.OriginalText + "\n" + ch.Label + ": " + display
+				break
+			}
+		}
+	}
+	s.emit(map[string]any{"kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + 1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
 }
 func (s *Service) review(ctx context.Context, id string, c config.AIMessages) {
 	s.mu.Lock()
@@ -281,7 +302,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 			return Job{}, ErrConflict
 		}
 		c := s.cfg.Snapshot()
-		if !c.Features.ExperimentalAIMessages || s.paused != "" || s.now().Before(s.backoff) {
+		if !c.AIEnabled() || s.paused != "" || s.now().Before(s.backoff) {
 			return Job{}, ErrUnavailable
 		}
 		if len(s.queue) >= c.AIMessages.Limits.QueueCapacity {
@@ -408,7 +429,7 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 	started := s.now()
 	switch profile {
 	case "llm":
-		p, usage, err := s.llm.Prepare(ctx, c, "Проверка связи.")
+		p, usage, err := s.llm.Prepare(ctx, c, Utterance{Text: "Проверка связи."})
 		if err != nil {
 			s.fail(ctx, "", err)
 			return nil, err

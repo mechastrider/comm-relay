@@ -6,7 +6,6 @@ const sections = [
   "archive",
   "history",
   "progression",
-  "commands",
   "greetings",
   "awards",
 ] as const;

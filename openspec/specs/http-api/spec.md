@@ -422,3 +422,10 @@ The server SHALL expose `POST /api/overlay-debug/scenario/fire` and `POST /api/o
 #### Scenario: Show all-time rejects extra fields
 - **WHEN** the body includes `session_id` or unknown members
 - **THEN** the request returns HTTP 400 and visibility is unchanged
+
+### Requirement: Scoped interactive settings saves
+POST /api/config/update SHALL accept ai_section values providers, characters, speech, commands and stop. It SHALL merge the chosen section against current settings while holding the configuration mutation lock. The full-config operation remains available when the query parameter is omitted.
+
+#### Scenario: Concurrent editor saves
+- **WHEN** a stale provider editor saves after a character was added
+- **THEN** the persisted configuration includes the new provider profile and the new character

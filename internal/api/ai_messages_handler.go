@@ -122,11 +122,18 @@ func registerAIRoutes(mux *http.ServeMux, service *aimessage.Service) {
 	}
 }
 func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool {
-	if cfg == nil || !cfg.Snapshot().Features.ExperimentalAIMessages {
+	if cfg == nil {
 		return false
 	}
+	snapshot := cfg.Snapshot()
 	for _, name := range append([]string{trigger}, aliases...) {
-		if strings.EqualFold(strings.TrimSpace(strings.TrimPrefix(name, "!")), "m") {
+		name = strings.TrimPrefix(strings.TrimSpace(name), "!")
+		for _, binding := range snapshot.AIMessages.Commands {
+			if strings.EqualFold(name, binding.Trigger) {
+				return true
+			}
+		}
+		if snapshot.AIEnabled() && strings.EqualFold(name, "m") {
 			return true
 		}
 	}

@@ -287,3 +287,10 @@ An `ai_message_cancel` control frame SHALL cancel listed AI job IDs, or all AI j
 #### Scenario: Duplicate frame
 - **WHEN** a client receives the same AI job ID twice
 - **THEN** it plays at most once within that connection's deduplication window
+
+### Requirement: Spoken reply identifies the viewer and the character
+An approved character reply SHALL use the existing expiring AI alert path. The presentation SHALL identify the viewer, display the address and the named response, and play audio synthesized from the response. Only dispatched content may reach the audience.
+
+#### Scenario: Deliver a reply
+- **WHEN** a character reply completes both moderation stages and synthesis before expiry
+- **THEN** one alert shows the exchange with the selected image and plays the reply once

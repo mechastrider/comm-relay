@@ -514,3 +514,14 @@ body {
     margin-left: 0;
   }
 }
+
+#interactive-queue {
+  width: min(36rem, 94vw);
+  height: min(42rem, 92vh);
+  padding: 0.4rem;
+  color: inherit;
+  background: #17191e;
+}
+#interactive-queue[open] { display: flex; flex-direction: column; }
+#interactive-queue header { display: flex; align-items: center; justify-content: space-between; }
+#queue-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
