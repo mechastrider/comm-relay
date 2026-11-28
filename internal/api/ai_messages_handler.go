@@ -117,9 +117,38 @@ func (h aiMessagesHandler) action(action string) http.HandlerFunc {
 func registerAIRoutes(mux *http.ServeMux, service *aimessage.Service) {
 	h := aiMessagesHandler{service: service}
 	mux.HandleFunc("GET /api/ai-messages", h.list)
+	mux.HandleFunc("POST /api/ai-messages/preview", h.preview)
 	for _, action := range []string{"approve", "retry", "reject", "cancel", "resume", "clear-history", "test"} {
 		mux.HandleFunc("POST /api/ai-messages/"+action, h.action(action))
 	}
+}
+
+func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !h.available(w) {
+		return
+	}
+	var body struct {
+		CharacterID string `json:"character_id"`
+		Text        string `json:"text"`
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	d.DisallowUnknownFields()
+	if d.Decode(&body) != nil {
+		writeError(w, 400, "invalid request")
+		return
+	}
+	var extra any
+	if d.Decode(&extra) != io.EOF {
+		writeError(w, 400, "invalid request")
+		return
+	}
+	result, err := h.service.Preview(r.Context(), body.CharacterID, body.Text)
+	if err != nil {
+		aiError(w, r, err)
+		return
+	}
+	writeJSON(w, 200, result)
 }
 func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool {
 	if cfg == nil {

@@ -45,10 +45,20 @@ func TestAIConfig_OmittedFieldsPreserveDisabledSettings(t *testing.T) {
 func TestAIRoutes_NoServiceIsUnavailable(t *testing.T) {
 	mux := http.NewServeMux()
 	registerAIRoutes(mux, nil)
-	for _, action := range []string{"approve", "retry", "reject", "cancel", "resume", "clear-history", "test"} {
+	for _, action := range []string{"approve", "retry", "reject", "cancel", "resume", "clear-history", "test", "preview"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/ai-messages/"+action, strings.NewReader(`{}`)))
 		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	}
+}
+
+func TestAIPreview_StrictRequestBeforeProviderWork(t *testing.T) {
+	h := aiMessagesHandler{service: &aimessage.Service{}}
+	for _, body := range []string{`{"unknown":true}`, `{} {}`, `{`, strings.Repeat(" ", 8193)} {
+		rec := httptest.NewRecorder()
+		h.preview(rec, httptest.NewRequest(http.MethodPost, "/api/ai-messages/preview", strings.NewReader(body)))
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+		require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 	}
 }
 

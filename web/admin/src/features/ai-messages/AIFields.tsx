@@ -1,4 +1,3 @@
-import { uploadAsset } from "../../services/assets";
 import { translateAIError } from "./errors";
 import {
   useId,
@@ -13,7 +12,6 @@ import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { Field, FormSection } from "../../components/Field";
 import {
-  deliveries,
   presets,
   type AISettings,
   type AICharacter,
@@ -90,18 +88,14 @@ export interface ImageCommand {
 export function AIFields({
   value,
   change,
-  commands,
   surface,
   errors,
   credentials,
-  runUpload,
 }: {
   value: AISettings;
   change: (next: AISettings) => void;
   surface: string;
-  commands: ImageCommand[];
   errors: Record<string, string>;
-  runUpload: (action: () => Promise<void>) => void;
   credentials?: Record<string, boolean>;
 }) {
   const { t } = useLocale();
@@ -115,9 +109,6 @@ export function AIFields({
       ),
     });
   }
-  const eligible = commands.filter(
-    (item) => item.enabled && item.action === "alert" && item.image_asset,
-  );
   return (
     <>
       {errors["ai_messages"] && (
@@ -342,213 +333,6 @@ export function AIFields({
               {ch.label}
             </label>
           ))}
-        </AISection>
-      )}
-      {surface === "characters" && (
-        <AISection title={t("ai.characters")}>
-          <p className="field-hint">{t("ai.charactersHint")}</p>
-          {errors["ai_messages.characters"] && (
-            <p role="alert" className="field-error" data-ai-error tabIndex={-1}>
-              {translateAIError(errors["ai_messages.characters"], t)}
-            </p>
-          )}
-          {value.characters.map((ch, index) => (
-            <FormSection key={index} title={ch.label || t("ai.character")}>
-              <p>
-                {(value.commands ?? [])
-                  .filter((cmd) => cmd.character_id === ch.id)
-                  .map((cmd) => "!" + cmd.trigger)
-                  .join(", ")}
-              </p>
-
-              {(
-                ["label", "description", "use_when", "voice_id"] as const
-              ).map((key) => (
-                <AIField key={key} label={t("ai." + key)}>
-                  <input
-                    type="text"
-                    value={ch[key] ?? ""}
-                    onChange={(e) =>
-                      character(index, { [key]: e.target.value })
-                    }
-                  />
-                </AIField>
-              ))}
-              <AIField label={t("ai.delivery")}>
-                <select
-                  value={ch.default_delivery}
-                  onChange={(e) =>
-                    character(index, { default_delivery: e.target.value })
-                  }
-                >
-                  {deliveries.map((d) => (
-                    <option key={d} value={d}>
-                      {t("ai.delivery." + d)}
-                    </option>
-                  ))}
-                </select>
-              </AIField>
-              {ch.images.map((im, i) => (
-                <div key={i} className="ai-image-binding">
-                  <AIField
-                    label={
-                      i === 0 ? t("ai.defaultImage") : t("ai.variantImage")
-                    }
-                  >
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        runUpload(async () => {
-                          const asset = await uploadAsset(
-                            file,
-                            "alert_image",
-                            t,
-                          );
-                          character(index, {
-                            images: ch.images.map((image, n) =>
-                              n === i
-                                ? { ...image, asset, command_id: "" }
-                                : image,
-                            ),
-                          });
-                        });
-                      }}
-                    />
-                  </AIField>
-                  {im.asset && (
-                    <img
-                      width="80"
-                      alt={im.description}
-                      src={"/overlay/assets/" + encodeURIComponent(im.asset)}
-                    />
-                  )}
-                  <AIField label={t("ai.imageID")}>
-                    <input
-                      type="text"
-                      value={im.id}
-                      onChange={(e) =>
-                        character(index, {
-                          images: ch.images.map((v, n) =>
-                            n === i ? { ...v, id: e.target.value } : v,
-                          ),
-                        })
-                      }
-                    />
-                  </AIField>
-                  <AIField label={t("ai.commandImage")}>
-                    <select
-                      value={im.command_id}
-                      onChange={(e) =>
-                        character(index, {
-                          images: ch.images.map((v, n) =>
-                            n === i
-                              ? { ...v, asset: "", command_id: e.target.value }
-                              : v,
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">{t("ai.selectImage")}</option>
-                      {eligible.map((cmd) => (
-                        <option key={cmd.id} value={cmd.id}>
-                          !{cmd.trigger}
-                        </option>
-                      ))}
-                    </select>
-                  </AIField>
-                  <AIField label={t("ai.situation")}>
-                    <input
-                      type="text"
-                      value={im.description}
-                      onChange={(e) =>
-                        character(index, {
-                          images: ch.images.map((v, n) =>
-                            n === i ? { ...v, description: e.target.value } : v,
-                          ),
-                        })
-                      }
-                    />
-                  </AIField>
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      character(index, {
-                        images: ch.images.filter((_, n) => n !== i),
-                      })
-                    }
-                  >
-                    {t("ai.removeImage")}
-                  </Button>
-                </div>
-              ))}
-              <div className="ai-actions">
-                <Button
-                  type="button"
-                  disabled={ch.images.length >= 50}
-                  onClick={() =>
-                    character(index, {
-                      images: [
-                        ...ch.images,
-                        {
-                          id: crypto.randomUUID(),
-                          command_id: "",
-                          description: "",
-                        },
-                      ],
-                    })
-                  }
-                >
-                  {t("ai.addImage")}
-                </Button>
-                <Button
-                  type="button"
-                  disabled={value.commands?.some(
-                    (cmd) => cmd.character_id === ch.id,
-                  )}
-                  title={
-                    value.commands?.some((cmd) => cmd.character_id === ch.id)
-                      ? t("ai.unlinkFirst")
-                      : undefined
-                  }
-                  onClick={() =>
-                    change({
-                      ...value,
-                      characters: value.characters.filter(
-                        (_, i) => i !== index,
-                      ),
-                    })
-                  }
-                >
-                  {t("ai.removeCharacter")}
-                </Button>
-              </div>
-            </FormSection>
-          ))}
-          <Button
-            type="button"
-            disabled={value.characters.length >= 32}
-            onClick={() =>
-              change({
-                ...value,
-                characters: [
-                  ...value.characters,
-                  {
-                    id: crypto.randomUUID(),
-                    label: "",
-                    description: "",
-                    voice_id: "",
-                    default_delivery: "neutral",
-                    images: [],
-                  },
-                ],
-              })
-            }
-          >
-            {t("ai.addCharacter")}
-          </Button>
         </AISection>
       )}
       {surface === "speech" && (

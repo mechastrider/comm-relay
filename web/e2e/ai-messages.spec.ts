@@ -146,7 +146,7 @@ test("AI settings use shared panels and keyboard tabs at desktop and narrow widt
   await page.getByRole("button", { name: "Add image", exact: true }).click();
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
-    await expect(page.locator(".ai-panel").first().locator(".panel__header h3")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Basics", exact: true })).toBeVisible();
     const overflow = await page.locator("#workspace-interactive").evaluate(el => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
     await page.getByRole("button", {name:"Save", exact:true}).scrollIntoViewIfNeeded();

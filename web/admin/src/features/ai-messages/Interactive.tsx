@@ -6,6 +6,7 @@ import { Dialog } from "../../components/Dialog";
 import { Button } from "../../components/Button";
 import { Catalog } from "../catalog/Catalog";
 import { AIMessages } from "./AIMessages";
+import { Characters } from "./Characters";
 
 const sections = ["queue", "speech", "characters", "commands"] as const;
 type Section = (typeof sections)[number];
@@ -16,7 +17,7 @@ function InteractiveEditor({ surface }: { surface: Section }) {
   const blocker = useBlocker(dirty);
   return (
     <>
-      <AIMessages surface={surface} onDirtyChange={setDirty} />
+      {surface === "characters" ? <Characters onDirtyChange={setDirty} /> : <AIMessages surface={surface} onDirtyChange={setDirty} />}
       <Dialog
         id="discard-changes-dialog"
         open={blocker.state === "blocked"}

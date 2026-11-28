@@ -13,7 +13,7 @@ import { ApiError, request, post } from "../../services/api";
 import { Tabs } from "../../components/Tabs";
 import { Button, IconButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
-import { AIFields, type ImageCommand } from "./AIFields";
+import { AIFields } from "./AIFields";
 import { firstAIErrorTarget, focusAIError } from "./error-focus";
 import type { AIPage, AISettings, AIJob } from "./types";
 
@@ -35,7 +35,6 @@ export function AIMessages({
   const [older, setOlder] = useState<AIJob[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [reviews, setReviews] = useState<AIJob[]>([]);
-  const [commands, setCommands] = useState<ImageCommand[]>([]);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -87,14 +86,6 @@ export function AIMessages({
     };
     void poll();
     const timer = setInterval(() => void poll(), 2000);
-    void request<{ commands: ImageCommand[] }>("/api/commands", {
-      signal: controller.signal,
-    })
-      .then((result) => setCommands(result.commands))
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted)
-          setError(cause instanceof Error ? cause.message : String(cause));
-      });
     return () => {
       controller.abort();
       clearInterval(timer);
@@ -316,9 +307,7 @@ export function AIMessages({
                   setDraft(next);
                   setFields({});
                 }}
-                runUpload={(action) => void run(action)}
                 surface={surface}
-                commands={commands}
                 errors={fields}
                 credentials={page?.credentials}
               />
