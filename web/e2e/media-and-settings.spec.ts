@@ -167,7 +167,7 @@ test("GoodGame validates its channel and remembers a channel URL", { tag: ["@bro
   // Store the channel for later without depending on an external chat service.
   await page.locator("#goodgame-enabled").uncheck();
   await page.locator("[data-section-save]").click();
-  await expect(page.locator("[data-section-save]")).toBeDisabled();
+  await expect(page.getByText("Section saved.", { exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole("tab", { name: "GoodGame" }).click();
   await expect(channel).toHaveValue("https://goodgame.ru/channel/Miker/");
