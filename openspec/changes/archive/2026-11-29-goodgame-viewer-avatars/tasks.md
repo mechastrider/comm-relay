@@ -1,0 +1,2 @@
+- [x] Populate viewer avatars from guest metadata and public profiles.
+- [x] Verify delivery during missing or slow lookups and document the behavior.

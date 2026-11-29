@@ -46,7 +46,8 @@ func TestGuestReconnectSkipsHistoryAndRepeatedMessages(t *testing.T) {
 		}
 		session := sessions.Add(1)
 		for _, frame := range []string{
-			`{"type":"success_join","data":{"channel_id":"5","channel_streamer":{"id":7}}}`,
+			`{"type":"success_join","data":{"channel_id":"5","channel_streamer":{"id":7,"avatar":"7_owner.jpg"}}}`,
+			`{"type":"users_list","data":{"channel_id":"5","users":[{"id":8,"avatar":"8_guest.jpg"}]}}`,
 			`{"type":"channel_history","data":{"messages":[{"message_id":99}]}}`,
 			`{"type":"private_message","data":{"channel_id":"5","message_id":12,"user_id":7,"user_name":"A","text":"private","timestamp":42}}`,
 			`{"type":"message","data":{"channel_id":"5","user_id":7,"user_name":"A","message_id":13,"timestamp":42,"text":"a &amp; b"}}`,
@@ -54,6 +55,10 @@ func TestGuestReconnectSkipsHistoryAndRepeatedMessages(t *testing.T) {
 			if conn.WriteJSON(json.RawMessage(frame)) != nil {
 				return
 			}
+		}
+		if err = conn.ReadJSON(&join); err != nil || join.Type != "get_users_list2" || join.Data.Channel != "5" {
+			t.Error("expected roster request for joined channel")
+			return
 		}
 		if session == 1 {
 			return
@@ -72,7 +77,7 @@ func TestGuestReconnectSkipsHistoryAndRepeatedMessages(t *testing.T) {
 	defer unsubscribe()
 	registry := status.NewRegistry()
 	c := New(events, store, registry)
-	c.client = client{srv.URL + "/stream/", "ws" + strings.TrimPrefix(srv.URL, "http") + "/chat", srv.Client()}
+	c.client = client{profileURL: srv.URL + "/user/", streamURL: srv.URL + "/stream/", socketURL: "ws" + strings.TrimPrefix(srv.URL, "http") + "/chat", http: srv.Client()}
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	done := make(chan struct{})
 	go func() { defer close(done); _ = c.Run(ctx) }()
@@ -91,8 +96,56 @@ func TestGuestReconnectSkipsHistoryAndRepeatedMessages(t *testing.T) {
 	require.Equal(t, "a & b", first.Message)
 	require.Equal(t, "goodgame", first.Platform)
 	require.Equal(t, []string{"broadcaster"}, first.Badges)
-	require.Equal(t, "goodgame-14", read().ID)
+	require.Equal(t, "https://goodgame.ru/files/avatars/av_7_owner.jpg", first.AvatarURL)
+	second := read()
+	require.Equal(t, "goodgame-14", second.ID)
+	require.Equal(t, "https://goodgame.ru/files/avatars/av_8_guest.jpg", second.AvatarURL)
 	require.Equal(t, status.StateConnected, registry.Get(status.PlatformGoodGame).State)
 	require.NoError(t, store.Mutate(func(cfg *config.Config) error { cfg.GoodGame.Enabled = false; return nil }))
 	require.Eventually(t, func() bool { return registry.Get(status.PlatformGoodGame).State == status.StateDisabled }, 3*time.Second, 20*time.Millisecond)
+}
+
+func TestUnknownViewerAvatarLookup(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		avatar string
+		want   string
+	}{
+		{"public portrait", 200, "/files/avatars/av_9_pic.jpg", "https://goodgame.ru/files/avatars/av_9_pic.jpg"},
+		{"missing portrait", 200, "", ""},
+		{"foreign URL", 200, "https://example.com/pic.jpg", ""},
+		{"unavailable profile", 503, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			release := make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.URL.Path != "/user/9" {
+					t.Error("unexpected profile path", r.URL.Path)
+				}
+				select {
+				case <-release:
+				case <-r.Context().Done():
+					return
+				}
+				w.WriteHeader(tc.status)
+				_ = json.NewEncoder(w).Encode(map[string]any{"user": roomViewer{ID: "9", Avatar: tc.avatar}})
+			}))
+			defer srv.Close()
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			c := client{profileURL: srv.URL + "/user/", http: srv.Client()}
+			d := newAvatarDirectory()
+			require.Empty(t, d.lookup(ctx, c, "9"))
+			require.Empty(t, d.lookup(ctx, c, "9"))
+			require.NoError(t, ctx.Err())
+			close(release)
+			d.work.Wait()
+			require.Equal(t, tc.want, d.lookup(ctx, c, "9"))
+			d.work.Wait()
+			require.EqualValues(t, 1, calls.Load())
+		})
+	}
 }

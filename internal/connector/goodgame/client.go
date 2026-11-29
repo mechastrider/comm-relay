@@ -19,16 +19,18 @@ import (
 )
 
 type client struct {
-	streamURL string
-	socketURL string
-	http      *http.Client
+	profileURL string
+	streamURL  string
+	socketURL  string
+	http       *http.Client
 }
 
 func publicClient() client {
 	return client{
-		streamURL: "https://goodgame.ru/api/4/stream/",
-		socketURL: "wss://chat-1.goodgame.ru/chat2/",
-		http:      &http.Client{Timeout: 15 * time.Second},
+		profileURL: "https://goodgame.ru/api/4/user/",
+		streamURL:  "https://goodgame.ru/api/4/stream/",
+		socketURL:  "wss://chat-1.goodgame.ru/chat2/",
+		http:       &http.Client{Timeout: 15 * time.Second},
 	}
 }
 
@@ -78,7 +80,11 @@ func (c client) read(ctx context.Context, key string, joined func(), publish fun
 	if err = conn.SetReadDeadline(time.Now().Add(15 * time.Second)); err != nil {
 		return err
 	}
+	lookupCtx, cancel := context.WithCancel(ctx)
+	avatars := newAvatarDirectory()
+	defer func() { cancel(); avatars.work.Wait() }()
 	var active bool
+	var awaitingRoster bool
 	var ownerID string
 	for {
 		var frame envelope
@@ -102,21 +108,44 @@ func (c client) read(ctx context.Context, key string, joined func(), publish fun
 		case "success_join":
 			var join struct {
 				Channel  json.Number `json:"channel_id"`
-				Streamer struct {
-					ID json.Number `json:"id"`
-				} `json:"channel_streamer"`
+				Streamer roomViewer  `json:"channel_streamer"`
 			}
 			if json.Unmarshal(frame.Data, &join) != nil || join.Channel.String() != id {
 				return errors.New("unexpected GoodGame join response")
 			}
 			active = true
 			ownerID = join.Streamer.ID.String()
+			avatars.remember(join.Streamer)
 			joined()
+			if err = conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+				return err
+			}
+			if err = conn.WriteJSON(map[string]any{"type": "get_users_list2", "data": map[string]string{"channel_id": id}}); err != nil {
+				return err
+			}
+			awaitingRoster = true
+		case "users_list":
+			var roster struct {
+				Channel json.Number  `json:"channel_id"`
+				Users   []roomViewer `json:"users"`
+			}
+			if awaitingRoster && json.Unmarshal(frame.Data, &roster) == nil && roster.Channel.String() == id {
+				awaitingRoster = false
+				for _, viewer := range roster.Users {
+					avatars.remember(viewer)
+				}
+			}
 		case "error":
+			if awaitingRoster {
+				awaitingRoster = false
+				clog.Debug(ctx, "GoodGame roster unavailable")
+				continue
+			}
 			return errors.New("GoodGame chat server rejected the request")
 		case "message":
 			if active {
 				if msg, ok := mapMessage(frame.Data, id, ownerID); ok {
+					msg.AvatarURL = avatars.lookup(lookupCtx, c, msg.UserID)
 					publish(msg)
 				} else {
 					clog.Debug(ctx, "ignored invalid GoodGame chat message")
