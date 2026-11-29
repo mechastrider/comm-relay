@@ -48,9 +48,11 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prev := h.store.Snapshot()
-	var incoming config.Config
-	incoming.Features = prev.Features
-	incoming.AIMessages = config.DefaultAIMessages()
+	incoming := config.Config{
+		GoodGame:   prev.GoodGame,
+		Features:   prev.Features,
+		AIMessages: config.DefaultAIMessages(),
+	}
 	if prev.AIMessages.LLM.BaseURL != "" {
 		incoming.AIMessages = prev.AIMessages.Clone()
 	}
