@@ -1,7 +1,48 @@
 import type { WebSocketRoute } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
-test("experimental AI settings persist disabled and protect unsaved changes", async ({
+for (const surface of ["/", "/dock/messages"]) {
+test("local admission refusals appear below the message on " + surface, async ({ page, runtime }, info) => {
+  const message = {
+    platform: "twitch", id: "declined", username: "Viewer", display_name: "Viewer",
+    timestamp: new Date().toISOString(), message: "!m Hello", is_ai_message: true, ai_state: "queue_full",
+  };
+  await page.route("**/api/messages/recent?*", route => route.fulfill({ json: { messages: [message] } }));
+  let socket: WebSocketRoute | undefined;
+  await page.routeWebSocket("**/ws", route => { socket = route; });
+  await page.goto(runtime.url + surface);
+  const row = page.getByRole("listitem").filter({ hasText: "!m Hello" });
+  await expect(row).toContainText("Speech queue is full");
+  await expect.poll(() => !!socket).toBeTruthy();
+  socket!.send(JSON.stringify({ type: "ai_message_status", message_platform: "twitch", message_id: "declined", state: "global_interval" }));
+  await expect(row).toContainText("Requests from all viewers share a minimum interval");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const fitsBelow = await row.evaluate(el => {
+      const text = el.querySelector(".message-list__text")!.getBoundingClientRect();
+      const status = el.querySelector(".message-list__ai-status")!;
+      const bounds = status.getBoundingClientRect();
+      return bounds.top >= text.bottom && bounds.left >= text.left - 1
+        && bounds.right <= el.getBoundingClientRect().right && status.scrollWidth <= status.clientWidth + 1;
+    });
+    expect(fitsBelow).toBe(true);
+    await row.screenshot({ path: info.outputPath("ai-status-" + width + ".png") });
+  }
+});
+}
+
+test("banner hold can be disabled and survives reload", async ({ page, runtime }) => {
+  await page.goto(runtime.url + "/#/interactive/speech");
+  const delay = page.getByLabel("Keep banner after speech, seconds");
+  await expect(delay).toHaveValue("4");
+  await delay.fill("0");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(delay).toHaveValue("0");
+});
+
+test("AI settings save incomplete setup and protect unsaved changes", async ({
   page,
   runtime,
 }) => {
@@ -10,7 +51,7 @@ test("experimental AI settings persist disabled and protect unsaved changes", as
   await page.goto(runtime.url + "/#/settings/experimental");
   await expect(
     page.getByRole("checkbox", { name: "Enable experimental !m command" }),
-  ).not.toBeChecked();
+  ).toHaveCount(0);
   await page
     .getByLabel("Stream context", { exact: true })
     .fill("A fictional game stream.");
@@ -107,32 +148,21 @@ test("AI review keeps exact content visible after stale approval and allows retr
   expect(attempts).toBe(2);
 });
 
-test("AI empty character errors are localized, red and focused", async ({ page, runtime }) => {
-  const configResponse = await page.request.get(runtime.url + "/api/config");
-  const config = await configResponse.json();
-  config.admin.time_locale = "ru-RU";
-  config.ai_messages.llm.model = "test-model";
-  const saved = await page.request.post(runtime.url + "/api/config/update", { data: config });
-  expect(saved.ok()).toBeTruthy();
-  await page.goto(runtime.url + "/#/settings/experimental");
+test("AI built-in speech is visible without setup and stop persists", async ({ page, runtime }) => {
+  await page.goto(runtime.url + "/#/interactive/commands");
+  await page.getByRole("option", {name:/^!m /}).click();
+  await expect(page.getByRole("heading", {name:/^!m/})).toBeVisible();
+  await expect(page.getByText(/Text provider not configured/)).toBeVisible();
+  await page.goto(runtime.url + "/#/interactive/queue");
+  await page.getByRole("button",{name:"Stop speech",exact:true}).click();
+  await expect(page.getByText("Speech stopped. Queued requests canceled.",{exact:true})).toBeVisible();
+  const config = await (await page.request.get(runtime.url+"/api/config")).json();
+  expect(config.ai_messages.paused).toBe(true);
+  expect(config.features.experimental_ai_messages).toBeUndefined();
   await page.reload();
-  await page.getByRole("checkbox", { name: /!m/ }).check();
-  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-  const error = page.getByText("Добавьте хотя бы одного персонажа, прежде чем включать AI-сообщения.", { exact: true });
-  await expect(error).toBeVisible();
-  await expect(error).toBeInViewport();
-  await expect(error).toBeFocused();
-  const color = await error.evaluate((el) => getComputedStyle(el).color);
-  const danger = await error.evaluate((el) => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--danger)";
-    el.append(probe);
-    const result = getComputedStyle(probe).color;
-    probe.remove();
-    return result;
-  });
-  expect(color).toBe(danger);
-  await expect(page.locator("[data-ai-error-summary]")).toContainText("Проверьте выделенные поля.");
+  await expect(page.getByRole("button",{name:"Stop speech",exact:true})).toBeDisabled();
+  await page.getByRole("button",{name:"Resume admission",exact:true}).click();
+  await expect(page.getByRole("alert")).toBeVisible();
 });
 
 test("AI settings use shared panels and keyboard tabs at desktop and narrow widths", async ({ page, runtime }, info) => {

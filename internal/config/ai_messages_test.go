@@ -17,6 +17,8 @@ func TestAISettings_LegacyUpgradeAndDisabledRoundTrip(t *testing.T) {
 	require.False(t, c.Features.ExperimentalAIMessages)
 	require.Equal(t, 300, c.AIMessages.Limits.InputMaxChars)
 	c.AIMessages.StreamContext = "Custom context"
+	require.Equal(t, 4, c.AIMessages.Limits.BannerHoldSeconds)
+	c.AIMessages.Limits.BannerHoldSeconds = 0
 	c.AIMessages.Limits.ViewerCooldownSeconds = 0
 	require.NoError(t, c.Save(path))
 	restored, err := Load(path)
@@ -24,7 +26,7 @@ func TestAISettings_LegacyUpgradeAndDisabledRoundTrip(t *testing.T) {
 	require.Equal(t, c.AIMessages, restored.AIMessages)
 	data, err := json.Marshal(restored.Public())
 	require.NoError(t, err)
-	require.Contains(t, string(data), `"experimental_ai_messages":false`)
+	require.NotContains(t, string(data), `experimental_ai_messages`)
 }
 func TestAISettings_RejectsUnsafeEndpointsAndInvalidLimits(t *testing.T) {
 	for _, endpoint := range []string{"http://api.example.com/v1", "https://user:secret@example.com", "https://example.com?key=secret", "http://localhost.evil/v1"} {

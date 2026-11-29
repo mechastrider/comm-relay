@@ -347,8 +347,9 @@ export function AIFields({
               <input
                 type="number"
                 min={
-                  key.includes("cooldown") || key.includes("interval") ? 0 : 1
+                  key === "banner_hold_seconds" || key.includes("cooldown") || key.includes("interval") ? 0 : 1
                 }
+                max={key === "banner_hold_seconds" ? 60 : undefined}
                 value={n}
                 aria-invalid={!!errors["ai_messages.limits." + key]}
                 onChange={(e) =>

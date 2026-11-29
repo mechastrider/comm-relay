@@ -1,5 +1,7 @@
 "use strict";
 
+import { t, setLocale } from "/shared/i18n.js";
+
 import {
   fontStack,
   panelBackground,
@@ -104,6 +106,16 @@ function layoutAlerts() {
     layout: layout,
   });
   setAlertFontSize(fontSize);
+  const ai = root?.querySelector(".alert-splash--ai");
+  if (ai) {
+    ai.style.setProperty("--ai-fit", "1");
+    for (let scale = 0.95; scale >= 0.2; scale -= 0.05) {
+      const bounds = ai.getBoundingClientRect();
+      const blocks = [...ai.querySelectorAll(".alert-content, .alert-ai-question")];
+      if (blocks.every(block => block.scrollHeight <= block.clientHeight + 1 && block.getBoundingClientRect().bottom <= bounds.bottom - 6)) break;
+      ai.style.setProperty("--ai-fit", String(scale));
+    }
+  }
   if (root) {
     root.dataset.sizingMode = overlayView.sizing_mode || "auto";
     root.dataset.layout = layout;
@@ -249,6 +261,7 @@ function showSplash(alert) {
 
   clearSplash();
   const splash = createAlertSplash(document, alert, {
+    t,
     reducedMotion,
     presetImageScale: normalizeAlertImageSizePct(overlayView.image_size_pct) / 100,
     overlayAssetURL: function (filename) {
@@ -376,6 +389,7 @@ async function loadServerConfig() {
       return;
     }
     const payload = await response.json();
+    setLocale(payload?.admin?.time_locale);
     applyServerOverlayConfig(payload && payload.overlay);
   } catch {
     /* keep defaults */

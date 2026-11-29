@@ -13,6 +13,9 @@ type Features struct {
 	ExperimentalAIMessages bool `json:"experimental_ai_messages"`
 }
 
+// MarshalJSON omits the retired flag while accepting it from older configs.
+func (Features) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
+
 // AIProvider keeps credentials out of configuration: APIKeyEnv names a process variable.
 type AIProvider struct {
 	Preset         string `json:"preset"`
@@ -57,6 +60,7 @@ type AICharacter struct {
 type AILimits struct {
 	InputMaxChars         int `json:"input_max_chars"`
 	SpeechMaxChars        int `json:"speech_max_chars"`
+	BannerHoldSeconds     int `json:"banner_hold_seconds"`
 	AudioMaxSeconds       int `json:"audio_max_seconds"`
 	ViewerCooldownSeconds int `json:"viewer_cooldown_seconds"`
 	GlobalIntervalSeconds int `json:"global_interval_seconds"`
@@ -75,6 +79,7 @@ type AICommand struct {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
+	Paused   bool        `json:"paused"`
 	Commands []AICommand `json:"commands,omitempty"`
 
 	LLM           AIProvider    `json:"llm"`
@@ -90,7 +95,7 @@ func DefaultAIMessages() AIMessages {
 	return AIMessages{
 		LLM:        AIProvider{Preset: "openai", BaseURL: "https://api.openai.com/v1", APIKeyEnv: "OPENAI_API_KEY", OutputMode: "json_schema", TimeoutSeconds: 15},
 		TTS:        AIProvider{Preset: "elevenlabs", BaseURL: "https://api.elevenlabs.io/v1", Model: "eleven_v4", APIKeyEnv: "ELEVENLABS_API_KEY", OutputFormat: "mp3_44100_128", TimeoutSeconds: 30},
-		Limits:     AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
+		Limits:     AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, BannerHoldSeconds: 4, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
 		Characters: []AICharacter{}, Denylist: []string{},
 	}
 }
@@ -114,15 +119,7 @@ func ValidAIEndpoint(raw string) bool {
 
 // AIEnabled reports whether any speech-producing interaction is enabled.
 func (c Config) AIEnabled() bool {
-	if c.Features.ExperimentalAIMessages {
-		return true
-	}
-	for _, binding := range c.AIMessages.Commands {
-		if binding.Enabled {
-			return true
-		}
-	}
-	return false
+	return !c.AIMessages.Paused
 }
 
 func (c *Config) validateAI(fields FieldErrors) {
@@ -145,7 +142,7 @@ func (c *Config) validateAI(fields FieldErrors) {
 		if !aiEnvName.MatchString(p.APIKeyEnv) {
 			fields["ai_messages."+name+".api_key_env"] = "Enter an environment variable name, never a key value."
 		}
-		if utf8.RuneCountInString(p.Model) > 200 || (c.AIEnabled() && strings.TrimSpace(p.Model) == "") {
+		if utf8.RuneCountInString(p.Model) > 200 {
 			fields["ai_messages."+name+".model"] = "Choose a model (maximum 200 characters)."
 		}
 	}
@@ -160,7 +157,7 @@ func (c *Config) validateAI(fields FieldErrors) {
 		value, min, max int
 	}{
 		{"input_max_chars", a.Limits.InputMaxChars, 1, 2000}, {"speech_max_chars", a.Limits.SpeechMaxChars, 1, 4000},
-		{"audio_max_seconds", a.Limits.AudioMaxSeconds, 1, 60}, {"viewer_cooldown_seconds", a.Limits.ViewerCooldownSeconds, 0, 3600},
+		{"banner_hold_seconds", a.Limits.BannerHoldSeconds, 0, 60}, {"audio_max_seconds", a.Limits.AudioMaxSeconds, 1, 60}, {"viewer_cooldown_seconds", a.Limits.ViewerCooldownSeconds, 0, 3600},
 		{"global_interval_seconds", a.Limits.GlobalIntervalSeconds, 0, 3600}, {"queue_capacity", a.Limits.QueueCapacity, 1, 20},
 		{"lifetime_seconds", a.Limits.LifetimeSeconds, 1, 600}, {"review_capacity", a.Limits.ReviewCapacity, 1, 50}, {"review_ttl_seconds", a.Limits.ReviewTTLSeconds, 1, 1800},
 	}
@@ -201,9 +198,6 @@ func (c *Config) validateAI(fields FieldErrors) {
 			fields["ai_messages.commands"] = "Choose a unique trigger and an existing character."
 		}
 		triggers[trigger] = true
-	}
-	if c.Features.ExperimentalAIMessages && len(a.Characters) == 0 {
-		fields["ai_messages.characters"] = "Add at least one character before enabling."
 	}
 }
 

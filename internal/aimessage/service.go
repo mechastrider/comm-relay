@@ -24,25 +24,26 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
-	mu            sync.Mutex
-	cfg           *config.Store
-	db            *store.Store
-	provider      *Provider
-	llm           LanguageModel
-	speech        SpeechEngine
-	broadcast     func([]byte)
-	dir           string
-	jobs          map[string]*Job
-	queue         []string
-	cooldowns     map[string]time.Time
-	lastAdmission time.Time
-	revision      string
-	active        string
-	cancel        context.CancelFunc
-	paused        string
-	backoff       time.Time
-	now           func() time.Time
-	workers       sync.WaitGroup
+	admissionStatuses map[string]PublicStatus
+	mu                sync.Mutex
+	cfg               *config.Store
+	db                *store.Store
+	provider          *Provider
+	llm               LanguageModel
+	speech            SpeechEngine
+	broadcast         func([]byte)
+	dir               string
+	jobs              map[string]*Job
+	queue             []string
+	cooldowns         map[string]time.Time
+	lastAdmission     time.Time
+	revision          string
+	active            string
+	cancel            context.CancelFunc
+	paused            string
+	backoff           time.Time
+	now               func() time.Time
+	workers           sync.WaitGroup
 }
 
 // New restores the audit and cancels interrupted jobs without replay.
@@ -122,10 +123,7 @@ func (s *Service) migrateCharacterImages() error {
 }
 
 func configRevision(c config.Config) string {
-	data, _ := json.Marshal(struct {
-		Enabled  bool
-		Settings config.AIMessages
-	}{c.Features.ExperimentalAIMessages, c.AIMessages})
+	data, _ := json.Marshal(c.AIMessages)
 	hash := sha256.Sum256(data)
 	return hex.EncodeToString(hash[:])
 }
@@ -178,11 +176,6 @@ func (s *Service) ValidateConfig(c config.Config) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
-	for _, p := range []config.AIProvider{c.AIMessages.LLM, c.AIMessages.TTS} {
-		if c.AIEnabled() && os.Getenv(p.APIKeyEnv) == "" {
-			return errors.Errorf("%w: missing credential environment variable %s", ErrInvalid, p.APIKeyEnv)
-		}
-	}
 	commands, err := s.db.ListCommands()
 	if err != nil {
 		return err
@@ -193,24 +186,6 @@ func (s *Service) ValidateConfig(c config.Config) error {
 				if strings.EqualFold(binding.Trigger, name) {
 					return errors.Errorf("%w: command trigger already in use", ErrInvalid)
 				}
-			}
-		}
-		if c.AIEnabled() && cmd.Trigger == "m" {
-			return errors.Errorf("%w: catalog trigger m is reserved while enabled", ErrInvalid)
-		}
-		for _, a := range cmd.Aliases {
-			if c.AIEnabled() && a == "m" {
-				return errors.Errorf("%w: catalog alias m is reserved while enabled", ErrInvalid)
-			}
-		}
-	}
-	if !c.AIEnabled() {
-		return nil
-	}
-	for _, ch := range c.AIMessages.Characters {
-		for _, im := range ch.Images {
-			if _, err = s.resolve(ch, im); err != nil {
-				return err
 			}
 		}
 	}
@@ -261,23 +236,37 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 	s.syncLocked(ctx)
 	c := s.cfg.Snapshot()
 	now := s.now()
-	if !c.AIEnabled() || s.paused != "" || now.Before(s.backoff) {
-		return Job{}, ErrUnavailable
+	if !c.AIEnabled() {
+		return Job{}, decline(ErrUnavailable, "paused", 0)
 	}
-	if target == "" && !c.Features.ExperimentalAIMessages {
-		return Job{}, ErrUnavailable
+	if s.paused != "" {
+		return Job{}, decline(ErrUnavailable, s.paused, 0)
 	}
-	if viewerID == "" || !validText(text, c.AIMessages.Limits.InputMaxChars) {
+	if wait := s.backoff.Sub(now); wait > 0 {
+		return Job{}, decline(ErrUnavailable, "provider_backoff", wait)
+	}
+	if state := s.readiness(c, target); state != "ready" {
+		return Job{}, decline(ErrUnavailable, state, 0)
+	}
+	if viewerID == "" {
 		observability.Default.RecordAIMessage("invalid")
-		return Job{}, ErrInvalid
+		return Job{}, decline(ErrInvalid, "missing_viewer", 0)
 	}
-	if now.Before(s.cooldowns[viewerID]) || (!s.lastAdmission.IsZero() && now.Sub(s.lastAdmission) < time.Duration(c.AIMessages.Limits.GlobalIntervalSeconds)*time.Second) {
+	if !validText(text, c.AIMessages.Limits.InputMaxChars) {
+		observability.Default.RecordAIMessage("invalid")
+		return Job{}, decline(ErrInvalid, "invalid_text", 0)
+	}
+	if wait := s.cooldowns[viewerID].Sub(now); wait > 0 {
 		observability.Default.RecordAIMessage("rate_limited")
-		return Job{}, errors.Errorf("%w: cooldown", ErrConflict)
+		return Job{}, decline(ErrConflict, "viewer_cooldown", wait)
+	}
+	if wait := s.lastAdmission.Add(time.Duration(c.AIMessages.Limits.GlobalIntervalSeconds) * time.Second).Sub(now); wait > 0 {
+		observability.Default.RecordAIMessage("rate_limited")
+		return Job{}, decline(ErrConflict, "global_interval", wait)
 	}
 	if len(s.queue) >= c.AIMessages.Limits.QueueCapacity {
 		observability.Default.RecordAIMessage("queue_full")
-		return Job{}, errors.Errorf("%w: queue full", ErrConflict)
+		return Job{}, decline(ErrConflict, "queue_full", 0)
 	}
 	sourceKey := platform + ":" + messageID
 	if messageID == "" {
@@ -288,6 +277,12 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 		kind = "character_reply"
 	}
 	job := &Job{TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
+	for _, ch := range c.AIMessages.Characters {
+		if ch.ID == target {
+			job.CharacterName = ch.Label
+			break
+		}
+	}
 	for _, word := range c.AIMessages.Denylist {
 		if strings.Contains(strings.ToLower(text), strings.ToLower(word)) {
 			job.State = "rejected"
@@ -303,7 +298,7 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 	}
 	if err = s.db.CreateAIRecord(ctx, r, sourceKey); err != nil {
 		if errors.Is(err, store.ErrAIConflict) {
-			return Job{}, ErrConflict
+			return Job{}, decline(ErrConflict, "duplicate_message", 0)
 		}
 		s.paused = "storage_error"
 		return Job{}, err
@@ -318,6 +313,7 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 	s.lastAdmission = now
 	observability.Default.RecordAIMessage("accepted")
 	if job.State == "rejected" {
+		logRejection(ctx, job, "denylist")
 		observability.Default.RecordAIMessage("rejected")
 	}
 	return cloneJob(job), nil
@@ -331,6 +327,9 @@ func (s *Service) syncLocked(ctx context.Context) {
 	s.cancelLocked(ctx, "settings_changed")
 	s.revision = revision
 	s.backoff = time.Time{}
+	if s.paused == "configuration" {
+		s.paused = ""
+	}
 }
 func (s *Service) cancelLocked(ctx context.Context, reason string) {
 	if s.cancel != nil {
@@ -450,6 +449,7 @@ type Page struct {
 	Items        []Job           `json:"items"`
 	NextCursor   string          `json:"next_cursor,omitempty"`
 	ServiceState string          `json:"service_state"`
+	SpeechState  string          `json:"speech_state"`
 	Credentials  map[string]bool `json:"credentials"`
 }
 
@@ -461,12 +461,19 @@ func (s *Service) List(ctx context.Context, state, before string, limit int) Pag
 	s.expireLocked(ctx)
 	c := s.cfg.Snapshot()
 	page := Page{Items: []Job{}, ServiceState: "ready", Credentials: map[string]bool{"llm": os.Getenv(c.AIMessages.LLM.APIKeyEnv) != "", "tts": os.Getenv(c.AIMessages.TTS.APIKeyEnv) != ""}}
+	page.SpeechState = s.readiness(c, "")
 	if !c.AIEnabled() {
-		page.ServiceState = "disabled"
+		page.ServiceState = "paused"
 	} else if s.paused != "" {
 		page.ServiceState = s.paused
 	} else if s.now().Before(s.backoff) {
 		page.ServiceState = "rate_limited"
+	}
+	if page.ServiceState == "ready" {
+		page.ServiceState = s.availableReadiness(c)
+	}
+	if page.ServiceState != "ready" {
+		page.SpeechState = page.ServiceState
 	}
 	jobs := make([]*Job, 0, len(s.jobs))
 	for _, j := range s.jobs {
@@ -497,45 +504,4 @@ func (s *Service) List(ctx context.Context, state, before string, limit int) Pag
 		page.Items = append(page.Items, item)
 	}
 	return page
-}
-
-func (s *Service) emitStatus(j *Job) {
-	frame := map[string]any{"type": "ai_message_status", "message_platform": j.Platform, "message_id": j.MessageID, "state": j.State}
-	if j.State == "dispatched" && j.Prepared != nil {
-		frame["display_text"] = j.Prepared.DisplayText
-		if j.TargetID != "" {
-			frame["display_text"] = j.OriginalText
-		}
-		frame["name"] = j.Name
-	}
-	s.emit(frame)
-}
-
-// MessageState returns only the safe status used by operator chat rows.
-func (s *Service) MessageState(platform, id string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, j := range s.jobs {
-		if j.Platform == platform && j.MessageID == id {
-			return j.State
-		}
-	}
-	return "not_accepted"
-}
-
-// ReportAdmission reports a safe row state even when admission was declined.
-func (s *Service) ReportAdmission(platform, id string) {
-	s.emit(map[string]any{"type": "ai_message_status", "message_platform": platform, "message_id": id, "state": s.MessageState(platform, id)})
-}
-
-// PublishedText returns only approved display content for chat history rendering.
-func (s *Service) PublishedText(platform, id string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, j := range s.jobs {
-		if j.Platform == platform && j.MessageID == id && j.State == "dispatched" && j.Prepared != nil {
-			return j.Prepared.DisplayText
-		}
-	}
-	return ""
 }

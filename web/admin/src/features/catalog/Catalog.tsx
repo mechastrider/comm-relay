@@ -1,3 +1,4 @@
+import { BuiltinSpeech } from "../ai-messages/BuiltinSpeech";
 import { Button } from "../../components/Button";
 import { useReportSaveStatus } from "../../app/save-status";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,6 +21,7 @@ import { CommandFields, AwardFields } from "./Fields";
 import { useMedia } from "./useMedia";
 import type { CatalogRecord, CatalogDraft } from "./types";
 type Kind = "commands" | "awards";
+const speechCommand: CatalogRecord = { id: "__builtin_speech__", trigger: "m" };
 const fresh = { id: "" };
 export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
   const media = readCatalogMediaFromRecord(record);
@@ -47,13 +49,16 @@ export function Catalog({ kind }: { kind: Kind }) {
   const { t } = useLocale();
   const resource = useResource<Record<Kind, CatalogRecord[]>>("/api/" + kind);
   const catalog = resource.data?.[kind] ?? [];
+  const rows = kind === "commands" && resource.data
+    ? [...catalog, speechCommand].sort((a, b) => (a.trigger || "").localeCompare(b.trigger || ""))
+    : catalog;
   const [selected, setSelected] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false);
   const [pendingSelection, setPendingSelection] = useState<string | null>(null);
   const refs = useRef(new Map<string, HTMLLIElement>());
-  const activeID = selected ?? catalog[0]?.id ?? "";
+  const activeID = selected ?? rows[0]?.id ?? "";
   const record =
     activeID === "__new__"
       ? fresh
@@ -158,9 +163,9 @@ export function Catalog({ kind }: { kind: Kind }) {
             className="audience-catalog-items"
             role="listbox"
             aria-labelledby={`${kind}-list-heading`}
-            hidden={!catalog.length && !!resource.data}
+            hidden={!rows.length && !!resource.data}
           >
-            {catalog.map((item, index) => (
+            {rows.map((item, index) => (
               <li
                 key={item.id}
                 ref={(node) => {
@@ -177,7 +182,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                 aria-selected={item.id === activeID}
                 tabIndex={
                   item.id === activeID ||
-                  (index === 0 && !catalog.some((entry) => entry.id === activeID))
+                  (index === 0 && !rows.some((entry) => entry.id === activeID))
                     ? 0 : -1
                 }
                 data-command-id={kind === "commands" ? item.id : undefined}
@@ -200,13 +205,13 @@ export function Catalog({ kind }: { kind: Kind }) {
                     event.key === "Home"
                       ? 0
                       : event.key === "End"
-                        ? catalog.length - 1
+                        ? rows.length - 1
                         : event.key === "ArrowDown"
-                          ? Math.min(catalog.length - 1, index + 1)
+                          ? Math.min(rows.length - 1, index + 1)
                           : event.key === "ArrowUp"
                             ? Math.max(0, index - 1)
                             : index;
-                  select(catalog[next].id);
+                  select(rows[next].id);
                 }}
               >
                 {kind === "commands" ? (
@@ -222,7 +227,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                       )}
                     </div>
                     <span className="audience-catalog-items__meta">
-                      {t(
+                      {item === speechCommand ? t("ai.builtin") : <>{t(
                         "commands.action" +
                           ({
                             show_leaderboard: "Leaderboard",
@@ -237,7 +242,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                         item.enabled
                           ? "commands.enabledShort"
                           : "commands.disabledShort",
-                      )}
+                      )}</>}
                     </span>
                   </>
                 ) : (
@@ -253,7 +258,7 @@ export function Catalog({ kind }: { kind: Kind }) {
               </li>
             ))}
           </ul>
-          {!catalog.length && resource.data && !resource.error && (
+          {!rows.length && resource.data && !resource.error && (
             <div
               id={`${kind}-list-empty`}
               className="empty-state audience-region-empty"
@@ -289,7 +294,9 @@ export function Catalog({ kind }: { kind: Kind }) {
           )}
         </div>
       </section>
-      {record ? (
+      {activeID === speechCommand.id && kind === "commands" ? (
+        <BuiltinSpeech onDirtyChange={setDirty} />
+      ) : record ? (
         <Editor
           key={`${activeID}:${revision}`}
           kind={kind}

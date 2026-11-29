@@ -1,3 +1,4 @@
+import { aiSeverity } from "../../../../shared/ai-status";
 import { createAIReview } from "../../../../shared/ai-review";
 import { Button } from "../../components/Button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -33,13 +34,13 @@ function MessageRow({
   const { t, locale } = useLocale();
   const [feedback, setFeedback] = useState({ text: "", error: false });
   const reviewHost = useRef<HTMLDivElement>(null);
-  const pendingReview = message.is_ai_message && message.ai_state === "review_pending";
+  const pendingReview = message.is_ai_message && ["review_pending", "failed", "rejected"].includes(message.ai_state || "");
   useEffect(() => {
     const host = reviewHost.current;
     if (!host || !pendingReview) return;
-    host.replaceChildren(createAIReview(message.platform, message.id, t));
+    host.replaceChildren(createAIReview(message.platform, message.id, t, message.ai_state));
     return () => host.replaceChildren();
-  }, [pendingReview, message.platform, message.id, t]);
+  }, [pendingReview, message.platform, message.id, message.ai_state, t]);
   const kind = commandOutcomeChromeKind(message.command_outcome, now);
   const date = new Date(message.timestamp);
   const time = Number.isNaN(date.valueOf())
@@ -53,6 +54,7 @@ function MessageRow({
   return (
     <li
       className={`message-list__item${kind ? " message-list__item--command-" + kind : ""}`}
+      data-ai-severity={message.is_ai_message ? aiSeverity(message.ai_state) : undefined}
       data-message-key={messageKey(message)}
       data-message-platform={message.platform}
       data-message-id={message.id || undefined}
@@ -67,7 +69,7 @@ function MessageRow({
           <time className="message-list__time" dateTime={message.timestamp}>
             {time}
           </time>
-          <OutcomeBadge message={message} now={now} />
+          {!message.is_ai_message && <OutcomeBadge message={message} now={now} />}
           <MessageActions
             message={message}
             awards={awards}
@@ -75,6 +77,11 @@ function MessageRow({
           />
         </div>
         <MessageContent message={message} previews={previews} />
+        {message.is_ai_message && (
+          <p className="message-list__ai-status" role="status">
+            AI: {t("ai.state." + (message.ai_state || "queued"))}
+          </p>
+        )}
         {pendingReview && <div ref={reviewHost} />}
         <p
           className="message-list__grant-feedback"

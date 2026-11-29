@@ -24,6 +24,45 @@ import (
 
 type transportFunc func(*http.Request) (*http.Response, error)
 
+func TestAdmissionDeclineRecordsSafeCause(t *testing.T) {
+	s, cs, _ := fixture(t)
+	require.NoError(t, cs.Mutate(func(c *config.Config) error {
+		c.AIMessages.Limits.ViewerCooldownSeconds = 60
+		c.AIMessages.Limits.GlobalIntervalSeconds = 10
+		c.AIMessages.Limits.QueueCapacity = 1
+		return nil
+	}))
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	var logs bytes.Buffer
+	ctx := clog.NewContext(t.Context(), slog.New(slog.NewJSONHandler(&logs, nil)))
+	_, err := s.Admit(ctx, "twitch", "first", "private-id", "private-name", "private-text")
+	require.NoError(t, err)
+	check := func(id, viewer, cause string, wait int) {
+		t.Helper()
+		logs.Reset()
+		_, err := s.Admit(ctx, "twitch", id, viewer, "private-name", "private-text")
+		require.Error(t, err)
+		s.ReportAdmission(ctx, "twitch", id, "private-name", "", err)
+		require.Equal(t, cause, s.MessageState("twitch", id))
+		var entry map[string]any
+		require.NoError(t, json.Unmarshal(logs.Bytes(), &entry))
+		require.Equal(t, "INFO", entry["level"])
+		require.Equal(t, cause, entry["cause"])
+		require.Equal(t, id, entry["message_id"])
+		if wait > 0 {
+			require.Equal(t, float64(wait), entry["wait_seconds"])
+		}
+		require.NotContains(t, logs.String(), "private-")
+	}
+	check("second", "private-id", "viewer_cooldown", 60)
+	check("third", "private-other", "global_interval", 10)
+	now = now.Add(11 * time.Second)
+	check("fourth", "private-other", "queue_full", 0)
+	s.backoff = now.Add(3 * time.Second)
+	check("fifth", "private-other", "provider_backoff", 3)
+}
+
 func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func response(body []byte) *http.Response {
 	return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(body))}
@@ -112,7 +151,7 @@ func TestPipeline_Allowed_ProducesOneValidatedAlert(t *testing.T) {
 	require.Equal(t, 3, *calls)
 	require.Len(t, *frames, 1)
 	require.Equal(t, "ai_message", (*frames)[0]["source"])
-	require.Equal(t, float64(3000), (*frames)[0]["duration_ms"])
+	require.Equal(t, float64(6000), (*frames)[0]["duration_ms"])
 	require.FileExists(t, filepath.Join(s.dir, page.Items[0].AudioAsset))
 	require.Equal(t, "У нас 2 млн C-Bills.", page.Items[0].Prepared.DisplayText)
 	_, err = s.Admit(context.Background(), "twitch", "one", "viewer", "Viewer", "same")
@@ -181,7 +220,7 @@ func TestDisableDuringSynthesis_DiscardsLateResponse(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); s.process(context.Background(), j.ID) }()
 	<-entered
-	require.NoError(t, cfg.Mutate(func(c *config.Config) error { c.Features.ExperimentalAIMessages = false; return nil }))
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error { c.AIMessages.Paused = true; return nil }))
 	s.Sync(context.Background())
 	close(release)
 	<-done
@@ -432,7 +471,7 @@ func TestStartup_MissingKeyPausesAdmissionWithoutFailingApplication(t *testing.T
 	t.Setenv("OPENAI_API_KEY", "")
 	restarted, err := New(cfg, s.db, nil)
 	require.NoError(t, err)
-	require.Equal(t, "configuration", restarted.List(context.Background(), "", "", 10).ServiceState)
+	require.Equal(t, "llm_not_configured", restarted.List(context.Background(), "", "", 10).ServiceState)
 	_, err = restarted.Admit(context.Background(), "twitch", "one", "viewer", "Viewer", "Test")
 	require.ErrorIs(t, err, ErrUnavailable)
 }
@@ -545,6 +584,7 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	s, cs, frames := fixture(t)
 	require.NoError(t, cs.Mutate(func(c *config.Config) error {
 		c.Features.ExperimentalAIMessages = false
+		c.AIMessages.Limits.BannerHoldSeconds = 7
 		c.AIMessages.Commands = []config.AICommand{{Trigger: "jake", Enabled: true, CharacterID: "jake"}}
 		return nil
 	}))
@@ -556,7 +596,7 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	require.Equal(t, "jake", id)
 	require.Equal(t, "угроза слева!", text)
 	_, _, ok = ParseInteraction("!m привет", cfg)
-	require.False(t, ok)
+	require.True(t, ok)
 	_, _, ok = ParseInteraction("!jake2 test", cfg)
 	require.False(t, ok)
 	require.Equal(t, "asset_test.png", cfg.AIMessages.Characters[0].Images[0].Asset)
@@ -570,5 +610,6 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	require.Len(t, *frames, 1)
 	require.Contains(t, (*frames)[0]["text"], "угроза слева!\nJake:")
 	require.Equal(t, "character_reply", (*frames)[0]["kind"])
+	require.Equal(t, float64(9000), (*frames)[0]["duration_ms"])
 	require.NotContains(t, s.List(ctx, "", "", 50).Items[0].Prepared.SpokenText(), text)
 }

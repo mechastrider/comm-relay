@@ -90,6 +90,10 @@ export function alertRenderModel(alert) {
     imageSizePct: normalizeAlertImageSizePct(alert && alert.image_size_pct),
     imageAsset,
   };
+  if (alert && alert.source === "ai_message" && alert.character_name) {
+    return {...base, kind:"ai", name, characterName:text(alert.character_name), viewerText:text(alert.viewer_text),
+      reply:alert.kind === "character_reply", text:text(alert.response_text || alert.text)};
+  }
   if (alert && alert.source === "progression") {
     const level = alert.level && typeof alert.level === "object" ? alert.level : null;
     const achievements = Array.isArray(alert.achievements) ? alert.achievements : [];
@@ -254,7 +258,21 @@ export function createAlertSplash(documentRef, alert, options = {}) {
 
   const content = documentRef.createElement("div");
   content.className = "alert-content";
-  if (model.kind === "progression") {
+  if (model.kind === "ai") {
+    const translate = options.t || ((key) => key === "ai.banner.voicedBy" ? "voiced by" : "Viewer");
+    if (model.reply) {
+      const question = documentRef.createElement("div");
+      question.className = "alert-ai-question";
+      appendTextElement(documentRef, question, "p", "alert-ai-label", translate("ai.banner.viewer") + " · " + model.name + " → " + model.characterName);
+      appendTextElement(documentRef, question, "blockquote", "alert-ai-quote", model.viewerText);
+      splash.append(question);
+      appendTextElement(documentRef, content, "p", "alert-ai-label", model.characterName);
+    } else {
+      appendTextElement(documentRef, content, "p", "alert-ai-label", model.name + " · " + translate("ai.banner.voicedBy") + " " + model.characterName);
+    }
+    splash.className += model.reply ? " alert-splash--dialogue" : " alert-splash--speech";
+    appendTextElement(documentRef, content, "p", "alert-text", model.text);
+  } else if (model.kind === "progression") {
     appendTextElement(documentRef, content, "p", "alert-progression-name", model.name);
     if (model.levelTitle) {
       appendTextElement(documentRef, content, "p", "alert-progression-level", model.levelTitle);

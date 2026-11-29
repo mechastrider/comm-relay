@@ -1,7 +1,8 @@
 import { appendText, createChatRender, createRewardSlot, safeImageURL, setRewardSlot } from "/shared/chat-render.js?v=13";
 import { createLevelBadge, createAmmoRow, visualIdentityKey, sampleVisualStatus } from "/shared/viewer-visual-status.js";
 import { createViewerStatusClient } from "/shared/viewer-status-client.js";
-import { setLocale } from "/shared/i18n.js";
+import { createAIChat } from "/shared/ai-status.js";
+import { setLocale, t } from "/shared/i18n.js";
 import {
   fontStack,
   panelBackground,
@@ -430,6 +431,19 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
 
   /** @type {Array<{ el: HTMLElement, ttlTimer: number | null, rewardTimer: number | null, commandCooldownTimer: number | null, commandCooldownActive: boolean, messageKey: string }>} */
   const entries = [];
+  const aiChat = createAIChat({
+    t,
+    exists: (key) => entries.some(entry => entry.messageKey === key),
+    render: (frame) => { renderedMessageIDs.delete(messageKey(frame)); renderMessage(frame, {skipCommandHold:true}); },
+    update: (key, frame) => {
+      const entry = entries.find(item => item.messageKey === key);
+      if (!entry) return;
+      entry.frame = {...entry.frame,...frame};
+      const body = entry.el.querySelector(".message__text");
+      if (body) body.textContent = frame.message;
+      decorateAI(entry.el,frame);
+    },
+  });
   let viewerStatuses = new Map();
   const statusClient = samplePreviewEnabled || debugTestEnabled ? null : createViewerStatusClient({
     identities: () => overlayView.show_level_badges || overlayView.show_command_ammo ? entries.map(entry => entry.frame) : [],
@@ -766,7 +780,15 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     row.appendChild(rewardSlot);
     updateViewerVisuals(row, frame);
     updateRewardFeedback(row, rewardSlot, reward);
+    if (frame.ai_projected) decorateAI(row,frame);
     return rewardSlot;
+  }
+
+  function decorateAI(row, frame) {
+    row.dataset.aiSeverity = frame.ai_severity;
+    let slot = row.querySelector(".message__ai-status");
+    if (!slot) { slot = document.createElement("span"); slot.className = "message__ai-status"; slot.setAttribute("role","status"); row.append(slot); }
+    slot.textContent = frame.ai_label;
   }
 
   function updateViewerVisuals(row, frame) {
@@ -967,10 +989,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   restyleRenderedMessages = restyleVisibleMessages;
 
   function renderMessage(frame, options) {
-    if (frame.is_ai_message === true) {
-      if (frame.ai_state !== "dispatched" || typeof frame.ai_display_text !== "string" || !frame.ai_display_text) return;
-      frame = {...frame, message: frame.ai_display_text, fragments: [], is_command: true};
-    }
+    if (frame.is_ai_message === true && !frame.ai_projected) { aiChat.message(frame); return; }
     if (frame.type !== "message") {
       return;
     }
@@ -1092,6 +1111,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       return;
     }
     if (frame.type === "message_deleted") {
+      aiChat.remove(frame.platform,frame.id);
       removeMessage(frame);
       return;
     }
@@ -1099,8 +1119,8 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       highlightRewardedMessage(frame);
       return;
     }
-    if (frame.type === "ai_message_status" && frame.state === "dispatched" && typeof frame.display_text === "string") {
-      renderMessage({type:"message", id:frame.message_id, platform:frame.message_platform, user:frame.name, display_name:frame.name, message:frame.display_text, is_command:true}, {skipCommandHold:true});
+    if (frame.type === "ai_message_status") {
+      aiChat.status(frame);
       return;
     }
     if (frame.type === "command_outcome") {
@@ -1133,6 +1153,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       timestamp: typeof msg.timestamp === "string" ? msg.timestamp : "",
       is_command: msg.is_command === true,
       is_ai_message: msg.is_ai_message === true,
+      ai_status: msg.ai_status,
       ai_state: msg.ai_state,
       ai_display_text: msg.ai_display_text,
     };

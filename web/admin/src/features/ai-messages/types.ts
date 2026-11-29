@@ -24,6 +24,7 @@ export interface AICharacter {
   images: AIImage[];
 }
 export interface AISettings {
+  paused?: boolean;
   commands?: { trigger: string; character_id: string; enabled: boolean }[];
   llm: AIProvider;
   tts: AIProvider;
@@ -61,6 +62,7 @@ export interface AIPage {
   items: AIJob[];
   next_cursor?: string;
   service_state: string;
+  speech_state?: string;
   credentials: Record<string, boolean>;
 }
 export const deliveries = [

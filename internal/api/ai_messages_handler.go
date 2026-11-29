@@ -89,8 +89,16 @@ func (h aiMessagesHandler) action(action string) http.HandlerFunc {
 			return
 		}
 		switch action {
-		case "resume":
-			if err := h.service.Resume(r.Context()); err != nil {
+		case "stop", "resume":
+			aiConfigurationMu.Lock()
+			var err error
+			if action == "stop" {
+				err = h.service.Stop(r.Context())
+			} else {
+				err = h.service.Resume(r.Context())
+			}
+			aiConfigurationMu.Unlock()
+			if err != nil {
 				aiError(w, r, err)
 				return
 			}
@@ -118,7 +126,7 @@ func registerAIRoutes(mux *http.ServeMux, service *aimessage.Service) {
 	h := aiMessagesHandler{service: service}
 	mux.HandleFunc("GET /api/ai-messages", h.list)
 	mux.HandleFunc("POST /api/ai-messages/preview", h.preview)
-	for _, action := range []string{"approve", "retry", "reject", "cancel", "resume", "clear-history", "test"} {
+	for _, action := range []string{"approve", "retry", "reject", "cancel", "stop", "resume", "clear-history", "test"} {
 		mux.HandleFunc("POST /api/ai-messages/"+action, h.action(action))
 	}
 }
@@ -162,7 +170,7 @@ func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool
 				return true
 			}
 		}
-		if snapshot.AIEnabled() && strings.EqualFold(name, "m") {
+		if strings.EqualFold(name, "m") {
 			return true
 		}
 	}

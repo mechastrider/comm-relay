@@ -360,6 +360,14 @@ body {
   gap: 4px;
 }
 
+.message-list__ai-status {
+  margin: 0;
+  color: #aaaab3;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .message-list__meta {
   display: flex;
   flex-wrap: nowrap;
@@ -525,3 +533,5 @@ body {
 #interactive-queue[open] { display: flex; flex-direction: column; }
 #interactive-queue header { display: flex; align-items: center; justify-content: space-between; }
 #queue-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
+.message-list__item[data-ai-severity="warning"] { border-left-color: #e6b94f; }
+.message-list__item[data-ai-severity="error"] { border-left-color: #ef7373; box-shadow: inset 3px 0 #ef7373; }

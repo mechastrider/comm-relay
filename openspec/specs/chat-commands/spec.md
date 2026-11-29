@@ -271,7 +271,7 @@ After an enabled command matches with a stable identity, the server SHALL decide
 - **THEN** `/overlay` does not show the cooldown row while admin and dock still show the frozen line
 
 ### Requirement: Experimental AI trigger is an explicit matching exception
-When `features.experimental_ai_messages` is enabled, the system SHALL recognize a trimmed exact case-insensitive leading `!m` token and its text remainder before catalog matching. It MUST NOT use fuzzy matching, aliases or viewer parameters for this trigger. This is an explicit exception to whole-line alert matching and the existing fired/cooldown/rejected command outcome domain: AI jobs SHALL use separate asynchronous status, not report fired at admission. Recognized AI requests SHALL not qualify as ordinary-message greetings or trigger existing command resource/XP effects. Existing configured command-row visibility rules SHALL apply, with rejected/pending AI rows shown only in admin/dock, never exposing unmoderated text on OBS chat. Enabling MUST fail if `m` is already a catalog trigger or alias; creating that conflict while enabled MUST fail. With the feature disabled, existing catalog/ordinary-chat behavior SHALL remain unchanged.
+The system SHALL recognize an exact case-insensitive leading !m token, route its remainder to bounded AI admission and emit asynchronous status without greeting or command XP effects. Existing catalog m conflicts SHALL preserve legacy routing until renamed. New conflicts MUST be rejected. AI rows SHALL follow the AI public lifecycle regardless of ordinary command hiding.
 
 #### Scenario: Parameterized AI request
 - **WHEN** the enabled feature receives `!m опять руку оторвало`
@@ -287,8 +287,8 @@ When `features.experimental_ai_messages` is enabled, the system SHALL recognize 
 - **THEN** the experimental handler does not recognize it
 
 #### Scenario: Existing trigger conflict
-- **WHEN** an operator enables the feature with an existing command or alias `m`
-- **THEN** saving is rejected with instructions to resolve the conflict and existing behavior remains active
+- **WHEN** an installation already has a command or alias `m`
+- **THEN** Commands shows the conflict and preserves existing behavior until it is resolved
 
 ### Requirement: Address a character using a bound exact token
 An explicitly enabled character binding SHALL match a case-insensitive leading bang token and take the remaining text as its payload. It SHALL use AI admission and moderation, sharing the viewer cooldown, capacity and asynchronous status used for viewer speech. Empty text MUST NOT trigger a provider call.

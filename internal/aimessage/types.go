@@ -71,6 +71,8 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
+	PublicText      string            `json:"public_text,omitempty"`
+	CharacterName   string            `json:"character_name,omitempty"`
 	TargetID        string            `json:"target_id,omitempty"`
 	Kind            string            `json:"kind,omitempty"`
 	ID              string            `json:"id"`
@@ -121,7 +123,7 @@ func Parse(line string) (string, bool) {
 
 // ParseInteraction matches an exact chat token before interpreting its payload.
 func ParseInteraction(line string, cfg config.Config) (text, target string, matched bool) {
-	if speech, ok := Parse(line); ok && cfg.Features.ExperimentalAIMessages {
+	if speech, ok := Parse(line); ok {
 		return speech, "", true
 	}
 	line = strings.TrimSpace(line)

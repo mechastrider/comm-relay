@@ -452,7 +452,7 @@ The confirmed New stream action in Audience SHALL remain keyboard reachable and 
 - **THEN** New stream is aligned with the toolbar actions and is not grouped with the period select or search field
 
 ### Requirement: Messages offer Reward next to delete
-Live Messages and `/dock/messages` SHALL show a Reward control on rows that have a stable `user_id`, in addition to delete when a source `id` exists. Reward SHALL open a picker of award types other than `like`, not a stack of per-type buttons on the row. When award id `like` exists, those rows SHALL also show a Streamer Like control as an icon button with a visible accessible name, placed with Reward and Delete, that grants `like` without opening the picker. On `/dock/messages` only, Reward SHALL be an icon-only medal button and Delete SHALL be an icon-only trash button, each with a localized accessible name and hover/focus tooltip matching Streamer Like. Live Messages SHALL keep visible text labels on Reward and Delete. The picker MUST be usable in a height-capped dock: header stays put, the list scrolls, and the menu MUST stay fully inside the dock viewport even when Reward is a 28px icon on the right edge (it MAY grow left from that control). Action controls on a row MUST remain on one unwrapped cluster; grant feedback and command-status controls MUST NOT wrap Reward, Streamer Like, or Delete onto a new line. Command-status checkmark or snowflake SHALL sit immediately left of that action cluster and MUST NOT use action-button chrome.
+Live Messages and `/dock/messages` SHALL show a Reward control on rows that have a stable `user_id`, in addition to delete when a source `id` exists. Reward SHALL open a picker of award types other than `like`, not a stack of per-type buttons on the row. When award id `like` exists, those rows SHALL also show a Streamer Like control as an icon button with a visible accessible name, placed with Reward and Delete, that grants `like` without opening the picker. On both surfaces, Reward SHALL be an icon-only medal button and Delete SHALL be an icon-only trash button, each with a localized accessible name and hover/focus tooltip matching Streamer Like. All three buttons SHALL occupy matching 28px squares with 16px icons. The picker MUST be usable in a height-capped dock: header stays put, the list scrolls, and the menu MUST stay fully inside the dock viewport even when Reward is a 28px icon on the right edge (it MAY grow left from that control). Action controls on a row MUST remain on one unwrapped cluster; grant feedback and command-status controls MUST NOT wrap Reward, Streamer Like, or Delete onto a new line. Command-status checkmark or snowflake SHALL sit immediately left of that action cluster and MUST NOT use action-button chrome.
 
 #### Scenario: Reward then delete still available
 - **WHEN** a message has both source `id` and `user_id`
@@ -468,9 +468,9 @@ Live Messages and `/dock/messages` SHALL show a Reward control on rows that have
 - **THEN** the picker stays fully inside the dock viewport
 - **AND** award names are not clipped by the panel edge
 
-#### Scenario: Live keeps labels
+#### Scenario: Live matches dock icons
 - **WHEN** the same row is shown in Live Messages
-- **THEN** Reward and Delete keep their text labels
+- **THEN** Reward and Delete use the same medal and trash icons and button dimensions as in the dock
 - **AND** Streamer Like remains an icon
 
 #### Scenario: Streamer Like beside Reward

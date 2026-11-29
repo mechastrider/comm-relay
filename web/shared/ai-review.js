@@ -1,5 +1,5 @@
 // Operator surfaces fetch the exact review revision separately from public status frames.
-export function createAIReview(platform, messageID, t) {
+export function createAIReview(platform, messageID, t, state = "review_pending") {
   const panel = document.createElement("div");
   panel.className = "ai-inline-review";
   const feedback = document.createElement("p");
@@ -18,10 +18,25 @@ export function createAIReview(platform, messageID, t) {
     panel.replaceChildren(feedback);
     feedback.textContent = t("state.loading");
     try {
-      const response = await fetch("/api/ai-messages?state=review_pending&limit=100", { cache: "no-store" });
+      const response = await fetch(state === "review_pending" ? "/api/ai-messages?state=review_pending&limit=100" : "/api/ai-messages?limit=100", { cache: "no-store" });
       if (!response.ok) throw new Error("review list unavailable");
       const page = await response.json();
       const job = page.items.find(item => item.platform === platform && item.message_id === messageID);
+      if (job && state !== "review_pending") {
+        const reason = document.createElement("p");
+        reason.textContent = job.reason || (job.error_code ? t("ai.error." + job.error_code) : t("ai.state." + job.state));
+        const recovery = document.createElement("a");
+        recovery.href = "/#/interactive/queue";
+        recovery.textContent = t("interactive.queue");
+        if (location.pathname.startsWith("/dock/")) {
+          recovery.addEventListener("click", event => {
+            const toggle = document.querySelector("#open-queue");
+            if (toggle) { event.preventDefault(); toggle.click(); }
+          });
+        }
+        panel.replaceChildren(reason, recovery);
+        return;
+      }
       if (!job?.prepared) {
         feedback.textContent = t("ai.reviewClosed");
         return;

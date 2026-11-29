@@ -38,7 +38,7 @@ func TestAIConfig_OmittedFieldsPreserveDisabledSettings(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		var saved map[string]any
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &saved))
-		require.Equal(t, false, saved["features"].(map[string]any)["experimental_ai_messages"])
+		require.NotContains(t, saved["features"].(map[string]any), "experimental_ai_messages")
 		require.Equal(t, "A fictional stream", saved["ai_messages"].(map[string]any)["stream_context"])
 	}
 }

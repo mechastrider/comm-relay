@@ -78,22 +78,23 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 			incoming.AIMessages.Characters = submitted.AIMessages.Characters
 			mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
 		case "speech":
-			incoming.Features.ExperimentalAIMessages = submitted.Features.ExperimentalAIMessages
 			incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
 			incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
 			incoming.AIMessages.Limits = submitted.AIMessages.Limits
 			mergeSpeechEligibility(incoming.AIMessages.Characters, submitted.AIMessages.Characters)
 		case "stop":
-			incoming.Features.ExperimentalAIMessages = false
-			for i := range incoming.AIMessages.Commands {
-				incoming.AIMessages.Commands[i].Enabled = false
-			}
+			incoming.AIMessages.Paused = true
 		default:
 			writeError(w, http.StatusBadRequest, "unknown interactive settings section")
 			return
 		}
 	}
 
+	// Only explicit service actions change the persisted stop. An older settings
+	// form may have been opened before the operator stopped speech in OBS.
+	if r.URL.Query().Get("ai_section") != "stop" {
+		incoming.AIMessages.Paused = prev.AIMessages.Paused
+	}
 	incoming.MergeYouTubeOAuthFrom(prev)
 	incoming.MergeNetworkSOCKS5From(prev)
 	incoming.MergeOverlayPresetsFrom(prev, overlayPresetsPresent(body))

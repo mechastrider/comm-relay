@@ -7,7 +7,6 @@ import (
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
-	"github.com/mechastrider/comm-relay/internal/aimessage"
 	"github.com/mechastrider/comm-relay/internal/bus"
 	"github.com/mechastrider/comm-relay/internal/command"
 	"github.com/mechastrider/comm-relay/internal/config"
@@ -148,7 +147,7 @@ func (h *Hub) handleChatMessage(ctx context.Context, msg bus.ChatMessage) {
 
 	isCommand := matchedCmd != nil
 	if h.cfgStore != nil {
-		_, _, msg.IsAIMessage = aimessage.ParseInteraction(msg.Message, h.cfgStore.Snapshot())
+		_, _, msg.IsAIMessage = parseAIInteraction(msg.Message, h.cfgStore.Snapshot(), h.viewerStore)
 		isCommand = isCommand || msg.IsAIMessage
 	}
 	payload, err := chatMessageWirePayload(msg, isCommand)

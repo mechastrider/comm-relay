@@ -3,6 +3,7 @@ package aimessage
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,6 +32,13 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 		}
 		return Job{}, c.AIMessages, false
 	}
+	if s.readiness(c, j.TargetID) != "ready" {
+		s.markFailedLocked(ctx, j, "configuration", nil)
+		if err := s.saveLocked(ctx, j); err != nil {
+			clog.Errorf(ctx, "save unavailable AI job: %w", err)
+		}
+		return Job{}, c.AIMessages, false
+	}
 	j.State = state
 	if err := s.saveLocked(ctx, j); err != nil {
 		clog.Errorf(ctx, "save AI stage: %w", err)
@@ -38,6 +46,10 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 	}
 	return cloneJob(j), c.AIMessages, true
 }
+func logRejection(ctx context.Context, j *Job, cause string) {
+	clog.Info(ctx, "AI message rejected", slog.String("job_id", j.ID), slog.String("message_id", j.MessageID), slog.String("stage", j.State), slog.String("cause", cause))
+}
+
 func (s *Service) finish(ctx context.Context, id, state, code string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -48,6 +60,13 @@ func (s *Service) finish(ctx context.Context, id, state, code string) {
 	if state == "failed" {
 		s.markFailedLocked(ctx, j, code, nil)
 	} else {
+		if state == "rejected" {
+			cause := "moderation"
+			if code == "denylist" {
+				cause = code
+			}
+			logRejection(ctx, j, cause)
+		}
 		j.State = state
 		j.ErrorCode = code
 	}
@@ -185,6 +204,9 @@ func (s *Service) process(ctx context.Context, id string) {
 		s.finish(ctx, id, "canceled", "catalog_changed")
 		return
 	}
+	if !s.publishApproved(ctx, id, c) {
+		return
+	}
 	started := s.now()
 	audio, err := s.speech.Synthesize(ctx, c, *job.Prepared, presentation.VoiceID)
 	if err != nil {
@@ -247,7 +269,7 @@ func (s *Service) process(ctx context.Context, id string) {
 			}
 		}
 	}
-	s.emit(map[string]any{"kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + 1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
+	s.emit(map[string]any{"kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "viewer_text": current.PublicText, "character_name": current.CharacterName, "response_text": current.Prepared.DisplayText, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + c.Limits.BannerHoldSeconds*1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
 }
 func (s *Service) review(ctx context.Context, id string, c config.AIMessages) {
 	s.mu.Lock()
@@ -319,6 +341,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 			j.Approved = true
 		} else {
 			j.Approved = false
+			j.PublicText = ""
 			j.Prepared = nil
 			j.Decision, j.Reason, j.ReasonCode, j.ErrorCode = "", "", "", ""
 			j.Failure = nil
@@ -336,6 +359,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		if j.State != "review_pending" {
 			return Job{}, ErrConflict
 		}
+		logRejection(ctx, j, "operator_rejected")
 		j.State = "rejected"
 		j.Decision = "reject"
 		if err := s.saveLocked(ctx, j); err != nil {
@@ -364,11 +388,21 @@ func (s *Service) Resume(ctx context.Context) error {
 	if s.paused == "storage_error" {
 		return ErrUnavailable
 	}
-	if err := s.ValidateConfig(s.cfg.Snapshot()); err != nil {
+	c := s.cfg.Snapshot()
+	c.AIMessages.Paused = false
+	if s.availableReadiness(c) != "ready" {
+		return ErrUnavailable
+	}
+	if err := s.ValidateConfig(c); err != nil {
 		return err
 	}
+	if err := s.cfg.Mutate(func(c *config.Config) error { c.AIMessages.Paused = false; return nil }); err != nil {
+		return err
+	}
+	s.syncLocked(ctx)
 	s.paused = ""
 	s.backoff = time.Time{}
+	clog.Info(ctx, "AI speech resumed by operator")
 	return nil
 }
 

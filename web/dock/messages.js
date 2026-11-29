@@ -1,3 +1,4 @@
+import { aiSeverity } from "/shared/ai-status.js";
 import { createAIReview } from "/shared/ai-review.js?v=1";
 import { appendText, createChatRender } from "/shared/chat-render.js?v=12";
 import {
@@ -553,13 +554,6 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     meta.appendChild(time);
     const key = messageKey(message);
     const aiState = aiStates.get(key) || message.ai_state || "queued";
-    if (message.is_ai_message) {
-      const status = document.createElement("span");
-      status.setAttribute("role", "status");
-      status.textContent = "AI: " + t("ai.state." + aiState);
-      meta.appendChild(status);
-    }
-
     const actions = document.createElement("div");
     actions.className = "message-list__actions";
 
@@ -589,9 +583,18 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     }
     content.appendChild(meta);
     content.appendChild(text);
-    if (message.is_ai_message && aiState === "review_pending") {
-      if (!reviewPanels.has(key)) reviewPanels.set(key, createAIReview(message.platform, message.id, t));
-      content.appendChild(reviewPanels.get(key));
+    if (message.is_ai_message) {
+      item.dataset.aiSeverity = aiSeverity(aiState);
+      const status = document.createElement("p");
+      status.className = "message-list__ai-status";
+      status.setAttribute("role", "status");
+      status.textContent = "AI: " + t("ai.state." + aiState);
+      content.appendChild(status);
+    }
+    if (message.is_ai_message && ["review_pending", "failed", "rejected"].includes(aiState)) {
+      const panelKey = key + "\0" + aiState;
+      if (!reviewPanels.has(panelKey)) reviewPanels.set(panelKey, createAIReview(message.platform, message.id, t, aiState));
+      content.appendChild(reviewPanels.get(panelKey));
     }
     content.appendChild(grantFeedback);
     item.appendChild(buildAvatar(message));

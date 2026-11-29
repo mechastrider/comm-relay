@@ -55,6 +55,7 @@ func (h *messagesHandler) recentMessages(ctx context.Context, limit int) []admin
 			if h.ai != nil {
 				messages[i].AIState = h.ai.MessageState(messages[i].Platform, messages[i].ID)
 				messages[i].AIDisplayText = h.ai.PublishedText(messages[i].Platform, messages[i].ID)
+				messages[i].AIStatus = h.ai.MessageStatus(messages[i].Platform, messages[i].ID)
 			}
 		}
 	}

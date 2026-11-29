@@ -29,7 +29,6 @@ export function AIMessages({
   const runtime = useRuntime();
   const { t } = useLocale();
   const [draft, setDraft] = useState<AISettings | null>(null);
-  const [enabledDraft, setEnabledDraft] = useState<boolean | null>(null);
   const [tab, setTab] = useState(surface === "queue" ? "review" : "settings");
   const [page, setPage] = useState<AIPage | null>(null);
   const [older, setOlder] = useState<AIJob[]>([]);
@@ -47,9 +46,7 @@ export function AIMessages({
   const [retryJob, setRetryJob] = useState<AIJob | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const value = draft ?? runtime.config?.ai_messages;
-  const enabled =
-    enabledDraft ?? runtime.config?.features?.experimental_ai_messages ?? false;
-  const dirty = draft !== null || enabledDraft !== null;
+  const dirty = draft !== null;
   useReportSaveStatus(dirty, busy);
   useEffect(() => {
     onDirtyChange(dirty || busy);
@@ -120,13 +117,6 @@ export function AIMessages({
       await runtime.updateConfig(
         (latest) => ({
           ...latest,
-          features: {
-            ...latest.features,
-            experimental_ai_messages:
-              surface === "speech"
-                ? enabled
-                : !!latest.features?.experimental_ai_messages,
-          },
           ai_messages: {
             ...(latest.ai_messages ?? value),
             ...(surface === "providers"
@@ -148,7 +138,6 @@ export function AIMessages({
         surface,
       );
       setDraft(null);
-      setEnabledDraft(null);
       setFields({});
       setFeedback(t("ai.saved"));
       await refresh();
@@ -206,7 +195,7 @@ export function AIMessages({
         <div className="ai-service-bar">
           <p className="field-hint" role="status">
             {t("ai.service")}:{" "}
-            {t("ai.state." + (page?.service_state ?? "loading"))}
+            {t("ai.state." + ((surface === "speech" ? page?.speech_state : undefined) ?? page?.service_state ?? "loading"))}
           </p>
           {tab !== "settings" && error && (
             <p role="alert" className="field-error">
@@ -215,54 +204,14 @@ export function AIMessages({
           )}
           {tab !== "settings" && feedback && <p role="status">{feedback}</p>}
           <div className="ai-actions">
-            <Button
-              type="button"
-              disabled={
-                busy ||
-                (!runtime.config?.features?.experimental_ai_messages &&
-                  !value.commands?.some((cmd) => cmd.enabled))
-              }
-              onClick={() =>
-                void run(async () => {
-                  await runtime.updateConfig(
-                    (latest) => ({
-                      ...latest,
-                      features: {
-                        ...latest.features,
-                        experimental_ai_messages: false,
-                      },
-                      ai_messages: latest.ai_messages && {
-                        ...latest.ai_messages,
-                        commands: latest.ai_messages.commands?.map((cmd) => ({
-                          ...cmd,
-                          enabled: false,
-                        })),
-                      },
-                    }),
-                    "stop",
-                  );
-                  setEnabledDraft(null);
-                  await refresh();
-                })
-              }
-            >
-              {t("ai.disable")}
+            <Button type="button" variant="danger" disabled={busy || page?.service_state === "paused"}
+              onClick={() => void run(async () => { await post("/api/ai-messages/stop", {}); await refresh(); setFeedback(t("ai.stopped")); })}>
+              {t("ai.stop")}
             </Button>
-            {page?.service_state !== "ready" &&
-              page?.service_state !== "disabled" && (
-                <Button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await post("/api/ai-messages/resume", {});
-                      await refresh();
-                    })
-                  }
-                >
-                  {t("ai.resume")}
-                </Button>
-              )}
+            {page?.service_state !== "ready" && <Button type="button" disabled={busy}
+              onClick={() => void run(async () => { await post("/api/ai-messages/resume", {}); await refresh(); setFeedback(t("ai.resumed")); })}>
+              {t("ai.resume")}
+            </Button>}
           </div>
         </div>
       )}
@@ -280,26 +229,7 @@ export function AIMessages({
               save();
             }}
           >
-            {surface === "speech" && (
-              <div className="panel ai-enable-panel">
-                <div className="form">
-                  <p className="field-hint">
-                    {t("ai.notice")}{" "}
-                    <a href="#/settings/providers">
-                      {t("settings.section.providers")}
-                    </a>
-                  </p>
-                  <label className="checkbox">
-                    <input
-                      type="checkbox"
-                      checked={enabled}
-                      onChange={(e) => setEnabledDraft(e.target.checked)}
-                    />
-                    <span>{t("ai.enable")}</span>
-                  </label>
-                </div>
-              </div>
-            )}
+
             <fieldset disabled={busy} className="ai-fields">
               <AIFields
                 value={value}
@@ -344,8 +274,7 @@ export function AIMessages({
                 disabled={busy || !dirty}
                 onClick={() => {
                   setDraft(null);
-                  setEnabledDraft(null);
-                  setFields({});
+                              setFields({});
                 }}
               >
                 {t("ai.reset")}

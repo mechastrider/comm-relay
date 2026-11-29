@@ -323,16 +323,16 @@ Each overlay preset MAY include `surfaces.recap.panel_opacity` as a number from 
 - **WHEN** an update sets recap panel opacity to `1.2`
 - **THEN** the update is rejected with a field error and the stored preset is unchanged
 
-### Requirement: Experimental AI configuration is opt-in and portable
-Config SHALL add `features.experimental_ai_messages` default false, and a separate `ai_messages` settings object for LLM/TTS profiles, stream context, moderation denylist, limits and character/image bindings. Missing settings MUST preserve existing installations. Disabled settings SHALL survive save/reload. Enabling SHALL validate required model, credential availability, catalog and trigger conflicts before starting admission. Presets SHALL allow operator URL/model selection without promising every upstream model capability. Credentials SHALL be referenced by environment variable name, not persisted in public config. Settings changes SHALL invalidate pending jobs to prevent mixing policy/catalog revisions; active AI playback SHALL be canceled when disabled. Settings and secrets MUST remain server-authoritative.
+### Requirement: AI configuration and persistent pause
+Config SHALL keep AI provider profiles, limits and character bindings in ai_messages. The persisted paused flag defaults false. Legacy experimental flags are ignored on read and omitted on write. Incomplete setup SHALL be saveable, and admission requires configured providers, credentials and eligible media. Secrets remain environment references. Changed configuration invalidates stale work.
 
 #### Scenario: Upgrade existing installation
 - **WHEN** config has no features section
-- **THEN** the AI feature stays disabled and no provider is contacted
+- **THEN** the built-in command is listed and no provider is contacted during startup
 
 #### Scenario: Missing secret
 - **WHEN** enabling references an unset credential environment variable
-- **THEN** settings validation explains the missing reference without exposing any secret and admission remains disabled
+- **THEN** the provider is shown as unconfigured and admission is unavailable
 
 #### Scenario: Disable and enable later
 - **WHEN** an operator disables the configured feature and later enables it again
@@ -345,7 +345,7 @@ Config SHALL add `features.experimental_ai_messages` default false, and a separa
 #### Scenario: Understand AI errors in the selected language
 - **WHEN** AI validation, a provider request or a job reports an error
 - **THEN** the admin renders known errors in the selected RU/EN interface language with red error styling, separate from neutral hints and timestamps
-- **AND** an empty character catalog explicitly instructs the operator to add a character before enabling AI messages
+- **AND** an empty character catalog explicitly instructs the operator to configure an eligible character for speech
 - **AND** unknown errors retain their diagnostic detail with a localized error label
 
 #### Scenario: Consistent experimental settings appearance
