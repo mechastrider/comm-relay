@@ -136,6 +136,7 @@ export default {
   "ai.credentialBind": "Bind key to this endpoint",
   "ai.credentialRetry": "Retry",
   "ai.credentialReload": "Save the provider endpoint and retry.",
+  "ai.credentialTooLarge": "The key exceeds the platform size limit. The previous key was kept.",
   "ai.credentialError": "Credential update failed. Check the credential source.",
   "ai.credential.ready": "Key available",
   "ai.credential.missing": "Key missing",

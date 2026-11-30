@@ -70,6 +70,10 @@ func (h *configHandler) providerCredential(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		if err := vault.Set(record, req.Value); err != nil {
+			if errors.Is(err, credentials.ErrTooLarge) {
+				writeError(w, 413, "credential exceeds the platform size limit")
+				return
+			}
 			writeError(w, 503, "cannot update system credential")
 			return
 		}
@@ -135,14 +139,21 @@ func (h *configHandler) connectionCredential(w http.ResponseWriter, r *http.Requ
 			}
 			return nil
 		}); err != nil {
-			writeError(w, 503, "cannot delete credential")
+			if errors.Is(err, credentials.ErrTooLarge) {
+				writeError(w, 413, "credential exceeds the platform size limit")
+				return
+			}
+			writeError(w, 503, "cannot update system credential")
 			return
 		}
 	} else if req.Action != "status" {
 		writeError(w, 400, "invalid action")
 		return
 	}
-	value, err := vault.Get(req.Slot)
+	value, err := h.store.RefreshConnectionCredential(req.Slot)
+	if req.Slot == credentials.Client && err == nil {
+		_, _ = h.store.RefreshConnectionCredential(credentials.Refresh)
+	}
 	state := "missing"
 	if err != nil && !errors.Is(err, credentials.ErrMissing) {
 		state = "unavailable"

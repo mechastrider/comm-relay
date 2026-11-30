@@ -95,3 +95,36 @@ func NewProfileStore(path string, cfg *Config, persist func(Config, Config) erro
 	}
 	return s, err
 }
+
+// RefreshConnectionCredential re-reads service or OS storage after an operator
+// unlocks it or updates a file. It never writes a value back to the source.
+func (s *Store) RefreshConnectionCredential(slot string) (string, error) {
+	selectField := func(c *Config) *string {
+		switch slot {
+		case credentials.Proxy:
+			return &c.Network.SOCKS5.Password
+		case credentials.Client:
+			return &c.YouTube.OAuth.ClientSecret
+		case credentials.Refresh:
+			return &c.YouTube.OAuth.RefreshToken
+		default:
+			return nil
+		}
+	}
+	before := s.Snapshot()
+	old := selectField(&before)
+	if old == nil || s.Credentials == nil {
+		return "", credentials.ErrUnavailable
+	}
+	value, err := s.Credentials.Get(slot)
+	if err != nil && !errors.Is(err, credentials.ErrMissing) {
+		return "", err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current := selectField(&s.cfg)
+	if *current == *old {
+		*current = value
+	}
+	return *current, err
+}

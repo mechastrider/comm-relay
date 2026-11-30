@@ -34,7 +34,9 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
     try {
       setStatus(await credential(slot, endpoint, action, action === "replace" ? value : "", connection));
       setValue(""); setMessage("");
-    } catch { setMessage("ai.credentialError"); }
+    } catch (error) {
+      setMessage(error instanceof Error && error.message === "413" ? "ai.credentialTooLarge" : "ai.credentialError");
+    }
     finally { setBusy(false); }
   }
   return <Field>
@@ -53,6 +55,6 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
       {!connection && <Button type="button" disabled={busy} onClick={() => void act("bind")}>{t("ai.credentialBind")}</Button>}
     </>}
     <span role="status">{message ? t(message) : status && t("ai.credential." + status.state)}</span>
-    {message && <Button type="button" disabled={busy} onClick={() => void act("status")}>{t("ai.credentialRetry")}</Button>}
+    {(message || status?.state === "unavailable" || (connection && status?.source === "file")) && <Button type="button" disabled={busy} onClick={() => void act("status")}>{t("ai.credentialRetry")}</Button>}
   </Field>;
 }

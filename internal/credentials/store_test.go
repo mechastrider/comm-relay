@@ -34,6 +34,8 @@ func TestDesktopKeyIsolation(t *testing.T) {
 	require.NoError(t, err)
 	b, err := Desktop(t.TempDir())
 	require.NoError(t, err)
+	// MockInit replaces the OS adapter; the native preflight is exercised separately.
+	a.available, b.available = nil, nil
 	id := a.ProviderSlot(LLM, "https://example.com/v1")
 	require.NoError(t, a.Set(id, "test-key"))
 	_, err = b.Get(id)

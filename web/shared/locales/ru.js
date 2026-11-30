@@ -136,6 +136,7 @@ export default {
   "ai.credentialBind": "Привязать ключ к этому адресу",
   "ai.credentialRetry": "Повторить",
   "ai.credentialReload": "Сначала сохраните адрес провайдера и повторите проверку.",
+  "ai.credentialTooLarge": "Размер ключа превышает лимит системы. Прежний ключ сохранён.",
   "ai.credentialError": "Не удалось изменить привязку. Проверьте источник ключа.",
   "ai.credential.ready": "Ключ доступен",
   "ai.credential.missing": "Ключ отсутствует",

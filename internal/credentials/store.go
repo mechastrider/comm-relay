@@ -27,12 +27,16 @@ var ErrMissing = errors.New("credential missing")
 // ErrUnavailable indicates an inaccessible credential backend.
 var ErrUnavailable = errors.New("credential storage unavailable")
 
+// ErrTooLarge identifies an unsupported credential size for the platform.
+var ErrTooLarge = keyring.ErrSetDataTooBig
+
 // ErrManaged indicates that the process launcher owns this value.
 var ErrManaged = errors.New("credential managed by process environment")
 
 // Store resolves secrets from the selected operating mode.
 type Store struct {
 	service, dir string
+	available    func() error
 	env          map[string]string
 }
 
@@ -51,7 +55,7 @@ func Desktop(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{service: "CommRelay-" + identifier(path)}, nil
+	return &Store{service: "CommRelay-" + identifier(path), available: checkNativeStore}, nil
 }
 
 // Headless selects file storage and explicit environment bindings.
@@ -82,6 +86,11 @@ func (s *Store) Get(slot string) (string, error) {
 		return v, nil
 	}
 	if s.service != "" {
+		if s.available != nil {
+			if err := s.available(); err != nil {
+				return "", err
+			}
+		}
 		v, err := keyring.Get(s.service, slot)
 		if errors.Is(err, keyring.ErrNotFound) {
 			return "", ErrMissing
@@ -104,6 +113,11 @@ func (s *Store) Set(slot, value string) error {
 		return ErrManaged
 	}
 	if s.service != "" {
+		if s.available != nil {
+			if err := s.available(); err != nil {
+				return err
+			}
+		}
 		if value != "" {
 			return keyring.Set(s.service, slot, value)
 		}
