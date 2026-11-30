@@ -286,7 +286,7 @@ test("React Studio publishes full drafts without activating edited preset and pr
   await page.locator("#overlay-leaderboard-title-mode").selectOption("custom");
   await page.locator("#overlay-leaderboard-title").fill("React leaders");
   const published = page.waitForResponse(response =>
-    response.url() === runtime.url + "/api/config/update" &&
+    response.url() === runtime.url + "/api/config/update?partial=1" &&
     response.request().method() === "POST",
   );
   await page.locator("#studio-publish").click();

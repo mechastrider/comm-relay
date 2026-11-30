@@ -7,7 +7,7 @@ test("failed save preserves draft and retry; fresh config preserves concurrent s
 }) => {
   await page.goto(runtime.url + "/#/settings/data");
   await page.locator("#streamer-display-name").fill("Retry me");
-  await page.route("**/api/config/update", async (route) => {
+  await page.route("**/api/config/update?partial=1", async (route) => {
     if (route.request().method() === "POST")
       await route.fulfill({
         status: 503,
@@ -21,7 +21,7 @@ test("failed save preserves draft and retry; fresh config preserves concurrent s
   );
   await expect(page.locator("#streamer-display-name")).toHaveValue("Retry me");
   await expect(page.locator("[data-section-save]")).toBeEnabled();
-  await page.unroute("**/api/config/update");
+  await page.unroute("**/api/config/update?partial=1");
   const config = await (
     await page.request.get(runtime.url + "/api/config")
   ).json();
