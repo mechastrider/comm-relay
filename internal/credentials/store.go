@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/muonsoft/errors"
 	"github.com/zalando/go-keyring"
@@ -36,7 +37,8 @@ var ErrManaged = errors.New("credential managed by process environment")
 // Store resolves secrets from the selected operating mode.
 type Store struct {
 	service, dir string
-	available    func() error
+	native       nativeBackend
+	writeMu      sync.Mutex
 	env          map[string]string
 }
 
@@ -55,7 +57,7 @@ func Desktop(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{service: "CommRelay-" + identifier(path), available: checkNativeStore}, nil
+	return &Store{service: "CommRelay-" + identifier(path), native: platformBackend()}, nil
 }
 
 // Headless selects file storage and explicit environment bindings.
@@ -86,13 +88,8 @@ func (s *Store) Get(slot string) (string, error) {
 		return v, nil
 	}
 	if s.service != "" {
-		if s.available != nil {
-			if err := s.available(); err != nil {
-				return "", err
-			}
-		}
-		v, err := keyring.Get(s.service, slot)
-		if errors.Is(err, keyring.ErrNotFound) {
+		v, err := s.native.get(s.service, slot)
+		if errors.Is(err, keyring.ErrNotFound) || errors.Is(err, ErrMissing) {
 			return "", ErrMissing
 		}
 		return v, err
@@ -109,24 +106,35 @@ func (s *Store) Get(slot string) (string, error) {
 
 // Set replaces a writable credential or removes it for an empty value.
 func (s *Store) Set(slot, value string) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if err := s.write(slot, value); err != nil {
+		return err
+	}
+	observed, err := s.Get(slot)
+	if value == "" && errors.Is(err, ErrMissing) {
+		return nil
+	}
+	if value != "" && err == nil && observed == value {
+		return nil
+	}
+	return ErrUnconfirmed
+}
+func (s *Store) write(slot, value string) error {
 	if s.env[slot] != "" {
 		return ErrManaged
 	}
 	if s.service != "" {
-		if s.available != nil {
-			if err := s.available(); err != nil {
-				return err
-			}
-		}
 		if value != "" {
-			return keyring.Set(s.service, slot, value)
+			return s.native.set(s.service, slot, value)
 		}
-		err := keyring.Delete(s.service, slot)
-		if errors.Is(err, keyring.ErrNotFound) {
+		err := s.native.remove(s.service, slot)
+		if errors.Is(err, keyring.ErrNotFound) || errors.Is(err, ErrMissing) {
 			return nil
 		}
 		return err
 	}
+
 	if s.dir == "" {
 		return ErrUnavailable
 	}
@@ -167,7 +175,11 @@ func (s *Store) Source(slot string) string {
 // CheckRefreshStorage tests service-directory write access before authorization.
 func (s *Store) CheckRefreshStorage() error {
 	if s.service != "" {
-		return nil
+		_, err := s.Get(Refresh)
+		if errors.Is(err, ErrMissing) {
+			return nil
+		}
+		return err
 	}
 	if s.dir == "" {
 		return ErrUnavailable
@@ -190,4 +202,13 @@ func (s *Store) ProviderSlot(slot, endpoint string) string {
 		return slot + "-" + identifier(endpoint)
 	}
 	return slot
+}
+
+// ErrUnconfirmed indicates that storage could not confirm the requested change.
+var ErrUnconfirmed = errors.New("credential change could not be confirmed")
+
+type nativeBackend struct {
+	get    func(string, string) (string, error)
+	set    func(string, string, string) error
+	remove func(string, string) error
 }

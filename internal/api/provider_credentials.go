@@ -130,6 +130,10 @@ func (h *configHandler) connectionCredential(w http.ResponseWriter, r *http.Requ
 	aiConfigurationMu.Lock()
 	defer aiConfigurationMu.Unlock()
 	if (req.Action == "replace" && req.Value != "" || req.Action == "delete" && req.Value == "") && vault.Source(req.Slot) == "desktop" {
+		if _, err := h.store.RefreshConnectionCredential(req.Slot); err != nil && !errors.Is(err, credentials.ErrMissing) {
+			writeError(w, 503, "cannot confirm current credential")
+			return
+		}
 		if err := h.store.Mutate(func(c *config.Config) error {
 			if req.Slot == credentials.Proxy {
 				c.Network.SOCKS5.Password = req.Value
@@ -146,11 +150,17 @@ func (h *configHandler) connectionCredential(w http.ResponseWriter, r *http.Requ
 			writeError(w, 503, "cannot update system credential")
 			return
 		}
+	} else if req.Action == "retry" && req.Slot == credentials.Client {
+		_ = h.store.RetryYouTubeToken() // Pending state below retains the recovery action.
 	} else if req.Action != "status" {
 		writeError(w, 400, "invalid action")
 		return
 	}
 	value, err := h.store.RefreshConnectionCredential(req.Slot)
+	if req.Action == "replace" && (err != nil || value != req.Value) || req.Action == "delete" && !errors.Is(err, credentials.ErrMissing) {
+		writeError(w, 503, "credential change could not be confirmed")
+		return
+	}
 	if req.Slot == credentials.Client && err == nil {
 		_, _ = h.store.RefreshConnectionCredential(credentials.Refresh)
 	}
@@ -159,6 +169,9 @@ func (h *configHandler) connectionCredential(w http.ResponseWriter, r *http.Requ
 		state = "unavailable"
 	} else if value != "" {
 		state = "ready"
+	}
+	if req.Slot == credentials.Client && h.store.YouTubeTokenPending() {
+		state = "tokenPending"
 	}
 	writeJSON(w, 200, map[string]string{"source": vault.Source(req.Slot), "state": state})
 }

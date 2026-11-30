@@ -171,20 +171,18 @@ func (h *youtubeOAuthHandler) handleCallback(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if err := h.store.Mutate(func(cfg *config.Config) error {
-		cfg.YouTube.OAuth.AccessToken = token.AccessToken
-		if token.RefreshToken != "" {
-			cfg.YouTube.OAuth.RefreshToken = token.RefreshToken
-		}
-		cfg.YouTube.OAuth.TokenType = token.TokenType
-		cfg.YouTube.OAuth.Expiry = token.Expiry
-		return nil
-	}); err != nil {
-		clog.Errorf(ctx, "youtube oauth save tokens: %w", err)
-		writeError(w, http.StatusInternalServerError, "failed to save tokens")
+	if token.RefreshToken == "" && cfg.YouTube.OAuth.RefreshToken == "" {
+		writeOAuthResultPage(w, false, "Google did not return an offline token. Reconnect YouTube and grant offline access.")
 		return
 	}
-
+	if err := h.store.AcceptYouTubeToken(cfg.YouTube.OAuth, token); err != nil {
+		if errors.Is(err, config.ErrTokenPending) {
+			writeOAuthResultPage(w, false, config.ErrTokenPending.Error())
+			return
+		}
+		writeError(w, http.StatusConflict, "YouTube authorization changed. Reconnect YouTube.")
+		return
+	}
 	clog.Info(ctx, "youtube oauth connected")
 	writeOAuthResultPage(w, true, "YouTube connected. You can close this tab and return to CommRelay.")
 }

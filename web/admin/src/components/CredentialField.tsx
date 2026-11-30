@@ -55,6 +55,6 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
       {!connection && <Button type="button" disabled={busy} onClick={() => void act("bind")}>{t("ai.credentialBind")}</Button>}
     </>}
     <span role="status">{message ? t(message) : status && t("ai.credential." + status.state)}</span>
-    {(message || status?.state === "unavailable" || (connection && status?.source === "file")) && <Button type="button" disabled={busy} onClick={() => void act("status")}>{t("ai.credentialRetry")}</Button>}
+    {(message || kind === "youtube-client-secret" || status?.state === "tokenPending" || status?.state === "unavailable" || (connection && status?.source === "file")) && <Button type="button" disabled={busy} onClick={() => void act(status?.state === "tokenPending" ? "retry" : "status")}>{t("ai.credentialRetry")}</Button>}
   </Field>;
 }

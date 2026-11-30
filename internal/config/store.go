@@ -10,12 +10,13 @@ import (
 
 // Store provides thread-safe access to persisted settings.
 type Store struct {
-	Credentials   *credentials.Store
-	LegacyArchive string
-	mu            sync.RWMutex
-	path          string
-	cfg           Config
-	persist       func(Config, Config) error
+	Credentials    *credentials.Store
+	LegacyArchive  string
+	refreshPending bool
+	mu             sync.RWMutex
+	path           string
+	cfg            Config
+	persist        func(Config, Config) error
 }
 
 // NewStore wraps an already-loaded config for runtime read/write.
@@ -83,6 +84,9 @@ func (s *Store) Mutate(fn func(*Config) error) error {
 
 	cfg.Overlay.Presets = append([]OverlayPreset(nil), cfg.Overlay.Presets...)
 	cfg.AIMessages = cfg.AIMessages.Clone()
+	if cfg.YouTube.OAuth.ClientID != s.cfg.YouTube.OAuth.ClientID || cfg.YouTube.OAuth.ClientSecret != s.cfg.YouTube.OAuth.ClientSecret || cfg.YouTube.OAuth.RefreshToken != s.cfg.YouTube.OAuth.RefreshToken {
+		s.refreshPending = false
+	}
 	s.cfg = cfg
 	return nil
 }
@@ -111,9 +115,19 @@ func (s *Store) RefreshConnectionCredential(slot string) (string, error) {
 			return nil
 		}
 	}
-	before := s.Snapshot()
-	old := selectField(&before)
-	if old == nil || s.Credentials == nil {
+	s.mu.RLock()
+	before := s.cfg.YouTube.OAuth.RefreshToken
+	if slot == credentials.Refresh && s.refreshPending {
+		s.mu.RUnlock()
+		return before, ErrTokenPending
+	}
+	field := selectField(&s.cfg)
+	var previous string
+	if field != nil {
+		previous = *field
+	}
+	s.mu.RUnlock()
+	if field == nil || s.Credentials == nil {
 		return "", credentials.ErrUnavailable
 	}
 	value, err := s.Credentials.Get(slot)
@@ -123,7 +137,10 @@ func (s *Store) RefreshConnectionCredential(slot string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current := selectField(&s.cfg)
-	if *current == *old {
+	if slot == credentials.Refresh && s.refreshPending {
+		return *current, ErrTokenPending
+	}
+	if *current == previous {
 		*current = value
 	}
 	return *current, err

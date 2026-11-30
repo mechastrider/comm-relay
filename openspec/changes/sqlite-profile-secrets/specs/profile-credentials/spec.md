@@ -17,3 +17,10 @@ First startup SHALL import v0.6.2 non-secret settings, retain the original file 
 #### Scenario: Experimental characters exist in input
 - **WHEN** a legacy file includes an experimental character catalog
 - **THEN** the catalog remains in the archived input and is excluded from automatic import
+
+### Requirement: Confirmed credential changes
+Credential replacement SHALL require matching readback, and deletion SHALL require confirmed absence. Linux desktop operations MUST use a bounded noninteractive Secret Service connection.
+
+#### Scenario: OAuth storage is unavailable during rotation
+- **WHEN** YouTube has returned a new refresh token and the credential store cannot confirm it
+- **THEN** CommRelay retains the rotation in memory, exposes retry in connection settings and requires reconnection if the unsaved token is lost at shutdown

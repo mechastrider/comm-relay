@@ -35,11 +35,24 @@ func TestDesktopKeyIsolation(t *testing.T) {
 	b, err := Desktop(t.TempDir())
 	require.NoError(t, err)
 	// MockInit replaces the OS adapter; the native preflight is exercised separately.
-	a.available, b.available = nil, nil
+	a.native = nativeBackend{keyring.Get, keyring.Set, keyring.Delete}
+	b.native = a.native
 	id := a.ProviderSlot(LLM, "https://example.com/v1")
 	require.NoError(t, a.Set(id, "test-key"))
 	_, err = b.Get(id)
 	require.ErrorIs(t, err, ErrMissing)
 	_, err = a.Get(a.ProviderSlot(LLM, "https://other.example"))
 	require.ErrorIs(t, err, ErrMissing)
+}
+
+func TestNativeMutationRequiresMatchingReadback(t *testing.T) {
+	// A dismissed platform prompt may return nil while leaving the original intact.
+	s := Store{service: "test", native: nativeBackend{
+		get: func(string, string) (string, error) { return "previous", nil },
+		set: func(string, string, string) error { return nil }, remove: func(string, string) error { return nil },
+	}}
+	require.ErrorIs(t, s.Set(LLM, "replacement"), ErrUnconfirmed)
+	require.ErrorIs(t, s.Set(LLM, ""), ErrUnconfirmed)
+	s.native.get = func(string, string) (string, error) { return "", ErrUnavailable }
+	require.ErrorIs(t, s.Set(LLM, ""), ErrUnconfirmed)
 }

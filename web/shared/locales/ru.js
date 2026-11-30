@@ -140,6 +140,7 @@ export default {
   "ai.credentialError": "Не удалось изменить привязку. Проверьте источник ключа.",
   "ai.credential.ready": "Ключ доступен",
   "ai.credential.missing": "Ключ отсутствует",
+  "ai.credential.tokenPending": "Новый токен YouTube пока только в памяти. Разблокируйте хранилище и повторите сохранение до выхода. Если приложение уже закрыто, подключите YouTube заново.",
   "ai.credential.unavailable": "Хранилище недоступно",
   "ai.credential.unsaved": "Сохраните адрес провайдера перед привязкой ключа.",
   "ai.credential.unbound": "Требуется привязка к адресу",

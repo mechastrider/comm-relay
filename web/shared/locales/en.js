@@ -140,6 +140,7 @@ export default {
   "ai.credentialError": "Credential update failed. Check the credential source.",
   "ai.credential.ready": "Key available",
   "ai.credential.missing": "Key missing",
+  "ai.credential.tokenPending": "The new YouTube token is only in memory. Unlock storage and retry before closing. Reconnect YouTube if the app has already closed.",
   "ai.credential.unavailable": "Storage unavailable",
   "ai.credential.unsaved": "Save the endpoint before updating the key.",
   "ai.credential.unbound": "Endpoint binding required",
