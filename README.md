@@ -38,6 +38,8 @@ CommRelay — локальная интерактивная система дл�
 
 Готовые сборки публикуются на странице [GitHub Releases](https://github.com/mechastrider/comm-relay/releases). Для обычного использования Go, Node, Docker и база данных не нужны.
 
+Мы тестируем CommRelay в **Linux Mint и Windows 11**. Сборка для macOS доступна, но её работа не гарантируется. Если вы пользуетесь Mac, будем рады помощи с проверкой релизов. О результатах, в том числе об успешном запуске, можно сообщить в [GitHub Issues](https://github.com/mechastrider/comm-relay/issues), указав версии macOS и CommRelay.
+
 Выберите архив под вашу систему:
 
 

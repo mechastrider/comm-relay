@@ -38,6 +38,8 @@ The [user guide (Russian)](docs/user-guide.md) walks through OBS setup, XP, prog
 
 Ready-made builds are published on the [GitHub Releases](https://github.com/mechastrider/comm-relay/releases) page. For normal use you do not need Go, Node, Docker, or a database.
 
+We test CommRelay on **Linux Mint and Windows 11**. A macOS build is available, but compatibility is not guaranteed. If you use a Mac, we welcome help testing releases. Please share what worked or went wrong in [GitHub Issues](https://github.com/mechastrider/comm-relay/issues) and include your macOS and CommRelay versions.
+
 Choose the archive for your system:
 
 | System | Release file | How to run |
