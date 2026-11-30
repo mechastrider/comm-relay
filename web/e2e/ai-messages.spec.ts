@@ -37,7 +37,7 @@ test("banner hold can be disabled and survives reload", async ({ page, runtime }
   await expect(delay).toHaveValue("4");
   await delay.fill("0");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Viewer speech" }).getByText("Settings saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(delay).toHaveValue("0");
 });

@@ -72,12 +72,11 @@ export const deliveries = [
   "urgent",
   "whisper",
 ];
-export const presets: Record<string, { url: string; key: string }> = {
-  openai: { url: "https://api.openai.com/v1", key: "OPENAI_API_KEY" },
+export const presets: Record<string, { url: string }> = {
+  openai: { url: "https://api.openai.com/v1" },
   openrouter: {
     url: "https://openrouter.ai/api/v1",
-    key: "OPENROUTER_API_KEY",
   },
-  routerai: { url: "https://routerai.ru/api/v1", key: "ROUTERAI_API_KEY" },
-  polza: { url: "https://polza.ai/api/v1", key: "POLZA_API_KEY" },
+  routerai: { url: "https://routerai.ru/api/v1" },
+  polza: { url: "https://polza.ai/api/v1" },
 };

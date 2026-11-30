@@ -88,7 +88,7 @@ export default {
   "ai.error.invalid": "invalid AI message",
   "ai.error.network": "Connection unavailable",
   "ai.error.configuration": "Check the AI settings.",
-  "ai.error.missing_key": "Provider API key is missing. Check the environment variable and restart CommRelay.",
+  "ai.error.missing_key": "Provider API key is missing. Check the credential source and its binding in Provider settings.",
   "ai.error.network_or_timeout": "Provider connection failed or timed out.",
   "ai.error.read_response": "Could not read the provider response.",
   "ai.error.response_too_large": "Provider response is too large.",

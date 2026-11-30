@@ -184,7 +184,7 @@ For **API (OAuth)** (automatic chat reading for an authorized account) choose **
 1. Open [Google Cloud Console](https://console.cloud.google.com/).
 2. Create an OAuth client and enable **YouTube Data API v3**.
 3. Add redirect URI: `http://127.0.0.1:17877/oauth/youtube/callback`.
-4. In CommRelay paste **OAuth client ID** and **client secret**, save settings.
+4. Save the **OAuth client ID** in settings. In desktop enter the **client secret** and click **Save key**.
 5. Click **Connect** — the system browser opens for Google sign-in. After successful authorization return to CommRelay.
 6. Enable the YouTube connector and save settings again.
 
@@ -210,7 +210,7 @@ Operator settings and characters live in `comm-relay.db`. Media stays in `overla
 | macOS | `~/Library/Application Support/comm-relay/comm-relay.db` |
 | Linux | `~/.config/comm-relay/comm-relay.db` |
 
-Do not publish `config.json` if it contains an OAuth client secret or tokens.
+Do not publish `config.pre-migration.json` if it contains an OAuth client secret or tokens.
 
 ## Updating
 

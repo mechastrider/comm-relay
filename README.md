@@ -190,7 +190,7 @@ CommRelay может показывать отдельную ленту чата
 1. Откройте [Google Cloud Console](https://console.cloud.google.com/).
 2. Создайте OAuth client и включите **YouTube Data API v3**.
 3. Добавьте redirect URI: `http://127.0.0.1:17877/oauth/youtube/callback`.
-4. В CommRelay вставьте **OAuth client ID** и **client secret**, сохраните настройки.
+4. Сохраните **OAuth client ID** в настройках. В desktop введите **client secret** и нажмите **Сохранить ключ**.
 5. Нажмите **Подключить** (Connect) — откроется системный браузер для входа Google. После успешной авторизации вернитесь в CommRelay.
 6. Включите YouTube connector и сохраните настройки ещё раз.
 
@@ -218,7 +218,7 @@ OAuth не требуется. Укажите slug канала или URL `live
 | Linux   | `~/.config/comm-relay/comm-relay.db`                     |
 
 
-Не публикуйте `config.json`, если в нём есть OAuth client secret или токены.
+Не публикуйте `config.pre-migration.json`, если в нём есть OAuth client secret или токены.
 
 ## Обновление
 
