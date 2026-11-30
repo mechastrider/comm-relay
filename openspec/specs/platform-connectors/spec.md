@@ -25,7 +25,7 @@ When Twitch is enabled with a channel, the connector SHALL join that channel ove
 - **THEN** status is `error` asking the operator to set a channel
 
 ### Requirement: YouTube supports simple page mode and API OAuth mode
-YouTube SHALL default to connection mode `page` (channel handle / video URL, no Google Cloud). Mode `api` SHALL use stored OAuth tokens. `POST /api/youtube/oauth/start` SHALL open the system browser for Google consent and persist tokens in `config.json`. Tokens MUST never be logged. Redirect URI SHALL be `http://127.0.0.1:<server_port>/oauth/youtube/callback`.
+YouTube SHALL default to connection mode `page` (channel handle / video URL, no Google Cloud). Mode `api` SHALL use stored OAuth tokens. `POST /api/youtube/oauth/start` SHALL open the system browser for Google consent and keep the access token in memory and persist the refresh token in the selected credential store. Tokens MUST never be logged. Redirect URI SHALL be `http://127.0.0.1:<server_port>/oauth/youtube/callback`.
 
 #### Scenario: Simple mode
 - **WHEN** YouTube is enabled with connection mode `page` and a channel handle

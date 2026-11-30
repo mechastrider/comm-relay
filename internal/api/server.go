@@ -119,6 +119,8 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("POST /api/overlay-debug/session/reset", overlayDebug.handleReset)
 	mux.HandleFunc("GET /api/config", configHandler.handleGet)
 	mux.HandleFunc("POST /api/config/update", configHandler.handleUpdate)
+	mux.HandleFunc("POST /api/credentials/provider", configHandler.providerCredential)
+	mux.HandleFunc("POST /api/credentials/connection", configHandler.connectionCredential)
 	mux.HandleFunc("POST /api/overlay/activate", configHandler.handleOverlayActivate)
 	mux.HandleFunc("POST /api/overlay/assets/upload", overlayAssets.handleUpload)
 	mux.HandleFunc("POST /api/overlay/assets/delete", overlayAssets.handleDelete)

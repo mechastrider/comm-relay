@@ -16,12 +16,12 @@ type Features struct {
 // MarshalJSON omits the retired flag while accepting it from older configs.
 func (Features) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
 
-// AIProvider keeps credentials out of configuration: APIKeyEnv names a process variable.
+// AIProvider describes a non-secret provider connection.
 type AIProvider struct {
-	Preset         string `json:"preset"`
-	BaseURL        string `json:"base_url"`
-	Model          string `json:"model"`
-	APIKeyEnv      string `json:"api_key_env"`
+	Preset  string `json:"preset"`
+	BaseURL string `json:"base_url"`
+	Model   string `json:"model"`
+
 	OutputMode     string `json:"output_mode"`
 	OutputFormat   string `json:"output_format"`
 	TimeoutSeconds int    `json:"timeout_seconds"`
@@ -93,8 +93,8 @@ type AIMessages struct {
 // DefaultAIMessages returns conservative experiment defaults.
 func DefaultAIMessages() AIMessages {
 	return AIMessages{
-		LLM:        AIProvider{Preset: "openai", BaseURL: "https://api.openai.com/v1", APIKeyEnv: "OPENAI_API_KEY", OutputMode: "json_schema", TimeoutSeconds: 15},
-		TTS:        AIProvider{Preset: "elevenlabs", BaseURL: "https://api.elevenlabs.io/v1", Model: "eleven_v4", APIKeyEnv: "ELEVENLABS_API_KEY", OutputFormat: "mp3_44100_128", TimeoutSeconds: 30},
+		LLM:        AIProvider{Preset: "openai", BaseURL: "https://api.openai.com/v1", OutputMode: "json_schema", TimeoutSeconds: 15},
+		TTS:        AIProvider{Preset: "elevenlabs", BaseURL: "https://api.elevenlabs.io/v1", Model: "eleven_v4", OutputFormat: "mp3_44100_128", TimeoutSeconds: 30},
 		Limits:     AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, BannerHoldSeconds: 4, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
 		Characters: []AICharacter{}, Denylist: []string{},
 	}
@@ -102,7 +102,6 @@ func DefaultAIMessages() AIMessages {
 
 var aiImageExtension = regexp.MustCompile(`(?i)\.(png|jpe?g|webp)$`)
 var aiIdentifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
-var aiEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 
 // ValidAIEndpoint permits TLS providers and explicit loopback development servers only.
 func ValidAIEndpoint(raw string) bool {
@@ -139,9 +138,7 @@ func (c *Config) validateAI(fields FieldErrors) {
 		if p.TimeoutSeconds < 1 || p.TimeoutSeconds > maxTimeout {
 			fields["ai_messages."+name+".timeout_seconds"] = "Timeout is outside the supported range."
 		}
-		if !aiEnvName.MatchString(p.APIKeyEnv) {
-			fields["ai_messages."+name+".api_key_env"] = "Enter an environment variable name, never a key value."
-		}
+
 		if utf8.RuneCountInString(p.Model) > 200 {
 			fields["ai_messages."+name+".model"] = "Choose a model (maximum 200 characters)."
 		}

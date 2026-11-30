@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"path/filepath"
 
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/connector/status"
@@ -30,6 +31,8 @@ func newDiagnosticsHandler(store *config.Store, registry *status.Registry, hub *
 }
 
 type diagnosticsResponse struct {
+	ProfileDir        string                 `json:"profile_dir"`
+	LegacyArchive     string                 `json:"legacy_archive,omitempty"`
 	AppVersion        string                 `json:"app_version"`
 	UptimeSeconds     int64                  `json:"uptime_seconds"`
 	WebSocketClients  int                    `json:"websocket_clients"`
@@ -66,7 +69,8 @@ func (h *diagnosticsHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 		emoteCache = h.emoteCache.Diagnostics()
 	}
 
-	writeJSON(w, http.StatusOK, diagnosticsResponse{
+	profileDir, _ := filepath.Abs(filepath.Dir(h.store.Path()))
+	writeJSON(w, http.StatusOK, diagnosticsResponse{ProfileDir: profileDir, LegacyArchive: h.store.LegacyArchive,
 		AppVersion:        version.Version,
 		UptimeSeconds:     uptimeSeconds,
 		WebSocketClients:  wsClients,

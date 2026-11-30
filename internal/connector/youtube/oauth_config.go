@@ -71,8 +71,9 @@ func applyToken(oauth *config.YouTubeOAuth, token *oauth2.Token) {
 
 // PersistingTokenSource saves refreshed tokens back to the config store.
 type PersistingTokenSource struct {
-	store *config.Store
-	base  oauth2.TokenSource
+	store   *config.Store
+	initErr error
+	base    oauth2.TokenSource
 }
 
 // NewPersistingTokenSource wraps a token source that writes refreshed tokens to disk.
@@ -82,7 +83,7 @@ func NewPersistingTokenSource(store *config.Store, oauthCfg *oauth2.Config, toke
 		var err error
 		ctx, err = netproxy.OAuth2Context(ctx, proxyCfg)
 		if err != nil {
-			ctx = context.Background()
+			return &PersistingTokenSource{initErr: err}
 		}
 	}
 
@@ -94,6 +95,9 @@ func NewPersistingTokenSource(store *config.Store, oauthCfg *oauth2.Config, toke
 
 // Token returns a valid access token, persisting refreshes to config.
 func (p *PersistingTokenSource) Token() (*oauth2.Token, error) {
+	if p.initErr != nil {
+		return nil, p.initErr
+	}
 	token, err := p.base.Token()
 	if err != nil {
 		return nil, err

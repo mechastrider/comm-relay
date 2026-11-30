@@ -27,7 +27,7 @@ type YouTubeConfig struct {
 }
 
 // YouTubeOAuth stores Google OAuth client credentials and issued tokens.
-// Tokens are persisted in config.json and must never be logged.
+// Persistent credentials are resolved separately from profile settings.
 type YouTubeOAuth struct {
 	ClientID     string    `json:"client_id"`
 	ClientSecret string    `json:"client_secret,omitempty"`

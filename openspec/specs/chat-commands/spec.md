@@ -92,7 +92,7 @@ Each command MAY persist zero or more additional trigger slugs (`aliases`) besid
 - **THEN** apply stores those aliases on the imported command and rejects the pack when any alias violates uniqueness or slug rules
 
 ### Requirement: Command media filenames are stored assets only
-`image_asset` and `sound_file` SHALL be empty or a generated overlay-asset filename already stored beside `config.json`. The system MUST reject absolute paths, `..`, URLs, and names that fail the existing overlay asset name check.
+`image_asset` and `sound_file` SHALL be empty or a generated overlay-asset filename already stored in the profile asset directory. The system MUST reject absolute paths, `..`, URLs, and names that fail the existing overlay asset name check.
 
 #### Scenario: Path rejected
 - **WHEN** create or update sets `image_asset` to `C:\\photos\\gg.png`

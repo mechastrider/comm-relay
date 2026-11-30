@@ -48,7 +48,7 @@ tasks:
     internal: true
     platforms: [windows]
     status:
-      - powershell -NoProfile -Command "if (Test-Path var/data/config.json) { exit 0 } else { exit 1 }"
+      - powershell -NoProfile -Command "if ((Test-Path var/data/config.json) -or (Test-Path var/data/comm-relay.db)) { exit 0 } else { exit 1 }"
     cmds:
       - task: data:sync
 
@@ -56,7 +56,7 @@ tasks:
     internal: true
     platforms: [darwin]
     status:
-      - test -f var/data/config.json
+      - test -f var/data/config.json || test -f var/data/comm-relay.db
     cmds:
       - task: data:sync
 
@@ -64,7 +64,7 @@ tasks:
     internal: true
     platforms: [linux]
     status:
-      - test -f var/data/config.json
+      - test -f var/data/config.json || test -f var/data/comm-relay.db
     cmds:
       - task: data:sync
 
@@ -73,7 +73,7 @@ tasks:
     cmds:
       - mkdir -p var/data
       - task: web:build
-      - go run ./cmd/comm-relay-seed -config var/data/config.json -reset=true
+      - go run ./cmd/comm-relay-seed -data-dir var/data
 
   web:dev:
     desc: Dev stack — Air (Go reload) + Vite React HMR at http://127.0.0.1:17878

@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/mechastrider/comm-relay/internal/credentials"
+
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 	"golang.org/x/oauth2"
@@ -71,6 +73,11 @@ func (h *youtubeOAuthHandler) handleStartAPI(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *youtubeOAuthHandler) prepareAuthURL(ctx context.Context) (string, error) {
+	if h.store.Credentials != nil {
+		if err := h.store.Credentials.CheckRefreshStorage(); err != nil {
+			return "", err
+		}
+	}
 	cfg := h.store.Snapshot()
 
 	oauthCfg, err := youtubeconnector.OAuthConfig(cfg)
@@ -87,6 +94,10 @@ func (h *youtubeOAuthHandler) prepareAuthURL(ctx context.Context) (string, error
 }
 
 func (h *youtubeOAuthHandler) handleStartError(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, credentials.ErrUnavailable) {
+		writeError(w, http.StatusServiceUnavailable, "OAuth requires writable refresh token storage")
+		return
+	}
 	if errors.Is(err, youtubeconnector.ErrNotConfigured) {
 		clog.Warn(ctx, "youtube oauth start: not configured")
 		http.Redirect(w, r, adminURLWithQuery("oauth_error", "not_configured"), http.StatusFound)
@@ -98,6 +109,10 @@ func (h *youtubeOAuthHandler) handleStartError(ctx context.Context, w http.Respo
 }
 
 func (h *youtubeOAuthHandler) handleStartAPIError(ctx context.Context, w http.ResponseWriter, err error) {
+	if errors.Is(err, credentials.ErrUnavailable) {
+		writeError(w, http.StatusServiceUnavailable, "OAuth requires writable refresh token storage")
+		return
+	}
 	if errors.Is(err, youtubeconnector.ErrNotConfigured) {
 		clog.Warn(ctx, "youtube oauth start: not configured")
 		writeError(w, http.StatusServiceUnavailable, "youtube oauth is not configured")

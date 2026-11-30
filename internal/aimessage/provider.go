@@ -8,7 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
+
 	"regexp"
 	"slices"
 	"strconv"
@@ -48,7 +48,10 @@ func (e *ProviderError) Is(target error) bool {
 }
 
 // Provider implements the Chat Completions and ElevenLabs transports.
-type Provider struct{ Client *http.Client }
+type Provider struct {
+	Client *http.Client
+	key    func(config.AIProvider, bool) string
+}
 
 // NewProvider creates a client that never follows credential-bearing redirects.
 func NewProvider() *Provider {
@@ -65,7 +68,7 @@ func (p *Provider) request(ctx context.Context, c config.AIProvider, path string
 	if !config.ValidAIEndpoint(c.BaseURL) {
 		return nil, ErrInvalid
 	}
-	key := os.Getenv(c.APIKeyEnv)
+	key := p.key(c, audio)
 	if key == "" {
 		return nil, &ProviderError{Code: "missing_key", Pause: true}
 	}

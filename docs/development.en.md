@@ -48,7 +48,7 @@ task tools:install
 task web:dev
 ```
 
-`task web:dev` first builds the admin, then runs the Go server through Air and Vite with React Fast Refresh; the interface is available at `http://127.0.0.1:17878`. Development data is stored in `var/data/`. To copy the desktop installation data (`config.json`, the database, and `overlay-assets`) again, run:
+`task web:dev` first builds the admin, then runs the Go server through Air and Vite with React Fast Refresh; the interface is available at `http://127.0.0.1:17878`. Development data is stored in `var/data/`. To copy the desktop installation data (`config.json`, the database, and `overlay-assets`) into an empty destination with CommRelay closed, run:
 
 ```bash
 task data:sync
@@ -62,11 +62,14 @@ For backend, admin, and overlay work you can run the server without the desktop 
 go run ./cmd/comm-relay-server -web ./web
 ```
 
-By default the server listens on `127.0.0.1:17877` and creates `config.json` in the working directory.
+By default the server listens on `127.0.0.1:17877` and creates `comm-relay.db` in the working directory.
 
 | Flag | Purpose |
 |------|---------|
 | `-web ./web` | Override embedded static assets with repository files |
+| `-data-dir path` | Profile directory; use a separate copy for each test branch |
+| `-secrets-dir path` | Credential files outside the profile, named llm-api-key, tts-api-key, proxy-password, youtube-client-secret or youtube-refresh-token. Restrict access to the service account. OAuth requires write access. |
+| `-secret-env llm-api-key=TEST_KEY` | Explicit static credential binding. Bind the saved provider endpoint in Settings. |
 | `-config path` | Use another `config.json` |
 | `-addr 127.0.0.1:port` | Override the address from config |
 | `-debug` | Enable verbose logs |

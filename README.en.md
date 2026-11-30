@@ -202,13 +202,13 @@ In connection settings, open **GoodGame**, enter a channel name (for example, `M
 
 ## Where settings are stored
 
-Settings and OAuth tokens are stored in `config.json`. The adjacent `comm-relay.db` holds viewers, XP, catalogs, and history; `overlay-assets` holds images, sounds, and portraits. All of these files stay on your computer.
+Operator settings and characters live in `comm-relay.db`. Media stays in `overlay-assets`. Desktop credentials use the OS credential store. Upgrade imports settings from v0.6.2 and archives the original as `config.pre-migration.json`. Reconnect YouTube and re-enter secrets. Recover experimental characters manually from this private archive.
 
-| System | Path to `config.json` |
+| System | Profile database |
 |--------|------------------------|
-| Windows | `%AppData%\comm-relay\config.json` |
-| macOS | `~/Library/Application Support/comm-relay/config.json` |
-| Linux | `~/.config/comm-relay/config.json` |
+| Windows | `%AppData%\comm-relay\comm-relay.db` |
+| macOS | `~/Library/Application Support/comm-relay/comm-relay.db` |
+| Linux | `~/.config/comm-relay/comm-relay.db` |
 
 Do not publish `config.json` if it contains an OAuth client secret or tokens.
 
@@ -218,7 +218,7 @@ Do not publish `config.json` if it contains an OAuth client secret or tokens.
 
 The update after v0.5.0 changes the database, including `score` to `xp`. Launching an older version does not automatically downgrade the database: restoring the old installation requires the previous application and a backup made before upgrading.
 
-Download a new archive from [Releases](https://github.com/mechastrider/comm-relay/releases), close the old app, and replace the application files. User `config.json` is stored separately, so settings are preserved.
+Download a new archive from [Releases](https://github.com/mechastrider/comm-relay/releases), close the old app, and replace the application files. The user profile is stored separately, so settings are preserved.
 
 Before updating check [`CHANGELOG.md`](CHANGELOG.md): it lists new features, fixes, and possible manual steps.
 
@@ -234,7 +234,7 @@ More on typical overlay and OBS issues on Linux: [`docs/FAQ.en.md`](docs/FAQ.en.
 - **OBS shows nothing**: check that CommRelay is running, the URL in the Browser Source matches the port, and the connector in the admin panel has status `connected`. On **Linux** if the Browser Source shows a black square, disable browser hardware acceleration in OBS (**File → Settings → Advanced → Sources**) — see [`docs/FAQ.en.md`](docs/FAQ.en.md).
 - **The recap source is empty**: this is expected while recap is hidden. Check `/overlay/recap`, full-canvas dimensions, and source order, then open **Live → Recap**. After restarting CommRelay, click **Show recap** again; the stored snapshot is still available.
 - **Port 17877 is in use**: close another app on that port or launch CommRelay with a different address via `-addr 127.0.0.1:<port>`.
-- **YouTube OAuth fails**: redirect URI in Google Cloud must exactly match the port from `config.json`. Click **Connect** in API mode — sign-in opens in the system browser, not the CommRelay embedded window.
+- **YouTube OAuth fails**: redirect URI in Google Cloud must exactly match the saved server port. Click **Connect** in API mode — sign-in opens in the system browser, not the CommRelay embedded window.
 - **No YouTube messages**: an active stream with live chat enabled is required; in simple mode check the video URL.
 - **Simple mode does not connect**: YouTube may show consent/captcha — try API mode or update the stream URL.
 - **macOS won't open the app**: early builds are not signed; use **Open** from the Finder context menu.

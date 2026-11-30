@@ -2,7 +2,6 @@ export interface AIProvider {
   preset: string;
   base_url: string;
   model: string;
-  api_key_env: string;
   output_mode: string;
   output_format: string;
   timeout_seconds: number;

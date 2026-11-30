@@ -22,6 +22,7 @@ var gooseInit sync.Once
 
 // Store is the local SQLite viewer stats database.
 type Store struct {
+	profileRevision            int64
 	mu                         sync.Mutex
 	db                         *sql.DB
 	path                       string
@@ -49,7 +50,8 @@ func sqliteDSN(path string) (string, error) {
 type OpenOptions struct {
 	// TimeLocale is the operator interface locale (ru-RU or en-GB) used when
 	// initializing starter commands and awards on a new database file.
-	TimeLocale string
+	TimeLocale    string
+	BackupProfile bool
 }
 
 func resolvedOpenLocale(locale string) string {
@@ -62,6 +64,9 @@ func Open(path string, opts OpenOptions) (*Store, error) {
 		return nil, err
 	}
 
+	if err := inspectProfile(path, opts.BackupProfile); err != nil {
+		return nil, err
+	}
 	dsn, err := sqliteDSN(path)
 	if err != nil {
 		return nil, err

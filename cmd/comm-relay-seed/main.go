@@ -4,14 +4,26 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/mechastrider/comm-relay/internal/devseed"
 )
 
 func main() {
-	configPath := flag.String("config", "var/data/config.json", "path to config.json")
-	reset := flag.Bool("reset", true, "remove existing comm-relay.db before seeding")
+	configPath := flag.String("config", "", "path to config.json")
+	reset := flag.Bool("reset", false, "remove existing comm-relay.db before seeding")
+	dataDir := flag.String("data-dir", "", "profile directory")
 	flag.Parse()
+	if *dataDir != "" && *configPath != "" {
+		fmt.Fprintln(os.Stderr, "choose either -config or -data-dir")
+		os.Exit(2)
+	}
+	if *configPath == "" {
+		if *dataDir == "" {
+			*dataDir = "var/data"
+		}
+		*configPath = filepath.Join(*dataDir, "config.json")
+	}
 
 	result, err := devseed.Run(devseed.Options{
 		ConfigPath: *configPath,

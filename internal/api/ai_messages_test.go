@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mechastrider/comm-relay/internal/credentials"
+
 	"github.com/stretchr/testify/require"
 
 	"github.com/mechastrider/comm-relay/internal/aimessage"
@@ -65,6 +67,11 @@ func TestAIPreview_StrictRequestBeforeProviderWork(t *testing.T) {
 func TestAIIngest_QueuesWithoutOrdinaryViewerEffects(t *testing.T) {
 	db := testViewerStore(t)
 	cfg := testConfigStore(t)
+	vault, err := credentials.Headless("", []string{"llm-api-key=OPENAI_API_KEY", "tts-api-key=ELEVENLABS_API_KEY"})
+	require.NoError(t, err)
+	cfg.Credentials = vault
+	require.NoError(t, db.BindProviderKey(credentials.LLM, cfg.Snapshot().AIMessages.LLM.BaseURL))
+	require.NoError(t, db.BindProviderKey(credentials.TTS, cfg.Snapshot().AIMessages.TTS.BaseURL))
 	t.Setenv("OPENAI_API_KEY", "test-key")
 	t.Setenv("ELEVENLABS_API_KEY", "test-key")
 	dir := overlayassets.DirForConfig(cfg.Path())

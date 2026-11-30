@@ -45,7 +45,11 @@ func Run(opts Options) (Result, error) {
 		configPath = "config.json"
 	}
 
-	cfg, err := config.Load(configPath)
+	cfg, err := config.ReadReleaseConfig(configPath)
+	if os.IsNotExist(err) {
+		cfg = config.Default()
+		err = nil
+	}
 	if err != nil {
 		return Result{}, errors.Errorf("load config: %w", err)
 	}
@@ -55,13 +59,19 @@ func Run(opts Options) (Result, error) {
 		return Result{}, errors.Errorf("resolve database path: %w", err)
 	}
 
+	if err = os.MkdirAll(filepath.Dir(dbPath), 0700); err != nil {
+		return Result{}, err
+	}
 	if opts.Reset {
+		if _, e := os.Stat(dbPath); e == nil {
+			return Result{}, errors.New("refusing to reset a populated profile; use an empty -data-dir")
+		}
 		if removeErr := removeDatabaseFiles(dbPath); removeErr != nil {
 			return Result{}, removeErr
 		}
 	}
 
-	s, err := store.Open(dbPath, store.OpenOptions{TimeLocale: cfg.Admin.TimeLocale})
+	s, err := store.Open(dbPath, store.OpenOptions{TimeLocale: cfg.Admin.TimeLocale, BackupProfile: true})
 	if err != nil {
 		return Result{}, errors.Errorf("open viewer store: %w", err)
 	}
@@ -69,6 +79,13 @@ func Run(opts Options) (Result, error) {
 		_ = s.Close()
 	}()
 
+	saved, err := s.LoadProfile()
+	if err != nil {
+		return Result{}, err
+	}
+	if saved != nil {
+		cfg = saved
+	}
 	awards, err := s.ListAwards()
 	if err != nil {
 		return Result{}, errors.Errorf("list awards: %w", err)

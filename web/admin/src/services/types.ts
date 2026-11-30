@@ -58,6 +58,8 @@ export interface ConnectorStatus {
   [key: string]: unknown;
 }
 export interface Diagnostics {
+  profile_dir?: string;
+  legacy_archive?: string;
   app_version: string;
   uptime_seconds: number;
   websocket_clients: number;

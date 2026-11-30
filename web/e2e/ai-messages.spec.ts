@@ -355,3 +355,24 @@ test("long interactive forms scroll with the wheel in the desktop shell", async 
     await expect(page.locator("#interactive-" + section + "-tab")).toBeInViewport();
   }
 });
+
+test("service key is explicitly bound to the saved endpoint", { tag: "@provider-key" }, async ({ page, runtime }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(runtime.url + "/#/settings/providers");
+    const source = page.getByText("Key supplied by the process environment.", { exact: false });
+    await expect(source).toBeVisible();
+    const control = source.locator("..");
+    await control.getByRole("button", { name: "Bind key to this endpoint" }).click();
+    await expect(control.getByRole("status")).toHaveText("Key available");
+    await page.reload();
+    await expect(control.getByRole("status")).toHaveText("Key available");
+  }
+  const profile = await (await page.request.get(runtime.url + "/api/config")).json();
+  expect(JSON.stringify(profile)).not.toContain("fictional-e2e-key");
+  profile.ai_messages.llm.base_url = "https://example.com/v1";
+  expect((await page.request.post(runtime.url + "/api/config/update?ai_section=providers", { data: profile })).ok()).toBeTruthy();
+  await runtime.restart();
+  await page.reload();
+  await expect(page.getByText("Endpoint binding required", { exact: true })).toBeVisible();
+});

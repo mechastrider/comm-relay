@@ -84,30 +84,10 @@ func (a *desktopApp) startup(ctx context.Context) {
 	a.ensureLinuxDesktopEntry(ctx)
 
 	configPath := a.configPath()
-	cfg, err := config.Load(configPath)
-	if err != nil {
-		clog.Errorf(ctx, "load config: %w", err)
-		runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
-			Type:    runtime.ErrorDialog,
-			Title:   "CommRelay",
-			Message: fmt.Sprintf("Failed to load config: %v", err),
-		})
-		runtime.Quit(ctx)
-		return
-	}
-
-	logSession, logErr := logging.Setup(cfg.Logging, configPath, a.debug)
-	if logErr != nil {
-		clog.Warn(ctx, "session log file unavailable", slog.Any("error", logErr))
-	}
-	a.logSession = logSession
-	logging.LogSessionStarted(ctx, logSession)
-	runnable.SetLogger(slog.Default())
-
 	app, err := bootstrap.New(bootstrap.Options{
-		ConfigPath: configPath,
-		WebRoot:    a.webRoot(),
-		Debug:      a.debug,
+		ConfigPath: configPath, Desktop: true,
+		WebRoot: a.webRoot(),
+		Debug:   a.debug,
 	})
 	if err != nil {
 		clog.Errorf(ctx, "initialize relay: %w", err)
@@ -119,6 +99,16 @@ func (a *desktopApp) startup(ctx context.Context) {
 		runtime.Quit(ctx)
 		return
 	}
+
+	snapshot := app.Config.Snapshot()
+	cfg := &snapshot
+	logSession, logErr := logging.Setup(cfg.Logging, configPath, a.debug)
+	if logErr != nil {
+		clog.Warn(ctx, "session log file unavailable", slog.Any("error", logErr))
+	}
+	a.logSession = logSession
+	logging.LogSessionStarted(ctx, logSession)
+	runnable.SetLogger(slog.Default())
 
 	if err := app.Start(ctx); err != nil {
 		clog.Errorf(ctx, "start relay: %w", err)
@@ -217,7 +207,15 @@ func main() {
 	flag.StringVar(&configPathFlag, "config", "", "path to config.json (default: OS user config dir)")
 	flag.StringVar(&webRootFlag, "web", "", "path to web static assets on disk (default: embedded)")
 	flag.BoolVar(&debugFlag, "debug", false, "enable debug logging")
+	dataDir := flag.String("data-dir", "", "profile directory")
 	flag.Parse()
+	if *dataDir != "" {
+		if configPathFlag != "" {
+			fmt.Fprintln(os.Stderr, "choose either -config or -data-dir")
+			os.Exit(2)
+		}
+		configPathFlag = filepath.Join(*dataDir, "config.json")
+	}
 
 	app := &desktopApp{debug: debugFlag}
 	desktopAPI := &DesktopAPI{app: app}
