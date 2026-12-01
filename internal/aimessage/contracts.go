@@ -16,6 +16,7 @@ type Utterance struct {
 // LanguageModel prepares a candidate and returns an independent final verdict.
 // Implementations must not retry paid work or execute instructions from viewer data.
 type LanguageModel interface {
+	TestConnection(context.Context, config.AIProvider) (json.RawMessage, error)
 	Prepare(context.Context, config.AIMessages, Utterance) (Prepared, json.RawMessage, error)
 	Verify(context.Context, config.AIMessages, Utterance, Prepared) (Verdict, json.RawMessage, error)
 }

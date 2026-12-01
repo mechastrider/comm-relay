@@ -70,6 +70,16 @@ The system SHALL support an OpenAI-compatible Chat Completions profile with conf
 - **WHEN** the provider returns incomplete JSON, refusal, invalid IDs or an oversized result
 - **THEN** the request fails without TTS or publication
 
+#### Scenario: Explicit LLM connection test
+- **WHEN** an operator confirms the paid LLM connection test
+- **THEN** the system makes one Chat Completions request using the saved model, credential and output mode, and validates a synthetic JSON acknowledgement without using the character catalog or stream context
+- **AND** schema errors identify the expected field and validation rule in the dialog and no test content is published
+
+#### Scenario: Paid connection test reports its outcome in place
+- **WHEN** an operator confirms a paid LLM or TTS test
+- **THEN** the confirmation dialog shows that the request is running and prevents duplicate submission
+- **AND** it shows the result in the same dialog, with explicit dismissal after success and an explicit paid retry after failure
+
 ### Requirement: Budget failures and lifecycle never replay paid work
 The system MUST NOT automatically retry paid calls or fall back to another provider/key. Authentication and confirmed exhausted quota SHALL pause admission until explicit resume. Temporary rate limits SHALL use bounded backoff without replaying failed calls. Disable, new stream, cancellation and shutdown SHALL invalidate pending jobs and late responses. Restart SHALL cancel nonterminal jobs rather than resume them. No previous alert SHALL replay on reconnect.
 

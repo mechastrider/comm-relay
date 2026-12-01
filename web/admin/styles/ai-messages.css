@@ -89,10 +89,6 @@
   object-fit: contain;
 }
 
-#ai-review .dialog-body {
-  overflow-wrap: anywhere;
-}
-
 /* The desktop shell caps the workspace height. Keep its navigation visible
    while the active form scrolls. The compact shell scrolls the document. */
 @media (min-width: 861px) {
@@ -105,9 +101,17 @@
     flex: none;
   }
 
-  .interactive-workspace > .audience-panel,
-  #command-mode-direct-panel {
+  .interactive-workspace > .audience-panel {
     overflow-y: auto;
     scrollbar-gutter: stable;
+  }
+
+  #interactive-commands-panel {
+    overflow-y: visible;
+    scrollbar-gutter: auto;
+  }
+
+  #command-mode-direct-panel {
+    overflow-y: auto;
   }
 }

@@ -26,6 +26,21 @@
 .character-preview audio { width: 100%; max-width: 100%; }
 .character-content code { overflow-wrap: anywhere; }
 .character-content textarea { resize: vertical; }
+@media (min-width: 861px) {
+  .interactive-workspace:has(> #interactive-characters-panel) {
+    padding-inline: 0;
+  }
+
+  .interactive-workspace:has(> #interactive-characters-panel) > header,
+  #interactive-characters-panel {
+    padding-inline: var(--primitive-space-5);
+  }
+
+  #interactive-characters-panel {
+    scrollbar-gutter: auto;
+  }
+}
+
 @media (max-width: 700px) {
   .character-detail { grid-template-columns: minmax(0, 1fr); }
   .character-identity .character-art { height: 170px; }

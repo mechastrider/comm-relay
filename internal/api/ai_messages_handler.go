@@ -108,6 +108,19 @@ func (h aiMessagesHandler) action(action string) http.HandlerFunc {
 		case "test":
 			result, err := h.service.Test(r.Context(), body.Profile)
 			if err != nil {
+				if provider, ok := errors.As[*aimessage.ProviderError](err); ok {
+					clog.Warn(r.Context(), "AI provider connection test failed", "profile", body.Profile,
+						"cause", provider.Code, "http_status", provider.Status,
+						"request_id", provider.RequestID, "field", provider.Field, "rule", provider.Rule)
+					if provider.Rule != "" {
+						field := provider.Field
+						if field == "" {
+							field = "response"
+						}
+						writeFieldErrors(w, http.StatusBadGateway, err.Error(), map[string]string{field: provider.Rule})
+						return
+					}
+				}
 				aiError(w, r, err)
 				return
 			}

@@ -463,12 +463,12 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 	started := s.now()
 	switch profile {
 	case "llm":
-		p, usage, err := s.llm.Prepare(ctx, c, Utterance{Text: "Проверка связи."})
+		usage, err := s.llm.TestConnection(ctx, c.LLM)
 		if err != nil {
 			s.fail(ctx, "", err)
 			return nil, err
 		}
-		return map[string]any{"profile": profile, "decision": p.InputDecision, "usage": usage, "elapsed_ms": s.now().Sub(started).Milliseconds()}, nil
+		return map[string]any{"profile": profile, "usage": usage, "elapsed_ms": s.now().Sub(started).Milliseconds()}, nil
 	case "tts":
 		if len(c.Characters) == 0 {
 			return nil, ErrInvalid

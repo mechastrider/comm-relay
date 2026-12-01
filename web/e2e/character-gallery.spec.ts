@@ -1,5 +1,8 @@
 import { test, expect } from "./fixtures";
 
+// Chromium normally hides native scrollbars in headless mode.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
 function silentWave() {
   const bytes = Buffer.alloc(16044);
   bytes.write("RIFF"); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write("WAVEfmt ", 8);
@@ -8,6 +11,57 @@ function silentWave() {
   bytes.write("data", 36); bytes.writeUInt32LE(16000, 40);
   return bytes.toString("base64");
 }
+
+test("character gallery keeps equal insets with visible and hidden scrollbars", async ({ browserName, page, runtime }, info) => {
+  const config = await (await page.request.get(runtime.url + "/api/config")).json();
+  config.ai_messages.characters = Array.from({ length: 12 }, (_, index) => ({
+    id: `test-${index}`, label: `Character ${index + 1}`, voice_id: "", images: [],
+  }));
+  await page.route("**/api/config", (route) => route.fulfill({ json: config }));
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.goto(runtime.url + "/?gallery-spacing#/interactive/characters");
+  const panel = page.getByRole("tabpanel", { name: "Characters", exact: true });
+  const search = panel.getByLabel("Search characters");
+  await expect(panel.locator(".character-card")).toHaveCount(12);
+  const scrollbar = await page.addStyleTag({ content: `
+    #interactive-characters-panel::-webkit-scrollbar { width: 14px; }
+    #interactive-characters-panel::-webkit-scrollbar-thumb { background: var(--border-strong); }
+  ` });
+
+  const measure = () => search.evaluate((input) => {
+    const region = input.closest<HTMLElement>('[role="tabpanel"]')!;
+    const viewportLeft = region.getBoundingClientRect().left + region.clientLeft;
+    const searchBounds = input.getBoundingClientRect();
+    return {
+      left: searchBounds.left - viewportLeft,
+      right: viewportLeft + region.clientWidth - searchBounds.right,
+      gutter: region.offsetWidth - region.clientWidth,
+    };
+  });
+  await expect.poll(measure).toMatchObject({ left: 12, right: 12 });
+  if (browserName === "chromium") expect((await measure()).gutter).toBe(14);
+  await page.screenshot({ path: info.outputPath("gallery-scrollbar-visible.png") });
+
+  const hidden = await page.addStyleTag({ content: `
+    #interactive-characters-panel { scrollbar-width: none; }
+    #interactive-characters-panel::-webkit-scrollbar { display: none; }
+  ` });
+  await expect.poll(measure).toEqual({ left: 12, right: 12, gutter: 0 });
+  await page.screenshot({ path: info.outputPath("gallery-scrollbar-hidden.png") });
+  await search.hover();
+  await page.mouse.wheel(0, 360);
+  await expect.poll(() => panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  await hidden.evaluate((node) => { node.parentNode?.removeChild(node); });
+  await search.fill("Character 12");
+  await expect(panel.locator(".character-card")).toHaveCount(1);
+  await expect.poll(measure).toEqual({ left: 12, right: 12, gutter: 0 });
+  await scrollbar.evaluate((node) => { node.parentNode?.removeChild(node); });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await expect(search).toBeInViewport();
+  await expect(panel.locator(".character-card")).toBeInViewport();
+  expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+});
 
 test("character gallery separates inspection, dirty editing and confirmed local preview", async ({ page, runtime }, info) => {
   const errors: string[] = [];

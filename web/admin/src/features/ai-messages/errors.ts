@@ -1,5 +1,6 @@
 import type { AIJob } from "./types";
 import type { Translate } from "../../app/locale";
+import { ApiError } from "../../services/api";
 
 const messages: Record<string, string> = {
   "Add at least one character before enabling.": "ai.error.charactersRequired",
@@ -49,4 +50,14 @@ export function describeFailure(job: AIJob, t: Translate): string {
   const field = details.field ? ` [${details.field}]` : "";
   const queue = t("ai.queue." + details.queue, { seconds: details.wait_seconds ?? 0 });
   return `${t("ai.state." + details.stage)} — ${explanation}${field} ${queue}`;
+}
+
+export function describeProviderTestError(cause: unknown, t: Translate): string {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  const summary = translateAIError(message, t);
+  if (!(cause instanceof ApiError) || message !== "AI provider: schema_mismatch") return summary;
+  const details = Object.entries(cause.fields).map(([field, rule]) =>
+    t("ai.testSchemaDetail", { field, reason: t("ai.rule." + rule) }),
+  );
+  return details.length ? details.join(" ") : summary;
 }

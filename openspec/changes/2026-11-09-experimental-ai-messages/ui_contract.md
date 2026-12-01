@@ -25,7 +25,7 @@ Reuse existing React components/tokens. Settings sections: LLM, TTS, policy/cont
 - Profile fields: preset, base URL, model, credential environment variable reference, output mode, timeout; ElevenLabs output format and character voice IDs.
 - Secret values are never returned or editable in a normal text field; show configured/missing status and field-help dialog explaining environment configuration and restart requirements.
 - Character rows: stable ID, label, short selection description, voice ID, delivery default; image rows select an existing alert command image with a situation description. Empty or dangling catalogs prevent enable.
-- Show message/context transmission notice next to enable. Provide explicit paid connection test, clearly labeled as using provider quota, isolated from production OBS. Saving alone does not invoke providers.
+- Show message/context transmission notice next to enable. The paid connection test is isolated from production OBS. Its dialog labels the quota cost, shows progress and the outcome in place, and stays open until the operator dismisses it. Saving alone does not invoke providers.
 - Review detail displays original, corrected display text, spoken text, image/character, moderation reason and expiry countdown. Approve/reject/cancel buttons have pending and stale states. No text editing in review v1; approval uses immutable revision.
 - Recent jobs can be canceled while active. Failed jobs with transient causes expose an explicitly labeled paid retry icon. Clear history only removes terminal records and unreferenced generated media.
 - Validation is inline and summarized; preserve unsaved values. A rejected save keeps the error next to the save action and moves focus and scroll to the first invalid field or its message, so a long settings page never looks like it ignored the click. Full-queue approval remains pending with a recoverable message. Errors use localized app wording, not raw upstream bodies.
@@ -45,7 +45,7 @@ Use existing `GET /api/config` / `POST /api/config/update` for settings; config 
 | `POST /api/ai-messages/cancel` | `{job_id, expected_revision}` | current job |
 | `POST /api/ai-messages/resume` | empty object | service state after local config checks; no paid retry |
 | `POST /api/ai-messages/clear-history` | empty object | deleted terminal count |
-| `POST /api/ai-messages/test` | `{profile: llm|tts}` | bounded test result; paid, no production dispatch |
+| `POST /api/ai-messages/test` | `{profile: llm|tts}` | bounded test result; paid, no production dispatch. LLM uses a synthetic JSON acknowledgement and returns safe schema errors in `fields`. |
 
 Validation errors use existing config validation convention; malformed input 400, unknown job 404, stale/expired/capacity conflicts 409, disabled/unconfigured provider 503, unexpected failure 500. Preserve existing API error envelope. No path-ID mutations, DELETE/PATCH/PUT or secrets in URLs. List fields include ID/revision, state, original/display/spoken text, selected IDs, reason, deadlines, timings and nullable usage; no credentials/raw provider bodies. Admin/dock refresh statuses by bounded polling while visible; do not broadcast private moderation reasons to OBS audiences. OBS receives only final alert/cancellation frames.
 

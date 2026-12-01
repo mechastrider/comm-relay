@@ -356,6 +356,160 @@ test("long interactive forms scroll with the wheel in the desktop shell", async 
   }
 });
 
+test("paid LLM test shows progress and results in the dialog", async ({ page, runtime }, info) => {
+  const saved = await page.request.post(runtime.url + "/api/config/update?partial=1", {
+    data: { admin: { time_locale: "ru-RU" } },
+  });
+  expect(saved.ok()).toBeTruthy();
+  let attempts = 0;
+  let finishSecondResponse!: () => void;
+  const secondResponse = new Promise<void>((resolve) => {
+    finishSecondResponse = resolve;
+  });
+  await page.route("**/api/ai-messages/test", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ profile: "llm" });
+    attempts++;
+    if (attempts === 1) {
+      await route.fulfill({
+        status: 502,
+        json: { error: "AI provider: schema_mismatch", fields: { status: "missing_field" } },
+      });
+      return;
+    }
+    await secondResponse;
+    await route.fulfill({ json: { profile: "llm", elapsed_ms: 20 } });
+  });
+  await page.goto(runtime.url + "/?provider-test#/settings/providers");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  const opener = page.getByRole("button", { name: "Проверить подключение LLM", exact: true });
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Проверить подключение", exact: true });
+  const confirm = dialog.getByRole("button", { name: "Выполнить платный тест" });
+  expect(attempts).toBe(0);
+  await confirm.click();
+  const alert = dialog.getByRole("alert");
+  await expect(alert).toContainText("Поле «status» в тестовом ответе. Отсутствует обязательное поле.");
+  for (const [width, height] of [[1100, 760], [390, 330]]) {
+    await page.setViewportSize({ width, height });
+    const bounds = await dialog.boundingBox();
+    const action = await confirm.boundingBox();
+    const body = await dialog.locator(".dialog-body").boundingBox();
+    const error = await alert.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(action).not.toBeNull();
+    expect(error!.y + error!.height).toBeLessThanOrEqual(body!.y + body!.height);
+    expect(action!.x).toBeGreaterThan(bounds!.x + 8);
+    expect(action!.x + action!.width).toBeLessThan(bounds!.x + bounds!.width - 8);
+    expect(action!.y + action!.height).toBeLessThan(bounds!.y + bounds!.height - 6);
+    await expect(dialog.locator(".dialog-body")).toHaveCSS("padding-inline-start", "12px");
+    await expect(confirm).toBeInViewport();
+    await dialog.screenshot({ path: info.outputPath(`provider-test-${width}.png`) });
+  }
+  const close = dialog.getByRole("button", { name: "Закрыть" });
+  const status = dialog.getByRole("status");
+  try {
+    await confirm.click();
+    await expect(status).toHaveText("Проверяем подключение…");
+    await expect(confirm).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+  } finally {
+    finishSecondResponse();
+  }
+  await expect(status).toHaveText("Подключение работает. Время ответа — 20 мс.");
+  await expect(confirm).toHaveCount(0);
+  await expect(close).toBeFocused();
+  await dialog.screenshot({ path: info.outputPath("provider-test-success.png") });
+  await close.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  expect(attempts).toBe(2);
+});
+
+test("saved desktop API key stays visible until an explicit replacement", async ({ page, runtime }, info) => {
+  let state = "ready";
+  const mutations: string[] = [];
+  await page.route("**/api/credentials/provider", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.slot !== "llm-api-key") {
+      await route.fulfill({ json: { source: "desktop", state: "missing" } });
+      return;
+    }
+    if (body.action !== "status") mutations.push(body.action);
+    if (body.action === "replace" && body.value === "rejected-value") {
+      await route.fulfill({ status: 413, json: { error: "credential too large" } });
+      return;
+    }
+    if (body.action === "replace") {
+      expect(body.value).toBe("new-test-value");
+      state = "ready";
+    }
+    if (body.action === "delete") state = "missing";
+    await route.fulfill({ json: { source: "desktop", state } });
+  });
+  await page.goto(runtime.url + "/#/settings/providers");
+  const saved = page.getByRole("group", { name: "API key", exact: true })
+    .filter({ has: page.getByRole("button", { name: "Replace", exact: true }) });
+  const replace = saved.getByRole("button", { name: "Replace", exact: true });
+  const remove = saved.getByRole("button", { name: "Delete", exact: true });
+  const keyHelp = saved.getByRole("button", { name: "How to configure a key", exact: true });
+  await expect(saved.getByRole("status")).toContainText("Saved");
+  await expect(saved.locator('input[type="password"]')).toHaveCount(0);
+  for (const width of [1100, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await saved.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await saved.screenshot({ path: info.outputPath(`saved-key-${width}.png`) });
+    await replace.hover();
+    await expect(replace.locator(".ui-tooltip")).toBeVisible();
+    await replace.focus();
+    await page.keyboard.press("Tab");
+    await expect(remove).toBeFocused();
+    await expect(remove.locator(".ui-tooltip")).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(keyHelp).toBeFocused();
+    const helpTooltip = keyHelp.getByRole("tooltip");
+    await expect(helpTooltip).toContainText("Save the endpoint before binding a key.");
+    await expect(helpTooltip).toBeInViewport({ ratio: 1 });
+    await keyHelp.press("Enter");
+    await expect(keyHelp).toHaveAttribute("aria-expanded", "true");
+    await expect(saved.locator(".credential-help-text")).toBeVisible();
+    await keyHelp.click();
+    await expect(saved.locator(".credential-help-text")).toBeHidden();
+    await replace.click();
+    const editor = page.getByRole("group", { name: "New API key", exact: true });
+    const draft = editor.getByLabel("New API key", { exact: true });
+    await expect(draft).toBeFocused();
+    await expect(draft).toHaveValue("");
+    await expect(draft).toHaveAttribute("autocomplete", "off");
+    await editor.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await editor.screenshot({ path: info.outputPath(`replace-key-${width}.png`) });
+    await draft.fill("discarded-draft");
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await expect(replace).toBeFocused();
+  }
+  expect(mutations).toEqual([]);
+  await replace.click();
+  const editor = page.getByRole("group", { name: "New API key", exact: true });
+  const draft = editor.getByLabel("New API key", { exact: true });
+  const save = editor.getByRole("button", { name: "Save", exact: true });
+  await draft.fill("rejected-value");
+  await save.click();
+  await expect(editor.getByRole("alert")).toContainText("The previous key was kept");
+  await expect(draft).toHaveValue("rejected-value");
+  await draft.fill("new-test-value");
+  await save.click();
+  await expect(replace).toBeFocused();
+  await expect(saved.getByRole("status")).toContainText("Saved");
+  await remove.click();
+  const empty = page.getByRole("group", { name: "API key", exact: true }).first();
+  const input = empty.getByLabel("API key", { exact: true });
+  await expect(input).toBeFocused();
+  await input.fill("new-test-value");
+  await empty.getByRole("button", { name: "Save key", exact: true }).click();
+  await expect(saved.getByRole("status")).toContainText("Saved");
+  expect(mutations).toEqual(["replace", "replace", "delete", "replace"]);
+});
+
 test("service key is explicitly bound to the saved endpoint", { tag: "@provider-key" }, async ({ page, runtime }) => {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });

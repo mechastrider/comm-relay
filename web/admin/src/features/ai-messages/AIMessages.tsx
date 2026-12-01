@@ -1,4 +1,4 @@
-import { describeFailure, translateAIError } from "./errors";
+import { describeFailure, describeProviderTestError, translateAIError } from "./errors";
 import {
   useCallback,
   useEffect,
@@ -43,6 +43,10 @@ export function AIMessages({
   const formRef = useRef<HTMLFormElement>(null);
   const errorSummaryRef = useRef<HTMLParagraphElement>(null);
   const [test, setTest] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<
+    { kind: "success"; elapsedMs: number } | { kind: "error"; message: string } | null
+  >(null);
+  const testCloseRef = useRef<HTMLButtonElement>(null);
   const [retryJob, setRetryJob] = useState<AIJob | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const value = draft ?? runtime.config?.ai_messages;
@@ -56,6 +60,9 @@ export function AIMessages({
     if (!errorFocus) return;
     focusAIError(firstAIErrorTarget(formRef.current, errorSummaryRef.current));
   }, [errorFocus]);
+  useLayoutEffect(() => {
+    if (testResult?.kind === "success") testCloseRef.current?.focus();
+  }, [testResult]);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const [next, pending] = await Promise.all([
       request<AIPage>("/api/ai-messages?limit=100", { signal }),
@@ -110,6 +117,18 @@ export function AIMessages({
       inFlight.current = false;
       setBusy(false);
     }
+  }
+  function runProviderTest(profile: string | null) {
+    if (!profile) return;
+    void run(async () => {
+      setTestResult(null);
+      try {
+        const result = await post<{ elapsed_ms: number }>("/api/ai-messages/test", { profile });
+        setTestResult({ kind: "success", elapsedMs: result.elapsed_ms });
+      } catch (cause) {
+        setTestResult({ kind: "error", message: describeProviderTestError(cause, t) });
+      }
+    }, false);
   }
   function save() {
     if (!value) return;
@@ -285,7 +304,10 @@ export function AIMessages({
                     key={profile}
                     type="button"
                     disabled={busy || dirty}
-                    onClick={() => setTest(profile)}
+                    onClick={() => {
+                      setTestResult(null);
+                      setTest(profile);
+                    }}
                   >
                     {t("ai.test")} {profile.toUpperCase()}
                   </Button>
@@ -412,43 +434,43 @@ export function AIMessages({
       <Dialog
         id="ai-paid-test"
         open={test !== null}
-        onClose={() => setTest(null)}
+        onClose={() => { if (!busy) setTest(null); }}
         title={t("ai.test")}
         actions={
           <>
-            <Button type="button" onClick={() => setTest(null)}>
+            <Button
+              ref={testCloseRef}
+              type="button"
+              variant={testResult?.kind === "success" ? "primary" : "secondary"}
+              disabled={busy}
+              onClick={() => setTest(null)}
+            >
               {t("ai.close")}
             </Button>
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const result = await post<Record<string, unknown>>(
-                    "/api/ai-messages/test",
-                    { profile: test },
-                  );
-                  setTest(null);
-                  setFeedback(
-                    t("ai.testSuccess") +
-                      " " +
-                      String(result.elapsed_ms) +
-                      " ms",
-                  );
-                }, false)
-              }
-            >
-              {t("ai.testConfirm")}
-            </Button>
+            {testResult?.kind !== "success" && (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={busy}
+                onClick={() => runProviderTest(test)}
+              >
+                {t("ai.testConfirm")}
+              </Button>
+            )}
           </>
         }
       >
-        <p>{t("ai.testHint")}</p>
-        {error && (
+        {testResult?.kind === "error" && (
           <p role="alert" className="field-error">
-            {translateAIError(error, t)}
+            {testResult.message}
           </p>
         )}
+        <div role="status">
+          {busy && t("ai.testPending")}
+          {testResult?.kind === "success" &&
+            t("ai.testSuccess", { elapsed: testResult.elapsedMs })}
+        </div>
+        {!busy && testResult?.kind !== "success" && <p>{t("ai.testHint")}</p>}
       </Dialog>
       <Dialog
         id="ai-review"

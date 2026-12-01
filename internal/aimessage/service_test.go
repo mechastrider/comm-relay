@@ -495,6 +495,23 @@ func TestExplicitProviderTest_QuotaFailureAlsoPausesAdmission(t *testing.T) {
 	require.Empty(t, *frames)
 }
 
+func TestExplicitProviderTest_AcceptsConnectionAcknowledgement(t *testing.T) {
+	s, _, frames := fixture(t)
+	calls := 0
+	s.provider.Client = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		require.Equal(t, "/v1/chat/completions", r.URL.Path)
+		return response([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"status\":\"ok\"}"}}]}`)), nil
+	})}
+
+	result, err := s.Test(context.Background(), "llm")
+
+	require.NoError(t, err)
+	require.Equal(t, "llm", result["profile"])
+	require.Equal(t, 1, calls)
+	require.Empty(t, *frames)
+}
+
 func TestClearHistory_RemovesRowsImmediatelyButProtectsPlayingAudio(t *testing.T) {
 	s, _, _ := fixture(t)
 	mockProvider(t, s, "allow")

@@ -299,7 +299,7 @@ export function PlatformsFields({
                   aria-invalid={Boolean(errors["youtube_client_id"])}
                 />
               </Field>
-              <CredentialField connection kind="youtube-client-secret" label="conn.oauthClientSecret" />
+              <CredentialField connection kind="youtube-client-secret" label="conn.oauthClientSecret" replacementLabel="conn.newOAuthClientSecret" />
             </div>
             <Field>
               <label className="checkbox" htmlFor="youtube-use-proxy">
@@ -583,7 +583,7 @@ export function NetworkFields({
                 aria-invalid={Boolean(errors["network_socks5_username"])}
               />
             </Field>
-            <CredentialField connection kind="proxy-password" label="conn.password" />
+            <CredentialField connection kind="proxy-password" label="conn.password" replacementLabel="conn.newPassword" />
           </div>
         </section>
       </section>

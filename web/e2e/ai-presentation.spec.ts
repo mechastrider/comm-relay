@@ -1,6 +1,9 @@
 import type { WebSocketRoute } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
+// Exercise the real scrollbar gutter in headless Chromium.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
 test("public AI rows bypass command hiding and preserve safe source on reload", async ({page,runtime})=>{
  const cfg=await (await page.request.get(runtime.url+"/api/config")).json();
  cfg.hide_command_messages=true;
@@ -50,6 +53,25 @@ test("attributed AI banner fits long dialogue across OBS rectangles @visual",asy
   socket!.send(JSON.stringify({type:"ai_message_cancel",all:true}));
   await expect(banner).toHaveCount(0);
  }
+});
+
+test("command panes use the full workspace width", async ({ page, runtime }) => {
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await page.goto(runtime.url + "/#/interactive/commands");
+  const outer = page.locator("#interactive-commands-panel");
+  const catalog = outer.locator(".audience-catalog-layout");
+  await expect(catalog.getByRole("option", { name: /^!m / })).toBeVisible();
+  await expect.poll(() => catalog.evaluate((element) => {
+    const wrapper = element.closest("#interactive-commands-panel")!;
+    return Math.abs(wrapper.getBoundingClientRect().right - element.getBoundingClientRect().right);
+  })).toBeLessThanOrEqual(1);
+  await page.getByRole("tab", { name: "Character reply", exact: true }).click();
+  const direct = page.getByRole("tabpanel", { name: "Character reply", exact: true });
+  await expect(direct).toBeVisible();
+  await expect.poll(() => direct.evaluate((element) => {
+    const wrapper = element.closest("#interactive-commands-panel")!;
+    return Math.abs(wrapper.getBoundingClientRect().right - element.getBoundingClientRect().right);
+  })).toBeLessThanOrEqual(1);
 });
 
 test("built-in speech follows catalog styling on desktop and narrow screens @visual",async({page,runtime},info)=>{

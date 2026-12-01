@@ -240,6 +240,18 @@ func stringSchema() map[string]any { return map[string]any{"type": "string"} }
 func decisionSchema() map[string]any {
 	return map[string]any{"type": "string", "enum": []string{"allow", "reject", "review"}}
 }
+
+// TestConnection checks structured output with a synthetic acknowledgement.
+func (p *Provider) TestConnection(ctx context.Context, c config.AIProvider) (json.RawMessage, error) {
+	var out struct {
+		Status string `json:"status"`
+	}
+	schema := objectSchema(map[string]any{
+		"status": map[string]any{"type": "string", "enum": []string{"ok"}},
+	})
+	return p.chat(ctx, c, `Return exactly this JSON object: {"status":"ok"}.`, "Connection test.", schema, &out, func() error { return nil })
+}
+
 func preparedSchema() map[string]any {
 	return objectSchema(map[string]any{
 		"display_text": stringSchema(), "character_id": stringSchema(), "image_id": stringSchema(), "input_decision": decisionSchema(), "reason_code": stringSchema(), "reason": stringSchema(),

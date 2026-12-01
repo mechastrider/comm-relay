@@ -2,7 +2,6 @@ import { CredentialField } from "../../components/CredentialField";
 import { translateAIError } from "./errors";
 import {
   useId,
-  useState,
   cloneElement,
   isValidElement,
   type ReactElement,
@@ -10,7 +9,6 @@ import {
 } from "react";
 import { useLocale } from "../../app/locale";
 import { Button } from "../../components/Button";
-import { Dialog } from "../../components/Dialog";
 import { Field, FormSection } from "../../components/Field";
 import {
   presets,
@@ -100,7 +98,6 @@ export function AIFields({
 }) {
   const { t } = useLocale();
   const id = useId();
-  const [help, setHelp] = useState(false);
   function character(index: number, patch: Partial<AICharacter>) {
     change({
       ...value,
@@ -176,16 +173,6 @@ export function AIFields({
                 </datalist>
               )}
               <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
-              <div className="ai-actions">
-                <Button
-                  type="button"
-                  className="btn-small"
-                  onClick={() => setHelp(true)}
-                >
-                  {t("ai.keyHelp")}
-                </Button>
-
-              </div>
               <AIField
                 label={t("ai.timeout")}
                 error={errors[`ai_messages.${kind}.timeout_seconds`]}
@@ -361,19 +348,6 @@ export function AIFields({
           ))}
         </AISection>
       )}
-      <Dialog
-        id={id}
-        open={help}
-        onClose={() => setHelp(false)}
-        title={t("ai.keyHelp")}
-        actions={
-          <Button type="button" onClick={() => setHelp(false)}>
-            {t("ai.close")}
-          </Button>
-        }
-      >
-        <p>{t("ai.keyHelpText")}</p>
-      </Dialog>
     </>
   );
 }
