@@ -2,7 +2,7 @@ version: 5
 hub:
     repo: https://github.com/muonsoft/skills.git
     ref: main
-    commit: ea13c57540eca682262af114b40ed92928a320df
+    commit: e793c4107d95d17e8a2fc8214988e331ea511cc7
 preset: desktop-app
 include:
     - theme: backend/go
@@ -53,6 +53,7 @@ selected_packages:
     - openspec-sync-specs
     - openspec-update-change
     - openspec-workflow
+    - reframe
     - runnable-background-processes
     - skill-authoring
     - slides
@@ -179,14 +180,14 @@ packages:
               installed_hash: sha256:7b311c35d4ae1f8d9464ba76d642501ab873e1b1f91920bb0454fa2909cf42d4
     form-field-help:
         hub_path: frontend/ux/form-field-help
-        upstream_hash: sha256:9e8ef6f57164fc4451a8826a867bd7c5e1c16fccf05bf9e372a5b1cb8850dc79
+        upstream_hash: sha256:13f28ae74a22ded63e6046fc80c3df1d4e76316df4977db81527edd30470dde1
         artifacts:
             - id: skill
               kind: skill
               mode: tree
               src: .
               dest: .agents/skills/form-field-help
-              installed_hash: sha256:9e8ef6f57164fc4451a8826a867bd7c5e1c16fccf05bf9e372a5b1cb8850dc79
+              installed_hash: sha256:13f28ae74a22ded63e6046fc80c3df1d4e76316df4977db81527edd30470dde1
     go-library-release:
         hub_path: backend/go/go-library-release
         upstream_hash: sha256:05b0dd95ba3d2005755ea7d3fa7b46ab1fff2e5b2cd11121f36fe02a7f07cc68
@@ -383,6 +384,23 @@ packages:
               src: templates/qa-report.md
               dest: openspec/templates/qa-report.md
               installed_hash: sha256:def7698d846e1b5a17bdf2fd7f57e27758bc9f1b526f03b438d296bd3ee07f54
+    reframe:
+        global:
+            tag: reframe-v1.0.0
+            skill_path: process/reframe
+            repository: https://github.com/muonsoft/skills.git
+            minimum_version: 1.0.0
+            commit: f18bd8681b06822b39e81c9906ea709af173e4b7
+            tree_hash: sha256:a9c08b7555d4c55b4037b48cdfd2b233ad305b256e896af66c3d2fc991c88248
+        hub_path: process/reframe
+        upstream_hash: sha256:a9c08b7555d4c55b4037b48cdfd2b233ad305b256e896af66c3d2fc991c88248
+        artifacts:
+            - id: skill
+              kind: skill
+              mode: tree
+              src: .
+              dest: .agents/skills/reframe
+              installed_hash: sha256:a9c08b7555d4c55b4037b48cdfd2b233ad305b256e896af66c3d2fc991c88248
     runnable-background-processes:
         hub_path: backend/go/runnable-background-processes
         upstream_hash: sha256:53586052b6b8479a41fa372fbfc54ff155759895bc8871225b9786b95833fe2f
