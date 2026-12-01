@@ -120,7 +120,7 @@ test("viewer visual Studio switches default on and persist independently", async
   await ammo.uncheck();
   const save = page.locator("#studio-publish");
   const saved = page.waitForResponse(response =>
-    response.url() === runtime.url + "/api/config/update" &&
+    response.url() === runtime.url + "/api/config/update?partial=1" &&
     response.request().method() === "POST",
   );
   await save.click();

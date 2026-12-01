@@ -93,9 +93,12 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
         .catch(() => undefined)
         .then(async () => {
           const latest = await request<PublicConfig>("/api/config");
+          const composed = compose(latest) as Record<string,unknown>;
+          const changed = Object.fromEntries(Object.entries(composed).filter(([key,value]) =>
+            JSON.stringify(value) !== JSON.stringify((latest as unknown as Record<string, unknown>)[key])));
           const next = await post<PublicConfig>(
-            aiSection ? "/api/config/update?ai_section=" + encodeURIComponent(aiSection) : "/api/config/update",
-            compose(latest),
+            aiSection ? "/api/config/update?ai_section=" + encodeURIComponent(aiSection) : "/api/config/update?partial=1",
+            aiSection ? composed : changed,
           );
           applyConfig(next);
           return next;

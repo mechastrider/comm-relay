@@ -1,3 +1,4 @@
+import { CredentialField } from "../../components/CredentialField";
 import { translateAIError } from "./errors";
 import {
   useId,
@@ -90,7 +91,6 @@ export function AIFields({
   change,
   surface,
   errors,
-  credentials,
 }: {
   value: AISettings;
   change: (next: AISettings) => void;
@@ -132,7 +132,7 @@ export function AIFields({
                       update({
                         preset: e.target.value,
                         ...(preset
-                          ? { base_url: preset.url, api_key_env: preset.key }
+                          ? { base_url: preset.url }
                           : {}),
                       });
                     }}
@@ -145,7 +145,7 @@ export function AIFields({
                   </select>
                 </AIField>
               )}
-              {(["base_url", "model", "api_key_env"] as const).map((key) => (
+              {(["base_url", "model"] as const).map((key) => (
                 <AIField
                   key={key}
                   label={t("ai." + key)}
@@ -175,6 +175,7 @@ export function AIFields({
                   )}
                 </datalist>
               )}
+              <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
               <div className="ai-actions">
                 <Button
                   type="button"
@@ -183,10 +184,7 @@ export function AIFields({
                 >
                   {t("ai.keyHelp")}
                 </Button>
-                <span role="status" className="field-hint">
-                  {" "}
-                  {t(credentials?.[kind] ? "ai.keyAvailable" : "ai.keyMissing")}
-                </span>
+
               </div>
               <AIField
                 label={t("ai.timeout")}

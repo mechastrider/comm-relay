@@ -57,6 +57,9 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		incoming.AIMessages = prev.AIMessages.Clone()
 	}
 	incoming.Admin.CommandSoundEnabled = prev.Admin.CommandSoundEnabled
+	if r.URL.Query().Get("partial") == "1" {
+		incoming = prev
+	}
 	if fields := config.ValidateIncomingJSONFields(body); len(fields) > 0 {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
 		return
@@ -114,7 +117,23 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := h.store.Replace(incoming); err != nil {
+	if err := h.store.Mutate(func(current *config.Config) error {
+		// Preserve token rotations that happened while decoding the operator form.
+		if incoming.YouTube.OAuth.AccessToken == prev.YouTube.OAuth.AccessToken {
+			incoming.YouTube.OAuth.AccessToken = current.YouTube.OAuth.AccessToken
+		}
+		if incoming.YouTube.OAuth.RefreshToken == prev.YouTube.OAuth.RefreshToken {
+			incoming.YouTube.OAuth.RefreshToken = current.YouTube.OAuth.RefreshToken
+		}
+		if incoming.YouTube.OAuth.Expiry.Equal(prev.YouTube.OAuth.Expiry) {
+			incoming.YouTube.OAuth.Expiry = current.YouTube.OAuth.Expiry
+		}
+		if incoming.YouTube.OAuth.TokenType == prev.YouTube.OAuth.TokenType {
+			incoming.YouTube.OAuth.TokenType = current.YouTube.OAuth.TokenType
+		}
+		*current = incoming
+		return nil
+	}); err != nil {
 		if fields := config.ValidationFields(err); len(fields) > 0 {
 			writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
 			return

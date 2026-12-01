@@ -68,6 +68,7 @@ func runApply(args []string) int {
 	fs := flag.NewFlagSet("apply", flag.ExitOnError)
 	packDir := fs.String("pack", "", "path to pack directory containing pack.yaml")
 	configDir := fs.String("config-dir", "", "CommRelay config directory")
+	fs.StringVar(configDir, "data-dir", "", "CommRelay profile directory")
 	dryRun := fs.Bool("dry-run", false, "print planned changes without writing")
 	durationsOnly := fs.Bool("durations-only", false, "update only duration_ms for existing commands")
 	if err := fs.Parse(args); err != nil {
@@ -102,7 +103,7 @@ func runApply(args []string) int {
 			fmt.Fprintf(os.Stderr, "pack-import apply: create assets dir: %v\n", mkdirErr)
 			return 1
 		}
-		s, err = store.Open(paths.DBPath, store.OpenOptions{TimeLocale: pack.Pack.Locale})
+		s, err = store.Open(paths.DBPath, store.OpenOptions{TimeLocale: pack.Pack.Locale, BackupProfile: true})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "pack-import apply: open store: %v\n", err)
 			return 1

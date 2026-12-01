@@ -3,7 +3,7 @@ package aimessage
 import (
 	"context"
 	"log/slog"
-	"os"
+
 	"strings"
 	"time"
 
@@ -175,7 +175,7 @@ func (s *Service) providerReadiness(c config.Config) string {
 		name    string
 		profile config.AIProvider
 	}{{"llm", c.AIMessages.LLM}, {"tts", c.AIMessages.TTS}} {
-		if strings.TrimSpace(item.profile.Model) == "" || !config.ValidAIEndpoint(item.profile.BaseURL) || os.Getenv(item.profile.APIKeyEnv) == "" {
+		if strings.TrimSpace(item.profile.Model) == "" || !config.ValidAIEndpoint(item.profile.BaseURL) || s.provider.key(item.profile, item.name == "tts") == "" {
 			return item.name + "_not_configured"
 		}
 	}

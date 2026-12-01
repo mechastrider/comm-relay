@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mechastrider/comm-relay/internal/credentials"
+
 	"github.com/muonsoft/clog"
 	"github.com/stretchr/testify/require"
 
@@ -111,6 +113,10 @@ func fixture(t *testing.T) (*Service, *config.Store, *[]map[string]any) {
 	cfg.AIMessages.Characters = []config.AICharacter{{ID: "jake", Label: "Jake", VoiceID: "test_voice", DefaultDelivery: "neutral", Images: []config.AIImage{{ID: "image", CommandID: cmd.ID}}}}
 	cs, err := config.NewStore(filepath.Join(dir, "config.json"), cfg)
 	require.NoError(t, err)
+	cs.Credentials, err = credentials.Headless("", []string{"llm-api-key=OPENAI_API_KEY", "tts-api-key=ELEVENLABS_API_KEY"})
+	require.NoError(t, err)
+	require.NoError(t, db.BindProviderKey(credentials.LLM, cfg.AIMessages.LLM.BaseURL))
+	require.NoError(t, db.BindProviderKey(credentials.TTS, cfg.AIMessages.TTS.BaseURL))
 	frames := []map[string]any{}
 	s, err := New(cs, db, func(data []byte) {
 		var frame map[string]any
@@ -505,7 +511,7 @@ func TestClearHistory_RemovesRowsImmediatelyButProtectsPlayingAudio(t *testing.T
 func TestSynthesize_ModelDeliveryTags(t *testing.T) {
 	cfg := config.DefaultAIMessages()
 	require.Equal(t, "eleven_v4", cfg.TTS.Model)
-	t.Setenv(cfg.TTS.APIKeyEnv, "test-key")
+
 	for _, tc := range []struct{ model, text string }{
 		{"eleven_v4", "[warmly] Добрый вечер!"},
 		{"eleven_v4_turbo", "[warmly] Добрый вечер!"},
@@ -515,6 +521,7 @@ func TestSynthesize_ModelDeliveryTags(t *testing.T) {
 		t.Run(tc.model, func(t *testing.T) {
 			cfg.TTS.Model = tc.model
 			p := NewProvider()
+			p.key = func(config.AIProvider, bool) string { return "test-key" }
 			p.Client.Transport = transportFunc(func(r *http.Request) (*http.Response, error) {
 				var body map[string]string
 				require.NoError(t, json.NewDecoder(r.Body).Decode(&body))

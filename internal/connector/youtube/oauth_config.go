@@ -3,6 +3,9 @@ package youtube
 import (
 	"context"
 	"fmt"
+	"sync"
+
+	"github.com/muonsoft/errors"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -57,22 +60,13 @@ func tokenFromConfig(oauth config.YouTubeOAuth) *oauth2.Token {
 	}
 }
 
-func applyToken(oauth *config.YouTubeOAuth, token *oauth2.Token) {
-	if token == nil {
-		return
-	}
-	oauth.AccessToken = token.AccessToken
-	if token.RefreshToken != "" {
-		oauth.RefreshToken = token.RefreshToken
-	}
-	oauth.TokenType = token.TokenType
-	oauth.Expiry = token.Expiry
-}
-
 // PersistingTokenSource saves refreshed tokens back to the config store.
 type PersistingTokenSource struct {
-	store *config.Store
-	base  oauth2.TokenSource
+	mu       sync.Mutex
+	expected config.YouTubeOAuth
+	store    *config.Store
+	initErr  error
+	base     oauth2.TokenSource
 }
 
 // NewPersistingTokenSource wraps a token source that writes refreshed tokens to disk.
@@ -82,11 +76,15 @@ func NewPersistingTokenSource(store *config.Store, oauthCfg *oauth2.Config, toke
 		var err error
 		ctx, err = netproxy.OAuth2Context(ctx, proxyCfg)
 		if err != nil {
-			ctx = context.Background()
+			return &PersistingTokenSource{initErr: err}
 		}
 	}
 
-	return &PersistingTokenSource{
+	expected := config.YouTubeOAuth{ClientID: oauthCfg.ClientID, ClientSecret: oauthCfg.ClientSecret}
+	if token != nil {
+		expected.RefreshToken = token.RefreshToken
+	}
+	return &PersistingTokenSource{expected: expected,
 		store: store,
 		base:  oauthCfg.TokenSource(ctx, token),
 	}
@@ -94,17 +92,22 @@ func NewPersistingTokenSource(store *config.Store, oauthCfg *oauth2.Config, toke
 
 // Token returns a valid access token, persisting refreshes to config.
 func (p *PersistingTokenSource) Token() (*oauth2.Token, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.initErr != nil {
+		return nil, p.initErr
+	}
 	token, err := p.base.Token()
 	if err != nil {
 		return nil, err
 	}
 
-	if err := p.store.Mutate(func(cfg *config.Config) error {
-		applyToken(&cfg.YouTube.OAuth, token)
-		return nil
-	}); err != nil {
+	err = p.store.AcceptYouTubeToken(p.expected, token)
+	if token.RefreshToken != "" && (err == nil || errors.Is(err, config.ErrTokenPending)) {
+		p.expected.RefreshToken = token.RefreshToken
+	}
+	if err != nil {
 		return nil, err
 	}
-
 	return token, nil
 }

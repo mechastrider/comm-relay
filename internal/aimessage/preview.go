@@ -3,7 +3,7 @@ package aimessage
 import (
 	"context"
 	"net/http"
-	"os"
+
 	"strings"
 	"time"
 
@@ -47,8 +47,8 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (result
 	if err := c.Validate(); err != nil {
 		return result, err
 	}
-	for _, provider := range []config.AIProvider{c.AIMessages.LLM, c.AIMessages.TTS} {
-		if os.Getenv(provider.APIKeyEnv) == "" {
+	for i, provider := range []config.AIProvider{c.AIMessages.LLM, c.AIMessages.TTS} {
+		if s.provider.key(provider, i == 1) == "" {
 			return result, &ProviderError{Code: "missing_key"}
 		}
 	}

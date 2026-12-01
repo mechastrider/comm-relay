@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
-	"os"
+
 	"sort"
 	"strings"
 	"sync"
@@ -49,6 +49,17 @@ type Service struct {
 // New restores the audit and cancels interrupted jobs without replay.
 func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ...Adapters) (*Service, error) {
 	s := &Service{cfg: cfg, db: db, provider: NewProvider(), broadcast: broadcast, dir: overlayassets.DirForConfig(cfg.Path()), jobs: map[string]*Job{}, cooldowns: map[string]time.Time{}, now: time.Now}
+	s.provider.key = func(profile config.AIProvider, audio bool) string {
+		slot := "llm-api-key"
+		if audio {
+			slot = "tts-api-key"
+		}
+		if cfg.Credentials == nil || !db.ProviderKeyBound(slot, profile.BaseURL) {
+			return ""
+		}
+		v, _ := cfg.Credentials.Get(cfg.Credentials.ProviderSlot(slot, profile.BaseURL))
+		return v
+	}
 	s.llm, s.speech = s.provider, s.provider
 	if len(adapters) > 0 {
 		if adapters[0].LLM != nil {
@@ -460,7 +471,7 @@ func (s *Service) List(ctx context.Context, state, before string, limit int) Pag
 	s.syncLocked(ctx)
 	s.expireLocked(ctx)
 	c := s.cfg.Snapshot()
-	page := Page{Items: []Job{}, ServiceState: "ready", Credentials: map[string]bool{"llm": os.Getenv(c.AIMessages.LLM.APIKeyEnv) != "", "tts": os.Getenv(c.AIMessages.TTS.APIKeyEnv) != ""}}
+	page := Page{Items: []Job{}, ServiceState: "ready", Credentials: map[string]bool{"llm": s.provider.key(c.AIMessages.LLM, false) != "", "tts": s.provider.key(c.AIMessages.TTS, true) != ""}}
 	page.SpeechState = s.readiness(c, "")
 	if !c.AIEnabled() {
 		page.ServiceState = "paused"

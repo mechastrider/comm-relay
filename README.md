@@ -38,6 +38,8 @@ CommRelay — локальная интерактивная система дл�
 
 Готовые сборки публикуются на странице [GitHub Releases](https://github.com/mechastrider/comm-relay/releases). Для обычного использования Go, Node, Docker и база данных не нужны.
 
+Мы тестируем CommRelay в **Linux Mint и Windows 11**. Сборка для macOS доступна, но её работа не гарантируется. Если вы пользуетесь Mac, будем рады помощи с проверкой релизов. О результатах, в том числе об успешном запуске, можно сообщить в [GitHub Issues](https://github.com/mechastrider/comm-relay/issues), указав версии macOS и CommRelay.
+
 Выберите архив под вашу систему:
 
 
@@ -190,7 +192,7 @@ CommRelay может показывать отдельную ленту чата
 1. Откройте [Google Cloud Console](https://console.cloud.google.com/).
 2. Создайте OAuth client и включите **YouTube Data API v3**.
 3. Добавьте redirect URI: `http://127.0.0.1:17877/oauth/youtube/callback`.
-4. В CommRelay вставьте **OAuth client ID** и **client secret**, сохраните настройки.
+4. Сохраните **OAuth client ID** в настройках. В desktop введите **client secret** и нажмите **Сохранить ключ**.
 5. Нажмите **Подключить** (Connect) — откроется системный браузер для входа Google. После успешной авторизации вернитесь в CommRelay.
 6. Включите YouTube connector и сохраните настройки ещё раз.
 
@@ -208,17 +210,17 @@ OAuth не требуется. Укажите slug канала или URL `live
 
 ## Где хранятся настройки
 
-Настройки и OAuth-токены хранятся в `config.json`. Рядом находятся база `comm-relay.db` (зрители, XP, каталоги и история) и папка `overlay-assets` (изображения, звуки и портреты). Все эти данные хранятся на вашем компьютере.
+Настройки и персонажи хранятся в `comm-relay.db`, медиа — в `overlay-assets`. Desktop сохраняет секреты в системном хранилище ОС. При обновлении настройки релиза v0.6.2 импортируются один раз. Исходный файл остаётся как `config.pre-migration.json` для ручного переноса экспериментальных персонажей. Введите ключи и пароли заново и повторно подключите YouTube.
 
 
-| Система | Путь к `config.json`                                   |
+| Система | База профиля                                   |
 | ------- | ------------------------------------------------------ |
-| Windows | `%AppData%\comm-relay\config.json`                     |
-| macOS   | `~/Library/Application Support/comm-relay/config.json` |
-| Linux   | `~/.config/comm-relay/config.json`                     |
+| Windows | `%AppData%\comm-relay\comm-relay.db`                     |
+| macOS   | `~/Library/Application Support/comm-relay/comm-relay.db` |
+| Linux   | `~/.config/comm-relay/comm-relay.db`                     |
 
 
-Не публикуйте `config.json`, если в нём есть OAuth client secret или токены.
+Не публикуйте `config.pre-migration.json`, если в нём есть OAuth client secret или токены.
 
 ## Обновление
 
@@ -240,7 +242,7 @@ OAuth не требуется. Укажите slug канала или URL `live
 - **OBS ничего не показывает**: проверьте, что CommRelay запущен, URL в Browser Source совпадает с портом, а connector в админке имеет статус `подключён` (`connected`). На **Linux** при чёрном квадрате в Browser Source отключите аппаратное ускорение браузера в OBS (**Файл → Настройки → Расширенные → Источники**) — см. [docs/FAQ.md](docs/FAQ.md).
 - **Источник итогов пуст**: это нормально, пока итоги скрыты. Проверьте `/overlay/recap`, размер на весь холст и порядок источников, затем откройте **Live → Итоги**. После перезапуска CommRelay нажмите **Показать итоги** снова; сохранённый снимок не пропадает.
 - **Порт 17877 занят**: закройте другое приложение на этом порту или запустите CommRelay с другим адресом через `-addr 127.0.0.1:<порт>`.
-- **YouTube OAuth не проходит**: redirect URI в Google Cloud должен точно совпадать с портом из `config.json`. Нажмите **Подключить** (Connect) в режиме API — вход откроется в системном браузере, не во встроенном окне CommRelay.
+- **YouTube OAuth не проходит**: redirect URI в Google Cloud должен точно совпадать с портом сервера в настройках. Нажмите **Подключить** (Connect) в режиме API — вход откроется в системном браузере, не во встроенном окне CommRelay.
 - **Нет сообщений YouTube**: нужен активный эфир с включённым live chat; в simple mode проверьте URL видео.
 - **Simple mode не подключается**: YouTube может показать consent/captcha — попробуйте API mode или обновите URL эфира.
 - **macOS не открывает приложение**: ранние сборки не подписаны; используйте **Open** из контекстного меню Finder.
