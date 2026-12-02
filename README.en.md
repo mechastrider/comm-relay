@@ -6,12 +6,12 @@
 
 CommRelay is a local interactive system for livestreams. It brings Twitch, YouTube Live, GoodGame, and VK Live chat together, tracks viewer contribution, and sends chat, leaderboards, commands, and rewards to OBS — without a cloud relay server.
 
-Before **v0.5**, CommRelay was primarily a multichat app. Starting with v0.5, it is being rebuilt into a system where messages become stream events: viewers gain progress, commands trigger alerts, and the streamer can recognize contributions with rewards.
+**AI characters on stream.** A viewer can type `!say Hello everyone!` and a character will read the greeting aloud. You can also give a character a custom command, such as `!bot`. When a viewer types `!bot How are you today?`, the character answers out loud and an OBS banner shows both the question and the reply.
 
 > [!WARNING]
 > The interactive system is experimental and under continuous development. Features, workflows, and the progression model may change significantly between releases. Check [`CHANGELOG.md`](CHANGELOG.md) and back up your user data before updating.
 
-![CommRelay — interactive livestream system: Live, Audience, Studio, and OBS overlay](docs/images/poster.jpg)
+![CommRelay 0.7 — the multichat dashboard and an AI character’s spoken reply on an OBS overlay](docs/images/poster.jpg)
 
 ## See it in action
 
@@ -23,6 +23,7 @@ The best way to evaluate CommRelay is to see it running on the author's streams:
 
 ## Features
 
+- **Rehearse a character before going live.** Choose the character reply sample in Studio’s alert preview to see how the dialogue fits your theme. Connect a text model and a speech provider to try your own lines. Providers may charge for generation. Replaying a preview reuses the recording. [Character setup and moderation (Russian)](docs/experimental-ai-messages.md)
 - **One chat feed.** Twitch, YouTube Live, GoodGame, and VK Live / VK Video, Twitch/FFZ/BTTV/7TV emotes, image previews, and automatic reconnection. Read messages and grant rewards from Live or the OBS dock.
 - **Viewer contribution and progress.** Operator rewards and configurable activity grants earn XP. Customize levels, titles, emblems, and achievements; compare session, day, and all-time stats and manually merge a viewer's platform accounts.
 - **Audience interaction.** Custom alert commands, `!like nickname`, `!buff`, automatic greetings, and viewer tasks with an operator-selected winner in **Live → Viewer rewards**. Configure limits, visuals, and sounds.
