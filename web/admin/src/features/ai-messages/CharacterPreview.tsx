@@ -7,19 +7,20 @@ import { ApiError, post } from "../../services/api";
 import { AIField } from "./AIFields";
 import type { AIJob } from "./types";
 
-type Result = {
+export type CharacterPreviewResult = {
   prepared: NonNullable<AIJob["prepared"]> & { input_decision: string; reason: string };
-  presentation: { image_asset: string };
+  presentation: { image_asset: string; layout: string; image_fit: string; image_size_pct: number; sound_volume: number };
+  duration_seconds: number;
   audio?: string;
   audio_mime?: string;
 };
 
-export function CharacterPreview({ characterID, limit }: { characterID: string; limit: number }) {
+export function CharacterPreview({ characterID, limit, onAllowed }: { characterID: string; limit: number; onAllowed?: (result: CharacterPreviewResult, text: string) => void }) {
   const { t } = useLocale();
   const [text, setText] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<CharacterPreviewResult | null>(null);
   const [error, setError] = useState("");
   const [audioURL, setAudioURL] = useState("");
   const controller = useRef<AbortController | null>(null);
@@ -36,8 +37,12 @@ export function CharacterPreview({ characterID, limit }: { characterID: string; 
     if (blobURL.current) URL.revokeObjectURL(blobURL.current);
     blobURL.current = "";
     try {
-      const next = await post<Result>("/api/ai-messages/preview", { character_id: characterID, text: text.trim() }, current.signal);
+      const next = await post<CharacterPreviewResult>("/api/ai-messages/preview", { character_id: characterID, text: text.trim() }, current.signal);
       if (current.signal.aborted) return;
+      if (onAllowed && next.prepared.input_decision === "allow") {
+        onAllowed(next, text.trim());
+        return;
+      }
       if (next.audio) {
         const bytes = Uint8Array.from(atob(next.audio), (c) => c.charCodeAt(0));
         // Local audio playback only; this URL is revoked on replacement/unmount and never downloaded.

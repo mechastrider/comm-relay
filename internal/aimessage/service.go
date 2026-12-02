@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log/slog"
 
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -186,6 +187,11 @@ func (s *Service) ValidateConfig(c config.Config) error {
 	}
 	if err := c.Validate(); err != nil {
 		return err
+	}
+	// Allow an existing character named say to keep its route after upgrade.
+	isSay := func(binding config.AICommand) bool { return strings.EqualFold(binding.Trigger, "say") }
+	if slices.ContainsFunc(c.AIMessages.Commands, isSay) && !slices.ContainsFunc(s.cfg.Snapshot().AIMessages.Commands, isSay) {
+		return errors.Errorf("%w: command trigger already in use", ErrInvalid)
 	}
 	commands, err := s.db.ListCommands()
 	if err != nil {

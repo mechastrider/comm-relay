@@ -14,7 +14,7 @@ import {
 } from "/overlay/overlay-settings.js?v=9";
 import { createChatRender } from "/shared/chat-render.js?v=12";
 import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
-import { ensureAudioContext, playAlertAudio, stopCustomAlertSound } from "./alert-sound.js";
+import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js";
 import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
 import { createAlertSplash } from "./alert-render.js?v=7";
 import { createAlertScheduler } from "./alert-scheduler.js?v=4";
@@ -254,7 +254,7 @@ function playSound(alert) {
     });
 }
 
-function showSplash(alert) {
+function showSplash(alert, previewAudio) {
   if (!root) {
     return;
   }
@@ -291,10 +291,10 @@ function showSplash(alert) {
 
   hideTimer = startSplashLifecycle({
     playSound: function () {
-      return playSound(alert);
+      return previewAudio ? playCustomAlertSound(previewAudio, alert.sound_volume) : playSound(alert);
     },
     durationMs,
-    keepVisible: samplePreviewEnabled,
+    keepVisible: samplePreviewEnabled && params.get("scenario") !== "character_reply",
     setTimeout: window.setTimeout.bind(window),
     onComplete: function () {
       clearSplash();
@@ -406,7 +406,17 @@ if (responsiveSizingAvailable && root) {
 } else {
   window.addEventListener("resize", scheduleLayoutAlerts);
 }
-if (samplePreviewEnabled) {
+if (samplePreviewEnabled && params.get("scenario") === "character_reply") {
+  const configured = loadServerConfig();
+  window.addEventListener("message", async function (event) {
+    if (event.origin !== location.origin || event.source !== window.parent || window.parent === window) return;
+    if (event.data?.type !== "studio_character_preview") return;
+    await configured;
+    showSplash({
+      layout: "banner", ...event.data.alert, source: "ai_message", kind: "character_reply", points: 0,
+    }, event.data.audio);
+  });
+} else if (samplePreviewEnabled) {
   loadServerConfig().then(function () {
     showSplash(SAMPLE_ALERT);
   });

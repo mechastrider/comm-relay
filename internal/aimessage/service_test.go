@@ -286,12 +286,12 @@ func TestRestart_CancelsInsteadOfReplaying(t *testing.T) {
 	require.Equal(t, "canceled", restarted.List(context.Background(), "", "", 10).Items[0].State)
 }
 func TestParse_ExactOnly(t *testing.T) {
-	for _, line := range []string{"!m hello", " !M привет ", "!m"} {
-		_, ok := Parse(line)
+	for _, line := range []string{"!say hello", " !SaY привет ", "!say", "!m hello", " !M привет ", "!m"} {
+		_, _, ok := ParseInteraction(line, config.Config{})
 		require.True(t, ok)
 	}
-	for _, line := range []string{"!mm hi", "!more hi", "x !m hi"} {
-		_, ok := Parse(line)
+	for _, line := range []string{"!saying hi", "!mm hi", "!more hi", "x !m hi"} {
+		_, _, ok := ParseInteraction(line, config.Config{})
 		require.False(t, ok)
 	}
 }

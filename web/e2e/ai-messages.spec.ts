@@ -5,13 +5,13 @@ for (const surface of ["/", "/dock/messages"]) {
 test("local admission refusals appear below the message on " + surface, async ({ page, runtime }, info) => {
   const message = {
     platform: "twitch", id: "declined", username: "Viewer", display_name: "Viewer",
-    timestamp: new Date().toISOString(), message: "!m Hello", is_ai_message: true, ai_state: "queue_full",
+    timestamp: new Date().toISOString(), message: "!say Hello", is_ai_message: true, ai_state: "queue_full",
   };
   await page.route("**/api/messages/recent?*", route => route.fulfill({ json: { messages: [message] } }));
   let socket: WebSocketRoute | undefined;
   await page.routeWebSocket("**/ws", route => { socket = route; });
   await page.goto(runtime.url + surface);
-  const row = page.getByRole("listitem").filter({ hasText: "!m Hello" });
+  const row = page.getByRole("listitem").filter({ hasText: "!say Hello" });
   await expect(row).toContainText("Speech queue is full");
   await expect.poll(() => !!socket).toBeTruthy();
   socket!.send(JSON.stringify({ type: "ai_message_status", message_platform: "twitch", message_id: "declined", state: "global_interval" }));
@@ -50,7 +50,7 @@ test("AI settings save incomplete setup and protect unsaved changes", async ({
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(runtime.url + "/#/settings/experimental");
   await expect(
-    page.getByRole("checkbox", { name: "Enable experimental !m command" }),
+    page.getByRole("checkbox", { name: "Enable experimental !say command" }),
   ).toHaveCount(0);
   await page
     .getByLabel("Stream context", { exact: true })
@@ -150,8 +150,8 @@ test("AI review keeps exact content visible after stale approval and allows retr
 
 test("AI built-in speech is visible without setup and stop persists", async ({ page, runtime }) => {
   await page.goto(runtime.url + "/#/interactive/commands");
-  await page.getByRole("option", {name:/^!m /}).click();
-  await expect(page.getByRole("heading", {name:/^!m/})).toBeVisible();
+  await page.getByRole("option", {name:/^!say /}).click();
+  await expect(page.getByRole("heading", {name: "Edit command", exact: true})).toBeVisible();
   await expect(page.getByText(/Text provider not configured/)).toBeVisible();
   await page.goto(runtime.url + "/#/interactive/queue");
   await page.getByRole("button",{name:"Stop speech",exact:true}).click();
@@ -189,7 +189,7 @@ for (const [path, action] of [["/", "approve"], ["/dock/messages", "reject"]]) {
   test("operator can " + action + " the displayed speech inline on " + path, async ({ page, runtime }) => {
     const message = {
       platform: "twitch", id: "source", user_id: "viewer", username: "Viewer", display_name: "Viewer",
-      timestamp: new Date().toISOString(), message: "!m 24", is_ai_message: true, ai_state: "review_pending",
+      timestamp: new Date().toISOString(), message: "!say 24", is_ai_message: true, ai_state: "review_pending",
     };
     let socket: WebSocketRoute | undefined;
     const live = action === "approve";
@@ -211,7 +211,7 @@ for (const [path, action] of [["/", "approve"], ["/dock/messages", "reject"]]) {
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(runtime.url + path);
-    const row = page.getByRole("listitem").filter({ hasText: "!m 24" });
+    const row = page.getByRole("listitem").filter({ hasText: "!say 24" });
     if (live) {
       await expect(row).toContainText("Queued");
       await expect.poll(() => !!socket).toBeTruthy();

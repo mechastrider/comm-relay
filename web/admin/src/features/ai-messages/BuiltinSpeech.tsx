@@ -8,11 +8,13 @@ export function BuiltinSpeech({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     <aside id="commands-editor" className="audience-catalog-editor" aria-labelledby="commands-editor-heading">
       <header className="audience-catalog-editor__header">
         <h2 id="commands-editor-heading" className="audience-catalog-editor__title">
-          !m &lt;{t("ai.textArgument")}&gt; · {t("ai.builtin")}
+          {t("commands.editorHeading")}
         </h2>
+        <div className="audience-catalog-editor__actions">
+          <Link className="btn-physical btn-small" to="/settings/providers">{t("characters.providers")}</Link>
+        </div>
       </header>
       <div className="audience-catalog-editor__body">
-        <p className="field-hint"><Link to="/settings/providers">{t("settings.section.providers")}</Link></p>
         <AIMessages surface="speech" onDirtyChange={onDirtyChange} />
       </div>
     </aside>

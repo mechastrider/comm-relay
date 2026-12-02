@@ -34,16 +34,6 @@
 
 Если при intake выяснится, что change выходит за указанную границу, новую функциональность следует вернуть в отдельную инициативу, а не расширять текущий proposal.
 
-## В проектировании
-
-Проектирование согласовано отдельно от реализации; наличие change ниже не означает, что функция уже поставлена.
-
-| ID | Результат | Область | Статус | Приоритет | Источник | Следующий шаг / канон |
-|---|---|---|---|---|---|---|
-| <a id="int-039"></a>INT-039 | Озвучивать произвольные сообщения зрителей через `!m`, сохраняя смысл, выбирая персонажа и проверяя содержание | Commands / AI / overlay | `in_progress` | — | 2026-11-28 оператор подтвердил работу озвучки в Windows и OBS с настроенными провайдерами. Для отдельных реплик возникали ошибки с неизвестной причиной; добавлено логирование для наблюдения на следующих эфирах | [OpenSpec: experimental-ai-messages](../../openspec/changes/2026-11-09-experimental-ai-messages/proposal.md) |
-| <a id="int-041"></a>INT-041 | Управлять озвучкой зрителей и существующими командами в разделе «Интерактив» | Admin / AI / commands | `in_progress` | — | Отзыв оператора 2026-11-28 о [пробе озвучки](#int-039) | [OpenSpec](../../openspec/changes/interactive-workspace/proposal.md); ожидает проверки новой сборки в Windows OBS |
-| <a id="int-042"></a>INT-042 | Обратиться к персонажу из чата и услышать его ответ в эфире | AI / overlay | `in_progress` | — | По наблюдению оператора 2026-11-28, текущие команды редко востребованы; [концепт и пример](vision.md#голосовые-реакции-персонажей) | [OpenSpec](../../openspec/changes/character-replies/proposal.md); ожидает проверки новой сборки в Windows OBS |
-
 ## Требуют исследования или решения
 
 | ID | Результат | Область | Статус | Приоритет | Источник | Следующий шаг / канон |
@@ -77,6 +67,9 @@
 
 | ID | Результат | Область | Статус | Источник | Канон |
 |---|---|---|---|---|---|
+| <a id="int-039"></a>INT-039 | Озвучивать произвольные сообщения зрителей через `!say`, сохраняя смысл, выбирая персонажа и проверяя содержание | Commands / AI / overlay | `implemented` | 2026-11-28 оператор подтвердил работу озвучки в Windows и OBS с настроенными провайдерами. Для отдельных реплик возникали ошибки с неизвестной причиной; добавлено логирование для наблюдения на следующих эфирах | [Спецификация](../../openspec/specs/ai-messages/spec.md) |
+| <a id="int-041"></a>INT-041 | Управлять озвучкой зрителей и существующими командами в разделе «Интерактив» | Admin / AI / commands | `implemented` | Отзыв оператора 2026-11-28 о [пробе озвучки](#int-039) | [Спецификация](../../openspec/specs/admin-and-dock/spec.md) |
+| <a id="int-042"></a>INT-042 | Обратиться к персонажу из чата и услышать его ответ в эфире | AI / overlay | `implemented` | По наблюдению оператора 2026-11-28, текущие команды редко востребованы; [концепт и пример](vision.md#голосовые-реакции-персонажей) | [Спецификация](../../openspec/specs/ai-messages/spec.md) |
 | <a id="int-001"></a>INT-001 | Улучшить Audience: сортировка, доступное открытие строки и все платформы профиля | Admin / Audience | `implemented` | [Разбор интерфейса](../research/archive/2026-09-03-stream-interface-review.md) | [admin-and-dock](../../openspec/specs/admin-and-dock/spec.md), [viewer-stats](../../openspec/specs/viewer-stats/spec.md) |
 | <a id="int-002"></a>INT-002 | Обновлять Live Leaderboard и Statistics во время эфира | Admin / Live | `implemented` | [Разбор интерфейса](../research/archive/2026-09-03-stream-interface-review.md) | [admin-and-dock](../../openspec/specs/admin-and-dock/spec.md) |
 | <a id="int-003"></a>INT-003 | Связать ручную награду с исходным сообщением и подсветить его | Awards / chat | `implemented` | [Разбор интерфейса](../research/archive/2026-09-03-stream-interface-review.md) | [operator-rewards](../../openspec/specs/operator-rewards/spec.md), [websocket-feed](../../openspec/specs/websocket-feed/spec.md) |

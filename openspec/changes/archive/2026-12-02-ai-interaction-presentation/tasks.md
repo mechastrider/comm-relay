@@ -14,6 +14,6 @@
 - [ ] Q.1 Add meaningful backend/frontend regression cases and run automated checks.
 - [x] Q.2 Verify browser appearance and record native/paid evidence gaps.
 ## Gate: review
-- [ ] R.1 Review diff, sync specs, update Russian changelog and setup documentation.
+- [x] R.1 Review diff, sync specs, update Russian changelog and setup documentation.
 ## Gate: distribution-readiness
 - [ ] D.1 Verify build and upgrade compatibility without publishing.

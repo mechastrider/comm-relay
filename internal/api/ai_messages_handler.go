@@ -183,7 +183,7 @@ func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool
 				return true
 			}
 		}
-		if strings.EqualFold(name, "m") {
+		if aimessage.IsSpeechTrigger(name) {
 			return true
 		}
 	}

@@ -48,7 +48,7 @@ export function createAIChat({ exists, render, update, t, limit = 200 }) {
       if (deleted.has(key)) return;
       const item=itemFor(key);
       item.source={...item.source,...frame};
-      if (!item.status.revision) item.status.kind = /^\s*!m(?:\s|$)/i.test(frame.message || "") ? "speech" : "character_reply";
+      if (!item.status.revision) item.status.kind = /^\s*!(?:say|m)(?:\s|$)/i.test(frame.message || "") ? "speech" : "character_reply";
       if (frame.ai_status && Number(frame.ai_status.revision)>=Number(item.status.revision)) item.status=frame.ai_status;
       else if (!item.status.revision && frame.ai_state) item.status={state:frame.ai_state,display_text:frame.ai_display_text || "",kind:frame.ai_kind,revision:0};
       paint(key,item);

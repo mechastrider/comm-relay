@@ -271,15 +271,15 @@ After an enabled command matches with a stable identity, the server SHALL decide
 - **THEN** `/overlay` does not show the cooldown row while admin and dock still show the frozen line
 
 ### Requirement: Experimental AI trigger is an explicit matching exception
-The system SHALL recognize an exact case-insensitive leading !m token, route its remainder to bounded AI admission and emit asynchronous status without greeting or command XP effects. Existing catalog m conflicts SHALL preserve legacy routing until renamed. New conflicts MUST be rejected. AI rows SHALL follow the AI public lifecycle regardless of ordinary command hiding.
+The system SHALL recognize an exact case-insensitive leading !say token or its !m alias, route its remainder to bounded AI admission and emit asynchronous status without greeting or command XP effects. Existing catalog conflicts with either token SHALL preserve legacy routing until renamed. New conflicts MUST be rejected. AI rows SHALL follow the AI public lifecycle regardless of ordinary command hiding.
 
 #### Scenario: Parameterized AI request
-- **WHEN** the enabled feature receives `!m опять руку оторвало`
+- **WHEN** the enabled feature receives `!say опять руку оторвало`
 - **THEN** it submits the remainder once to bounded AI admission and marks the chat row as an AI request
 - **AND** it does not emit a successful ordinary command outcome
 
 #### Scenario: Empty payload
-- **WHEN** the enabled feature receives `!m` without text
+- **WHEN** the enabled feature receives `!say` without text
 - **THEN** it reports an input error without provider calls or greeting eligibility
 
 #### Scenario: No fuzzy or prefix matching

@@ -111,21 +111,13 @@ func terminal(state string) bool {
 	return false
 }
 
-// Parse recognizes only the exact !m token; payload is never interpreted as parameters.
-func Parse(line string) (string, bool) {
-	line = strings.TrimSpace(line)
-	i := strings.IndexFunc(line, unicode.IsSpace)
-	if i < 0 {
-		return "", strings.EqualFold(line, "!m")
-	}
-	return strings.TrimSpace(line[i:]), strings.EqualFold(line[:i], "!m")
+// IsSpeechTrigger recognizes the built-in catalog name and its compatibility alias.
+func IsSpeechTrigger(name string) bool {
+	return strings.EqualFold(name, "say") || strings.EqualFold(name, "m")
 }
 
 // ParseInteraction matches an exact chat token before interpreting its payload.
 func ParseInteraction(line string, cfg config.Config) (text, target string, matched bool) {
-	if speech, ok := Parse(line); ok {
-		return speech, "", true
-	}
 	line = strings.TrimSpace(line)
 	token := line
 	if i := strings.IndexFunc(line, unicode.IsSpace); i >= 0 {
@@ -135,6 +127,9 @@ func ParseInteraction(line string, cfg config.Config) (text, target string, matc
 		if cmd.Enabled && strings.EqualFold(token, "!"+cmd.Trigger) {
 			return text, cmd.CharacterID, true
 		}
+	}
+	if strings.HasPrefix(token, "!") && IsSpeechTrigger(token[1:]) {
+		return text, "", true
 	}
 	return "", "", false
 }

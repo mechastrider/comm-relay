@@ -1,3 +1,4 @@
+import { silentWave } from "./silent-wave";
 import type { WebSocketRoute } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
@@ -60,7 +61,7 @@ test("command panes use the full workspace width", async ({ page, runtime }) => 
   await page.goto(runtime.url + "/#/interactive/commands");
   const outer = page.locator("#interactive-commands-panel");
   const catalog = outer.locator(".audience-catalog-layout");
-  await expect(catalog.getByRole("option", { name: /^!m / })).toBeVisible();
+  await expect(catalog.getByRole("option", { name: /^!say / })).toBeVisible();
   await expect.poll(() => catalog.evaluate((element) => {
     const wrapper = element.closest("#interactive-commands-panel")!;
     return Math.abs(wrapper.getBoundingClientRect().right - element.getBoundingClientRect().right);
@@ -78,10 +79,54 @@ test("built-in speech follows catalog styling on desktop and narrow screens @vis
  for(const width of [1100,390]) {
   await page.setViewportSize({width,height:760});
   await page.goto(runtime.url+"/#/interactive/commands");
-  await expect(page.getByRole("option",{name:/^!m /})).toBeVisible();
+  await expect(page.getByRole("option",{name:/^!say /})).toBeVisible();
   await expect.poll(()=>page.locator("#workspace-interactive").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:info.outputPath(`commands-${width}.png`)});
   await page.goto(runtime.url+"/#/settings/providers");
   await page.screenshot({path:info.outputPath(`reference-providers-${width}.png`)});
  }
+});
+
+test("Studio rehearses a sample and replays a saved reply without another paid request", async ({ page, runtime }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = async function () {
+      await play.call(this);
+      if (this.src.startsWith("data:audio/wav;")) document.body.dataset.rehearsalAudioPlayed = "true";
+    };
+  });
+  let requests = 0;
+  await page.route("**/api/ai-messages/preview", async route => {
+    requests++;
+    expect(route.request().postDataJSON()).toEqual({character_id: "scout", text: "Report!"});
+    await route.fulfill({json: {
+      prepared: {input_decision: "allow", display_text: "All clear."},
+      presentation: {layout: "banner"}, duration_seconds: 1, audio: silentWave(), audio_mime: "audio/wav",
+    }});
+  });
+  await page.goto(runtime.url + "/#/studio");
+  await page.locator('[data-studio-add-to-obs-action="done"]').click();
+  await page.locator("#studio-surface-alerts").click();
+  await page.getByLabel("Alert scenario").selectOption("reply");
+  const banner = page.frameLocator("#overlay-preview-frame").locator(".alert-splash--dialogue");
+  await expect(banner).toContainText("Watching the left flank.");
+  expect(requests).toBe(0);
+  await page.route("**/api/config", async route => {
+    const response = await route.fetch();
+    const config = await response.json();
+    config.ai_messages.characters = [{id: "scout", label: "Scout", images: []}];
+    await route.fulfill({response, json: config});
+  });
+  await page.reload();
+  await page.getByRole("button", {name: "Try your character"}).click();
+  await page.getByLabel("Address to character").fill("Report!");
+  await page.getByRole("button", {name: "Test reply"}).click();
+  expect(requests).toBe(0);
+  await page.getByRole("button", {name: "Run paid test"}).click();
+  await expect(banner).toContainText("All clear.");
+  await expect(banner).toContainText("Report!");
+  await page.locator("#overlay-preview-replay").click();
+  await expect(banner).toContainText("All clear.");
+  await expect(page.frameLocator("#overlay-preview-frame").locator("body")).toHaveAttribute("data-rehearsal-audio-played", "true");
+  expect(requests).toBe(1);
 });

@@ -162,7 +162,7 @@ func HasSpeechConflict(db *store.Store) bool {
 	}
 	for _, cmd := range commands {
 		for _, token := range append([]string{cmd.Trigger}, cmd.Aliases...) {
-			if strings.EqualFold(token, "m") {
+			if IsSpeechTrigger(token) {
 				return true
 			}
 		}

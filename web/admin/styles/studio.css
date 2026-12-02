@@ -11,6 +11,14 @@
   padding: var(--primitive-space-4) var(--primitive-space-5);
 }
 
+#studio-character-preview > .dialog-frame > .dialog-body {
+  scrollbar-gutter: auto;
+}
+
+#studio-character-preview .dialog-body > .character-preview {
+  margin-block-start: var(--studio-section-gap);
+}
+
 .studio-toolbar {
   display: flex;
   flex-wrap: wrap;

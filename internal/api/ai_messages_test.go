@@ -91,7 +91,7 @@ func TestAIIngest_QueuesWithoutOrdinaryViewerEffects(t *testing.T) {
 	ingest.SetAIMessages(ai)
 	ingest.handleMessage(context.Background(), bus.ChatMessage{ID: "empty", Platform: "twitch", UserID: "viewer", Username: "Viewer", Message: "!m"})
 	require.Empty(t, ai.List(context.Background(), "", "", 10).Items)
-	ingest.handleMessage(context.Background(), bus.ChatMessage{ID: "one", Platform: "twitch", UserID: "viewer", Username: "Viewer", Message: "!m Hello"})
+	ingest.handleMessage(context.Background(), bus.ChatMessage{ID: "one", Platform: "twitch", UserID: "viewer", Username: "Viewer", Message: "!say Hello"})
 	jobs := ai.List(context.Background(), "", "", 10).Items
 	require.Len(t, jobs, 1)
 	require.Equal(t, "Hello", jobs[0].OriginalText)

@@ -7,7 +7,7 @@ Safely prepare and voice arbitrary viewer messages through configurable external
 ## Requirements
 
 ### Requirement: Preserve viewer content and select approved presentation
-For viewer speech through !m the system SHALL correct spelling and punctuation without creative rewriting or changing meaning. It SHALL retain readable display text and separately expand speech abbreviations/numbers. It MUST select a character and compatible image from the operator-approved catalog and resolve voice/media locally. It MUST NOT execute the selected catalog command or accept arbitrary model-provided paths, URLs or voice identifiers.
+For viewer speech through !say the system SHALL correct spelling and punctuation without creative rewriting or changing meaning. It SHALL retain readable display text and separately expand speech abbreviations/numbers. It MUST select a character and compatible image from the operator-approved catalog and resolve voice/media locally. It MUST NOT execute the selected catalog command or accept arbitrary model-provided paths, URLs or voice identifiers.
 
 #### Scenario: Correct and expand
 - **WHEN** a viewer submits an allowed phrase containing `2 млн C-Bills`
@@ -118,7 +118,7 @@ Technical job failures SHALL produce a warning in the ordinary session log with 
 - **AND** stale requests, permanent failures, moderation refusals and previously dispatched jobs cannot be retried
 
 ### Requirement: Direct character replies
-An enabled exact character command SHALL generate one moderated answer from its bound character. The alert SHALL identify the viewer, address and character response, and synthesize only the response. Viewer speech through !m SHALL retain its meaning-preserving behavior.
+An enabled exact character command SHALL generate one moderated answer from its bound character. The alert SHALL identify the viewer, address and character response, and synthesize only the response. Viewer speech through !say SHALL retain its meaning-preserving behavior.
 
 #### Scenario: Address a character
 - **WHEN** a viewer addresses a configured character
@@ -127,6 +127,12 @@ An enabled exact character command SHALL generate one moderated answer from its 
 
 ### Requirement: Character reply previews are isolated and bounded
 The system SHALL support explicit paid previews for a saved character, including while chat participation is disabled. Previews MUST target that character before preparation, independently verify the result, enforce existing text, denylist and audio limits, and synthesize only an allowed reply. Previews SHALL share the single provider-work slot and respect backoff. They MUST NOT enqueue production jobs, broadcast alerts, persist audio or consume viewer cooldowns.
+
+#### Scenario: Rehearse a reply in Studio
+- **WHEN** the operator selects the character reply sample in the Studio alert preview
+- **THEN** the isolated alert frame plays a timed dialogue in the selected theme and dimensions without provider setup
+- **AND** an explicitly confirmed saved-character rehearsal can replace the sample with its allowed response, presentation and audio
+- **AND** replay reuses the result locally without another provider call or live broadcast
 
 #### Scenario: Successful local preview
 - **WHEN** valid input and a configured character are submitted with no provider work active
@@ -142,7 +148,11 @@ The system SHALL support explicit paid previews for a saved character, including
 - **THEN** stale results are not returned and the provider slot is released
 
 ### Requirement: Built-in speech readiness and persistent stop
-Commands SHALL list built-in !m and its readiness. Paid admission requires configured providers and eligible media. Incomplete setup SHALL allow unrelated saves. Existing m conflicts keep their route until renamed, and new conflicts MUST be rejected. Stop SHALL persist and cancel pending work and playback while retaining character bindings. Resume SHALL validate readiness.
+Commands SHALL list built-in !say with alias !m and its readiness. Paid admission requires configured providers and eligible media. Incomplete setup SHALL allow unrelated saves. Existing conflicts with either trigger keep their route until renamed, and new conflicts MUST be rejected. Stop SHALL persist and cancel pending work and playback while retaining character bindings. Resume SHALL validate readiness.
+
+#### Scenario: Discover viewer speech in the command catalog
+- **WHEN** an operator selects the built-in speech command on a clean profile
+- **THEN** the catalog identifies `!say` and its alias `!m`, shows readiness in the standard command editor, and provides a link to provider settings
 
 #### Scenario: Stop across restart
 - **WHEN** the operator stops speech in admin or the OBS dock and restarts

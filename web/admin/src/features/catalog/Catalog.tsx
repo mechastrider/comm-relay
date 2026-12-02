@@ -21,7 +21,7 @@ import { CommandFields, AwardFields } from "./Fields";
 import { useMedia } from "./useMedia";
 import type { CatalogRecord, CatalogDraft } from "./types";
 type Kind = "commands" | "awards";
-const speechCommand: CatalogRecord = { id: "__builtin_speech__", trigger: "m" };
+const speechCommand: CatalogRecord = { id: "__builtin_speech__", trigger: "say", aliases: ["m"] };
 const fresh = { id: "" };
 export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
   const media = readCatalogMediaFromRecord(record);

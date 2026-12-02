@@ -85,4 +85,4 @@ Implementation slices and automated checks are complete; see [implementation evi
 
 ## Follow-up after stream trials
 
-- [ ] Monitor intermittent message failures on subsequent streams using the added diagnostic logs. Track the proposed workspace for viewer speech, commands and future characters under [INT-041](../../../docs/interactive/backlog.md#int-041).
+- [ ] Monitor intermittent message failures on subsequent streams using the added diagnostic logs. Track the proposed workspace for viewer speech, commands and future characters under [INT-041](../../../../docs/interactive/backlog.md#int-041).
