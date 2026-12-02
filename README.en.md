@@ -205,7 +205,7 @@ In connection settings, open **GoodGame**, enter a channel name (for example, `M
 
 ## Where settings are stored
 
-Operator settings and characters live in `comm-relay.db`. Media stays in `overlay-assets`. Desktop credentials use the OS credential store. Upgrade imports settings from v0.6.2 and archives the original as `config.pre-migration.json`. Reconnect YouTube and re-enter secrets. Recover experimental characters manually from this private archive.
+Operator settings and characters live in `comm-relay.db`. Media stays in `overlay-assets`. Desktop credentials use the OS credential store. Upgrade imports settings from v0.6.2 and archives the original as `config.pre-migration.json`. Reconnect YouTube and re-enter secrets.
 
 | System | Profile database |
 |--------|------------------------|
