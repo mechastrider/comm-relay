@@ -53,11 +53,12 @@ export const test = base.extend<{
     let logs = "";
     const start = async () => {
       const args = ["-config", config, "-addr", "127.0.0.1:" + port];
+      if (info.tags.includes("@provider-key")) args.push("-secret-env", "llm-api-key=COMM_RELAY_E2E_PROVIDER_KEY");
       if (process.env.COMM_RELAY_E2E_DISK) args.push("-web", "./web");
       const child = spawn(
         process.env.COMM_RELAY_E2E_SERVER || join(bin, "server" + ext),
         args,
-        { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, TZ: "UTC" } },
+        { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, COMM_RELAY_E2E_PROVIDER_KEY: "fictional-e2e-key", TZ: "UTC" } },
       );
       child.stdout?.on("data", (chunk) => {
         logs += chunk.toString();

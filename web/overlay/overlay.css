@@ -1097,3 +1097,9 @@ body.overlay-theme--g-rebels-popups .message__identity { grid-area: user; }
   .message__status .viewer-ammo__rounds { gap: 2px; }
   .message__status .viewer-ammo__round { width: 3px; }
 }
+/* AI lifecycle rows retain the theme while adding an explicit textual outcome. */
+.message__ai-status { display: block; grid-column: 1 / -1; font-size: 0.8em; font-weight: 600; }
+.message[data-ai-severity="warning"] { box-shadow: inset 4px 0 #e6b94f; }
+.message[data-ai-severity="error"] { box-shadow: inset 4px 0 #ef7373; }
+.message[data-ai-severity="warning"] .message__ai-status { color: #f4ca72; }
+.message[data-ai-severity="error"] .message__ai-status { color: #ff9595; }

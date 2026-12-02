@@ -58,6 +58,40 @@
   grid-column: 1 / -1;
 }
 
+.credential-saved {
+  color: var(--color-text-success);
+}
+
+.credential-heading {
+  position: relative;
+}
+
+.credential-heading > .credential-help {
+  position: static;
+}
+
+.credential-help > .ui-tooltip {
+  top: auto;
+  bottom: calc(100% + var(--primitive-space-3));
+  left: 0;
+  max-width: min(280px, 100%);
+  transform: translateY(4px);
+  text-align: start;
+}
+
+.credential-help:hover > .ui-tooltip,
+.credential-help:focus-visible > .ui-tooltip {
+  transform: translateY(0);
+}
+
+.credential-help[aria-expanded="true"] > .ui-tooltip {
+  display: none;
+}
+
+.credential-help-text {
+  margin: 0;
+}
+
 .panel__body {
   padding: 12px;
 }

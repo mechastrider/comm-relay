@@ -1,0 +1,82 @@
+export interface AIProvider {
+  preset: string;
+  base_url: string;
+  model: string;
+  output_mode: string;
+  output_format: string;
+  timeout_seconds: number;
+}
+export interface AIImage {
+  asset?: string;
+  id: string;
+  command_id: string;
+  description: string;
+}
+export interface AICharacter {
+  use_when?: string;
+  speech_disabled?: boolean;
+  id: string;
+  label: string;
+  description: string;
+  voice_id: string;
+  default_delivery: string;
+  images: AIImage[];
+}
+export interface AISettings {
+  paused?: boolean;
+  commands?: { trigger: string; character_id: string; enabled: boolean }[];
+  llm: AIProvider;
+  tts: AIProvider;
+  stream_context: string;
+  denylist: string[];
+  limits: Record<string, number>;
+  characters: AICharacter[];
+}
+export interface AIJob {
+  kind?: string;
+  target_id?: string;
+  id: string;
+  revision: number;
+  state: string;
+  name: string;
+  original_text: string;
+  reason?: string;
+  error_code?: string;
+  retryable?: boolean;
+  failure?: { stage: string; queue: string; wait_seconds?: number; field?: string; rule?: string };
+  created_at: string;
+  expires_at: string;
+  review_expires_at?: string;
+  usage: unknown[] | null;
+  stage_timings: Record<string, number>;
+  prepared?: {
+    display_text: string;
+    segments: { text: string; delivery: string }[];
+    character_id: string;
+    image_id: string;
+  };
+  presentation: { image_asset: string };
+}
+export interface AIPage {
+  items: AIJob[];
+  next_cursor?: string;
+  service_state: string;
+  speech_state?: string;
+  credentials: Record<string, boolean>;
+}
+export const deliveries = [
+  "neutral",
+  "warm",
+  "excited",
+  "dry",
+  "urgent",
+  "whisper",
+];
+export const presets: Record<string, { url: string }> = {
+  openai: { url: "https://api.openai.com/v1" },
+  openrouter: {
+    url: "https://openrouter.ai/api/v1",
+  },
+  routerai: { url: "https://routerai.ru/api/v1" },
+  polza: { url: "https://polza.ai/api/v1" },
+};

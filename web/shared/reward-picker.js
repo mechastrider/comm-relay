@@ -333,13 +333,16 @@ function createStrokeIcon(paths) {
   return svg;
 }
 
-function createThumbsUpIcon() {
-  const svg = createStrokeIcon([
+export const likeIconPaths = [
     "M7 11v8",
     "M11 11V7.5a2.5 2.5 0 0 1 5 0V11h3.2a1.5 1.5 0 0 1 1.4 2.1l-2.2 6.4A2 2 0 0 1 17.6 20H11",
-  ]);
-  return svg;
-}
+  ];
+export const trashIconPaths = [
+    "M4 7h16",
+    "M9 7V5h6v2",
+    "M7 7l1 13h8l1-13",
+  ];
+export const medalRibbonPath = "M8.2 13.4 7 21l5-3 5 3-1.2-7.6";
 
 function createMedalIcon() {
   const svg = document.createElementNS(SVG_NS, "svg");
@@ -351,17 +354,9 @@ function createMedalIcon() {
   circle.setAttribute("r", "5.5");
   svg.appendChild(circle);
   const ribbon = document.createElementNS(SVG_NS, "path");
-  ribbon.setAttribute("d", "M8.2 13.4 7 21l5-3 5 3-1.2-7.6");
+  ribbon.setAttribute("d", medalRibbonPath);
   svg.appendChild(ribbon);
   return svg;
-}
-
-function createTrashIcon() {
-  return createStrokeIcon([
-    "M4 7h16",
-    "M9 7V5h6v2",
-    "M7 7l1 13h8l1-13",
-  ]);
 }
 
 function appendTooltip(button, label) {
@@ -454,7 +449,7 @@ export function createStreamerLikeControl(message, options) {
   button.type = "button";
   button.className = "message-list__like message-list__icon-button has-tooltip";
   button.setAttribute("aria-label", label);
-  button.appendChild(createThumbsUpIcon());
+  button.appendChild(createStrokeIcon(likeIconPaths));
   appendTooltip(button, label);
 
   const feedback = resolveFeedback(options, button);
@@ -521,7 +516,7 @@ export function createMessageDeleteControl(message, options) {
   if (options.iconOnly) {
     button.className = "message-list__delete message-list__icon-button message-list__icon-button--delete has-tooltip";
     button.setAttribute("aria-label", ariaLabel);
-    button.appendChild(createTrashIcon());
+    button.appendChild(createStrokeIcon(trashIconPaths));
     appendTooltip(button, label);
   } else {
     button.className = "message-list__delete";

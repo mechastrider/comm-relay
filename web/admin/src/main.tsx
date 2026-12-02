@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import { createHashRouter, RouterProvider, Navigate } from "react-router";
 import { LocaleProvider } from "./app/locale";
 import { RuntimeProvider, useRuntime } from "./app/runtime";
+import { AIMessages } from "./features/ai-messages/AIMessages";
+import { Interactive } from "./features/ai-messages/Interactive";
 import { Shell } from "./app/Shell";
 import { Wordmark } from "./components/Wordmark";
 const Settings = lazy(() =>
@@ -82,12 +84,20 @@ function AboutPage() {
   const { diagnostics } = useRuntime();
   return <About version={diagnostics?.app_version ?? "unknown"} />;
 }
+function DockQueue() {
+  return <main style={{height:"100dvh",overflow:"auto",padding:"0.5rem"}}><AIMessages surface="queue" dock onDirtyChange={ignoreDirty}/></main>;
+}
+function ignoreDirty() { /* Queue has no editable configuration. */ }
+
 const router = createHashRouter([
+  { path: "/dock-queue", element: <DockQueue /> },
   {
     element: <Shell />,
     children: [
       { index: true, element: <Navigate to="/live" replace /> },
       { path: "/live", element: <Live /> },
+      { path: "/interactive/:section?/:mode?", element: <Interactive /> },
+      { path: "/settings/experimental", element: <Navigate to="/interactive/speech" replace /> },
       { path: "/studio", element: <Studio /> },
       {
         path: "/audience",
@@ -100,7 +110,7 @@ const router = createHashRouter([
           { path: "history", element: <History /> },
           {
             path: "commands",
-            element: <Catalog key="commands" kind="commands" />,
+            element: <Navigate to="/interactive/commands" replace />,
           },
           { path: "awards", element: <Catalog key="awards" kind="awards" /> },
         ],

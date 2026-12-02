@@ -1,6 +1,8 @@
 import type { JsonObject } from "./api";
 
 export interface PublicConfig {
+ features?: { experimental_ai_messages: boolean };
+ ai_messages?: import("../features/ai-messages/types").AISettings;
   server_port: number;
   activity_interval_seconds: number;
   activity_session_limit: number;
@@ -56,6 +58,8 @@ export interface ConnectorStatus {
   [key: string]: unknown;
 }
 export interface Diagnostics {
+  profile_dir?: string;
+  legacy_archive?: string;
   app_version: string;
   uptime_seconds: number;
   websocket_clients: number;

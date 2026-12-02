@@ -10,6 +10,7 @@ import (
 	"github.com/muonsoft/errors"
 	"github.com/pior/runnable"
 
+	"github.com/mechastrider/comm-relay/internal/aimessage"
 	"github.com/mechastrider/comm-relay/internal/api"
 	"github.com/mechastrider/comm-relay/internal/avatarcache"
 	"github.com/mechastrider/comm-relay/internal/bus"
@@ -34,6 +35,7 @@ import (
 
 // App runs CommRelay HTTP services and connectors until stopped.
 type App struct {
+	Config      *config.Store
 	eventBus    *bus.Bus
 	runner      runnable.Runnable
 	viewerStore *store.Store
@@ -46,20 +48,12 @@ type App struct {
 
 // New wires config, event bus, WebSocket hub, HTTP API, and connectors without starting them.
 func New(opts Options) (*App, error) {
-	cfg, err := config.Load(opts.ConfigPath)
+	viewerStore, cfgStore, err := openProfile(opts)
 	if err != nil {
-		return nil, errors.Errorf("load config: %w", err)
+		return nil, errors.Errorf("open profile: %w", err)
 	}
-
-	dbPath, err := store.DBPath(opts.ConfigPath)
-	if err != nil {
-		return nil, errors.Errorf("resolve viewer database path: %w", err)
-	}
-
-	viewerStore, err := store.Open(dbPath, store.OpenOptions{TimeLocale: cfg.Admin.TimeLocale})
-	if err != nil {
-		return nil, errors.Errorf("open viewer store: %w", err)
-	}
+	snapshot := cfgStore.Snapshot()
+	cfg := &snapshot
 	closeViewerStore := true
 	defer func() {
 		if closeViewerStore {
@@ -87,11 +81,6 @@ func New(opts Options) (*App, error) {
 	}
 
 	eventBus := bus.New(0)
-
-	cfgStore, err := config.NewStore(opts.ConfigPath, cfg)
-	if err != nil {
-		return nil, errors.Errorf("create config store: %w", err)
-	}
 
 	commandMatcher := command.NewMatcher(viewerStore)
 	hub, err := api.NewHub(eventBus, commandMatcher, cfgStore, viewerStore)
@@ -136,7 +125,13 @@ func New(opts Options) (*App, error) {
 	progressionReconciler := store.NewProgressionReconciler(viewerStore)
 	viewerIngest := api.NewViewerIngest(viewerStore, cfgStore, leaderboardPublisher, commandMatcher, hub, avatarWorker, visibilityController)
 
+	aiMessages, err := aimessage.New(cfgStore, viewerStore, hub.Broadcast)
+	if err != nil {
+		return nil, errors.Errorf("initialize AI messages: %w", err)
+	}
+	viewerIngest.SetAIMessages(aiMessages)
 	handler, err := api.NewHandler(api.Options{
+		AIMessages:            aiMessages,
 		WebRoot:               webRoot,
 		Hub:                   hub,
 		Store:                 cfgStore,
@@ -161,6 +156,7 @@ func New(opts Options) (*App, error) {
 
 	mgr := runnable.Manager().ShutdownTimeout(10 * time.Second)
 	mgr.RegisterService(
+		runnable.Func(aiMessages.Run).Name("ai-messages"),
 		runnable.Func(visibilityController.Run).Name("leaderboard-visibility"),
 		runnable.Func(func(ctx context.Context) error {
 			hub.Run(ctx)
@@ -218,7 +214,7 @@ func New(opts Options) (*App, error) {
 	mgr.Register(processes...)
 
 	closeViewerStore = false
-	return &App{
+	return &App{Config: cfgStore,
 		eventBus:    eventBus,
 		runner:      mgr,
 		viewerStore: viewerStore,

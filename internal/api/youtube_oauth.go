@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/mechastrider/comm-relay/internal/credentials"
+
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 	"golang.org/x/oauth2"
@@ -71,6 +73,11 @@ func (h *youtubeOAuthHandler) handleStartAPI(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *youtubeOAuthHandler) prepareAuthURL(ctx context.Context) (string, error) {
+	if h.store.Credentials != nil {
+		if err := h.store.Credentials.CheckRefreshStorage(); err != nil {
+			return "", err
+		}
+	}
 	cfg := h.store.Snapshot()
 
 	oauthCfg, err := youtubeconnector.OAuthConfig(cfg)
@@ -87,6 +94,10 @@ func (h *youtubeOAuthHandler) prepareAuthURL(ctx context.Context) (string, error
 }
 
 func (h *youtubeOAuthHandler) handleStartError(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, credentials.ErrUnavailable) {
+		writeError(w, http.StatusServiceUnavailable, "OAuth requires writable refresh token storage")
+		return
+	}
 	if errors.Is(err, youtubeconnector.ErrNotConfigured) {
 		clog.Warn(ctx, "youtube oauth start: not configured")
 		http.Redirect(w, r, adminURLWithQuery("oauth_error", "not_configured"), http.StatusFound)
@@ -98,6 +109,10 @@ func (h *youtubeOAuthHandler) handleStartError(ctx context.Context, w http.Respo
 }
 
 func (h *youtubeOAuthHandler) handleStartAPIError(ctx context.Context, w http.ResponseWriter, err error) {
+	if errors.Is(err, credentials.ErrUnavailable) {
+		writeError(w, http.StatusServiceUnavailable, "OAuth requires writable refresh token storage")
+		return
+	}
 	if errors.Is(err, youtubeconnector.ErrNotConfigured) {
 		clog.Warn(ctx, "youtube oauth start: not configured")
 		writeError(w, http.StatusServiceUnavailable, "youtube oauth is not configured")
@@ -156,20 +171,18 @@ func (h *youtubeOAuthHandler) handleCallback(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if err := h.store.Mutate(func(cfg *config.Config) error {
-		cfg.YouTube.OAuth.AccessToken = token.AccessToken
-		if token.RefreshToken != "" {
-			cfg.YouTube.OAuth.RefreshToken = token.RefreshToken
-		}
-		cfg.YouTube.OAuth.TokenType = token.TokenType
-		cfg.YouTube.OAuth.Expiry = token.Expiry
-		return nil
-	}); err != nil {
-		clog.Errorf(ctx, "youtube oauth save tokens: %w", err)
-		writeError(w, http.StatusInternalServerError, "failed to save tokens")
+	if token.RefreshToken == "" && cfg.YouTube.OAuth.RefreshToken == "" {
+		writeOAuthResultPage(w, false, "Google did not return an offline token. Reconnect YouTube and grant offline access.")
 		return
 	}
-
+	if err := h.store.AcceptYouTubeToken(cfg.YouTube.OAuth, token); err != nil {
+		if errors.Is(err, config.ErrTokenPending) {
+			writeOAuthResultPage(w, false, config.ErrTokenPending.Error())
+			return
+		}
+		writeError(w, http.StatusConflict, "YouTube authorization changed. Reconnect YouTube.")
+		return
+	}
 	clog.Info(ctx, "youtube oauth connected")
 	writeOAuthResultPage(w, true, "YouTube connected. You can close this tab and return to CommRelay.")
 }

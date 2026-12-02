@@ -32,7 +32,7 @@ test("offline save retains edits, explains retry and scopes success to its secti
 }) => {
   await page.goto(runtime.url + "/#/settings/data");
   await page.locator("#streamer-display-name").fill("O’Brien 朴기철");
-  await page.route("**/api/config/update", (route) =>
+  await page.route("**/api/config/update?partial=1", (route) =>
     route.abort("internetdisconnected"),
   );
   await page.locator("[data-section-save]").click();
@@ -44,7 +44,7 @@ test("offline save retains edits, explains retry and scopes success to its secti
   await expect(page.locator("#streamer-display-name")).toHaveValue(
     "O’Brien 朴기철",
   );
-  await page.unroute("**/api/config/update");
+  await page.unroute("**/api/config/update?partial=1");
   await page.locator("[data-section-save]").click();
   await expect(page.locator("[data-section-save]")).toBeDisabled();
   await expect(page.locator(".settings-section > .notice")).toContainText(
@@ -266,7 +266,7 @@ test("Russian settings explain runtime, proxy and offline recovery without raw k
     page.getByText("XP начисляется без баннера", { exact: false }),
   ).not.toContainText("eligible");
   await page.locator("#streamer-display-name").fill("Черновик стримера");
-  await page.route("**/api/config/update", (route) => route.abort());
+  await page.route("**/api/config/update?partial=1", (route) => route.abort());
   await page.locator("[data-section-save]").click();
   await expect(page.locator(".settings-section > .notice")).toContainText(
     "Изменения остались в форме",

@@ -12,7 +12,7 @@ for (const locale of ["ru-RU", "en-GB"]) {
       });
       await page.reload();
       const minimum = viewport.width <= 620 ? 44 : 38;
-      for (const route of ["audience/greetings", "audience/awards", "audience/commands", "audience/progression", "audience", "settings/application", "settings/diagnostics", "studio", "live", "about"]) {
+      for (const route of ["audience/greetings", "audience/awards", "interactive/commands", "audience/progression", "audience", "settings/application", "settings/diagnostics", "studio", "live", "about"]) {
         await page.goto(runtime.url + "/#/" + route);
         await expect(page.locator("#workspace-" + route.split("/")[0])).toBeVisible();
         if (route === "studio") {
@@ -61,9 +61,10 @@ test("command sections follow the selected action and retain field state", async
   await expect(page.locator("#command-points-input")).toBeVisible();
   await action.selectOption("alert");
   await expect(page.locator("#command-splash-input")).toHaveValue("Hello {viewer}");
-  await page.locator("#audience-greetings-tab").click();
+  await page.locator('[data-workspace-nav="audience"]:visible').click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-confirm").click();
+  await page.locator("#audience-greetings-tab").click();
   const chip = page.locator(".catalog-template-chip").first();
   await chip.hover();
   await expect(chip).toHaveCSS("border-top-color", "rgb(212, 160, 23)");

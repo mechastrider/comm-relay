@@ -1,6 +1,6 @@
 ---
 name: form-field-help
-description: Progressive-disclosure per-field help for complex or sensitive form inputs using a native dialog. Use for any field that needs more than a one-line hint — API keys, tokens, OAuth, connection strings, regex, and similar.
+description: Per-field help for complex inputs and safe entry for secrets. Use when building or reviewing API key, token, OAuth client secret, or other credential fields, or when a field needs more than a one-line hint.
 ---
 
 # Form field help
@@ -37,6 +37,16 @@ strict formatting rules — in any form, not just admin or settings screens.
 5. **Validation-failure hints** — when the server rejects a value, render a
    contextual recovery hint inline next to the error, not in a modal the user
    must reopen.
+
+## Secret inputs
+
+Use a masked input (`type="password"`) with `autocomplete="off"` for API keys,
+access tokens, OAuth client secrets, and passwords for external connections.
+Apply this even when the field needs no help dialog.
+
+With sample form history present, focus the field and type a dummy value in
+the target browser or embedded webview. Check that the input masks the value
+and that saved-input suggestions do not appear.
 
 ## Checklist
 

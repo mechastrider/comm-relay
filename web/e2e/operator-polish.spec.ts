@@ -60,7 +60,7 @@ test("command audio monitoring survives navigation and saved disable", { tag: ["
   await expect.poll(async () => (await played()).length).toBe(2);
   await page.goto(runtime.url + "/#/settings/application");
   await setting.uncheck();
-  const saved = page.waitForResponse((response) => response.url().endsWith("/api/config/update"));
+  const saved = page.waitForResponse((response) => response.url().endsWith("/api/config/update?partial=1"));
   await page.locator("[data-section-save]").click();
   expect((await (await saved).json()).admin.command_sound_enabled).toBe(false);
   await expect(page.locator(".settings-section > .notice")).toHaveText("Section saved.");

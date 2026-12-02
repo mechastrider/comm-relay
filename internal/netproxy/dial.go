@@ -21,6 +21,9 @@ func DialContext(cfg *config.SOCKS5Config) (func(context.Context, string, string
 		return directDialContext, nil
 	}
 
+	if cfg.PasswordRequired && cfg.Password == "" {
+		return nil, errors.New("SOCKS5 password required")
+	}
 	address := strings.TrimSpace(cfg.Address)
 	if address == "" {
 		return nil, errors.New("socks5 address is required")

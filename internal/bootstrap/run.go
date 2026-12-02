@@ -12,13 +12,15 @@ import (
 	"github.com/muonsoft/errors"
 	"github.com/pior/runnable"
 
-	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/logging"
 )
 
 // Options configures process startup.
 type Options struct {
 	ConfigPath string
+	Desktop    bool
+	SecretsDir string
+	SecretEnv  []string
 	Addr       string
 	WebRoot    string
 	Debug      bool
@@ -28,11 +30,14 @@ type Options struct {
 func Run(opts Options) error {
 	logging.SetupStderr(opts.Debug)
 
-	cfg, err := config.Load(opts.ConfigPath)
+	app, err := New(opts)
 	if err != nil {
-		return errors.Errorf("load config: %w", err)
+		clog.Errorf(context.Background(), "initialize app: %w", err)
+		return err
 	}
 
+	snapshot := app.Config.Snapshot()
+	cfg := &snapshot
 	logSession, err := logging.Setup(cfg.Logging, opts.ConfigPath, opts.Debug)
 	if err != nil {
 		clog.Warn(context.Background(), "session log file unavailable", slog.Any("error", err))
@@ -44,12 +49,6 @@ func Run(opts Options) error {
 	}()
 	logging.LogSessionStarted(context.Background(), logSession)
 	runnable.SetLogger(slog.Default())
-
-	app, err := New(opts)
-	if err != nil {
-		clog.Errorf(context.Background(), "initialize app: %w", err)
-		return err
-	}
 
 	addr := opts.Addr
 	if addr == "" {

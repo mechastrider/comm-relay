@@ -1,5 +1,7 @@
 "use strict";
 
+import { t, setLocale } from "/shared/i18n.js";
+
 import {
   fontStack,
   panelBackground,
@@ -12,7 +14,7 @@ import {
 } from "/overlay/overlay-settings.js?v=9";
 import { createChatRender } from "/shared/chat-render.js?v=12";
 import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
-import { ensureAudioContext, playAlertAudio, stopCustomAlertSound } from "./alert-sound.js";
+import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js";
 import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
 import { createAlertSplash } from "./alert-render.js?v=7";
 import { createAlertScheduler } from "./alert-scheduler.js?v=4";
@@ -104,6 +106,16 @@ function layoutAlerts() {
     layout: layout,
   });
   setAlertFontSize(fontSize);
+  const ai = root?.querySelector(".alert-splash--ai");
+  if (ai) {
+    ai.style.setProperty("--ai-fit", "1");
+    for (let scale = 0.95; scale >= 0.2; scale -= 0.05) {
+      const bounds = ai.getBoundingClientRect();
+      const blocks = [...ai.querySelectorAll(".alert-content, .alert-ai-question")];
+      if (blocks.every(block => block.scrollHeight <= block.clientHeight + 1 && block.getBoundingClientRect().bottom <= bounds.bottom - 6)) break;
+      ai.style.setProperty("--ai-fit", String(scale));
+    }
+  }
   if (root) {
     root.dataset.sizingMode = overlayView.sizing_mode || "auto";
     root.dataset.layout = layout;
@@ -242,13 +254,14 @@ function playSound(alert) {
     });
 }
 
-function showSplash(alert) {
+function showSplash(alert, previewAudio) {
   if (!root) {
     return;
   }
 
   clearSplash();
   const splash = createAlertSplash(document, alert, {
+    t,
     reducedMotion,
     presetImageScale: normalizeAlertImageSizePct(overlayView.image_size_pct) / 100,
     overlayAssetURL: function (filename) {
@@ -278,10 +291,10 @@ function showSplash(alert) {
 
   hideTimer = startSplashLifecycle({
     playSound: function () {
-      return playSound(alert);
+      return previewAudio ? playCustomAlertSound(previewAudio, alert.sound_volume) : playSound(alert);
     },
     durationMs,
-    keepVisible: samplePreviewEnabled,
+    keepVisible: samplePreviewEnabled && params.get("scenario") !== "character_reply",
     setTimeout: window.setTimeout.bind(window),
     onComplete: function () {
       clearSplash();
@@ -308,6 +321,12 @@ function handleSocketMessage(event) {
     return;
   }
   if (!frame || typeof frame !== "object") {
+    return;
+  }
+  if (frame.type === "ai_message_cancel") {
+    const result = scheduler.cancelAI(frame);
+    if (result.canceledVisible) clearSplash();
+    if (result.next) showSplash(result.next);
     return;
   }
   if (frame.type === "overlay_settings") {
@@ -370,6 +389,7 @@ async function loadServerConfig() {
       return;
     }
     const payload = await response.json();
+    setLocale(payload?.admin?.time_locale);
     applyServerOverlayConfig(payload && payload.overlay);
   } catch {
     /* keep defaults */
@@ -386,7 +406,17 @@ if (responsiveSizingAvailable && root) {
 } else {
   window.addEventListener("resize", scheduleLayoutAlerts);
 }
-if (samplePreviewEnabled) {
+if (samplePreviewEnabled && params.get("scenario") === "character_reply") {
+  const configured = loadServerConfig();
+  window.addEventListener("message", async function (event) {
+    if (event.origin !== location.origin || event.source !== window.parent || window.parent === window) return;
+    if (event.data?.type !== "studio_character_preview") return;
+    await configured;
+    showSplash({
+      layout: "banner", ...event.data.alert, source: "ai_message", kind: "character_reply", points: 0,
+    }, event.data.audio);
+  });
+} else if (samplePreviewEnabled) {
   loadServerConfig().then(function () {
     showSplash(SAMPLE_ALERT);
   });

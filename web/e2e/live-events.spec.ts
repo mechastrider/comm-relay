@@ -1,6 +1,31 @@
 import { test, expect } from "./fixtures";
 import type { WebSocketRoute } from "@playwright/test";
 
+test("message action icons match dock dimensions", async ({ page, runtime }) => {
+  const message = {
+    platform: "twitch", id: "icons", user_id: "viewer", display_name: "Viewer",
+    message: "Icon dimensions", timestamp: new Date().toISOString(),
+  };
+  await page.route("**/api/messages/recent?*", route => route.fulfill({ json: { messages: [message] } }));
+  for (const path of ["/dock/messages", "/"]) {
+    await page.goto(runtime.url + path);
+    const actions = page.getByRole("listitem").filter({ hasText: message.message }).locator(".message-list__actions button");
+    await expect(actions).toHaveCount(3);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const button of await actions.all()) {
+        await expect(button).toHaveAccessibleName(/.+/);
+        await expect(button).toHaveCSS("width", "28px");
+        await expect(button).toHaveCSS("height", "28px");
+        await expect(button.locator("svg")).toHaveCSS("width", "16px");
+        await expect(button.locator("svg")).toHaveCSS("height", "16px");
+        await button.focus();
+        await expect(button.locator(".ui-tooltip")).toBeVisible();
+      }
+    }
+  }
+});
+
 test("injected chat events survive hidden tabs, deduplicate, preserve safe text and delete by platform", { tag: ["@core", "@browser"] }, async ({
   page,
   runtime,

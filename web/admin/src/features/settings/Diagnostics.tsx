@@ -92,6 +92,8 @@ export function DiagnosticsView() {
       {error && <p role="alert">{error}</p>}
       <dl className="overview-list settings-diagnostics__summary">
         {[
+          ["profile", "settings.profileDir", data?.profile_dir ?? "—"],
+          ...(data?.legacy_archive ? [["archive","settings.legacyArchive",data.legacy_archive]] : []),
           ["uptime", "shell.uptime", formatUptime(data?.uptime_seconds)],
           ["ws-clients", "shell.ws", String(data?.websocket_clients ?? "-")],
           [

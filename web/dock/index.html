@@ -6,9 +6,10 @@
     <meta name="color-scheme" content="dark">
     <title>CommRelay Messages</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/shared/ai-review.css?v=1">
     <link rel="stylesheet" href="/shared/reward-picker.css?v=4">
     <link rel="stylesheet" href="/shared/tooltip.css?v=21">
-    <link rel="stylesheet" href="/dock/messages/messages.css?v=23">
+    <link rel="stylesheet" href="/dock/messages/messages.css?v=25">
     <script>
       (function () {
         try {
@@ -27,6 +28,7 @@
       <header class="leaderboard-toolbar" aria-labelledby="leaderboard-toolbar-title">
         <div class="leaderboard-toolbar__topline">
           <strong id="leaderboard-toolbar-title" data-i18n="dock.leaderboard">Leaderboard</strong>
+          <button id="open-queue" type="button"><span data-i18n="ai.review">Queue</span> <span id="queue-count"></span></button>
           <span class="leaderboard-toolbar__state">
             <span id="leaderboard-visibility-status" class="leaderboard-toolbar__status" role="status" aria-live="polite"></span>
             <span id="leaderboard-visibility-countdown" class="leaderboard-toolbar__countdown" role="timer" aria-live="off"></span>
@@ -82,6 +84,11 @@
         <p id="empty-state" class="empty-state">Waiting for chat messages</p>
       </main>
     </div>
-    <script type="module" src="/dock/messages/messages.js?v=27"></script>
+    <dialog id="interactive-queue" aria-labelledby="queue-title">
+      <header><strong id="queue-title" data-i18n="interactive.queue">Queue and history</strong>
+      <form method="dialog"><button data-i18n="ai.close">Close</button></form></header>
+      <iframe title="Queue" id="queue-frame"></iframe>
+    </dialog>
+    <script type="module" src="/dock/messages/messages.js?v=29"></script>
   </body>
 </html>

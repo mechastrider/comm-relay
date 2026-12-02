@@ -8,13 +8,23 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $dest = Join-Path $repoRoot "var\data"
 
+if ($env:COMM_RELAY_DATA_DEST) { $dest = $env:COMM_RELAY_DATA_DEST }
+if ($env:COMM_RELAY_DATA_SOURCE) { $Source = $env:COMM_RELAY_DATA_SOURCE }
+
 if (-not (Test-Path $Source)) {
     Write-Error "Desktop data directory not found: $Source"
 }
 
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 
-$files = @("config.json", "comm-relay.db", "comm-relay.db-wal", "comm-relay.db-shm")
+if ((Get-ChildItem -LiteralPath $dest -Force | Measure-Object).Count -gt 0) {
+    throw "Destination must be empty: $dest"
+}
+if ((Test-Path (Join-Path $Source "comm-relay.db-wal")) -or (Test-Path (Join-Path $Source "comm-relay.db-shm"))) {
+    throw "Close CommRelay and checkpoint the source database before copying."
+}
+
+$files = @("config.json", "comm-relay.db")
 foreach ($name in $files) {
     $from = Join-Path $Source $name
     if (Test-Path $from) {

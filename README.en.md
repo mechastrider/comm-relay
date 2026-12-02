@@ -6,12 +6,12 @@
 
 CommRelay is a local interactive system for livestreams. It brings Twitch, YouTube Live, GoodGame, and VK Live chat together, tracks viewer contribution, and sends chat, leaderboards, commands, and rewards to OBS — without a cloud relay server.
 
-Before **v0.5**, CommRelay was primarily a multichat app. Starting with v0.5, it is being rebuilt into a system where messages become stream events: viewers gain progress, commands trigger alerts, and the streamer can recognize contributions with rewards.
+**AI characters on stream.** A viewer can type `!say Hello everyone!` and a character will read the greeting aloud. You can also give a character a custom command, such as `!bot`. When a viewer types `!bot How are you today?`, the character answers out loud and an OBS banner shows both the question and the reply.
 
 > [!WARNING]
 > The interactive system is experimental and under continuous development. Features, workflows, and the progression model may change significantly between releases. Check [`CHANGELOG.md`](CHANGELOG.md) and back up your user data before updating.
 
-![CommRelay — interactive livestream system: Live, Audience, Studio, and OBS overlay](docs/images/poster.jpg)
+![CommRelay 0.7 — the multichat dashboard and an AI character’s spoken reply on an OBS overlay](docs/images/poster.jpg)
 
 ## See it in action
 
@@ -23,6 +23,7 @@ The best way to evaluate CommRelay is to see it running on the author's streams:
 
 ## Features
 
+- **Rehearse a character before going live.** Choose the character reply sample in Studio’s alert preview to see how the dialogue fits your theme. Connect a text model and a speech provider to try your own lines. Providers may charge for generation. Replaying a preview reuses the recording. [Character setup and moderation (Russian)](docs/experimental-ai-messages.md)
 - **One chat feed.** Twitch, YouTube Live, GoodGame, and VK Live / VK Video, Twitch/FFZ/BTTV/7TV emotes, image previews, and automatic reconnection. Read messages and grant rewards from Live or the OBS dock.
 - **Viewer contribution and progress.** Operator rewards and configurable activity grants earn XP. Customize levels, titles, emblems, and achievements; compare session, day, and all-time stats and manually merge a viewer's platform accounts.
 - **Audience interaction.** Custom alert commands, `!like nickname`, `!buff`, automatic greetings, and viewer tasks with an operator-selected winner in **Live → Viewer rewards**. Configure limits, visuals, and sounds.
@@ -37,6 +38,8 @@ The [user guide (Russian)](docs/user-guide.md) walks through OBS setup, XP, prog
 ## Download and install
 
 Ready-made builds are published on the [GitHub Releases](https://github.com/mechastrider/comm-relay/releases) page. For normal use you do not need Go, Node, Docker, or a database.
+
+We test CommRelay on **Linux Mint and Windows 11**. A macOS build is available, but compatibility is not guaranteed. If you use a Mac, we welcome help testing releases. Please share what worked or went wrong in [GitHub Issues](https://github.com/mechastrider/comm-relay/issues) and include your macOS and CommRelay versions.
 
 Choose the archive for your system:
 
@@ -184,7 +187,7 @@ For **API (OAuth)** (automatic chat reading for an authorized account) choose **
 1. Open [Google Cloud Console](https://console.cloud.google.com/).
 2. Create an OAuth client and enable **YouTube Data API v3**.
 3. Add redirect URI: `http://127.0.0.1:17877/oauth/youtube/callback`.
-4. In CommRelay paste **OAuth client ID** and **client secret**, save settings.
+4. Save the **OAuth client ID** in settings. In desktop enter the **client secret** and click **Save key**.
 5. Click **Connect** — the system browser opens for Google sign-in. After successful authorization return to CommRelay.
 6. Enable the YouTube connector and save settings again.
 
@@ -202,15 +205,15 @@ In connection settings, open **GoodGame**, enter a channel name (for example, `M
 
 ## Where settings are stored
 
-Settings and OAuth tokens are stored in `config.json`. The adjacent `comm-relay.db` holds viewers, XP, catalogs, and history; `overlay-assets` holds images, sounds, and portraits. All of these files stay on your computer.
+Operator settings and characters live in `comm-relay.db`. Media stays in `overlay-assets`. Desktop credentials use the OS credential store. Upgrade imports settings from v0.6.2 and archives the original as `config.pre-migration.json`. Reconnect YouTube and re-enter secrets.
 
-| System | Path to `config.json` |
+| System | Profile database |
 |--------|------------------------|
-| Windows | `%AppData%\comm-relay\config.json` |
-| macOS | `~/Library/Application Support/comm-relay/config.json` |
-| Linux | `~/.config/comm-relay/config.json` |
+| Windows | `%AppData%\comm-relay\comm-relay.db` |
+| macOS | `~/Library/Application Support/comm-relay/comm-relay.db` |
+| Linux | `~/.config/comm-relay/comm-relay.db` |
 
-Do not publish `config.json` if it contains an OAuth client secret or tokens.
+Do not publish `config.pre-migration.json` if it contains an OAuth client secret or tokens.
 
 ## Updating
 
@@ -218,7 +221,7 @@ Do not publish `config.json` if it contains an OAuth client secret or tokens.
 
 The update after v0.5.0 changes the database, including `score` to `xp`. Launching an older version does not automatically downgrade the database: restoring the old installation requires the previous application and a backup made before upgrading.
 
-Download a new archive from [Releases](https://github.com/mechastrider/comm-relay/releases), close the old app, and replace the application files. User `config.json` is stored separately, so settings are preserved.
+Download a new archive from [Releases](https://github.com/mechastrider/comm-relay/releases), close the old app, and replace the application files. The user profile is stored separately, so settings are preserved.
 
 Before updating check [`CHANGELOG.md`](CHANGELOG.md): it lists new features, fixes, and possible manual steps.
 
@@ -234,7 +237,7 @@ More on typical overlay and OBS issues on Linux: [`docs/FAQ.en.md`](docs/FAQ.en.
 - **OBS shows nothing**: check that CommRelay is running, the URL in the Browser Source matches the port, and the connector in the admin panel has status `connected`. On **Linux** if the Browser Source shows a black square, disable browser hardware acceleration in OBS (**File → Settings → Advanced → Sources**) — see [`docs/FAQ.en.md`](docs/FAQ.en.md).
 - **The recap source is empty**: this is expected while recap is hidden. Check `/overlay/recap`, full-canvas dimensions, and source order, then open **Live → Recap**. After restarting CommRelay, click **Show recap** again; the stored snapshot is still available.
 - **Port 17877 is in use**: close another app on that port or launch CommRelay with a different address via `-addr 127.0.0.1:<port>`.
-- **YouTube OAuth fails**: redirect URI in Google Cloud must exactly match the port from `config.json`. Click **Connect** in API mode — sign-in opens in the system browser, not the CommRelay embedded window.
+- **YouTube OAuth fails**: redirect URI in Google Cloud must exactly match the saved server port. Click **Connect** in API mode — sign-in opens in the system browser, not the CommRelay embedded window.
 - **No YouTube messages**: an active stream with live chat enabled is required; in simple mode check the video URL.
 - **Simple mode does not connect**: YouTube may show consent/captcha — try API mode or update the stream URL.
 - **macOS won't open the app**: early builds are not signed; use **Open** from the Finder context menu.

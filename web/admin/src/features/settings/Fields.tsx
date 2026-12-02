@@ -1,3 +1,4 @@
+import { CredentialField } from "../../components/CredentialField";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { useLocale } from "../../app/locale";
@@ -298,28 +299,7 @@ export function PlatformsFields({
                   aria-invalid={Boolean(errors["youtube_client_id"])}
                 />
               </Field>
-              <Field>
-                <label
-                  htmlFor="youtube-client-secret"
-                  data-i18n="conn.oauthClientSecret"
-                >
-                  {t("conn.oauthClientSecret")}
-                </label>
-                <input
-                  id="youtube-client-secret"
-                  name="youtube_client_secret"
-                  type="password"
-                  autoComplete="off"
-                  value={String(values["youtube-client-secret"] ?? "")}
-                  onChange={(event) =>
-                    onChange("youtube-client-secret", event.currentTarget.value)
-                  }
-                  aria-invalid={Boolean(errors["youtube_client_secret"])}
-                />
-                <p className="field-hint" data-i18n="conn.keepSecretHint">
-                  {t("conn.keepSecretHint")}
-                </p>
-              </Field>
+              <CredentialField connection kind="youtube-client-secret" label="conn.oauthClientSecret" replacementLabel="conn.newOAuthClientSecret" />
             </div>
             <Field>
               <label className="checkbox" htmlFor="youtube-use-proxy">
@@ -603,28 +583,7 @@ export function NetworkFields({
                 aria-invalid={Boolean(errors["network_socks5_username"])}
               />
             </Field>
-            <Field>
-              <label htmlFor="network-socks5-password">
-                <span data-i18n="conn.password">{t("conn.password")}</span>
-                <span className="field-optional" data-i18n="conn.optional">
-                  {t("conn.optional")}
-                </span>
-              </label>
-              <input
-                id="network-socks5-password"
-                name="network_socks5_password"
-                type="password"
-                autoComplete="off"
-                value={String(values["network-socks5-password"] ?? "")}
-                onChange={(event) =>
-                  onChange("network-socks5-password", event.currentTarget.value)
-                }
-                aria-invalid={Boolean(errors["network_socks5_password"])}
-              />
-              <p className="field-hint" data-i18n="conn.keepPasswordHint">
-                {t("conn.keepPasswordHint")}
-              </p>
-            </Field>
+            <CredentialField connection kind="proxy-password" label="conn.password" replacementLabel="conn.newPassword" />
           </div>
         </section>
       </section>

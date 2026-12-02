@@ -50,7 +50,7 @@ http://127.0.0.1:17877/overlay
 |----------------------------|---------------|
 | Messages arrive when new chat messages appear | CommRelay is fine; configure OBS (URL, cache, HW accel, source size) |
 | Empty even though the admin panel has messages | CommRelay: overlay TTL, theme, WebSocket; see section below |
-| Page does not open | CommRelay is not running or a different port is set in `config.json` |
+| Page does not open | CommRelay is not running or the saved server port is different |
 
 Quick renderer check without live chat:
 
@@ -125,9 +125,9 @@ sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0
 
 If the app **already opens** and the admin panel works, these libraries are installed. Missing libraries usually prevent the binary from starting at all rather than breaking only the overlay.
 
-### Where config.json is stored
+### Where the profile database is stored
 
-`~/.config/comm-relay/config.json` — see the table in [`README.en.md`](../README.en.md).
+`~/.config/comm-relay/comm-relay.db` — see the table in [`README.en.md`](../README.en.md).
 
 ## YouTube (OAuth)
 
@@ -138,7 +138,7 @@ If the app **already opens** and the admin panel works, these libraries are inst
 **What to do:**
 
 1. In **Connections** choose **Connection mode → API (OAuth)**.
-2. Save **OAuth client ID** and **client secret**, click **Save**.
+2. Save the **OAuth client ID** in settings. On desktop enter the **client secret** and click **Save key**. For headless, supply the service credential and writable refresh-token storage.
 3. Click **Connect** — the browser opens.
 4. After a successful sign-in close the tab with “YouTube connected” and return to CommRelay.
 

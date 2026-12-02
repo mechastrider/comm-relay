@@ -5,6 +5,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mechastrider/comm-relay/internal/aimessage"
+
 	"github.com/mechastrider/comm-relay/internal/bus"
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/store"
@@ -65,6 +67,9 @@ func (h *MessageHistory) Run(ctx context.Context, b *bus.Bus) {
 }
 
 func (h *MessageHistory) append(msg bus.ChatMessage) {
+	if h.cfgStore != nil {
+		_, _, msg.IsAIMessage = parseAIInteraction(msg.Message, h.cfgStore.Snapshot(), h.viewerStore)
+	}
 	msg = fillChatMessageAvatar(h.viewerStore, h.cfgStore, msg)
 
 	h.mu.Lock()
@@ -130,18 +135,22 @@ type commandOutcomeJSON struct {
 }
 
 type adminMessage struct {
-	ID              string                `json:"id,omitempty"`
-	Platform        string                `json:"platform"`
-	UserID          string                `json:"user_id,omitempty"`
-	Username        string                `json:"username"`
-	DisplayName     string                `json:"display_name,omitempty"`
-	Message         string                `json:"message"`
-	Fragments       []bus.MessageFragment `json:"fragments,omitempty"`
-	AvatarURL       string                `json:"avatar_url,omitempty"`
-	Timestamp       string                `json:"timestamp"`
-	IsCommand       bool                  `json:"is_command,omitempty"`
-	CommandOutcome  *commandOutcomeJSON   `json:"command_outcome,omitempty"`
-	GrantedAwardIDs []string              `json:"granted_award_ids,omitempty"`
+	AIStatus        *aimessage.PublicStatus `json:"ai_status,omitempty"`
+	AIDisplayText   string                  `json:"ai_display_text,omitempty"`
+	AIState         string                  `json:"ai_state,omitempty"`
+	IsAIMessage     bool                    `json:"is_ai_message,omitempty"`
+	ID              string                  `json:"id,omitempty"`
+	Platform        string                  `json:"platform"`
+	UserID          string                  `json:"user_id,omitempty"`
+	Username        string                  `json:"username"`
+	DisplayName     string                  `json:"display_name,omitempty"`
+	Message         string                  `json:"message"`
+	Fragments       []bus.MessageFragment   `json:"fragments,omitempty"`
+	AvatarURL       string                  `json:"avatar_url,omitempty"`
+	Timestamp       string                  `json:"timestamp"`
+	IsCommand       bool                    `json:"is_command,omitempty"`
+	CommandOutcome  *commandOutcomeJSON     `json:"command_outcome,omitempty"`
+	GrantedAwardIDs []string                `json:"granted_award_ids,omitempty"`
 }
 
 func adminMessageFromChat(msg bus.ChatMessage) adminMessage {
@@ -151,6 +160,7 @@ func adminMessageFromChat(msg bus.ChatMessage) adminMessage {
 	}
 
 	return adminMessage{
+		IsAIMessage: msg.IsAIMessage,
 		ID:          msg.ID,
 		Platform:    msg.Platform,
 		UserID:      msg.UserID,

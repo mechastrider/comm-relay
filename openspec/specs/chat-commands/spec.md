@@ -92,7 +92,7 @@ Each command MAY persist zero or more additional trigger slugs (`aliases`) besid
 - **THEN** apply stores those aliases on the imported command and rejects the pack when any alias violates uniqueness or slug rules
 
 ### Requirement: Command media filenames are stored assets only
-`image_asset` and `sound_file` SHALL be empty or a generated overlay-asset filename already stored beside `config.json`. The system MUST reject absolute paths, `..`, URLs, and names that fail the existing overlay asset name check.
+`image_asset` and `sound_file` SHALL be empty or a generated overlay-asset filename already stored in the profile asset directory. The system MUST reject absolute paths, `..`, URLs, and names that fail the existing overlay asset name check.
 
 #### Scenario: Path rejected
 - **WHEN** create or update sets `image_asset` to `C:\\photos\\gg.png`
@@ -269,3 +269,30 @@ After an enabled command matches with a stable identity, the server SHALL decide
 #### Scenario: Hide overlay cooldown
 - **WHEN** `hide_command_cooldown_overlay` is true and a viewer sends `!gg` during cooldown
 - **THEN** `/overlay` does not show the cooldown row while admin and dock still show the frozen line
+
+### Requirement: Experimental AI trigger is an explicit matching exception
+The system SHALL recognize an exact case-insensitive leading !say token or its !m alias, route its remainder to bounded AI admission and emit asynchronous status without greeting or command XP effects. Existing catalog conflicts with either token SHALL preserve legacy routing until renamed. New conflicts MUST be rejected. AI rows SHALL follow the AI public lifecycle regardless of ordinary command hiding.
+
+#### Scenario: Parameterized AI request
+- **WHEN** the enabled feature receives `!say опять руку оторвало`
+- **THEN** it submits the remainder once to bounded AI admission and marks the chat row as an AI request
+- **AND** it does not emit a successful ordinary command outcome
+
+#### Scenario: Empty payload
+- **WHEN** the enabled feature receives `!say` without text
+- **THEN** it reports an input error without provider calls or greeting eligibility
+
+#### Scenario: No fuzzy or prefix matching
+- **WHEN** chat contains `!mm текст` or `!more текст`
+- **THEN** the experimental handler does not recognize it
+
+#### Scenario: Existing trigger conflict
+- **WHEN** an installation already has a command or alias `m`
+- **THEN** Commands shows the conflict and preserves existing behavior until it is resolved
+
+### Requirement: Address a character using a bound exact token
+An explicitly enabled character binding SHALL match a case-insensitive leading bang token and take the remaining text as its payload. It SHALL use AI admission and moderation, sharing the viewer cooldown, capacity and asynchronous status used for viewer speech. Empty text MUST NOT trigger a provider call.
+
+#### Scenario: Viewer addresses a named character
+- **WHEN** a viewer writes `!jake threat left` and the enabled jake binding names a character
+- **THEN** the service reserves one character_reply job for that character and original viewer

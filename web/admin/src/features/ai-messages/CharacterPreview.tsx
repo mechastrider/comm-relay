@@ -1,0 +1,81 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { useLocale } from "../../app/locale";
+import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
+import { ApiError, post } from "../../services/api";
+import { AIField } from "./AIFields";
+import type { AIJob } from "./types";
+
+export type CharacterPreviewResult = {
+  prepared: NonNullable<AIJob["prepared"]> & { input_decision: string; reason: string };
+  presentation: { image_asset: string; layout: string; image_fit: string; image_size_pct: number; sound_volume: number };
+  duration_seconds: number;
+  audio?: string;
+  audio_mime?: string;
+};
+
+export function CharacterPreview({ characterID, limit, onAllowed }: { characterID: string; limit: number; onAllowed?: (result: CharacterPreviewResult, text: string) => void }) {
+  const { t } = useLocale();
+  const [text, setText] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<CharacterPreviewResult | null>(null);
+  const [error, setError] = useState("");
+  const [audioURL, setAudioURL] = useState("");
+  const controller = useRef<AbortController | null>(null);
+  const blobURL = useRef("");
+  useEffect(() => () => {
+    controller.current?.abort();
+    if (blobURL.current) URL.revokeObjectURL(blobURL.current);
+  }, []);
+  async function preview() {
+    if (controller.current) return;
+    const current = new AbortController();
+    controller.current = current;
+    setConfirm(false); setBusy(true); setError(""); setResult(null); setAudioURL("");
+    if (blobURL.current) URL.revokeObjectURL(blobURL.current);
+    blobURL.current = "";
+    try {
+      const next = await post<CharacterPreviewResult>("/api/ai-messages/preview", { character_id: characterID, text: text.trim() }, current.signal);
+      if (current.signal.aborted) return;
+      if (onAllowed && next.prepared.input_decision === "allow") {
+        onAllowed(next, text.trim());
+        return;
+      }
+      if (next.audio) {
+        const bytes = Uint8Array.from(atob(next.audio), (c) => c.charCodeAt(0));
+        // Local audio playback only; this URL is revoked on replacement/unmount and never downloaded.
+        // eslint-disable-next-line no-restricted-syntax
+        blobURL.current = URL.createObjectURL(new Blob([bytes], { type: next.audio_mime || "audio/mpeg" }));
+        setAudioURL(blobURL.current);
+      }
+      setResult(next);
+    } catch (cause) {
+      if (!current.signal.aborted) setError(t(cause instanceof ApiError && cause.status === 409 ? "characters.previewBusy" : "characters.previewFailed"));
+    } finally {
+      if (controller.current === current) { controller.current = null; setBusy(false); }
+    }
+  }
+  return <section className="panel character-preview" aria-labelledby="character-preview-title">
+    <div className="panel__header"><h3 id="character-preview-title">{t("characters.try")}</h3></div>
+    <div className="form">
+      <p className="field-hint">{t("characters.localHint")}</p>
+      <AIField label={t("characters.address")}><textarea value={text} disabled={busy} onChange={(event) => setText(event.target.value)} rows={2} /></AIField>
+      {[...text.trim()].length > limit && <p className="field-error" role="alert">{t("characters.tooLong")} {limit}</p>}
+      <div className="ai-actions">
+        <Button type="button" variant="primary" disabled={busy || !text.trim() || [...text.trim()].length > limit} onClick={() => setConfirm(true)}>{t(busy ? "characters.preparing" : "characters.testReply")}</Button>
+        {busy && <Button type="button" onClick={() => controller.current?.abort()}>{t("characters.cancel")}</Button>}
+      </div>
+      {error && <p className="field-error" role="alert">{error} <Link to="/settings/providers">{t("characters.providers")}</Link></p>}
+      {result && <div className="character-preview-result" role="status">
+        <p>{t("characters.decision." + result.prepared.input_decision)}</p>
+        {result.prepared.display_text && <blockquote>{result.prepared.display_text}</blockquote>}
+        {result.prepared.reason && <p>{result.prepared.reason}</p>}
+        {result.presentation.image_asset && <img className="ai-preview" alt={t("characters.selectedImage")} src={"/overlay/assets/" + encodeURIComponent(result.presentation.image_asset)} />}
+        {audioURL && <audio controls src={audioURL} aria-label={t("characters.listen")} onError={() => setError(t("characters.playbackFailed"))} />}
+      </div>}
+    </div>
+    <Dialog id="character-paid-preview" open={confirm} title={t("characters.testReply")} onClose={() => setConfirm(false)} actions={<><Button type="button" onClick={() => setConfirm(false)}>{t("characters.cancel")}</Button><Button type="button" variant="primary" onClick={() => void preview()}>{t("ai.testConfirm")}</Button></>}><p>{t("characters.paidHint")}</p></Dialog>
+  </section>;
+}

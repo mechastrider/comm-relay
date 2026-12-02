@@ -3,6 +3,10 @@ import { useLocale } from "../../app/locale";
 import { previewURL, type Preset, type Surface } from "./model";
 import { PreviewView } from "./PreviewView";
 import { readPreference, writePreference, copyText } from "./preferences";
+import { useRuntime } from "../../app/runtime";
+import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
+import { CharacterPreview, type CharacterPreviewResult } from "../ai-messages/CharacterPreview";
 const prefix = "commRelay.overlayPreview.";
 export function Preview({
   preset,
@@ -18,6 +22,13 @@ export function Preview({
   period: string;
 }) {
   const { t, locale } = useLocale();
+  const ai = useRuntime().config?.ai_messages;
+  const [scenario, setScenario] = useState("alert");
+  const [editing, setEditing] = useState(false);
+  const [characterID, setCharacterID] = useState("");
+  const character = ai?.characters?.find(ch => ch.id === characterID) ?? ai?.characters?.[0];
+  const [generated, setGenerated] = useState<{ result: CharacterPreviewResult; address: string; name: string } | null>(null);
+  const dialogue = surface === "alerts" && scenario !== "alert";
   const [options, setOptions] = useState(() => ({
     mode: readPreference(prefix + "mode", "sample"),
     width: readPreference(prefix + "width", "640"),
@@ -40,7 +51,7 @@ export function Preview({
       options.background,
       locale,
       period,
-    );
+    ) + (dialogue ? "&scenario=character_reply" : "");
   const [url, setURL] = useState(desired);
   useEffect(() => {
     const timer = setTimeout(() => setURL(desired), 120);
@@ -123,7 +134,24 @@ export function Preview({
       }}
       url={url}
       frameKey={identity}
-      loaded={() => setReadyURL(identity)}
+      loaded={(event) => {
+        setReadyURL(identity);
+        if (!dialogue || !url.includes("scenario=character_reply")) return;
+        const custom = scenario === "custom" ? generated : null;
+        const result = custom?.result;
+        event.currentTarget.contentWindow?.postMessage({
+          type: "studio_character_preview",
+          alert: {
+            ...result?.presentation,
+            name: t("studio.sampleViewer"),
+            character_name: custom?.name ?? t("studio.sampleCharacter"),
+            viewer_text: custom?.address ?? t("studio.sampleAddress"),
+            response_text: result?.prepared.display_text ?? t("studio.sampleReply"),
+            duration_ms: ((result?.duration_seconds ?? 2) + (ai?.limits.banner_hold_seconds ?? 4)) * 1000,
+          },
+          audio: result?.audio && `data:${result.audio_mime};base64,${result.audio}`,
+        }, location.origin);
+      }}
       stageRef={stage}
       viewportStyle={{
         width,
@@ -144,6 +172,32 @@ export function Preview({
           setCopyStatus(t(ok ? "obs.copyCopied" : "obs.copyFailed")),
         );
       }}
-    />
+    >
+      {surface === "alerts" && <div className="ai-actions">
+        <label>{t("studio.alertScenario")} <select value={scenario} onChange={event => {
+          setScenario(event.target.value);
+          setReplay(value => value + 1);
+        }}>
+          <option value="alert">{t("studio.sampleAlert")}</option>
+          <option value="reply">{t("studio.characterReply")}</option>
+          {generated && <option value="custom">{generated.name}</option>}
+        </select></label>
+        <Button type="button" onClick={() => setEditing(true)}>{t("studio.tryCharacter")}</Button>
+        {editing && <Dialog open id="studio-character-preview" title={t("studio.tryCharacter")} onClose={() => setEditing(false)}
+          actions={<Button type="button" onClick={() => setEditing(false)}>{t("characters.cancel")}</Button>}>
+          {character && ai ? <>
+            <label>{t("studio.character")} <select value={character.id} onChange={event => setCharacterID(event.target.value)}>
+              {ai.characters.map(ch => <option key={ch.id} value={ch.id}>{ch.label}</option>)}
+            </select></label>
+            <CharacterPreview key={character.id} characterID={character.id} limit={ai.limits.input_max_chars} onAllowed={(result, address) => {
+              setGenerated({result, address, name: character.label});
+              setScenario("custom");
+              setEditing(false);
+              setReplay(value => value + 1);
+            }} />
+          </> : <p>{t("characters.empty")}</p>}
+        </Dialog>}
+      </div>}
+    </PreviewView>
   );
 }

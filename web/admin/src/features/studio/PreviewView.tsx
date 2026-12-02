@@ -13,6 +13,7 @@ export function PreviewView({
   url,
   frameKey,
   loaded,
+  children,
   stageRef,
   viewportStyle,
   state,
@@ -26,7 +27,8 @@ export function PreviewView({
   overflow: boolean;
   url: string;
   frameKey: string;
-  loaded: () => void;
+  children?: React.ReactNode;
+  loaded: (event: React.SyntheticEvent<HTMLIFrameElement>) => void;
   stageRef: RefObject<HTMLDivElement | null>;
   viewportStyle: CSSProperties;
   state: string;
@@ -310,6 +312,7 @@ export function PreviewView({
           </div>
         </div>
       </div>
+      {children}
       <div
         id="overlay-preview-stage"
         className="overlay-preview-stage"

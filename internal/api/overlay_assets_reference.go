@@ -12,6 +12,14 @@ func overlayAssetReferenced(name string, cfg config.Config, viewerStore *store.S
 		return false, nil
 	}
 
+	for _, ch := range cfg.AIMessages.Characters {
+		for _, im := range ch.Images {
+			if im.Asset == name {
+				return true, nil
+			}
+		}
+	}
+
 	for _, preset := range cfg.Overlay.Presets {
 		if preset.Style.PanelImage == name {
 			return true, nil

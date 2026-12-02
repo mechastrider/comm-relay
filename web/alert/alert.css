@@ -164,6 +164,28 @@ body {
   overflow: hidden;
 }
 
+.alert-splash.alert-splash--dialogue {
+  grid-template-columns: auto var(--alert-accent-column-width, 3px) minmax(0, 1fr);
+  grid-template-areas: "question question question" "avatar accent text";
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.alert-ai-question {
+  grid-area: question;
+  min-width: 0;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 0.4em;
+}
+.alert-ai-label, .alert-ai-quote {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.3;
+}
+.alert-ai-label { font-size: calc(var(--overlay-font-size) * 0.7); font-weight: 700; }
+.alert-ai-quote { font-size: calc(var(--overlay-font-size) * 0.85); padding-top: 0.2em; }
+.alert-splash--ai .alert-content { overflow: visible; }
+.alert-splash--ai .alert-text { white-space: pre-wrap; }
+
 .alert-splash--contract .alert-content {
   grid-template-rows: auto minmax(0, 1fr) auto;
   align-content: stretch;
@@ -935,3 +957,15 @@ body.overlay-theme--g-rebels-popups .alert-avatar--custom {
 .alert-avatar--custom.alert-image-fit--fill {
   object-fit: fill;
 }
+
+/* Keep dialogue structure after theme-specific grid declarations. */
+body .alert-splash.alert-splash--dialogue {
+  height: auto;
+  max-height: 100%;
+  grid-template-columns: auto var(--alert-accent-column-width, 3px) minmax(0, 1fr);
+  grid-template-areas: "question question question" "avatar accent text";
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.alert-splash--ai .alert-ai-label { font-size: calc(var(--overlay-font-size) * 0.7 * var(--ai-fit, 1)); }
+.alert-splash--ai .alert-ai-quote { font-size: calc(var(--overlay-font-size) * 0.85 * var(--ai-fit, 1)); }
+.alert-splash--ai .alert-text { font-size: calc(var(--overlay-font-size) * 1.05 * var(--ai-fit, 1)); }

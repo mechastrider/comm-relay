@@ -8,12 +8,14 @@ import (
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
+	"github.com/mechastrider/comm-relay/internal/aimessage"
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/leaderboard"
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 type configHandler struct {
+	ai                    *aimessage.Service
 	store                 *config.Store
 	viewerStore           *store.Store
 	hub                   *Hub
@@ -34,6 +36,8 @@ func (h *configHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
+	aiConfigurationMu.Lock()
+	defer aiConfigurationMu.Unlock()
 	ctx := r.Context()
 
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
@@ -44,8 +48,18 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prev := h.store.Snapshot()
-	incoming := config.Config{GoodGame: prev.GoodGame}
+	incoming := config.Config{
+		GoodGame:   prev.GoodGame,
+		Features:   prev.Features,
+		AIMessages: config.DefaultAIMessages(),
+	}
+	if prev.AIMessages.LLM.BaseURL != "" {
+		incoming.AIMessages = prev.AIMessages.Clone()
+	}
 	incoming.Admin.CommandSoundEnabled = prev.Admin.CommandSoundEnabled
+	if r.URL.Query().Get("partial") == "1" {
+		incoming = prev
+	}
 	if fields := config.ValidateIncomingJSONFields(body); len(fields) > 0 {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
 		return
@@ -55,6 +69,37 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Merge each interactive form against the current configuration under
+	// aiConfigurationMu, including saves originating from different clients.
+	if section := r.URL.Query().Get("ai_section"); section != "" {
+		submitted := incoming
+		incoming = prev
+		switch section {
+		case "providers":
+			incoming.AIMessages.LLM, incoming.AIMessages.TTS = submitted.AIMessages.LLM, submitted.AIMessages.TTS
+		case "commands":
+			incoming.AIMessages.Commands = submitted.AIMessages.Commands
+		case "characters":
+			incoming.AIMessages.Characters = submitted.AIMessages.Characters
+			mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
+		case "speech":
+			incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
+			incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
+			incoming.AIMessages.Limits = submitted.AIMessages.Limits
+			mergeSpeechEligibility(incoming.AIMessages.Characters, submitted.AIMessages.Characters)
+		case "stop":
+			incoming.AIMessages.Paused = true
+		default:
+			writeError(w, http.StatusBadRequest, "unknown interactive settings section")
+			return
+		}
+	}
+
+	// Only explicit service actions change the persisted stop. An older settings
+	// form may have been opened before the operator stopped speech in OBS.
+	if r.URL.Query().Get("ai_section") != "stop" {
+		incoming.AIMessages.Paused = prev.AIMessages.Paused
+	}
 	incoming.MergeYouTubeOAuthFrom(prev)
 	incoming.MergeNetworkSOCKS5From(prev)
 	incoming.MergeOverlayPresetsFrom(prev, overlayPresetsPresent(body))
@@ -66,7 +111,29 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	incoming.ApplyDefaults()
 
-	if err := h.store.Replace(incoming); err != nil {
+	if h.ai != nil {
+		if err := h.ai.ValidateConfig(incoming); err != nil {
+			aiError(w, r, err)
+			return
+		}
+	}
+	if err := h.store.Mutate(func(current *config.Config) error {
+		// Preserve token rotations that happened while decoding the operator form.
+		if incoming.YouTube.OAuth.AccessToken == prev.YouTube.OAuth.AccessToken {
+			incoming.YouTube.OAuth.AccessToken = current.YouTube.OAuth.AccessToken
+		}
+		if incoming.YouTube.OAuth.RefreshToken == prev.YouTube.OAuth.RefreshToken {
+			incoming.YouTube.OAuth.RefreshToken = current.YouTube.OAuth.RefreshToken
+		}
+		if incoming.YouTube.OAuth.Expiry.Equal(prev.YouTube.OAuth.Expiry) {
+			incoming.YouTube.OAuth.Expiry = current.YouTube.OAuth.Expiry
+		}
+		if incoming.YouTube.OAuth.TokenType == prev.YouTube.OAuth.TokenType {
+			incoming.YouTube.OAuth.TokenType = current.YouTube.OAuth.TokenType
+		}
+		*current = incoming
+		return nil
+	}); err != nil {
 		if fields := config.ValidationFields(err); len(fields) > 0 {
 			writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
 			return
@@ -80,6 +147,9 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.ai != nil {
+		h.ai.Sync(ctx)
+	}
 	saved := h.store.Snapshot()
 	if h.viewerStore != nil {
 		changed, syncErr := h.viewerStore.SyncChannelOwners(channelAccounts(saved))
@@ -144,4 +214,15 @@ func loggingPresent(data []byte) bool {
 		return false
 	}
 	return doc.Logging != nil
+}
+
+func mergeSpeechEligibility(characters, source []config.AICharacter) {
+	for i, ch := range characters {
+		for _, entry := range source {
+			if entry.ID == ch.ID {
+				characters[i].SpeechDisabled = entry.SpeechDisabled
+				break
+			}
+		}
+	}
 }

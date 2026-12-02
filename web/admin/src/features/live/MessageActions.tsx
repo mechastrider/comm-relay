@@ -9,6 +9,9 @@ import { createPortal } from "react-dom";
 import {
   rewardPickerPlacement,
   awardGrantRequest,
+  likeIconPaths,
+  medalRibbonPath,
+  trashIconPaths,
 } from "../../../../shared/reward-picker";
 import { useLocale } from "../../app/locale";
 import { ApiError, post } from "../../services/api";
@@ -105,7 +108,7 @@ export function MessageActions({
           onClick={() => void grant(like)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 10v11H3V10h4Zm0 0 5-8c2 0 3 2 2 5l-1 3h6c2 0 3 2 2 4l-2 7H7" />
+            {likeIconPaths.map(d => <path key={d} d={d} />)}
           </svg>
           <span className="ui-tooltip">{like.name || "like"}</span>
         </button>
@@ -114,26 +117,32 @@ export function MessageActions({
         <button
           ref={trigger}
           type="button"
-          className="message-list__reward has-tooltip"
+          className="message-list__reward message-list__icon-button has-tooltip"
           aria-label={t("reward.actionAria", { user: displayName(message) })}
           aria-haspopup="menu"
           aria-expanded={open}
           disabled={!!pending}
           onClick={() => setOpen(true)}
         >
-          {t("reward.action")}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="5.5" />
+            <path d={medalRibbonPath} />
+          </svg>
           <span className="ui-tooltip">{t("reward.action")}</span>
         </button>
       )}
       {message.id && (
         <button
           type="button"
-          className="message-list__delete"
+          className="message-list__delete message-list__icon-button message-list__icon-button--delete has-tooltip"
           disabled={!!pending}
           aria-label={t("msg.deleteAria", { user: displayName(message) })}
           onClick={() => void deleteMessage()}
         >
-          {t("msg.delete")}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {trashIconPaths.map(d => <path key={d} d={d} />)}
+          </svg>
+          <span className="ui-tooltip">{t("msg.delete")}</span>
         </button>
       )}
       {open && trigger.current && (
