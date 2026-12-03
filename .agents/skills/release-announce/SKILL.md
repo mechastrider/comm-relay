@@ -27,6 +27,7 @@ Russian. One post, ready to copy. Match this pattern:
 - Bullets: one friendly sentence each about **what this means on stream or in OBS**. Group related changelog items when they serve the same outcome.
 - Footer: always the Telegram group, then the GitHub Releases URL. Do not drop either.
 - If the user pastes a previous post, keep its layout and only update version, hook, and bullets.
+- For a Telegram caption accompanying a photo or video, aim for at most 1,000 characters, including the headline, links, and line breaks. Honor any explicit limit and count the finished caption before returning it. Cut repetition and merge related bullets. Use fewer than four bullets if needed to fit, while keeping both footer links.
 
 Say the Telegram group was *just created* only when that is actually the news of this release. Otherwise use the standing footer line above.
 
