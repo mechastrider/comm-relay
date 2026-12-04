@@ -42,11 +42,19 @@ h2 { font-size: clamp(2.2rem, 3.5vw, 3.25rem); }
 .lead, .feature-copy p:last-child, .start p, details p, li { color: var(--subtle); text-wrap: pretty; }
 .lead { font-size: 1.125rem; max-width: 39ch; }
 .platforms-label { margin-top: 1.35rem; color: var(--subtle); font: .85rem/1.5 var(--mono); }
-.platforms { display: flex; flex-wrap: wrap; gap: .45rem .95rem; list-style: none; margin: .4rem 0 0; padding: 0; }
-.platforms li { display: flex; align-items: center; gap: .3rem; padding: 0; color: var(--text); font-weight: 600; }
-.platforms img { width: 24px; height: 24px; }
+.platforms { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; margin: .4rem 0 0; padding: 0; }
+.platforms li {
+  padding: .2rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: var(--panel);
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
 @media (max-width: 32rem) {
-  .platforms { display: grid; grid-template-columns: repeat(2, max-content); column-gap: .75rem; font-size: .875rem; }
+  .platforms { display: grid; grid-template-columns: repeat(2, max-content); text-align: center; }
 }
 .button { display: inline-flex; gap: 1.5rem; align-items: center; margin-top: 1.5rem; padding: .8rem 1.25rem; background: var(--accent); border-radius: .3rem; color: var(--canvas); font-weight: bold; text-decoration: none; }
 .button:hover { background: var(--text); color: var(--canvas); }
