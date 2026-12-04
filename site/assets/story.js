@@ -1,16 +1,16 @@
 const story = document.querySelector(".story");
 const wideScreen = matchMedia("(min-width: 51rem) and (min-height: 32rem) and (prefers-reduced-motion: no-preference)");
-const nativeTimeline = CSS.supports("(timeline-scope: --story) and (animation-range: entry)");
 const steps = [...story.querySelectorAll(".beat")];
 const frames = [...story.querySelectorAll(".story-frame")];
+let pending = 0;
 
 function showNearestStep() {
-  const middle = innerHeight / 2;
+  pending = 0;
   let nearest = 0;
   let distance = Infinity;
   for (const [index, step] of steps.entries()) {
     const rect = step.getBoundingClientRect();
-    const offset = Math.abs(rect.top + rect.height / 2 - middle);
+    const offset = Math.abs(rect.top + rect.height / 2 - innerHeight / 2);
     if (offset < distance) {
       nearest = index;
       distance = offset;
@@ -19,15 +19,23 @@ function showNearestStep() {
   frames.forEach((frame, index) => frame.classList.toggle("current", index === nearest));
 }
 
-const observer = new IntersectionObserver(showNearestStep, { rootMargin: "-49% 0px -49%" });
+function scheduleUpdate() {
+  if (!pending) pending = requestAnimationFrame(showNearestStep);
+}
+
 function updateLayout() {
-  observer.disconnect();
   story.classList.toggle("is-pinned", wideScreen.matches);
-  const fallback = wideScreen.matches && !nativeTimeline;
-  story.classList.toggle("fallback", fallback);
-  if (fallback) {
+  if (wideScreen.matches) {
     showNearestStep();
-    steps.forEach(step => observer.observe(step));
+    addEventListener("scroll", scheduleUpdate, { passive: true });
+    addEventListener("resize", scheduleUpdate);
+    story.addEventListener("toggle", scheduleUpdate, true);
+  } else {
+    removeEventListener("scroll", scheduleUpdate);
+    removeEventListener("resize", scheduleUpdate);
+    story.removeEventListener("toggle", scheduleUpdate, true);
+    cancelAnimationFrame(pending);
+    pending = 0;
   }
 }
 wideScreen.addEventListener("change", updateLayout);

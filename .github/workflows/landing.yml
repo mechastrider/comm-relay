@@ -1,0 +1,87 @@
+name: Landing page
+
+on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'scripts/*-site.mjs'
+      - '.github/workflows/landing.yml'
+      - 'package*.json'
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Package static files
+        env:
+          PUBLIC_URL: ${{ vars.LANDING_PUBLIC_URL }}
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then
+            if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+              echo 'Set LANDING_PUBLIC_URL to the final HTTPS URL before publishing.' >&2
+              exit 1
+            fi
+            PUBLIC_URL=https://preview.example.invalid/comm-relay/
+          fi
+          node scripts/package-site.mjs "$PUBLIC_URL" "$RUNNER_TEMP/landing"
+      - name: Verify the packaged site
+        run: |
+          python3 -m http.server 18978 --bind 127.0.0.1 --directory "$RUNNER_TEMP" >/dev/null 2>&1 &
+          trap 'kill "$!"' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18978/landing/ -o /dev/null
+          node scripts/check-site.mjs http://127.0.0.1:18978/landing/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comm-relay-site
+          path: ${{ runner.temp }}/landing
+          if-no-files-found: error
+
+  upload:
+    needs: verify
+    if: github.event_name != 'pull_request' && vars.LANDING_SFTP_HOST != ''
+    runs-on: ubuntu-latest
+    environment: landing
+    concurrency:
+      group: landing-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: comm-relay-site
+          path: landing
+      - name: Upload assets and activate the verified page
+        working-directory: landing
+        shell: bash
+        env:
+          HOST: ${{ vars.LANDING_SFTP_HOST }}
+          PORT: ${{ vars.LANDING_SFTP_PORT || '22' }}
+          LOGIN: ${{ vars.LANDING_SFTP_USER }}
+          DIRECTORY: ${{ vars.LANDING_SFTP_DIRECTORY }}
+          PRIVATE_KEY: ${{ secrets.LANDING_SFTP_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.LANDING_SFTP_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$LOGIN" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && "$PORT" =~ ^[0-9]+$ ]]
+          [[ "$DIRECTORY" =~ ^/[a-zA-Z0-9_./-]*$ ]]
+          umask 077
+          printf '%s\n' "$PRIVATE_KEY" > "$RUNNER_TEMP/landing-key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/landing-hosts"
+          {
+            echo "cd $DIRECTORY"
+            echo 'put -R assets'
+            echo "put index.html index.$GITHUB_RUN_ID.tmp"
+            echo "rename index.$GITHUB_RUN_ID.tmp index.html"
+          } | sftp -b - -P "$PORT" -i "$RUNNER_TEMP/landing-key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/landing-hosts" "$LOGIN@$HOST"
