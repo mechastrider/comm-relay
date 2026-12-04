@@ -10,6 +10,7 @@
   <meta property="og:description" content="Награды зрителям и голосовые ответы ваших персонажей прямо в OBS.">
   <meta property="og:image" content="./assets/live.webp">
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <script defer src="./assets/story.js"></script>
   <link rel="stylesheet" href="./assets/style.css">
 </head>
 <body>
@@ -26,31 +27,53 @@
       <div class="pitch">
         <p class="kicker">Локальное приложение для OBS</p>
         <h1 id="headline">Чат пишет.<br><span>Эфир отвечает.</span></h1>
-        <p class="lead">Объедините чаты четырёх площадок, награждайте зрителей за подсказки и дайте голос своим ИИ-персонажам. Всем управляете вы, прямо из OBS.</p>
+        <p class="lead">CommRelay собирает чаты на вашем компьютере и выводит в OBS награды зрителям и голосовые ответы ваших персонажей.</p>
         <a class="button" href="https://github.com/mechastrider/comm-relay/releases/latest">Скачать CommRelay <span aria-hidden="true">↓</span></a>
         <small>Windows · macOS · Linux</small>
       </div>
+      <div class="hero-visual">
       <figure class="monitor hero-screen">
-        <a href="./assets/live.webp" aria-label="Открыть снимок экрана Эфир в полном размере"><img src="./assets/live.webp" width="1536" height="1110" fetchpriority="high" alt="Окно CommRelay со вкладкой «Эфир» и сообщениями зрителей из разных чатов."></a>
         <figcaption><span>CommRelay / Эфир</span><span>Демо-сессия</span></figcaption>
+        <a href="./assets/live.webp" aria-label="Открыть снимок экрана Эфир в полном размере"><img src="./assets/live.webp" width="1536" height="1110" fetchpriority="high" alt="Окно CommRelay со вкладкой «Эфир» и сообщениями зрителей из разных чатов."></a>
       </figure>
+      <img class="hero-message" src="./assets/message.webp" width="705" height="146" alt="Вега пишет: «Стой! Слева от трапа красный ящик с трофеями!»">
+      </div>
     </section>
     <nav id="features" class="feature-nav" aria-label="Возможности приложения">
       <a href="#chat">Мультичат</a><a href="#awards">Награды</a><a href="#characters">ИИ-персонажи</a><a href="#studio">Студия OBS</a>
     </nav>
-    <section id="chat" class="feature">
-      <div class="feature-copy"><p class="kicker">Мультичат</p><h2>Поймайте подсказку из любого чата</h2>
-      <p>Twitch, YouTube Live, VK Live и GoodGame сходятся в одну ленту на вашем компьютере. Закрепите её в OBS: рядом с каждой репликой уже есть кнопка награды.</p></div>
-      <figure class="example"><figcaption>Док-панель OBS <span>/ Сообщения</span></figcaption><img src="./assets/message.webp" width="705" height="146" loading="lazy" alt="Вега: «Стой! Слева от трапа красный ящик с трофеями!» Рядом с сообщением видны кнопки действий."></figure>
-    </section>
-    <section id="awards" class="feature">
-      <div class="feature-copy"><p class="kicker">Награды зрителям</p><h2>Скажите спасибо прямо в кадре</h2>
-      <p>Вега заметила тайник. Стример выбирает у её сообщения награду «Зоркий глаз». Вега получает 15 XP, а поверх сцены появляется баннер с её подсказкой.</p></div>
-      <figure class="example award"><figcaption>Что видят зрители <span>/ Награда</span></figcaption><img src="./assets/award.webp" width="987" height="138" loading="lazy" alt="Баннер награды «Зоркий глаз» для Веги с очками и цитатой из чата."></figure>
-    </section>
+    <div class="story">
+      <section id="chat" class="beat beat-chat">
+        <p class="kicker">У стримера · Мультичат</p>
+        <h2>Одна подсказка среди четырёх чатов</h2>
+        <p>Пока стример бежит к кораблю, Вега замечает тайник. Её сообщение из VK Live попадает в тот же док OBS, что и реплики из Twitch, YouTube Live и GoodGame.</p>
+      </section>
+      <figure class="story-frame frame-chat"><div class="frame-inner">
+        <figcaption>Док OBS <span>Сообщения</span></figcaption>
+        <div class="frame-screen"><div class="message-detail"><img src="./assets/message.webp" width="705" height="146" alt="Сообщение Веги о красном ящике и кнопка награды у её имени."></div></div>
+      </div></figure>
+      <section id="awards" class="beat beat-picker">
+        <p class="kicker">У стримера · Награды</p>
+        <h2>«Вега, точно! Вот тебе „Зоркий глаз“»</h2>
+        <p>Стример открывает меню у сообщения и выбирает награду за находку. Название и ценность каждой награды он задаёт сам.</p>
+      </section>
+      <figure class="story-frame frame-picker"><div class="frame-inner">
+        <figcaption>Док OBS <span>Выбор награды</span></figcaption>
+        <div class="frame-screen"><img src="./assets/picker.webp" width="705" height="263" alt="Открыто меню наград у сообщения Веги. Подсвечен «Зоркий глаз» за 15 XP."></div>
+      </div></figure>
+      <section class="beat beat-result">
+        <p class="kicker">В эфире · Баннер</p>
+        <h2>Теперь подсказку видят все</h2>
+        <p>Поверх сцены появляется имя Веги, её цитата и «Зоркий глаз». Вега получает 15 XP. Можно лететь дальше.</p>
+      </section>
+      <figure class="story-frame frame-result"><div class="frame-inner">
+        <figcaption>Сцена OBS <span>Баннер в эфире</span></figcaption>
+        <div class="frame-screen"><img src="./assets/award.webp" width="987" height="138" alt="Готовый баннер: Вега получает «Зоркий глаз» и 15 XP за подсказку."></div>
+      </div></figure>
+    </div>
     <section id="characters" class="feature">
-      <div class="feature-copy"><p class="kicker">Голосовые ответы</p><h2>Позовите в эфир своего персонажа</h2>
-      <p>Корабль еле дотянул до ангара. Вега пишет бортмеханику <code>!fahad Опять тебе всё чинить придётся?</code> Фарад отвечает голосом. В OBS видны его портрет, вопрос и реплика.</p></div>
+      <div class="feature-copy"><p class="kicker">Голосовые ответы</p><h2>Позовите Фарада</h2><code class="command">!fahad</code>
+      <p>Корабль еле дотянул до ангара. Вега спрашивает, кто теперь будет всё чинить. Бортмеханик отвечает голосом. В OBS видны его портрет, вопрос и реплика.</p></div>
       <figure class="example character"><figcaption>Что видят зрители <span>/ Ответ персонажа</span></figcaption><img src="./assets/reply.webp" width="987" height="300" loading="lazy" alt="Фарад отвечает Веге: «Шлюз чинить не придётся. Его вы где оставили?»"></figure>
     </section>
     <section id="studio" class="feature">
