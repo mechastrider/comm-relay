@@ -33,6 +33,8 @@ export interface AISettings {
   characters: AICharacter[];
 }
 export interface AIJob {
+  character_name?: string;
+  updated_at?: string;
   kind?: string;
   target_id?: string;
   id: string;
@@ -58,6 +60,7 @@ export interface AIJob {
   presentation: { image_asset: string };
 }
 export interface AIPage {
+  capture?: boolean;
   items: AIJob[];
   next_cursor?: string;
   service_state: string;

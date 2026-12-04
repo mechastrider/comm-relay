@@ -115,6 +115,9 @@ test("AI review keeps exact content visible after stale approval and allows retr
       },
     }),
   );
+  await page.route("**/api/ai-messages/detail?*", route => route.fulfill({ json: {
+    dialogue: { history: [{question:"Which gate?",answer:"North gate."}], role:"Scout", stream:"Campaign", omitted:0 }
+  } }));
   let attempts = 0;
   await page.route("**/api/ai-messages/approve", async (route) => {
     expect(route.request().postDataJSON()).toEqual({
@@ -138,6 +141,7 @@ test("AI review keeps exact content visible after stale approval and allows retr
   await page.getByRole("button", { name: "Viewer · Needs review" }).click();
   const dialog = page.locator("#ai-review");
   await expect(dialog).toContainText("Саша, опять руку оторвало?");
+  await expect(dialog).toContainText("North gate.");
   await expect(dialog).toContainText("The target might be a real person.");
   await expect(dialog.getByRole("button", { name: "Approve speech" })).toBeInViewport();
   await dialog.getByRole("button", { name: "Approve speech" }).click();
@@ -283,6 +287,10 @@ test("OBS queue can approve an offscreen character request and return to chat", 
     job.state="synthesizing";
     return route.fulfill({json:job});
   });
+  await page.route("**/api/ai-messages/detail?*", route => {
+    expect(new URL(route.request().url()).searchParams.has("traces")).toBe(false);
+    return route.fulfill({json:{dialogue:{history:[{question:"Heading?",answer:"North gate."}], omitted:0,role:"Scout",stream:"Campaign"}}});
+  });
   await page.setViewportSize({width:340,height:440});
   await page.goto(runtime.url+"/dock/messages");
   await expect(page.locator("#queue-count")).toHaveText("1");
@@ -290,6 +298,7 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   const frame=page.frameLocator("#queue-frame");
   await frame.getByRole("button",{name:/Viewer/}).click();
   const detail=frame.locator("#ai-review");
+  await expect(detail).toContainText("North gate.");
   await expect(detail).toContainText("Contact left!");
   await expect(detail).toContainText("Thanks!");
   await detail.getByRole("button",{name:"Approve speech"}).press("Enter");
@@ -529,4 +538,15 @@ test("service key is explicitly bound to the saved endpoint", { tag: "@provider-
   await runtime.restart();
   await page.reload();
   await expect(page.getByText("Endpoint binding required", { exact: true })).toBeVisible();
+});
+
+test("detailed capture toggles in admin history without a provider connection", async ({page, runtime}) => {
+  await page.goto(runtime.url + "/#/interactive/queue");
+  await page.locator("#ai-recent-tab").click();
+  const toggle = page.getByRole("checkbox", { name: /record detailed requests/i });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect.poll(async () => (await (await page.request.get(runtime.url + "/api/ai-messages")).json()).capture).toBe(true);
+  await toggle.uncheck();
+  await expect.poll(async () => (await (await page.request.get(runtime.url + "/api/ai-messages")).json()).capture).toBe(false);
 });

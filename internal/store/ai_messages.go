@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	"github.com/muonsoft/clog"
@@ -129,4 +130,38 @@ func rollbackUnlessDone(tx *sql.Tx) {
 	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
 		clog.Errorf(context.Background(), "rollback AI transaction: %w", err)
 	}
+}
+
+// SaveAITrace stores the local body of one opted-in provider call.
+func (s *Store) SaveAITrace(ctx context.Context, id string, expires int64, payload string) error {
+	_, err := s.db.ExecContext(ctx, "INSERT INTO ai_call_traces(job_id,expires,payload) VALUES(?,?,?)", id, expires, payload)
+	return err
+}
+
+// AITraces lists unexpired captures in original call order.
+func (s *Store) AITraces(ctx context.Context, id string, now int64) ([]json.RawMessage, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT payload FROM ai_call_traces WHERE job_id=? AND expires>? ORDER BY id", id, now)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			clog.Errorf(ctx, "close AI trace rows: %w", err)
+		}
+	}()
+	var traces []json.RawMessage
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		traces = append(traces, json.RawMessage(data))
+	}
+	return traces, rows.Err()
+}
+
+// TrimAITraces expires captures or clears them at operator request.
+func (s *Store) TrimAITraces(ctx context.Context, now int64, all bool) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM ai_call_traces WHERE expires<=? OR ?", now, all)
+	return err
 }

@@ -27,10 +27,10 @@ func inspectProfile(path string, backup bool) error {
 	if err != nil {
 		return err
 	}
-	if version > 28 {
+	if version > 29 {
 		return errors.Errorf("unsupported profile schema %d in %s", version, path)
 	}
-	if backup && version < 28 {
+	if backup && version < 29 {
 		f, err := os.CreateTemp(filepath.Dir(path), "comm-relay.pre-migration-*.db")
 		if err != nil {
 			return err

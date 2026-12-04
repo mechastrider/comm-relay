@@ -138,6 +138,36 @@ func (h aiMessagesHandler) action(action string) http.HandlerFunc {
 func registerAIRoutes(mux *http.ServeMux, service *aimessage.Service) {
 	h := aiMessagesHandler{service: service}
 	mux.HandleFunc("GET /api/ai-messages", h.list)
+	mux.HandleFunc("GET /api/ai-messages/detail", func(w http.ResponseWriter, r *http.Request) {
+		if !h.available(w) {
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		detail, err := service.Detail(r.Context(), r.URL.Query().Get("id"), r.URL.Query().Get("traces") == "true")
+		if err != nil {
+			aiError(w, r, err)
+			return
+		}
+		writeJSON(w, 200, detail)
+	})
+	mux.HandleFunc("POST /api/ai-messages/capture", func(w http.ResponseWriter, r *http.Request) {
+		if !h.available(w) {
+			return
+		}
+		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+			writeError(w, http.StatusUnsupportedMediaType, "expected JSON")
+			return
+		}
+		var body struct {
+			Enabled *bool `json:"enabled"`
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body) != nil || body.Enabled == nil {
+			writeError(w, 400, "expected enabled")
+			return
+		}
+		service.SetCapture(*body.Enabled)
+		writeJSON(w, 200, body)
+	})
 	mux.HandleFunc("POST /api/ai-messages/preview", h.preview)
 	for _, action := range []string{"approve", "retry", "reject", "cancel", "stop", "resume", "clear-history", "test"} {
 		mux.HandleFunc("POST /api/ai-messages/"+action, h.action(action))

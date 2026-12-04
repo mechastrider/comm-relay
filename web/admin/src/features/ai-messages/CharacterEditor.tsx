@@ -18,6 +18,7 @@ export function CharacterEditor({ character: ch, change, commands, runUpload, ha
     <FormSection title={t("characters.basics")}>
       <AIField label={t("ai.label")}><input type="text" value={ch.label} onChange={(e) => patch({ label: e.target.value })} /></AIField>
       <AIField label={t("ai.description")}><textarea rows={3} value={ch.description} onChange={(e) => patch({ description: e.target.value })} /></AIField>
+      <p className="field-hint">{t("ai.roleExample")}</p>
       <AIField label={t("ai.voice_id")}><input type="text" value={ch.voice_id} onChange={(e) => patch({ voice_id: e.target.value })} /></AIField>
       <p className="field-hint">{t("characters.voiceHint")}</p>
     </FormSection>

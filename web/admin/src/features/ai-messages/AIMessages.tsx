@@ -1,3 +1,4 @@
+import { JobAudit } from "./JobAudit";
 import { describeFailure, describeProviderTestError, translateAIError } from "./errors";
 import {
   useCallback,
@@ -30,6 +31,7 @@ export function AIMessages({
   const { t } = useLocale();
   const [draft, setDraft] = useState<AISettings | null>(null);
   const [tab, setTab] = useState(surface === "queue" ? "review" : "settings");
+  const [pendingCapture, setPendingCapture] = useState<boolean | null>(null);
   const [page, setPage] = useState<AIPage | null>(null);
   const [older, setOlder] = useState<AIJob[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -347,10 +349,10 @@ export function AIMessages({
                 {jobs.map((job) => (
                   <li key={job.id} className="panel ai-job">
                     <Button type="button" onClick={() => setSelected(job.id)}>
-                      {job.name} · {t("ai.state." + job.state)}
+                      {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
                     </Button>
                     <p>{job.prepared?.display_text ?? job.original_text}</p>
-                    <small>{new Date(job.created_at).toLocaleString()} </small>
+                    <small>{new Date(job.created_at).toLocaleString()} {job.updated_at && ["dispatched","failed","expired","rejected","canceled"].includes(job.state) && " · " + (Date.parse(job.updated_at)-Date.parse(job.created_at)) + " ms"} </small>
                     {job.error_code && (
                       <p className="field-error">{describeFailure(job, t)}</p>
                     )}
@@ -371,6 +373,25 @@ export function AIMessages({
                   </li>
                 ))}
               </ul>
+            )}
+            {tab === "recent" && !dock && page && (
+              <label>
+                <input type="checkbox" checked={pendingCapture ?? !!page.capture} disabled={busy}
+                  onChange={(event) => {
+                    const enabled = event.target.checked;
+                    void run(async () => {
+                      setPendingCapture(enabled);
+                      try {
+                        await post("/api/ai-messages/capture", { enabled });
+                        await refresh();
+                      } finally {
+                        setPendingCapture(null);
+                      }
+                    }, false);
+                  }}
+                />
+                {t("ai.capture")}
+              </label>
             )}
             {tab === "recent" && nextCursor && (
               <Button
@@ -552,6 +573,8 @@ export function AIMessages({
               />
             )}
             <p>{current.reason}</p>
+            <JobAudit key={current.id} id={current.id} revision={current.revision} dock={dock} addressed={!!current.target_id} />
+            {current.stage_timings?.queue != null && <p>{t("ai.queueTime")} {current.stage_timings.queue} ms</p>}
             {current.error_code && (
               <small>{t("ai.jobId", { id: current.id })}</small>
             )}

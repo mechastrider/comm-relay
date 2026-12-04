@@ -9,6 +9,7 @@ import (
 
 // Utterance tells the provider whether to voice viewer text or answer an address.
 type Utterance struct {
+	Dialogue *Dialogue
 	Text     string
 	TargetID string
 }
