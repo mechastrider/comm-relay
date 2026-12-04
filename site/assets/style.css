@@ -14,6 +14,12 @@
 }
 * { box-sizing: border-box; }
 body, figure, h1, h2, p { margin: 0; }
+body {
+  background:
+    radial-gradient(ellipse at 82% 32%, #60371f 0%, #35251e 31%, transparent 68%)
+      top center / 100% clamp(40rem, 61vw, 61rem) no-repeat,
+    var(--canvas);
+}
 .wrap { width: min(81rem, 91%); margin-inline: auto; }
 a { color: inherit; text-underline-offset: .25em; }
 a:hover, summary:hover { color: var(--accent); }
@@ -52,7 +58,10 @@ img { display: block; width: 100%; height: auto; }
 .example { padding: clamp(1rem, 3vw, 2.5rem); background: #232731; border-radius: .55rem; }
 .example figcaption { color: #fff; margin-bottom: 1.5rem; gap: .4rem; }
 .example figcaption span { color: #d3d5dc; }
-.character { background: #173a39; }
+.character {
+  background: #173a39;
+  background: linear-gradient(120deg in oklab, #285350, #172f34 70%, #242e38);
+}
 code { font: inherit; font-family: var(--mono); }
 .start { grid-template-columns: 1fr 1fr; padding-block: 4rem; border-bottom: 1px solid var(--line); }
 .start p { margin-top: 1rem; max-width: 40ch; }
@@ -88,8 +97,10 @@ footer .wordmark { margin-right: auto; }
 /* The close-up stays crisp while the full Live window provides context. */
 .hero-visual { position: relative; isolation: isolate; padding: 0 0 2.5rem 1.5rem; }
 .hero-visual::before {
-  content: ""; position: absolute; inset: 5% 1% 4% 9%; z-index: -1;
-  background: #d66e28; filter: blur(3.2rem); opacity: .21; pointer-events: none;
+  content: ""; position: absolute; inset: -1.5rem -.75rem -.5rem 0; z-index: -1;
+  background: radial-gradient(circle, #f8ab7366 .8px, transparent 1.15px) 0 0 / 12px 12px;
+  mask-image: radial-gradient(ellipse, black 44%, transparent 76%);
+  pointer-events: none;
 }
 .hero-screen { box-shadow: 0 1.25rem 3rem #0008; }
 .hero-message {
@@ -116,7 +127,10 @@ footer .wordmark { margin-right: auto; }
 .frame-screen img { box-shadow: 0 .6rem 1.8rem #0006; }
 .frame-result .frame-screen { background: #32261f; }
 .command { display: inline-block; font: bold clamp(2.25rem, 5vw, 4.5rem)/1.1 var(--mono); margin-bottom: 1rem; }
-#characters { border-top: 1px solid var(--line); }
+#characters {
+  border-top: 1px solid var(--line);
+  background: radial-gradient(ellipse at 70% 50%, #193536 0%, transparent 69%);
+}
 #studio { grid-template-columns: minmax(0,.6fr) minmax(0,1.4fr); }
 
 @media (min-width: 51rem) {
