@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111114">
+  <meta name="description" content="CommRelay собирает Twitch, YouTube Live, VK Live и GoodGame в одну ленту. Читайте чат, выдавайте награды и показывайте итоги эфира прямо в OBS.">
+  <title>CommRelay — мультичат для OBS</title>
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">К содержимому</a>
+  <header class="mast wrap">
+    <a class="wordmark" href="./" aria-label="CommRelay, главная">Comm-<span>Relay</span></a>
+    <nav aria-label="Навигация по странице">
+      <a href="#features">Возможности</a>
+      <a href="#start">Как начать</a>
+    </nav>
+  </header>
+  <main id="main" class="wrap">
+    <section class="hero" aria-labelledby="headline">
+      <div class="intro">
+        <h1 id="headline">Четыре чата.<br><em>Одно окно OBS.</em></h1>
+        <div class="pitch">
+          <p>Читайте Twitch, YouTube Live, VK Live и GoodGame в одной ленте. Отмечайте вклад зрителей прямо во время эфира.</p>
+          <a class="button" href="https://github.com/mechastrider/comm-relay/releases/latest">Скачать CommRelay <span aria-hidden="true">↓</span></a>
+          <small>Windows · macOS · Linux</small>
+        </div>
+      </div>
+      <figure>
+        <div class="scene"><img src="./assets/stream.jpg" width="1920" height="1080" alt="На фоне игры видна панель мультичата и баннер с ответом персонажа Штурмана на вопрос зрителя."></div>
+        <figcaption><strong>CommRelay в действии</strong><span>Мультичат и ответ персонажа в OBS</span></figcaption>
+      </figure>
+    </section>
+    <section id="features" class="features" aria-labelledby="features-title">
+      <h2 id="features-title">Во время эфира</h2>
+      <div class="columns">
+        <article><h3>Читайте общий чат</h3><p>Закрепите ленту рядом со сценой в OBS. Сообщения со всех площадок видны вам, а отдельный прозрачный оверлей выводит чат зрителям.</p></article>
+        <article><h3>Награждайте зрителей</h3><p>Кто-то помог пройти босса? Выберите награду рядом с сообщением. Зритель получит XP, а в эфире появится баннер с его именем.</p></article>
+        <article><h3>Покажите итоги</h3><p>Перед прощанием выведите на сцену итоги этого стрима. Снимок сохранится в истории, и к нему можно будет вернуться после эфира.</p></article>
+      </div>
+    </section>
+    <section id="start" class="start" aria-labelledby="start-title">
+      <div><h2 id="start-title">Подключите<br>первый чат</h2><p>CommRelay работает на вашем компьютере. Оставьте приложение открытым на время стрима.</p></div>
+      <div>
+        <ol>
+          <li><a href="https://github.com/mechastrider/comm-relay/releases/latest">Скачайте CommRelay</a> для своей системы.</li>
+          <li>Запустите приложение и подключите площадку, на которой ведёте стрим.</li>
+          <li>В Studio скопируйте ссылку на оверлей чата и добавьте её в OBS как источник «Браузер».</li>
+        </ol>
+        <a class="guide" href="https://github.com/mechastrider/comm-relay#первый-запуск">Инструкция по настройке <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><span class="wordmark">Comm-<span>Relay</span></span><a href="https://github.com/mechastrider/comm-relay">GitHub</a><a href="https://github.com/mechastrider/comm-relay/releases">История релизов</a></footer>
+</body>
+</html>

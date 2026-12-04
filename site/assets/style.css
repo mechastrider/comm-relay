@@ -1,0 +1,69 @@
+/* Standalone subset of web/admin/styles/primitives.css and its semantic palette. */
+:root {
+  color-scheme: dark;
+  --canvas: #111114;
+  --surface: #171719;
+  --ink: #f0f3f4;
+  --copy: #d9d9dd;
+  --muted: #98989f;
+  --line: #444448;
+  --accent: #ff7627;
+  --focus: #33cc66;
+  --mono: Consolas, "Courier New", monospace;
+  font: 100%/1.55 system-ui, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body, figure, h1, h2, h3, p { margin: 0; }
+.wrap { width: min(76rem, 90%); margin-inline: auto; }
+a { color: inherit; text-underline-offset: .25em; }
+a:hover { color: var(--accent); }
+a:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.skip { position: absolute; transform: translateY(-150%); background: var(--canvas); padding: .5rem; }
+.skip:focus { transform: none; }
+.mast, footer, nav, figcaption { display: flex; align-items: center; flex-wrap: wrap; gap: 1.5rem; }
+.mast { justify-content: space-between; padding-block: 1.4rem; border-bottom: 1px solid var(--line); }
+.wordmark { font: 900 1.2rem/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; text-decoration: none; }
+.wordmark span, em { color: var(--accent); }
+nav, footer, figcaption, small, .button, .guide { font-family: var(--mono); }
+nav, footer { font-size: .9rem; }
+nav a, footer a { text-decoration: none; }
+.intro { display: grid; grid-template-columns: 1.5fr 1fr; gap: 2rem; align-items: center; padding-block: clamp(2.5rem, 5vw, 5rem); }
+h1, h2 { line-height: 1.03; letter-spacing: -.055em; }
+h1 { font-size: clamp(2.65rem, 1.25rem + 4.8vw, 6.5rem); }
+em { font-style: normal; }
+.pitch { max-width: 33rem; }
+p, li { color: var(--copy); }
+.pitch p { font-size: 1.125rem; }
+.button { display: inline-flex; gap: 1.2rem; align-items: center; margin-top: 1.2rem; padding: .7rem 1.1rem; border-radius: 3px; background: var(--accent); color: var(--canvas); font-weight: bold; text-decoration: none; }
+.button:hover { background: var(--ink); color: var(--canvas); }
+small { display: block; margin-top: .55rem; color: var(--muted); }
+figure { border: 1px solid var(--line); background: var(--surface); }
+.scene { aspect-ratio: 2.95; overflow: hidden; }
+.scene img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 59%; }
+figcaption { justify-content: space-between; padding: .75rem 1rem; gap: .25rem 1rem; font-size: .82rem; color: var(--muted); }
+figcaption strong { color: var(--ink); }
+.features, .start { padding-block: clamp(2.8rem, 5.5vw, 5.5rem); }
+h2 { font-size: clamp(2rem, 1rem + 2.8vw, 3.8rem); }
+.columns { margin-top: 2rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; }
+article { border-top: 2px solid var(--line); padding-top: 1rem; }
+h3 { margin-bottom: .6rem; font-size: 1.25rem; }
+.start { border-block: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+.start p { max-width: 24rem; margin-top: 1rem; }
+ol { margin: 0 0 1.5rem; padding-left: 1.9rem; }
+li { padding: .5rem 0 .75rem .45rem; }
+li::marker { font: bold 1rem var(--mono); color: var(--accent); }
+.guide { font-weight: bold; }
+footer { padding-block: 2rem; color: var(--muted); }
+footer .wordmark { margin-right: auto; font-size: 1rem; color: var(--ink); }
+@media (max-width: 50rem) {
+  .intro, .start, .columns { grid-template-columns: 1fr; gap: 1.5rem; }
+  .scene { aspect-ratio: 2.75; }
+}
+@media (max-width: 32rem) {
+  .mast, nav, footer { gap: .8rem; }
+  .mast { align-items: flex-start; }
+  nav { font-size: .8rem; }
+  figcaption { display: grid; }
+}
