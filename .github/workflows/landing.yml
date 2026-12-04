@@ -27,11 +27,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Package static files
         env:
-          PUBLIC_URL: ${{ vars.LANDING_PUBLIC_URL }}
+          PUBLIC_URL: ${{ vars.LANDING_PUBLIC_URL || (github.event_name != 'pull_request' && secrets.LANDING_PUBLIC_URL) || '' }}
         run: |
           if [ -z "$PUBLIC_URL" ]; then
             if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-              echo 'Set LANDING_PUBLIC_URL to the final HTTPS URL before publishing.' >&2
+              echo 'Set the repository variable or secret LANDING_PUBLIC_URL to the final HTTPS URL before publishing.' >&2
               exit 1
             fi
             PUBLIC_URL=https://preview.example.invalid/comm-relay/

@@ -10,7 +10,7 @@ Upload the **contents** of the output directory. Packaging writes absolute canon
 
 ## GitHub Actions
 
-Set the repository variable `LANDING_PUBLIC_URL` to the final HTTPS directory URL. The **Landing page** workflow packages and browser-tests the site on release tags matching `v*.*.*` and manual dispatch. The downloadable `comm-relay-site` artifact works with any static file host. Pull requests verify with a disposable URL when no public URL has been configured.
+Set `LANDING_PUBLIC_URL` to the final HTTPS directory URL in the repository Actions variables or secrets. The variable takes precedence. Manual and release runs also accept the repository secret. The **Landing page** workflow packages and browser-tests the site on release tags matching `v*.*.*` and manual dispatch. The downloadable `comm-relay-site` artifact works with any static file host. Pull requests verify with a disposable URL when the repository variable is absent.
 
 After verification, release tags and manual runs synchronize the downloaded artifact to the file host using `SamKirkland/FTP-Deploy-Action`. A pull request only verifies and packages the page. To publish manually, open **Actions → Landing page → Run workflow**.
 
