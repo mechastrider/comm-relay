@@ -12,4 +12,17 @@ Upload the **contents** of the output directory. Packaging writes absolute canon
 
 Set the repository variable `LANDING_PUBLIC_URL` to the final HTTPS directory URL. The **Landing page** workflow packages and browser-tests the site on release tags matching `v*.*.*` and manual dispatch. The downloadable `comm-relay-site` artifact works with any static file host. Pull requests verify with a disposable URL when no public URL has been configured.
 
-For automatic SFTP uploads configure repository variables `LANDING_SFTP_HOST`, `LANDING_SFTP_USER`, `LANDING_SFTP_DIRECTORY` (an existing absolute directory) and optionally `LANDING_SFTP_PORT` (default 22). Set the secrets `LANDING_SFTP_PRIVATE_KEY` and `LANDING_SFTP_KNOWN_HOSTS` in the `landing` environment. Use the host key verified with the provider. Uploads run after verification and transfer assets before replacing the entry page. With the host variable unset, the workflow leaves the verified artifact for manual upload.
+After verification, release tags and manual runs synchronize the downloaded artifact to the file host using `SamKirkland/FTP-Deploy-Action`. A pull request only verifies and packages the page. To publish manually, open **Actions → Landing page → Run workflow**.
+
+Configure these Actions settings in the CommRelay repository. The upload job can also read secrets from the `landing` environment.
+
+| Setting | Location | Value |
+| --- | --- | --- |
+| `FTP_SERVER` | Variable or secret | FTP hostname |
+| `FTP_USERNAME` | Variable or secret | FTP account name |
+| `FTP_PASSWORD` | Secret | FTP account password |
+| `FTP_PROTOCOL` | Variable | Defaults to `ftp`. Use `ftps` or `ftps-legacy` according to the host configuration. |
+| `FTP_PORT` | Variable | Defaults to `21` |
+| `FTP_REMOTE_DIR` | Variable | Directory served at `LANDING_PUBLIC_URL`, e.g. `comm-relay/`. Defaults to the FTP account root (`/`). |
+
+When sharing a host with Copycat, set the remote directory to the directory dedicated to CommRelay before the first upload. The action tracks this site's synchronized files in `.comm-relay-ftp-sync-state.json` there. After publishing, open the public URL and check that its images and social preview resolve under the intended path.

@@ -51,7 +51,7 @@ jobs:
 
   upload:
     needs: verify
-    if: github.event_name != 'pull_request' && vars.LANDING_SFTP_HOST != ''
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment: landing
     concurrency:
@@ -62,26 +62,21 @@ jobs:
         with:
           name: comm-relay-site
           path: landing
-      - name: Upload assets and activate the verified page
-        working-directory: landing
-        shell: bash
+      - name: Resolve FTP directory
+        id: destination
         env:
-          HOST: ${{ vars.LANDING_SFTP_HOST }}
-          PORT: ${{ vars.LANDING_SFTP_PORT || '22' }}
-          LOGIN: ${{ vars.LANDING_SFTP_USER }}
-          DIRECTORY: ${{ vars.LANDING_SFTP_DIRECTORY }}
-          PRIVATE_KEY: ${{ secrets.LANDING_SFTP_PRIVATE_KEY }}
-          KNOWN_HOSTS: ${{ secrets.LANDING_SFTP_KNOWN_HOSTS }}
-        run: |
-          set -eu
-          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$LOGIN" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && "$PORT" =~ ^[0-9]+$ ]]
-          [[ "$DIRECTORY" =~ ^/[a-zA-Z0-9_./-]*$ ]]
-          umask 077
-          printf '%s\n' "$PRIVATE_KEY" > "$RUNNER_TEMP/landing-key"
-          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/landing-hosts"
-          {
-            echo "cd $DIRECTORY"
-            echo 'put -R assets'
-            echo "put index.html index.$GITHUB_RUN_ID.tmp"
-            echo "rename index.$GITHUB_RUN_ID.tmp index.html"
-          } | sftp -b - -P "$PORT" -i "$RUNNER_TEMP/landing-key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/landing-hosts" "$LOGIN@$HOST"
+          DIRECTORY: ${{ vars.FTP_REMOTE_DIR || '/' }}
+        run: printf 'directory=%s/\n' "${DIRECTORY%/}" >> "$GITHUB_OUTPUT"
+      - name: Deploy verified site
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          local-dir: ./landing/
+          server: ${{ vars.FTP_SERVER || secrets.FTP_SERVER }}
+          username: ${{ vars.FTP_USERNAME || secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
+          port: ${{ vars.FTP_PORT || 21 }}
+          server-dir: ${{ steps.destination.outputs.directory }}
+          state-name: .comm-relay-ftp-sync-state.json
+          timeout: 60000
+          log-level: standard
