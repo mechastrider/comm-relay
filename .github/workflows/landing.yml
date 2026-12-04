@@ -1,0 +1,82 @@
+name: Landing page
+
+on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'scripts/*-site.mjs'
+      - '.github/workflows/landing.yml'
+      - 'package*.json'
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Package static files
+        env:
+          PUBLIC_URL: ${{ vars.LANDING_PUBLIC_URL }}
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then
+            if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+              echo 'Set LANDING_PUBLIC_URL to the final HTTPS URL before publishing.' >&2
+              exit 1
+            fi
+            PUBLIC_URL=https://preview.example.invalid/comm-relay/
+          fi
+          node scripts/package-site.mjs "$PUBLIC_URL" "$RUNNER_TEMP/landing"
+      - name: Verify the packaged site
+        run: |
+          python3 -m http.server 18978 --bind 127.0.0.1 --directory "$RUNNER_TEMP" >/dev/null 2>&1 &
+          trap 'kill "$!"' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18978/landing/ -o /dev/null
+          node scripts/check-site.mjs http://127.0.0.1:18978/landing/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comm-relay-site
+          path: ${{ runner.temp }}/landing
+          if-no-files-found: error
+
+  upload:
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: landing
+    concurrency:
+      group: landing-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: comm-relay-site
+          path: landing
+      - name: Resolve FTP directory
+        id: destination
+        env:
+          DIRECTORY: ${{ vars.FTP_REMOTE_DIR || '/' }}
+        run: printf 'directory=%s/\n' "${DIRECTORY%/}" >> "$GITHUB_OUTPUT"
+      - name: Deploy verified site
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          local-dir: ./landing/
+          server: ${{ vars.FTP_SERVER || secrets.FTP_SERVER }}
+          username: ${{ vars.FTP_USERNAME || secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
+          port: ${{ vars.FTP_PORT || 21 }}
+          server-dir: ${{ steps.destination.outputs.directory }}
+          state-name: .comm-relay-ftp-sync-state.json
+          timeout: 60000
+          log-level: standard

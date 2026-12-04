@@ -98,6 +98,7 @@ visual reference and verify rendered consistency, not just functional behavior.
 
 | Skill | Use when |
 |-------|----------|
+| [comm-relay-landing](.agents/skills/comm-relay-landing/SKILL.md) | Static marketing site in `site/`, Russian feature stories, demo screenshots, responsive checks and publishing. |
 | `comm-relay-admin-ui` | React admin page composition, shared components/tokens, and visual consistency review; required for new or changed admin surfaces. |
 | `web-static-frontend` | Static OBS overlay/dock and packaged-shell constraints. Admin uses React/TypeScript; preserve API and surface contracts. |
 | `web-constrained-layout` | Height-capped admin dialogs and split panes (scroll the body; do not clip). Shared web layout skill — not desktop windowing. |

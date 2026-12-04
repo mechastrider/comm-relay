@@ -4,7 +4,8 @@ for (const width of [1280, 800, 390]) {
     page,
     runtime,
   }) => {
-    await page.setViewportSize({ width, height: 800 });
+    // Give the narrow panel enough space above the fixed mobile navigation.
+    await page.setViewportSize({ width, height: width === 390 ? 1100 : 800 });
     const entry = "/#";
     await page.route("**/api/diagnostics", async (route) => {
       const response = await route.fetch();
@@ -26,6 +27,7 @@ for (const width of [1280, 800, 390]) {
       `audience-populated-${width}.png`,
       { animations: "disabled" },
     );
+    if (width === 390) await page.setViewportSize({ width, height: 800 });
     await page
       .locator(".audience-viewers-table__name-button", { hasText: "Night Owl" })
       .click();
@@ -38,6 +40,7 @@ for (const width of [1280, 800, 390]) {
     ).toHaveScreenshot(`viewer-detail-${width}.png`, {
       animations: "disabled",
     });
+    await page.mouse.move(0, 0);
     await page.goto(runtime.url + entry + "studio");
     await expect(page.locator("#studio-add-to-obs-dialog")).toBeVisible();
     await expect(page.locator("#studio-add-to-obs-dialog")).toHaveScreenshot(
