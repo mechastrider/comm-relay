@@ -29,11 +29,9 @@ function updateLayout() {
     showNearestStep();
     addEventListener("scroll", scheduleUpdate, { passive: true });
     addEventListener("resize", scheduleUpdate);
-    story.addEventListener("toggle", scheduleUpdate, true);
   } else {
     removeEventListener("scroll", scheduleUpdate);
     removeEventListener("resize", scheduleUpdate);
-    story.removeEventListener("toggle", scheduleUpdate, true);
     cancelAnimationFrame(pending);
     pending = 0;
   }

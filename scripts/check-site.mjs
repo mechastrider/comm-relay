@@ -61,7 +61,10 @@ try {
           }
         } else assert.deepEqual(states, [true,true,true]);
       }
-      await page.locator(".live-example summary").click();
+      const chatImage = page.locator(".frame-chat img");
+      await chatImage.evaluate(image => image.decode());
+      assert.equal(await chatImage.evaluate(image => image.currentSrc.endsWith("/message.webp")), width <= 640);
+      assert.equal(await page.locator(".frame-chat a").getAttribute("href"), "./assets/live.webp");
       for (const image of await page.locator("img").all()) {
         await image.scrollIntoViewIfNeeded();
         await image.evaluate(el => el.decode());
