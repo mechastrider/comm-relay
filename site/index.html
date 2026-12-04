@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111114">
-  <meta name="description" content="CommRelay собирает Twitch, YouTube Live, VK Live и GoodGame в одну ленту. Читайте чат, выдавайте награды и показывайте итоги эфира прямо в OBS.">
-  <title>CommRelay — мультичат для OBS</title>
+  <meta name="description" content="Показывайте награды зрителям и голосовые ответы своих ИИ-персонажей в OBS. CommRelay объединяет чат четырёх площадок на вашем компьютере.">
+  <title>CommRelay — награды зрителям и ИИ-персонажи в OBS</title>
+  <meta property="og:title" content="CommRelay — дайте чату роль в эфире">
+  <meta property="og:description" content="Награды зрителям и голосовые ответы ваших персонажей прямо в OBS.">
+  <meta property="og:image" content="./assets/salvage-crew.webp">
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./assets/style.css">
 </head>
@@ -14,43 +17,71 @@
   <header class="mast wrap">
     <a class="wordmark" href="./" aria-label="CommRelay, главная">Comm-<span>Relay</span></a>
     <nav aria-label="Навигация по странице">
-      <a href="#features">Возможности</a>
+      <a href="#features">Сценарии</a>
       <a href="#start">Как начать</a>
     </nav>
   </header>
   <main id="main" class="wrap">
     <section class="hero" aria-labelledby="headline">
       <div class="intro">
-        <h1 id="headline">Четыре чата.<br><em>Одно окно OBS.</em></h1>
         <div class="pitch">
-          <p>Читайте Twitch, YouTube Live, VK Live и GoodGame в одной ленте. Отмечайте вклад зрителей прямо во время эфира.</p>
+          <h1 id="headline">Дайте чату<br>роль в эфире</h1>
+          <p>Зритель заметил тайник? Наградите его прямо в OBS. Задал вопрос вашему бортмеханику? Пусть тот ответит своим голосом.</p>
           <a class="button" href="https://github.com/mechastrider/comm-relay/releases/latest">Скачать CommRelay <span aria-hidden="true">↓</span></a>
           <small>Windows · macOS · Linux</small>
         </div>
+        <figure class="key-art">
+          <img src="./assets/salvage-crew.webp" width="1536" height="1024" fetchpriority="high" alt="Разведчица находит красный ящик у трапа. Рядом с побитым кораблём бортмеханик Фарад уже приготовил ключ.">
+          <figcaption><span class="signal" aria-hidden="true"></span>Пример эфира <span class="caption-end">Экипаж Фарада</span></figcaption>
+        </figure>
       </div>
-      <figure>
-        <div class="scene"><img src="./assets/stream.jpg" width="1920" height="1080" alt="На фоне игры видна панель мультичата и баннер с ответом персонажа Штурмана на вопрос зрителя."></div>
-        <figcaption><strong>CommRelay в действии</strong><span>Мультичат и ответ персонажа в OBS</span></figcaption>
-      </figure>
     </section>
     <section id="features" class="features" aria-labelledby="features-title">
-      <h2 id="features-title">Во время эфира</h2>
-      <div class="columns">
-        <article><h3>Читайте общий чат</h3><p>Закрепите ленту рядом со сценой в OBS. Сообщения со всех площадок видны вам, а отдельный прозрачный оверлей выводит чат зрителям.</p></article>
-        <article><h3>Награждайте зрителей</h3><p>Кто-то помог пройти босса? Выберите награду рядом с сообщением. Зритель получит XP, а в эфире появится баннер с его именем.</p></article>
-        <article><h3>Покажите итоги</h3><p>Перед прощанием выведите на сцену итоги этого стрима. Снимок сохранится в истории, и к нему можно будет вернуться после эфира.</p></article>
+      <h2 id="features-title">Два момента из одного вылета</h2>
+      <div class="episodes">
+        <article class="episode">
+          <header><span class="eyebrow">Награда зрителю</span><h3>Ящик у трапа</h3></header>
+          <p>Корабль уже на прогреве. Разведчица спешит к шлюзу, когда в чате появляется подсказка.</p>
+          <dl class="transcript">
+            <dt>Вега · зритель</dt><dd>Стой! Слева от трапа красный ящик. Ты мимо трофеев пробежал!</dd>
+            <dt>Стример</dt><dd>А я два раза тут прошёл. Вега, спасибо! «Зоркий глаз» твой.</dd>
+          </dl>
+          <div class="alert award"><span class="medal" aria-hidden="true">✦</span><div><small>Вега получает награду</small><strong>Зоркий глаз</strong></div></div>
+          <p class="note">Стример выбирает награду у сообщения Веги. Вега получает XP, а зрители видят баннер на сцене.</p>
+        </article>
+        <article class="episode">
+          <header><span class="eyebrow">Ответ ИИ-персонажа</span><h3>Смена бортмеханика</h3></header>
+          <p>На обратном пути корабль попадает под обстрел. До ангара дотянули, но створка шлюза осталась где-то в космосе.</p>
+          <dl class="transcript"><dt>Вега · зритель</dt><dd><code>!fahad</code> Опять тебе всё чинить придётся?</dd></dl>
+          <div class="alert reply"><span class="portrait" aria-hidden="true"></span><div><small>Фарад · бортмеханик</small><strong>Шлюз чинить не придётся. Его вы где оставили?</strong></div></div>
+          <p class="note">Вопрос и реплика появляются в баннере. Зрители слышат голос Фарада. Имя, образ и команду для своего персонажа выбираете вы.</p>
+        </article>
       </div>
     </section>
+    <section class="local" aria-labelledby="local-title">
+      <h2 id="local-title">Весь чат под рукой.<br>Даже в разгар вылета.</h2>
+      <p>CommRelay собирает Twitch, YouTube Live, VK Live и GoodGame на вашем компьютере. Читайте сообщения и выдавайте награды из док-панели OBS. В конце стрима покажите зрителям итоги сессии.</p>
+    </section>
     <section id="start" class="start" aria-labelledby="start-title">
-      <div><h2 id="start-title">Подключите<br>первый чат</h2><p>CommRelay работает на вашем компьютере. Оставьте приложение открытым на время стрима.</p></div>
+      <div><h2 id="start-title">Соберите свой эфир</h2><p>CommRelay работает на вашем компьютере. Оставьте приложение открытым на время стрима.</p></div>
       <div>
         <ol>
           <li><a href="https://github.com/mechastrider/comm-relay/releases/latest">Скачайте CommRelay</a> для своей системы.</li>
           <li>Запустите приложение и подключите площадку, на которой ведёте стрим.</li>
-          <li>В Studio скопируйте ссылку на оверлей чата и добавьте её в OBS как источник «Браузер».</li>
+          <li>В Studio скопируйте ссылку на источник баннеров и добавьте её в OBS как источник «Браузер».</li>
         </ol>
         <a class="guide" href="https://github.com/mechastrider/comm-relay#первый-запуск">Инструкция по настройке <span aria-hidden="true">↗</span></a>
       </div>
+    </section>
+    <section class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Перед первым эфиром</h2>
+      <details><summary>Можно подключить одну площадку?</summary><p>Да. Выберите площадку, где идёт ваш стрим. Другие чаты можно добавить позже.</p></details>
+      <details><summary>Где взять награду «Зоркий глаз»?</summary><p>Это пример награды. Создайте свою в каталоге наград, задайте название и количество XP.</p></details>
+      <details><summary>Как добавить своего бортмеханика?</summary><p>Добавьте персонажу портрет, роль и голос, затем назначьте команду обращения, например <code>!fahad</code>. <a href="https://github.com/mechastrider/comm-relay/blob/main/docs/experimental-ai-messages.md">Настройка персонажей</a></p></details>
+      <details><summary>Нужны ли внешние сервисы?</summary><p>Мультичат работает локально. Для собственных голосовых ответов нужны текстовая модель и синтез речи. Провайдеры могут брать плату за запросы.</p></details>
+      <details><summary>Можно посмотреть баннер до стрима?</summary><p>Да. Откройте «Студия → Алерты → Ответ персонажа» и посмотрите пример в своей теме.</p></details>
+      <details><summary>Что происходит с сомнительным сообщением?</summary><p>Если системе нужна проверка, запрос попадает в очередь. Стример может одобрить его или отклонить в док-панели OBS. Возможности ИИ пока экспериментальные.</p></details>
+      <a class="button" href="https://github.com/mechastrider/comm-relay/releases/latest">Скачать CommRelay <span aria-hidden="true">↓</span></a>
     </section>
   </main>
   <footer class="wrap"><span class="wordmark">Comm-<span>Relay</span></span><a href="https://github.com/mechastrider/comm-relay">GitHub</a><a href="https://github.com/mechastrider/comm-relay/releases">История релизов</a></footer>
