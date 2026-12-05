@@ -208,6 +208,7 @@ export function AIFields({
             <textarea
               rows={3}
               maxLength={4000}
+              placeholder={t("ai.streamExample")}
               value={value.stream_context}
               onChange={(e) =>
                 change({ ...value, stream_context: e.target.value })

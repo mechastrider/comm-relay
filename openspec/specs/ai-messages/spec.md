@@ -193,3 +193,39 @@ Viewer chat and operator message rows SHALL distinguish a viewer cooldown, a sha
 - **WHEN** another viewer submits a request during the shared interval
 - **THEN** the dock and viewer chat identify the shared interval
 - **AND** the session log identifies the message and remaining wait without debug mode
+
+### Requirement: Addressed dialogue memory
+The system SHALL include up to three prior dispatched exchanges for the same stable viewer, character ID and stream session in preparation and independent verification. It SHALL preserve chronological order and remove oldest whole pairs to respect an estimated 1,500-token budget.
+
+#### Scenario: Viewer follows up through an alias
+- **WHEN** a viewer addresses the same character through another trigger during the stream
+- **THEN** the request includes the viewer's eligible earlier exchanges and the job records the exact selection
+
+#### Scenario: Session changes or history is cleared
+- **WHEN** the operator starts a new stream or clears completed history
+- **THEN** subsequent requests exclude the previous conversation, while restarting within the same stream preserves retained exchanges
+
+### Requirement: Private job inspection
+The operator SHALL be able to inspect historical context and call metrics in job details. Recording of provider request bodies SHALL require explicit activation, reset on restart, expire after 24 hours and omit HTTP credentials and binary audio.
+
+#### Scenario: Review in the OBS Messages dock
+- **WHEN** the operator opens a pending job in the dock
+- **THEN** the immutable conversation and candidate are available before approval or rejection, with existing status and failure recovery
+
+#### Scenario: Inspect paid calls
+- **WHEN** the operator opens a recorded job in admin history
+- **THEN** provider calls display their stage, model, timing, outcome, available usage and captured bodies without repeating paid work
+
+### Requirement: Portable AI character packs
+
+The content-pack CLI SHALL export a saved character catalog, its visual assets and presentation, command bindings, and shared AI settings without credentials or runtime history. The CLI SHALL continue to accept existing packs that contain commands and greetings.
+
+#### Scenario: Restore a character catalog on another PC
+- **WHEN** an operator applies a pack with portable characters to a new profile
+- **THEN** the CLI restores the character catalog, referenced portraits, command bindings, and shared AI settings
+- **AND** applying the pack again updates matching IDs without duplicates
+
+#### Scenario: Preview an import into an existing profile
+- **WHEN** an operator dry-runs a pack import into an existing profile
+- **THEN** the CLI reports the character decisions and detects missing assets and character command conflicts without modifying that profile
+- **AND** an actual import preserves shared AI settings unless explicitly requested to replace them

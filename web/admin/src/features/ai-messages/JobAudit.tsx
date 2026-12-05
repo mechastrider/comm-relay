@@ -1,0 +1,124 @@
+import { useEffect, useState } from "react";
+import { useLocale } from "../../app/locale";
+import { request } from "../../services/api";
+
+interface JobAuditDetail {
+  dialogue?: {
+    history: { question: string; answer: string }[];
+    estimated_tokens?: number;
+    omitted: number;
+    role: string;
+    stream: string;
+  };
+  calls?: {
+    stage: string;
+    model: string;
+    provider: string;
+    elapsed_ms: number;
+    outcome: string;
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      cost?: number;
+    };
+  }[];
+  traces?: unknown[];
+}
+
+export function JobAudit({
+  id,
+  revision,
+  dock,
+  addressed,
+}: {
+  id: string;
+  revision: number;
+  dock: boolean;
+  addressed: boolean;
+}) {
+  const { t } = useLocale();
+  const [detail, setDetail] = useState<JobAuditDetail>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<JobAuditDetail>(
+      "/api/ai-messages/detail?id=" +
+        encodeURIComponent(id) +
+        (dock ? "" : "&traces=true"),
+      { signal: controller.signal },
+    )
+      .then((value) => {
+        if (!controller.signal.aborted) {
+          setDetail(value);
+          setError("");
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(t("ai.auditError"));
+      });
+    return () => controller.abort();
+  }, [id, revision, dock, t]);
+  if (error) return <p role="alert">{error}</p>;
+  if (!detail) return <p role="status">{t("state.loading")}</p>;
+  const d = detail.dialogue;
+  return (
+    <>
+      {addressed && !d && <p>{t("ai.auditUnavailable")}</p>}
+      {d && (
+        <details open>
+          <summary>{t("ai.memory")}</summary>
+          {!d.history.length && !d.omitted && <p>{t("ai.noMemory")}</p>}
+          <ol>
+            {d.history.map((pair, i) => (
+              <li key={i}>
+                <p>{pair.question}</p>
+                <p>{pair.answer}</p>
+              </li>
+            ))}
+          </ol>
+          {d.estimated_tokens !== undefined && (
+            <p>
+              {t("ai.estimatedTokens")} {d.estimated_tokens}
+            </p>
+          )}
+          {d.omitted > 0 && (
+            <p>
+              {t("ai.omitted")} {d.omitted}
+            </p>
+          )}
+          <details>
+            <summary>{t("ai.contextSnapshot")}</summary>
+            <p>{d.role}</p>
+            <p>{d.stream}</p>
+          </details>
+        </details>
+      )}
+      {detail.calls?.map((call, i) => (
+        <section key={i}>
+          <strong>{t("ai.call." + call.stage)}</strong>
+          <p>
+            {call.provider} · {call.model} · {call.elapsed_ms} ms ·{" "}
+            {t("ai.call." + call.outcome)}
+          </p>
+          {call.stage !== "synthesize" && (
+            <p>
+              {t("ai.tokens")}: {call.usage?.prompt_tokens ?? t("ai.unknown")} /{" "}
+              {call.usage?.completion_tokens ?? t("ai.unknown")}
+            </p>
+          )}
+          <p>
+            {t("ai.cost")}: {call.usage?.cost ?? t("ai.unknown")}
+          </p>
+        </section>
+      ))}
+      {!dock && !!detail.traces?.length && (
+        <details>
+          <summary>{t("ai.traces")}</summary>
+          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            {JSON.stringify(detail.traces, null, 2)}
+          </pre>
+        </details>
+      )}
+    </>
+  );
+}

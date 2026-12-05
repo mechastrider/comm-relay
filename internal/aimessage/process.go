@@ -39,6 +39,17 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 		}
 		return Job{}, c.AIMessages, false
 	}
+	if state == "preparing" && !j.Approved {
+		if j.StageTimings == nil {
+			j.StageTimings = map[string]int64{}
+		}
+		if _, ok := j.StageTimings["queue"]; !ok {
+			j.StageTimings["queue"] = s.now().Sub(j.UpdatedAt).Milliseconds()
+		}
+		if j.TargetID != "" && j.Dialogue == nil {
+			j.Dialogue = s.dialogueLocked(j, c.AIMessages)
+		}
+	}
 	j.State = state
 	if err := s.saveLocked(ctx, j); err != nil {
 		clog.Errorf(ctx, "save AI stage: %w", err)
@@ -141,9 +152,11 @@ func (s *Service) process(ctx context.Context, id string) {
 			s.fail(ctx, id, ErrInvalid)
 			return
 		}
-		request := Utterance{Text: job.OriginalText, TargetID: job.TargetID}
+		request := Utterance{Text: job.OriginalText, TargetID: job.TargetID, Dialogue: job.Dialogue}
 		started := s.now()
-		p, usage, err := s.llm.Prepare(ctx, c, request)
+		callCtx, capture := s.callContext(ctx)
+		p, usage, err := s.llm.Prepare(callCtx, c, request)
+		s.recordCall(ctx, id, "prepare", c.LLM, started, usage, p, capture, err)
 		if err != nil {
 			s.fail(ctx, id, err)
 			return
@@ -159,7 +172,9 @@ func (s *Service) process(ctx context.Context, id string) {
 			return
 		}
 		started = s.now()
-		verdict, usage, err := s.llm.Verify(ctx, c, request, p)
+		callCtx, capture = s.callContext(ctx)
+		verdict, usage, err := s.llm.Verify(callCtx, c, request, p)
+		s.recordCall(ctx, id, "verify", c.LLM, started, usage, verdict, capture, err)
 		if err != nil {
 			s.fail(ctx, id, err)
 			return
@@ -208,7 +223,9 @@ func (s *Service) process(ctx context.Context, id string) {
 		return
 	}
 	started := s.now()
-	audio, err := s.speech.Synthesize(ctx, c, *job.Prepared, presentation.VoiceID)
+	callCtx, capture := s.callContext(ctx)
+	audio, err := s.speech.Synthesize(callCtx, c, *job.Prepared, presentation.VoiceID)
+	s.recordCall(ctx, id, "synthesize", c.TTS, started, nil, nil, capture, err)
 	if err != nil {
 		s.fail(ctx, id, err)
 		return

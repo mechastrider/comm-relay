@@ -235,14 +235,9 @@ export function Shell() {
               id="shell-diagnostics-button"
               className="btn-small has-tooltip"
               type="button"
-              aria-controls="shell-status-bar"
               data-i18n="shell.diagnostics"
               data-i18n-aria-label="shell.diagnostics"
-              onClick={() => {
-                document
-                  .getElementById("shell-status-bar")
-                  ?.scrollIntoView({ block: "nearest" });
-              }}
+              onClick={() => void navigate("/settings/diagnostics")}
               aria-label={t("shell.diagnostics")}
             >
               {t("shell.diagnostics")}

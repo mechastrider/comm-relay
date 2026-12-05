@@ -53,6 +53,10 @@ The admin page at `/` SHALL provide persistent workspaces named Live, Audience, 
 - **WHEN** the operator moves between workspaces and uses browser Back or Forward
 - **THEN** the workspace matching the restored hash becomes active without a full page reload
 
+#### Scenario: Open diagnostics from the admin header
+- **WHEN** the operator activates Diagnostics in the admin header
+- **THEN** Settings opens with the Diagnostics section selected and its panel visible
+
 #### Scenario: Copy overlay URL
 - **WHEN** the operator opens Studio and uses the primary copy action for chat or copies chat from Add to OBS
 - **THEN** the UI shows overlay, leaderboard, and dock URLs for the current listen address (dock via Add to OBS) and can copy them

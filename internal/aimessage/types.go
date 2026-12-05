@@ -71,6 +71,9 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
+	SessionID       string            `json:"session_id,omitempty"`
+	Dialogue        *Dialogue         `json:"dialogue,omitempty"`
+	Calls           []CallMetric      `json:"calls,omitempty"`
 	PublicText      string            `json:"public_text,omitempty"`
 	CharacterName   string            `json:"character_name,omitempty"`
 	TargetID        string            `json:"target_id,omitempty"`

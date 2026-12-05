@@ -25,6 +25,8 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
+	captureGeneration uint64
+	capture           bool
 	admissionStatuses map[string]PublicStatus
 	mu                sync.Mutex
 	cfg               *config.Store
@@ -296,6 +298,11 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 	job := &Job{TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
 	for _, ch := range c.AIMessages.Characters {
 		if ch.ID == target {
+			sessionID, err := s.db.CurrentSessionID()
+			if err != nil {
+				return Job{}, err
+			}
+			job.SessionID = sessionID
 			job.CharacterName = ch.Label
 			break
 		}
@@ -463,6 +470,7 @@ func (s *Service) expireLocked(ctx context.Context) {
 
 // Page is a bounded operator-only history response.
 type Page struct {
+	Capture      bool            `json:"capture"`
 	Items        []Job           `json:"items"`
 	NextCursor   string          `json:"next_cursor,omitempty"`
 	ServiceState string          `json:"service_state"`
@@ -477,7 +485,7 @@ func (s *Service) List(ctx context.Context, state, before string, limit int) Pag
 	s.syncLocked(ctx)
 	s.expireLocked(ctx)
 	c := s.cfg.Snapshot()
-	page := Page{Items: []Job{}, ServiceState: "ready", Credentials: map[string]bool{"llm": s.provider.key(c.AIMessages.LLM, false) != "", "tts": s.provider.key(c.AIMessages.TTS, true) != ""}}
+	page := Page{Capture: s.capture, Items: []Job{}, ServiceState: "ready", Credentials: map[string]bool{"llm": s.provider.key(c.AIMessages.LLM, false) != "", "tts": s.provider.key(c.AIMessages.TTS, true) != ""}}
 	page.SpeechState = s.readiness(c, "")
 	if !c.AIEnabled() {
 		page.ServiceState = "paused"
@@ -516,7 +524,10 @@ func (s *Service) List(ctx context.Context, state, before string, limit int) Pag
 			page.NextCursor = page.Items[len(page.Items)-1].ID
 			break
 		}
-		item := cloneJob(j)
+		summary := *j
+		summary.Dialogue = nil
+		summary.Calls = nil
+		item := cloneJob(&summary)
 		item.Retryable = s.canRetry(j)
 		page.Items = append(page.Items, item)
 	}

@@ -52,6 +52,22 @@ test("all workspaces and direct links remain reachable", async ({
   expect(errors).toEqual([]);
 });
 
+test("header diagnostics opens the diagnostics settings panel", async ({ page }) => {
+  const diagnostics = page.locator("#shell-diagnostics-button");
+  await diagnostics.focus();
+  await diagnostics.press("Enter");
+  await expect(page.locator("#settings-diagnostics-panel")).toBeVisible();
+  await expect(page.locator("#settings-diagnostics-tab")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.goBack();
+  await expect(page.locator("#workspace-live")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await diagnostics.click();
+  await expect(page.locator("#settings-diagnostics-panel")).toBeInViewport();
+});
+
 test("sidebar preference and browser history survive navigation", { tag: ["@browser"] }, async ({
   page,
   runtime,

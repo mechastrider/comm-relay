@@ -25,6 +25,7 @@ type Pack struct {
 	Greetings     []GreetingSpec  `yaml:"greetings"`
 	Commands      []CommandSpec   `yaml:"commands"`
 	packDir       string
+	characters    *characterPack
 }
 
 // PackMeta describes pack identity metadata.
@@ -135,8 +136,14 @@ func LoadPackDir(packDir string) (*Pack, error) {
 	}
 
 	pack.packDir = absDir
+	if err := loadCharacterPack(&pack); err != nil {
+		return nil, err
+	}
 	return &pack, nil
 }
+
+// HasCharacters reports whether this pack includes a portable character catalog.
+func (p *Pack) HasCharacters() bool { return p.characters != nil }
 
 // Dir returns the absolute pack directory path.
 func (p *Pack) Dir() string {
