@@ -40,3 +40,22 @@ The operator SHALL be able to set a shared 0–60 second hold for viewer speech 
 #### Scenario: Character finishes speaking
 - **WHEN** a two-second reply is dispatched with a seven-second hold
 - **THEN** the banner timer runs for nine seconds and audio starts immediately
+
+### Requirement: Portable AI character packs
+
+The content-pack CLI SHALL export a saved character catalog, its visual assets and presentation, command bindings, and shared AI settings without credentials or runtime history. A pack SHALL contain at least one catalog command or portable character. The CLI SHALL continue to accept existing packs that contain commands and greetings.
+
+#### Scenario: Restore a character catalog on another PC
+- **WHEN** an operator applies a pack with portable characters to a new profile
+- **THEN** the CLI restores the character catalog, referenced portraits, command bindings, and shared AI settings
+- **AND** applying the pack again updates matching IDs without duplicates
+
+#### Scenario: Preview an import into an existing profile
+- **WHEN** an operator dry-runs a pack import into an existing profile
+- **THEN** the CLI reports the character decisions and detects missing assets and character command conflicts without modifying that profile
+- **AND** an actual import preserves shared AI settings unless explicitly requested to replace them
+
+#### Scenario: Import a character-only pack
+- **WHEN** a schema-v1 pack contains a nonempty portable character catalog and omits static commands
+- **THEN** the CLI validates and imports the characters with their portrait voice overrides
+- **AND** a pack containing neither commands nor characters is rejected
