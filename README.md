@@ -2,6 +2,8 @@
 
 **Язык / Language:** [Русский](README.md) · [English](README.en.md)
 
+[Лендинг CommRelay](site/) · [Сборка и публикация](docs/landing.md)
+
 [![CI](https://github.com/mechastrider/comm-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/mechastrider/comm-relay/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mechastrider/comm-relay?label=release)](https://github.com/mechastrider/comm-relay/releases) ![Go](https://img.shields.io/github/go-mod/go-version/mechastrider/comm-relay) [![License](https://img.shields.io/github/license/mechastrider/comm-relay)](LICENSE) ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue) ![OBS](https://img.shields.io/badge/OBS-Browser%20Source-9146FF?logo=obsstudio&logoColor=white) [![Wails](https://img.shields.io/badge/desktop-Wails%20v2-DF2C2C)](https://wails.io/) [![DonationAlerts](https://img.shields.io/badge/DonationAlerts-Поддержать-FD6535)](https://www.donationalerts.com/r/mechastrider)
 
 CommRelay — локальная интерактивная система для стримов. Она объединяет чат Twitch, YouTube Live, GoodGame и VK Live, помогает видеть вклад зрителей и выводит в OBS чат, лидерборд, команды и награды — без облачного relay-сервера.
@@ -23,7 +25,7 @@ CommRelay — локальная интерактивная система дл�
 
 ## Что умеет
 
-- **Даёт попробовать персонажа до эфира.** Выберите «Студия → Алерты → Ответ персонажа», чтобы увидеть пример в своей теме. Для собственных реплик подключите текстовую модель и синтез речи. Запросы к провайдерам могут быть платными, а повтор готового предпросмотра бесплатен. [Настройка персонажей и модерации](docs/experimental-ai-messages.md)
+- **Даёт попробовать персонажа до эфира.** Выберите «Студия → Баннеры → Сценарий алерта → Ответ персонажа», чтобы увидеть пример в своей теме. Для собственных реплик подключите текстовую модель и синтез речи. Запросы к провайдерам могут быть платными, а повтор готового предпросмотра бесплатен. [Настройка персонажей и модерации](docs/experimental-ai-messages.md)
 - **Собирает чат в одном месте.** Twitch, YouTube Live, GoodGame и VK Live / VK Video, эмодзи Twitch/FFZ/BTTV/7TV, превью картинок и автоматическое переподключение. Читать сообщения и выдавать награды можно из Live или отдельной панели в OBS.
 - **Помогает отмечать вклад зрителей.** Награды стримера и настраиваемая активность дают XP; уровни, звания, эмблемы и достижения показывают прогресс. Статистика доступна за сессию, день и всё время, аккаунты одного зрителя можно объединить вручную.
 - **Вовлекает чат в эфир.** Свои команды с баннерами, лайки другим зрителям через `!like ник`, усиления наград через `!buff`, автоматические приветствия и зрительские задачи с выбранным стримером победителем. Лимиты и оформление настраиваются.

@@ -197,14 +197,11 @@
     grid-template-columns: 1fr;
   }
 
-  .shell-header .connector-rack {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .shell-header .indicator {
     align-items: flex-start;
     flex-direction: column;
     gap: 2px;
+    flex: 1 0 max-content;
     min-width: 0;
     width: auto;
   }
@@ -222,7 +219,6 @@
     align-self: start;
   }
 
-  .connector-rack,
   .shell-header__actions,
   .console-actions {
     display: grid;
