@@ -382,7 +382,7 @@ export default {
   "shell.collapseSidebar": "Collapse menu",
   "shell.expandSidebar": "Expand menu",
   "shell.diagnostics": "Diagnostics",
-  "shell.diagnosticsHint": "Jump to runtime uptime, WebSocket clients, and message counts.",
+  "shell.diagnosticsHint": "Open the Diagnostics section in Settings.",
   "shell.adminWs": "Admin WS:",
   "shell.adminWsConnected": "connected",
   "shell.adminWsReconnecting": "reconnecting",

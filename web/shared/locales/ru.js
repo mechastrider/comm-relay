@@ -382,7 +382,7 @@ export default {
   "shell.collapseSidebar": "Свернуть меню",
   "shell.expandSidebar": "Развернуть меню",
   "shell.diagnostics": "Диагностика",
-  "shell.diagnosticsHint": "Перейти к аптайму, клиентам WebSocket и счётчикам сообщений.",
+  "shell.diagnosticsHint": "Открыть раздел «Диагностика» в настройках.",
   "shell.adminWs": "WS админки:",
   "shell.adminWsConnected": "подключён",
   "shell.adminWsReconnecting": "переподключение",
