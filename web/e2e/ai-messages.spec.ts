@@ -542,3 +542,20 @@ test("detailed capture toggles in admin history without a provider connection", 
   await toggle.uncheck();
   await expect.poll(async () => (await (await page.request.get(runtime.url + "/api/ai-messages")).json()).capture).toBe(false);
 });
+
+test("provider setup opens application Settings and Back restores Interactive", async ({ page, runtime }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto(runtime.url + "/#/interactive/settings");
+  const link = page.getByRole("link", { name: "Configure providers" });
+  await expect(link).toBeInViewport();
+  await link.click();
+  await expect(page).toHaveURL(/#\/settings\/providers$/);
+  await expect(page.locator("#settings-providers-panel")).toBeVisible();
+  await expect(page.locator('[data-workspace-nav="settings"]').first()).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(link).toBeVisible();
+  await page.goto(runtime.url + "/#/interactive/settings/providers");
+  await expect(page).toHaveURL(/#\/settings\/providers$/);
+  await page.goBack();
+  await expect(link).toBeVisible();
+});

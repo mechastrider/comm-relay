@@ -1,7 +1,6 @@
 import { lazy, useState } from "react";
 import {
   Navigate,
-  Link,
   useBlocker,
   useNavigate,
   useParams,
@@ -23,10 +22,8 @@ type Section = (typeof sections)[number];
 
 function InteractiveEditor({
   surface,
-  providers,
 }: {
   surface: Section;
-  providers?: boolean;
 }) {
   const { t } = useLocale();
   const [dirty, setDirty] = useState(false);
@@ -39,13 +36,7 @@ function InteractiveEditor({
         <Reactions onDirtyChange={setDirty} />
       ) : (
         <AIMessages
-          surface={
-            providers
-              ? "providers"
-              : surface === "settings"
-                ? "speech"
-                : "queue"
-          }
+          surface={surface === "settings" ? "speech" : "queue"}
           onDirtyChange={setDirty}
         />
       )}
@@ -143,26 +134,7 @@ export function Interactive() {
               </div>
             </>
           ) : (
-            <>
-              {selected === "settings" && (
-                <Link
-                  to={
-                    mode === "providers"
-                      ? "/interactive/settings"
-                      : "/interactive/settings/providers"
-                  }
-                >
-                  {t(
-                    mode === "providers" ? "ai.policy" : "characters.providers",
-                  )}
-                </Link>
-              )}
-              <InteractiveEditor
-                key={selected + (mode ?? "")}
-                surface={selected}
-                providers={selected === "settings" && mode === "providers"}
-              />
-            </>
+            <InteractiveEditor key={selected} surface={selected} />
           )}
         </div>
       </div>

@@ -1522,6 +1522,7 @@ export default {
   "characters.previewBusy": "Уже выполняется AI-операция или настройки изменились. Повторите пробу.",
   "characters.previewFailed": "Проба не удалась. Проверьте образы персонажа, настройки провайдеров и ключи, затем повторите.",
   "characters.playbackFailed": "Не удалось воспроизвести звук. Повторите пробу или проверьте устройство вывода.",
+  "ai.configureProviders": "Настроить провайдеров",
   "characters.providers": "Настройки провайдеров",
   "characters.selectedImage": "Выбранный образ персонажа",
   "characters.listen": "Прослушать ответ",

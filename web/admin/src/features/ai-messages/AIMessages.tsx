@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { JobAudit } from "./JobAudit";
 import { describeFailure, describeProviderTestError, translateAIError } from "./errors";
 import {
@@ -214,10 +215,17 @@ export function AIMessages({
       )}
       {(surface === "speech" || surface === "queue") && (
         <div className="ai-service-bar">
-          <p className="field-hint" role="status">
-            {t("ai.service")}:{" "}
-            {t("ai.state." + ((surface === "speech" ? page?.speech_state : undefined) ?? page?.service_state ?? "loading"))}
-          </p>
+          <div className="ai-actions">
+            <p className="field-hint" role="status">
+              {t("ai.service")}:{" "}
+              {t("ai.state." + ((surface === "speech" ? page?.speech_state : undefined) ?? page?.service_state ?? "loading"))}
+            </p>
+            {surface === "speech" && (
+              <Link className="btn-physical btn-small" to="/settings/providers">
+                {t("ai.configureProviders")} <span aria-hidden="true">↗</span>
+              </Link>
+            )}
+          </div>
           {tab !== "settings" && error && (
             <p role="alert" className="field-error">
               {translateAIError(error, t)}

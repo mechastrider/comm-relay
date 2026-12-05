@@ -12,7 +12,12 @@ Interactive Reactions SHALL group viewer actions separately from host reactions.
 - **THEN** aliases can be added or cleared in its editor
 
 ### Requirement: Interactive workspace and OBS decision queue
-Interactive SHALL open Characters first. Reactions SHALL separate fixed host events from viewer actions. Queue and OBS SHALL distinguish host events, viewer speech and direct replies. Settings SHALL provide provider setup, moderation, limits, stream context and pause. Legacy links SHALL open the corresponding screen.
+Interactive SHALL open Characters first. Reactions SHALL separate fixed host events from viewer actions. Queue and OBS SHALL distinguish host events, viewer speech and direct replies. Interactive Settings SHALL provide moderation, limits, stream context and pause. Its service status row SHALL link to the single provider configuration screen in application Settings. Legacy links SHALL open the corresponding screen.
+
+#### Scenario: Configure providers from Interactive Settings
+- **WHEN** an operator follows the provider action beside the service status
+- **THEN** application Settings opens its Providers section in the same window and Back returns to Interactive Settings
+- **AND** the former Interactive provider URL redirects to that same Providers section
 
 #### Scenario: Commands use the available workspace width
 - **WHEN** an operator opens viewer actions via a legacy command link

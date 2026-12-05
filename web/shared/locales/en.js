@@ -1522,6 +1522,7 @@ export default {
   "characters.previewBusy": "Another AI operation is active or settings changed. Try again.",
   "characters.previewFailed": "Preview failed. Check the character images, provider settings and credentials, then retry.",
   "characters.playbackFailed": "Audio could not be played. Try another preview or check the output device.",
+  "ai.configureProviders": "Configure providers",
   "characters.providers": "Provider settings",
   "characters.selectedImage": "Selected character image",
   "characters.listen": "Listen to reply",

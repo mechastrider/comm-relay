@@ -91,6 +91,7 @@ const router = createHashRouter([
     children: [
       { index: true, element: <Navigate to="/live" replace /> },
       { path: "/live", element: <Live /> },
+      { path: "/interactive/settings/providers", element: <Navigate to="/settings/providers" replace /> },
       { path: "/interactive/:section?/:mode?", element: <Interactive /> },
       { path: "/settings/experimental", element: <Navigate to="/interactive/speech" replace /> },
       { path: "/studio", element: <Studio /> },
