@@ -4,9 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
+	"path/filepath"
 
-	"github.com/mechastrider/comm-relay/internal/overlayassets"
+	"github.com/muonsoft/errors"
+
 	"github.com/mechastrider/comm-relay/internal/packimport"
 	"github.com/mechastrider/comm-relay/internal/store"
 )
@@ -17,129 +18,127 @@ func main() {
 		os.Exit(2)
 	}
 
-	switch os.Args[1] {
-	case "validate":
-		os.Exit(runValidate(os.Args[2:]))
-	case "apply":
-		os.Exit(runApply(os.Args[2:]))
-	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", os.Args[1])
+	action := os.Args[1]
+	if action != "validate" && action != "apply" && action != "export-characters" {
 		printUsage()
 		os.Exit(2)
+	}
+	if err := run(action, os.Args[2:]); err != nil {
+		fmt.Fprintf(os.Stderr, "pack-import %s: %v\n", action, err)
+		os.Exit(1)
 	}
 }
 
 func printUsage() {
-	fmt.Fprintf(os.Stderr, `Usage:
+	fmt.Fprint(os.Stderr, `Usage:
   pack-import validate --pack <pack-dir>
-  pack-import apply --pack <pack-dir> [--config-dir <dir>] [--dry-run] [--durations-only]
+  pack-import export-characters --pack <pack-dir> [--config-dir <dir>]
+  pack-import apply --pack <pack-dir> [--config-dir <dir>] [--dry-run] [--durations-only] [--replace-ai-settings]
 
 Environment:
   COMM_RELAY_CONFIG_DIR  CommRelay config directory when --config-dir is omitted
 `)
 }
 
-func runValidate(args []string) int {
-	fs := flag.NewFlagSet("validate", flag.ExitOnError)
-	packDir := fs.String("pack", "", "path to pack directory containing pack.yaml")
-	if err := fs.Parse(args); err != nil {
-		return 2
+func run(action string, args []string) error {
+	flags := flag.NewFlagSet(action, flag.ExitOnError)
+	packDir := flags.String("pack", "", "pack directory containing pack.yaml")
+	var configDir string
+	var opts packimport.ApplyOptions
+	if action != "validate" {
+		flags.StringVar(&configDir, "config-dir", "", "CommRelay profile directory")
 	}
-	if strings.TrimSpace(*packDir) == "" {
-		fmt.Fprintln(os.Stderr, "pack-import validate: --pack is required")
-		return 2
+	if action == "apply" {
+		flags.StringVar(&configDir, "data-dir", "", "CommRelay profile directory")
+		flags.BoolVar(&opts.DryRun, "dry-run", false, "show planned changes without writing to the destination")
+		flags.BoolVar(&opts.DurationsOnly, "durations-only", false, "update only duration_ms for existing commands")
+		flags.BoolVar(&opts.ReplaceAISettings, "replace-ai-settings", false, "replace shared AI settings in an initialized profile")
 	}
-
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if *packDir == "" || flags.NArg() != 0 {
+		return errors.Errorf("use --pack <pack-dir>")
+	}
 	pack, err := packimport.LoadPackDir(*packDir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "pack-import validate: %v\n", err)
-		return 1
+		return err
+	}
+	if action == "validate" {
+		if err := packimport.ValidatePack(pack); err != nil {
+			return err
+		}
+		fmt.Printf("OK %s (%d commands, %d greetings)\n", pack.Pack.Slug, len(pack.Commands), len(pack.Greetings))
+		return nil
+	}
+
+	paths := packimport.ResolveConfigPaths(configDir)
+	if paths.ConfigDir == "" {
+		return errors.Errorf("profile directory not set; use --config-dir or COMM_RELAY_CONFIG_DIR")
+	}
+	if action == "export-characters" {
+		count, err := packimport.ExportCharacters(pack, paths)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("exported %d character(s) to %s\n", count, pack.Dir())
+		return nil
 	}
 	if err := packimport.ValidatePack(pack); err != nil {
-		fmt.Fprintf(os.Stderr, "pack-import validate: %v\n", err)
-		return 1
+		return err
 	}
-
-	fmt.Printf("OK %s (%d commands, %d greetings)\n", pack.Pack.Slug, len(pack.Commands), len(pack.Greetings))
-	return 0
+	if pack.HasCharacters() && !opts.DurationsOnly {
+		if err := checkLegacyProfile(paths); err != nil {
+			return err
+		}
+	}
+	return apply(pack, paths, opts)
 }
 
-func runApply(args []string) int {
-	fs := flag.NewFlagSet("apply", flag.ExitOnError)
-	packDir := fs.String("pack", "", "path to pack directory containing pack.yaml")
-	configDir := fs.String("config-dir", "", "CommRelay config directory")
-	fs.StringVar(configDir, "data-dir", "", "CommRelay profile directory")
-	dryRun := fs.Bool("dry-run", false, "print planned changes without writing")
-	durationsOnly := fs.Bool("durations-only", false, "update only duration_ms for existing commands")
-	if err := fs.Parse(args); err != nil {
-		return 2
+func checkLegacyProfile(paths packimport.ConfigPaths) error {
+	if _, err := os.Stat(paths.ConfigPath); os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
 	}
-	if strings.TrimSpace(*packDir) == "" {
-		fmt.Fprintln(os.Stderr, "pack-import apply: --pack is required")
-		return 2
-	}
-
-	paths := packimport.ResolveConfigPaths(*configDir)
-	if paths.ConfigDir == "" {
-		fmt.Fprintln(os.Stderr, "pack-import apply: config directory not set; use --config-dir or COMM_RELAY_CONFIG_DIR")
-		return 2
-	}
-
-	pack, err := packimport.LoadPackDir(*packDir)
+	ready, err := store.HasProfileSettings(paths.DBPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "pack-import apply: %v\n", err)
-		return 1
+		return err
 	}
-	validationErr := packimport.ValidatePack(pack)
-	if validationErr != nil {
-		fmt.Fprintf(os.Stderr, "pack-import apply: %v\n", validationErr)
-		return 1
+	if !ready {
+		return errors.Errorf("open this legacy profile in CommRelay once to migrate its settings before importing characters")
 	}
+	return nil
+}
 
-	var s *store.Store
-	if !*dryRun {
-		mkdirErr := os.MkdirAll(paths.AssetsDir, 0o755)
-		if mkdirErr != nil {
-			fmt.Fprintf(os.Stderr, "pack-import apply: create assets dir: %v\n", mkdirErr)
-			return 1
-		}
-		s, err = store.Open(paths.DBPath, store.OpenOptions{TimeLocale: pack.Pack.Locale, BackupProfile: true})
+func apply(pack *packimport.Pack, paths packimport.ConfigPaths, opts packimport.ApplyOptions) error {
+	dbPath := paths.DBPath
+	if opts.DryRun {
+		scratch, err := os.MkdirTemp("", "comm-relay-pack-plan-*")
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "pack-import apply: open store: %v\n", err)
-			return 1
+			return err
 		}
-		defer func() { _ = s.Close() }()
-	} else {
-		s = nil
+		defer func() { _ = os.RemoveAll(scratch) }()
+		dbPath = filepath.Join(scratch, "comm-relay.db")
+		if _, statErr := os.Stat(paths.DBPath); statErr == nil {
+			if err := store.SnapshotDatabase(paths.DBPath, dbPath); err != nil {
+				return errors.Errorf("snapshot destination: %w", err)
+			}
+		} else if !os.IsNotExist(statErr) {
+			return statErr
+		}
+	} else if err := os.MkdirAll(paths.AssetsDir, 0o755); err != nil {
+		return errors.Errorf("create assets directory: %w", err)
 	}
 
-	opts := packimport.ApplyOptions{
-		DryRun:        *dryRun,
-		DurationsOnly: *durationsOnly,
+	db, err := store.Open(dbPath, store.OpenOptions{TimeLocale: pack.Pack.Locale, BackupProfile: !opts.DryRun})
+	if err != nil {
+		return errors.Errorf("open store: %w", err)
 	}
-
-	var result *packimport.ApplyResult
-	if *dryRun {
-		existing, listErr := listCommandsForDryRun(paths.DBPath, pack.Pack.Locale)
-		if listErr != nil {
-			fmt.Fprintf(os.Stderr, "pack-import apply: %v\n", listErr)
-			return 1
-		}
-		existingGreetings, greetingsErr := listGreetingsForDryRun(paths.DBPath, pack.Pack.Locale)
-		if greetingsErr != nil {
-			fmt.Fprintf(os.Stderr, "pack-import apply: %v\n", greetingsErr)
-			return 1
-		}
-		result = &packimport.ApplyResult{
-			Planned:          packimport.PlanApply(pack, existing, opts),
-			PlannedGreetings: packimport.PlanGreetingApply(pack, existingGreetings, opts),
-		}
-	} else {
-		result, err = packimport.Apply(pack, s, paths.AssetsDir, opts)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "pack-import apply: %v\n", err)
-			return 1
-		}
+	defer func() { _ = db.Close() }()
+	result, err := packimport.Apply(pack, db, paths.AssetsDir, opts)
+	if err != nil {
+		return err
 	}
 
 	for _, action := range result.Planned {
@@ -148,32 +147,19 @@ func runApply(args []string) int {
 	for _, action := range result.PlannedGreetings {
 		fmt.Printf("%-8s @%-14s %s\n", action.Kind, action.ID, action.Detail)
 	}
-	if !*dryRun {
-		totalApplied := result.Applied + result.AppliedGreetings
-		fmt.Printf("applied %d change(s) to %s\n", totalApplied, paths.DBPath)
-		if result.AppliedGreetings > 0 {
-			fmt.Printf("  commands: %d, greetings: %d\n", result.Applied, result.AppliedGreetings)
+	for _, action := range result.PlannedCharacters {
+		fmt.Printf("%-8s character %s\n", action.Kind, action.ID)
+	}
+	if pack.HasCharacters() && !opts.DurationsOnly {
+		if result.ApplyAISettings {
+			fmt.Println("shared AI settings: import")
+		} else {
+			fmt.Println("shared AI settings: keep destination values")
 		}
-		fmt.Printf("assets dir: %s\n", overlayassets.DirForConfig(paths.ConfigPath))
 	}
-
-	return 0
-}
-
-func listCommandsForDryRun(dbPath, locale string) ([]store.Command, error) {
-	s, err := store.Open(dbPath, store.OpenOptions{TimeLocale: locale})
-	if err != nil {
-		return nil, err
+	if !opts.DryRun {
+		fmt.Printf("applied pack to %s (commands: %d, greetings: %d)\n", paths.DBPath, result.Applied, result.AppliedGreetings)
+		fmt.Printf("assets dir: %s\n", paths.AssetsDir)
 	}
-	defer func() { _ = s.Close() }()
-	return s.ListCommands()
-}
-
-func listGreetingsForDryRun(dbPath, locale string) ([]store.Greeting, error) {
-	s, err := store.Open(dbPath, store.OpenOptions{TimeLocale: locale})
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = s.Close() }()
-	return s.ListGreetings()
+	return nil
 }

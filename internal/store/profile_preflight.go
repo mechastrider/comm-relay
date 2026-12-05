@@ -64,6 +64,26 @@ func readOnlyDatabase(path string) (*sql.DB, error) {
 	return db, nil
 }
 
+// OpenReadOnly opens an existing profile for queries without running migrations or seeding data.
+func OpenReadOnly(path string) (*Store, error) {
+	db, err := readOnlyDatabase(path)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db, path: path}, nil
+}
+
+// SnapshotDatabase copies a consistent SQLite snapshot, including committed WAL data.
+func SnapshotDatabase(source, destination string) error {
+	db, err := readOnlyDatabase(source)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	_, err = db.Exec("VACUUM INTO ?", destination)
+	return err
+}
+
 // HasProfileSettings checks import completion before opening or parsing an old config file.
 func HasProfileSettings(path string) (bool, error) {
 	if _, err := os.Stat(path); os.IsNotExist(err) {

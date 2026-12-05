@@ -41,7 +41,7 @@ func ValidatePack(pack *Pack) error {
 		}
 	}
 
-	return nil
+	return validateCharacterPack(pack)
 }
 
 func validateResolvedGreeting(index int, greeting ResolvedGreeting) error {

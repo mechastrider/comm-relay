@@ -32,8 +32,9 @@ type PlannedAction struct {
 
 // ApplyOptions controls pack import behavior.
 type ApplyOptions struct {
-	DryRun        bool
-	DurationsOnly bool
+	DryRun            bool
+	DurationsOnly     bool
+	ReplaceAISettings bool
 }
 
 // PlanApply compares pack commands with the current store catalog.
@@ -107,10 +108,12 @@ func PlanApply(pack *Pack, existing []store.Command, opts ApplyOptions) []Planne
 
 // ApplyResult summarizes one import run.
 type ApplyResult struct {
-	Planned          []PlannedAction
-	PlannedGreetings []PlannedGreetingAction
-	Applied          int
-	AppliedGreetings int
+	Planned           []PlannedAction
+	PlannedGreetings  []PlannedGreetingAction
+	Applied           int
+	AppliedGreetings  int
+	PlannedCharacters []PlannedCharacter
+	ApplyAISettings   bool
 }
 
 // Apply imports a validated pack into the store and overlay assets directory.
@@ -126,8 +129,21 @@ func Apply(pack *Pack, s *store.Store, assetsDir string, opts ApplyOptions) (*Ap
 
 	planned := PlanApply(pack, existing, opts)
 	result := &ApplyResult{Planned: planned}
+	characters, err := planCharacters(pack, s, existing, opts)
+	if err != nil {
+		return nil, err
+	}
+	if characters != nil {
+		result.PlannedCharacters = characters.planned
+		result.ApplyAISettings = characters.sharedSettings
+	}
 
 	if opts.DryRun {
+		greetings, listErr := s.ListGreetings()
+		if listErr != nil {
+			return nil, listErr
+		}
+		result.PlannedGreetings = PlanGreetingApply(pack, greetings, opts)
 		return result, nil
 	}
 
@@ -156,6 +172,11 @@ func Apply(pack *Pack, s *store.Store, assetsDir string, opts ApplyOptions) (*Ap
 	}
 	result.PlannedGreetings = plannedGreetings
 	result.AppliedGreetings = appliedGreetings
+	if characters != nil {
+		if err := characters.apply(pack, s, assetsDir); err != nil {
+			return result, err
+		}
+	}
 
 	return result, nil
 }
