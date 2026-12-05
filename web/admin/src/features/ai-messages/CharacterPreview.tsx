@@ -15,9 +15,11 @@ export type CharacterPreviewResult = {
   audio_mime?: string;
 };
 
-export function CharacterPreview({ characterID, limit, onAllowed }: { characterID: string; limit: number; onAllowed?: (result: CharacterPreviewResult, text: string) => void }) {
+export function CharacterPreview({ characterID, limit, images, onAllowed }: { images?: {id:string;description:string}[]; characterID: string; limit: number; onAllowed?: (result: CharacterPreviewResult, text: string) => void }) {
   const { t } = useLocale();
   const [text, setText] = useState("");
+  const [kind,setKind]=useState("character_reply");
+  const [image,setImage]=useState("");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CharacterPreviewResult | null>(null);
@@ -37,7 +39,7 @@ export function CharacterPreview({ characterID, limit, onAllowed }: { characterI
     if (blobURL.current) URL.revokeObjectURL(blobURL.current);
     blobURL.current = "";
     try {
-      const next = await post<CharacterPreviewResult>("/api/ai-messages/preview", { character_id: characterID, text: text.trim() }, current.signal);
+      const next = await post<CharacterPreviewResult>("/api/ai-messages/preview", { ...(kind==="speech"?{kind}:{}), ...(image?{image_id:image}:{}), character_id: characterID, text: text.trim() }, current.signal);
       if (current.signal.aborted) return;
       if (onAllowed && next.prepared.input_decision === "allow") {
         onAllowed(next, text.trim());
@@ -61,7 +63,9 @@ export function CharacterPreview({ characterID, limit, onAllowed }: { characterI
     <div className="panel__header"><h3 id="character-preview-title">{t("characters.try")}</h3></div>
     <div className="form">
       <p className="field-hint">{t("characters.localHint")}</p>
-      <AIField label={t("characters.address")}><textarea value={text} disabled={busy} onChange={(event) => setText(event.target.value)} rows={2} /></AIField>
+      {!onAllowed && <AIField label={t("ai.kind")}><select value={kind} disabled={busy} onChange={e=>setKind(e.target.value)}><option value="character_reply">{t("host.ask")}</option><option value="speech">{t("host.speak")}</option></select></AIField>}
+      {images && <AIField label={t("characters.images")}><select value={image} disabled={busy} onChange={e=>setImage(e.target.value)}><option value="">{t("host.auto")}</option>{images.map(im=><option key={im.id} value={im.id}>{im.description || im.id}</option>)}</select></AIField>}
+      <AIField label={t(kind==="speech"?"host.speak":"characters.address")}><textarea value={text} disabled={busy} onChange={(event) => setText(event.target.value)} rows={2} /></AIField>
       {[...text.trim()].length > limit && <p className="field-error" role="alert">{t("characters.tooLong")} {limit}</p>}
       <div className="ai-actions">
         <Button type="button" variant="primary" disabled={busy || !text.trim() || [...text.trim()].length > limit} onClick={() => setConfirm(true)}>{t(busy ? "characters.preparing" : "characters.testReply")}</Button>

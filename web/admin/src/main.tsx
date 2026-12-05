@@ -45,11 +45,6 @@ const Catalog = lazy(() =>
     default: module.Catalog,
   })),
 );
-const Greetings = lazy(() =>
-  import("./features/catalog/Greetings").then((module) => ({
-    default: module.Greetings,
-  })),
-);
 const Progression = lazy(() =>
   import("./features/audience/Progression").then((module) => ({
     default: module.Progression,
@@ -105,7 +100,7 @@ const router = createHashRouter([
         children: [
           { index: true, element: <Viewers /> },
           { path: "progression", element: <Progression /> },
-          { path: "greetings", element: <Greetings /> },
+          { path: "greetings", element: <Navigate to="/interactive/reactions" replace /> },
           { path: "archive", element: <Archive /> },
           { path: "history", element: <History /> },
           {

@@ -180,6 +180,8 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
+		Kind        string `json:"kind"`
+		ImageID     string `json:"image_id"`
 		CharacterID string `json:"character_id"`
 		Text        string `json:"text"`
 	}
@@ -194,7 +196,7 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid request")
 		return
 	}
-	result, err := h.service.Preview(r.Context(), body.CharacterID, body.Text)
+	result, err := h.service.PreviewMode(r.Context(), body.CharacterID, body.Text, body.Kind, body.ImageID)
 	if err != nil {
 		aiError(w, r, err)
 		return
@@ -213,7 +215,7 @@ func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool
 				return true
 			}
 		}
-		if aimessage.IsSpeechTrigger(name) {
+		if snapshot.AIMessages.Reactions[strings.ToLower(name)].Enabled || aimessage.IsSpeechTrigger(name) {
 			return true
 		}
 	}

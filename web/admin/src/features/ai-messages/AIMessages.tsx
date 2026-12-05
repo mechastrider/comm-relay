@@ -189,7 +189,7 @@ export function AIMessages({
   const jobs = (tab === "review" ? review : allJobs).filter(
     (job) =>
       (!kind || kind === (job.kind || "speech")) &&
-      (!target || target === job.target_id),
+      (!target || target === (job.target_id || job.prepared?.character_id)),
   );
   const current = allJobs.find((job) => job.id === selected);
   const nextCursor = cursor ?? page?.next_cursor;
@@ -325,6 +325,7 @@ export function AIMessages({
             >
               <option value="">{t("ai.allKinds")}</option>
               <option value="speech">{t("interactive.speech")}</option>
+              <option value="host_reaction">{t("host.reaction")}</option>
               <option value="character_reply">{t("ai.direct")}</option>
             </select>
             <select
@@ -349,7 +350,7 @@ export function AIMessages({
                 {jobs.map((job) => (
                   <li key={job.id} className="panel ai-job">
                     <Button type="button" onClick={() => setSelected(job.id)}>
-                      {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
+                      {t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech")} · {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
                     </Button>
                     <p>{job.prepared?.display_text ?? job.original_text}</p>
                     <small>{new Date(job.created_at).toLocaleString()} {job.updated_at && ["dispatched","failed","expired","rejected","canceled"].includes(job.state) && " · " + (Date.parse(job.updated_at)-Date.parse(job.created_at)) + " ms"} </small>
@@ -573,7 +574,7 @@ export function AIMessages({
               />
             )}
             <p>{current.reason}</p>
-            <JobAudit key={current.id} id={current.id} revision={current.revision} dock={dock} addressed={!!current.target_id} />
+            <JobAudit key={current.id} id={current.id} revision={current.revision} dock={dock} addressed={current.kind==="character_reply"} />
             {current.stage_timings?.queue != null && <p>{t("ai.queueTime")} {current.stage_timings.queue} ms</p>}
             {current.error_code && (
               <small>{t("ai.jobId", { id: current.id })}</small>

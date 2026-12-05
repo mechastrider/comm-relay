@@ -113,7 +113,7 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 // when the operator later edits or removes the originating command.
 func (s *Service) migrateCharacterImages() error {
 	cfg := s.cfg.Snapshot()
-	changed := false
+	changed := cfg.AIMessages.SetCharacterChatNames()
 	for i, ch := range cfg.AIMessages.Characters {
 		for k, im := range ch.Images {
 			if im.Asset != "" || im.CommandID == "" {
@@ -154,7 +154,7 @@ func record(j *Job) (store.AIRecord, error) {
 	if err != nil {
 		return store.AIRecord{}, errors.Errorf("encode AI job: %w", err)
 	}
-	return store.AIRecord{ID: j.ID, Revision: j.Revision, State: j.State, CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, Payload: data}, nil
+	return store.AIRecord{Greeting: j.isGreeting(), ViewerID: j.ViewerID, SessionID: j.SessionID, ID: j.ID, Revision: j.Revision, State: j.State, CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, Payload: data}, nil
 }
 func (s *Service) saveLocked(ctx context.Context, j *Job) error {
 	previous := j.Revision
@@ -166,6 +166,14 @@ func (s *Service) saveLocked(ctx context.Context, j *Job) error {
 	}
 	if err != nil {
 		j.Revision = previous
+		if errors.Is(err, store.ErrGreetingReserved) {
+			j.State = "canceled"
+			j.ErrorCode = "already_greeted"
+			if cancelErr := s.saveLocked(ctx, j); cancelErr != nil {
+				return cancelErr
+			}
+			return err
+		}
 		s.paused = "storage_error"
 		if j.State != "failed" {
 			s.markFailedLocked(ctx, j, "storage_error", nil)
@@ -184,9 +192,6 @@ func (s *Service) saveLocked(ctx context.Context, j *Job) error {
 
 // ValidateConfig performs runtime checks without contacting any paid provider.
 func (s *Service) ValidateConfig(c config.Config) error {
-	if !c.AIEnabled() && len(c.AIMessages.Commands) == 0 {
-		return nil
-	}
 	if err := c.Validate(); err != nil {
 		return err
 	}
@@ -200,6 +205,14 @@ func (s *Service) ValidateConfig(c config.Config) error {
 		return err
 	}
 	for _, cmd := range commands {
+		if cmd.Action == store.CommandActionAlert {
+			continue
+		}
+		for _, name := range append([]string{cmd.Trigger}, cmd.Aliases...) {
+			if c.AIMessages.Reactions[strings.ToLower(name)].Enabled {
+				return errors.Errorf("%w: reaction trigger already in use", ErrInvalid)
+			}
+		}
 		for _, binding := range c.AIMessages.Commands {
 			for _, name := range append([]string{cmd.Trigger}, cmd.Aliases...) {
 				if strings.EqualFold(binding.Trigger, name) {
@@ -211,6 +224,10 @@ func (s *Service) ValidateConfig(c config.Config) error {
 	return nil
 }
 func (s *Service) resolve(ch config.AICharacter, im config.AIImage) (Presentation, error) {
+	voice := ch.VoiceID
+	if im.VoiceID != "" {
+		voice = im.VoiceID
+	}
 	if im.Asset != "" {
 		if !overlayassets.FileExists(s.dir, im.Asset) {
 			return Presentation{}, ErrInvalid
@@ -219,16 +236,16 @@ func (s *Service) resolve(ch config.AICharacter, im config.AIImage) (Presentatio
 		if style.Layout == "" {
 			style = config.AIImageStyle{Layout: "banner", ImageFit: "contain", ImageSizePct: 100, SoundVolume: 100}
 		}
-		return Presentation{ImageAsset: im.Asset, Layout: style.Layout, ImageFit: style.ImageFit, ImageSizePct: style.ImageSizePct, SoundVolume: style.SoundVolume, VoiceID: ch.VoiceID}, nil
+		return Presentation{ImageAsset: im.Asset, Layout: style.Layout, ImageFit: style.ImageFit, ImageSizePct: style.ImageSizePct, SoundVolume: style.SoundVolume, VoiceID: voice}, nil
 	}
 	cmd, err := s.db.GetCommand(im.CommandID)
 	if err != nil {
 		return Presentation{}, errors.Errorf("%w: image command missing", ErrInvalid)
 	}
-	if !cmd.Enabled || cmd.Action != store.CommandActionAlert || !overlayassets.FileExists(s.dir, cmd.ImageAsset) {
-		return Presentation{}, errors.Errorf("%w: select an enabled alert command with an existing image", ErrInvalid)
+	if cmd.Action != store.CommandActionAlert || !overlayassets.FileExists(s.dir, cmd.ImageAsset) {
+		return Presentation{}, errors.Errorf("%w: character portrait image is missing", ErrInvalid)
 	}
-	return Presentation{CommandID: cmd.ID, ImageAsset: cmd.ImageAsset, Layout: cmd.Layout, ImageFit: cmd.ImageFit, ImageSizePct: cmd.ImageSizePct, SoundVolume: cmd.SoundVolume, VoiceID: ch.VoiceID}, nil
+	return Presentation{CommandID: cmd.ID, ImageAsset: cmd.ImageAsset, Layout: cmd.Layout, ImageFit: cmd.ImageFit, ImageSizePct: cmd.ImageSizePct, SoundVolume: cmd.SoundVolume, VoiceID: voice}, nil
 }
 func (s *Service) presentation(c config.AIMessages, p Prepared) (Presentation, error) {
 	for _, ch := range c.Characters {
@@ -250,11 +267,37 @@ func (s *Service) Admit(ctx context.Context, platform, messageID, viewerID, name
 
 // AdmitInteraction reserves one job for viewer speech or an addressed character.
 func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, viewerID, name, text, target string) (Job, error) {
+	kind := "speech"
+	if target != "" {
+		kind = "character_reply"
+	}
+	return s.admit(ctx, platform, messageID, viewerID, name, text, target, kind, "", "")
+}
+
+// AdmitReaction pins the current host and event before queuing any paid work.
+func (s *Service) AdmitReaction(ctx context.Context, platform, messageID, viewerID, name, text, event, session string) (Job, error) {
+	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "host_reaction", event, session)
+}
+
+func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name, text, target, kind, event, session string) (Job, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.syncLocked(ctx)
 	c := s.cfg.Snapshot()
 	now := s.now()
+	if event != "" {
+		r := c.AIMessages.Reactions[event]
+		if !r.Enabled || c.AIMessages.HostID == "" {
+			return Job{}, decline(ErrUnavailable, "reaction_disabled", 0)
+		}
+		target = c.AIMessages.HostID
+	} else if kind == "speech" {
+		pinned, phrase, err := speechTarget(c.AIMessages, text)
+		if err != nil {
+			return Job{}, err
+		}
+		target, text = pinned, phrase
+	}
 	if !c.AIEnabled() {
 		return Job{}, decline(ErrUnavailable, "paused", 0)
 	}
@@ -291,16 +334,15 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 	if messageID == "" {
 		sourceKey = "ephemeral:" + uuid.NewString()
 	}
-	kind := "speech"
-	if target != "" {
-		kind = "character_reply"
-	}
-	job := &Job{TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
+	job := &Job{Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
 	for _, ch := range c.AIMessages.Characters {
 		if ch.ID == target {
 			sessionID, err := s.db.CurrentSessionID()
 			if err != nil {
 				return Job{}, err
+			}
+			if session != "" && session != sessionID {
+				return Job{}, decline(ErrConflict, "session_changed", 0)
 			}
 			job.SessionID = sessionID
 			job.CharacterName = ch.Label
@@ -321,6 +363,9 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 		return Job{}, err
 	}
 	if err = s.db.CreateAIRecord(ctx, r, sourceKey); err != nil {
+		if errors.Is(err, store.ErrGreetingReserved) {
+			return Job{}, decline(ErrConflict, "already_greeted", 0)
+		}
 		if errors.Is(err, store.ErrAIConflict) {
 			return Job{}, decline(ErrConflict, "duplicate_message", 0)
 		}

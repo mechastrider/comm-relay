@@ -18,6 +18,8 @@ func openTestStore(t *testing.T) *store.Store {
 	s, err := store.Open(path, store.OpenOptions{TimeLocale: "en-GB"})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	_, err = s.CreateCommand(store.CreateCommandInput{Trigger: "scores", Enabled: true, Action: store.CommandActionShowLeaderboard, CooldownSeconds: 30})
+	require.NoError(t, err)
 
 	return s
 }
@@ -56,14 +58,14 @@ func TestMatcher_WhenUnknownBang_ExpectNoMatch(t *testing.T) {
 	require.False(t, ok)
 }
 
-func TestMatcher_WhenGGWithinCooldown_ExpectOneFire(t *testing.T) {
+func TestMatcher_WhenScoresWithinCooldown_ExpectOneFire(t *testing.T) {
 	t.Parallel()
 
 	m := command.NewMatcher(openTestStore(t))
 
-	cmd, ok := m.Lookup("!gg")
+	cmd, ok := m.Lookup("!scores")
 	require.True(t, ok)
-	require.Equal(t, "gg", cmd.Trigger)
+	require.Equal(t, "scores", cmd.Trigger)
 
 	require.True(t, m.TryFire("twitch", "viewer-1", cmd))
 	require.False(t, m.TryFire("twitch", "viewer-1", cmd))
@@ -75,9 +77,11 @@ func TestMatcher_WhenCooldownElapsed_ExpectSecondFire(t *testing.T) {
 	s := openTestStore(t)
 	m := command.NewMatcher(s)
 
+	existing, ok := m.Lookup("!scores")
+	require.True(t, ok)
 	updated, err := s.UpdateCommand(store.UpdateCommandInput{
-		ID:              "gg",
-		Trigger:         "gg",
+		ID: existing.ID, Action: store.CommandActionShowLeaderboard,
+		Trigger:         "scores",
 		Enabled:         true,
 		CooldownSeconds: 1,
 		SplashTemplate:  "Good game, {viewer}!",
@@ -86,7 +90,7 @@ func TestMatcher_WhenCooldownElapsed_ExpectSecondFire(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	cmd, ok := m.Lookup("!gg")
+	cmd, ok := m.Lookup("!scores")
 	require.True(t, ok)
 	require.Equal(t, updated.ID, cmd.ID)
 
@@ -110,12 +114,12 @@ func TestMatcher_WhenOutcomeRecorded_ExpectRestoreWithRemainingMs(t *testing.T) 
 	t.Parallel()
 
 	m := command.NewMatcher(openTestStore(t))
-	cmd, ok := m.Lookup("!gg")
+	cmd, ok := m.Lookup("!scores")
 	require.True(t, ok)
 
 	require.True(t, m.TryFire("twitch", "viewer-1", cmd))
 	outcome := m.RecordMessageOutcome("twitch", "msg-fired", "twitch", "viewer-1", cmd, true)
-	require.Equal(t, "gg", outcome.Trigger)
+	require.Equal(t, "scores", outcome.Trigger)
 	require.Equal(t, command.OutcomeStatusFired, outcome.Status)
 	require.Greater(t, outcome.CooldownRemainingMs, 0)
 

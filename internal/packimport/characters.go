@@ -178,8 +178,8 @@ func exportPortrait(source *store.Store, root *os.Root, destination string, port
 		if err != nil {
 			return err
 		}
-		if !cmd.Enabled || cmd.Action != store.CommandActionAlert {
-			return errors.Errorf("portrait command %q is not an enabled alert", portrait.CommandID)
+		if cmd.Action != store.CommandActionAlert {
+			return errors.Errorf("portrait command %q does not reference an alert", portrait.CommandID)
 		}
 		portrait.Asset = cmd.ImageAsset
 		portrait.Style = config.AIImageStyle{

@@ -1,4 +1,3 @@
-import { BuiltinSpeech } from "../ai-messages/BuiltinSpeech";
 import { Button } from "../../components/Button";
 import { useReportSaveStatus } from "../../app/save-status";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -21,7 +20,6 @@ import { CommandFields, AwardFields } from "./Fields";
 import { useMedia } from "./useMedia";
 import type { CatalogRecord, CatalogDraft } from "./types";
 type Kind = "commands" | "awards";
-const speechCommand: CatalogRecord = { id: "__builtin_speech__", trigger: "say", aliases: ["m"] };
 const fresh = { id: "" };
 export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
   const media = readCatalogMediaFromRecord(record);
@@ -30,7 +28,7 @@ export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
     points: String(record.points ?? (kind === "commands" ? 25 : 10)),
     trigger: record.trigger || "",
     aliases: formatCommandAliasesForEditor(record.aliases),
-    action: normalizeCommandAction(record.action),
+    action: normalizeCommandAction(record.id ? record.action : "show_leaderboard"),
     enabled: record.enabled ?? true,
     cooldown_seconds: String(record.cooldown_seconds ?? 30),
     award_id: record.award_id || "",
@@ -50,7 +48,7 @@ export function Catalog({ kind }: { kind: Kind }) {
   const resource = useResource<Record<Kind, CatalogRecord[]>>("/api/" + kind);
   const catalog = resource.data?.[kind] ?? [];
   const rows = kind === "commands" && resource.data
-    ? [...catalog, speechCommand].sort((a, b) => (a.trigger || "").localeCompare(b.trigger || ""))
+    ? catalog.filter(item=>item.action && item.action!=="alert").sort((a, b) => (a.trigger || "").localeCompare(b.trigger || ""))
     : catalog;
   const [selected, setSelected] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -227,7 +225,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                       )}
                     </div>
                     <span className="audience-catalog-items__meta">
-                      {item === speechCommand ? t("ai.builtin") : <>{t(
+                      {t(
                         "commands.action" +
                           ({
                             show_leaderboard: "Leaderboard",
@@ -242,7 +240,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                         item.enabled
                           ? "commands.enabledShort"
                           : "commands.disabledShort",
-                      )}</>}
+                      )}
                     </span>
                   </>
                 ) : (
@@ -294,9 +292,7 @@ export function Catalog({ kind }: { kind: Kind }) {
           )}
         </div>
       </section>
-      {activeID === speechCommand.id && kind === "commands" ? (
-        <BuiltinSpeech onDirtyChange={setDirty} />
-      ) : record ? (
+      {record ? (
         <Editor
           key={`${activeID}:${revision}`}
           kind={kind}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestDialogueWindow(t *testing.T) {
-	j := Job{ViewerID: "a", SessionID: "s", TargetID: "jake"}
+	j := Job{Kind: "character_reply", ViewerID: "a", SessionID: "s", TargetID: "jake"}
 	s := Service{jobs: map[string]*Job{}}
 	for i, id := range []string{"old", "second", "third", "latest", "stranger", "pending", "legacy", "other", "prior", "say"} {
 		prior := j

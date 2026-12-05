@@ -23,7 +23,19 @@ type PreviewResult struct {
 }
 
 // Preview rehearses one saved character without publishing or persisting output.
-func (s *Service) Preview(ctx context.Context, characterID, text string) (result PreviewResult, failure error) {
+func (s *Service) Preview(ctx context.Context, characterID, text string) (PreviewResult, error) {
+	return s.PreviewMode(ctx, characterID, text, "character_reply", "")
+}
+
+// PreviewMode rehearses a saved performer and optional emotion in isolation.
+func (s *Service) PreviewMode(ctx context.Context, characterID, text, kind, image string) (result PreviewResult, failure error) {
+	if kind == "" {
+		kind = "character_reply"
+	}
+	if kind != "speech" && kind != "character_reply" {
+		return result, ErrInvalid
+	}
+
 	c := s.cfg.Snapshot()
 	revision := configRevision(c)
 	text = strings.TrimSpace(text)
@@ -42,6 +54,21 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (result
 	}
 	// Validate the saved provider/catalog without requiring chat participation.
 	c.AIMessages.Characters = []config.AICharacter{*selected}
+	c.AIMessages.HostID = ""
+	c.AIMessages.Reactions = nil
+	if image != "" {
+		var images []config.AIImage
+		for _, im := range selected.Images {
+			if im.ID == image {
+				images = append(images, im)
+			}
+		}
+		if len(images) == 0 {
+			return result, ErrInvalid
+		}
+		selected.Images = images
+		c.AIMessages.Characters[0].Images = images
+	}
 	c.AIMessages.Commands = nil
 	c.Features.ExperimentalAIMessages = true
 	if err := c.Validate(); err != nil {
@@ -86,7 +113,7 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (result
 		}
 	}()
 	clog.Info(ctx, "AI character preview started")
-	request := Utterance{Text: text, TargetID: characterID}
+	request := Utterance{Kind: kind, Text: text, TargetID: characterID}
 	p, _, err := s.llm.Prepare(ctx, c.AIMessages, request)
 	if err != nil {
 		s.fail(ctx, "", err)
@@ -95,6 +122,7 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (result
 	if err = validatePrepared(p, c.AIMessages); err != nil {
 		return result, err
 	}
+	p.applyEmotionDelivery(c.AIMessages)
 	if p.InputDecision != "reject" {
 		if ctx.Err() != nil || revision != configRevision(s.cfg.Snapshot()) {
 			return PreviewResult{}, ErrConflict

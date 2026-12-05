@@ -351,15 +351,15 @@ Every workflow available before the redesign SHALL remain reachable from one of 
 - **THEN** each implemented pre-redesign workflow has a visible entry point and no mock-only command or splash control is presented as functional
 
 ### Requirement: Interactive hosts commands and Audience hosts awards
-Interactive SHALL offer Commands and Audience SHALL offer Awards lists separate from the viewers people workspace. Each catalog SHALL support create, edit, enable (commands), cooldown (commands), aliases (commands), points (awards), splash text, sound, custom image, custom sound file, volume, layout, image fit, image size, and delete. Catalog editors MUST NOT appear in the dock.
+Interactive Reactions SHALL group viewer actions separately from host reactions. Audience SHALL continue to offer Awards. Viewer actions SHALL retain their trigger, aliases, enabled state, cooldowns and action-specific settings.
 
 #### Scenario: Open commands
 - **WHEN** the operator opens Interactive Commands
-- **THEN** seeded or operator-defined commands are listed and can be edited without leaving `/`
+- **THEN** the Viewer actions group lists social and leaderboard commands
 
 #### Scenario: Edit aliases
-- **WHEN** the operator opens the command editor for `heat`
-- **THEN** aliases can be added or cleared without leaving the editor
+- **WHEN** an operator edits a viewer action
+- **THEN** aliases can be added or cleared in its editor
 
 ### Requirement: Catalog editors expose templates, media, and layout
 Command and award editors SHALL show the available template variables `{viewer}`, `{streamer}`, `{points}`, and `{message}`, insert the chosen variable into the splash field on activation, and show a preview that substitutes sample viewer `Alice`, the current `streamer_display_name` or a localized sample streamer name when empty, sample points, and a short sample message. The image area SHALL preview the effective alert graphic: the source-appropriate built-in emblem when no file is selected and the custom image after upload. Its localized helper text MUST explain that clearing a custom image restores the built-in graphic. Image upload SHALL use `kind` `alert_image` and offer a clear action. Sound SHALL keep the built-in select plus an optional custom file using `kind` `alert_sound`, a Play/Stop preview, and a volume control 0–100. Layout SHALL be a choice of card, banner, or fullscreen. Image fit SHALL be a choice of cover, contain, fill, or tile. Image size SHALL be a slider from 25–300 percent that scales the built-in or custom primary graphic inside the alert frame. File inputs MUST remain keyboard reachable and labeled, MUST expose a visible focus indicator, and dynamic field errors MUST be associated with their controls. Newly uploaded files SHALL be treated as provisional until save; clear, replacement, catalog navigation, normal page unload, and item deletion SHALL request reference-safe cleanup through the overlay-asset delete action. On a stacked narrow layout, pointer selection of a catalog item SHALL reveal the editor while list keyboard navigation SHALL retain focus in the list.
@@ -817,35 +817,6 @@ The OBS messages dock SHALL present the ordinary Show for N seconds, Pin/Resume,
 - **WHEN** the active contract is awarded or closed without result
 - **THEN** contract controls disappear and ordinary leaderboard controls and visibility policy resume unchanged
 
-### Requirement: Audience contains a dedicated Greetings catalog
-Audience SHALL add a `Greetings` tab between `Progression` and `Awards`. Its desktop layout MUST reuse the catalog list/editor pattern: a left list containing fixed `New viewer` and `Returning viewer` rows and a right editor for the selected definition. Rows MUST show name, trigger summary, and enabled state. The catalog MUST NOT expose Create or Delete actions.
-
-#### Scenario: Open Greetings
-- **WHEN** the operator activates Audience → Greetings
-- **THEN** both fixed definitions are listed and selecting one opens its editor
-
-#### Scenario: Narrow viewport
-- **WHEN** the Greetings tab is used at the admin's narrow-layout breakpoint
-- **THEN** the selected editor is reachable without horizontal scrolling and its final fields are not covered by actions
-
-### Requirement: Greeting editor mirrors alert-command presentation controls
-The editor SHALL expose a visible Enabled control, read-only trigger explanation, splash template and preview, applicable variable chips, built-in sound, uploaded image and sound controls, volume, layout, image fit, image size, and duration. It MUST omit trigger, command action, cooldown, Create, and Delete controls. Save MUST disable while in flight, show field errors adjacent to invalid controls, focus the first invalid field, and preserve unsaved input after a recoverable failure.
-
-#### Scenario: Edit returning greeting
-- **WHEN** the operator changes the returning-viewer template and media and saves valid values
-- **THEN** the saved definition is reflected in the list and future qualifying greetings
-
-#### Scenario: Invalid duration
-- **WHEN** the operator submits an invalid duration
-- **THEN** the editor keeps their other values, announces the duration error, and focuses that field
-
-### Requirement: Template variables are discoverable and bounded
-Greeting templates SHALL offer insert controls for `{viewer}`, `{streamer}`, and `{message}` and MUST NOT offer `{points}`. Each variable control MUST have a localized accessible name and hover/focus explanation. Preview text MUST use safe text rendering and representative values.
-
-#### Scenario: Keyboard variable insertion
-- **WHEN** a keyboard user activates the `{viewer}` insert control
-- **THEN** `{viewer}` is inserted at the current template selection and its purpose is available without pointer hover
-
 ### Requirement: Unsaved admin drafts use an application confirmation dialog
 The admin SHALL use its shared, styled `<dialog>` confirmation rather than a native browser confirmation for every action that discards unsaved changes. The Greeting catalog and editable Settings sections MUST use this dialog. It SHALL explain that the current draft will be lost, offer a safe cancel action and an explicit discard action, restore focus to the initiating control after cancel, and prevent the discarded navigation or reset when canceled.
 
@@ -857,16 +828,6 @@ The admin SHALL use its shared, styled `<dialog>` confirmation rather than a nat
 - **WHEN** the operator edits a Settings section and changes section or chooses Reset, then confirms discard
 - **THEN** the application dialog closes and the selected section or baseline reset proceeds without a native browser dialog
 
-### Requirement: Test uses the isolated alert test audience
-The editor SHALL provide a visibly labelled Test action that uses the current unsaved form values and representative viewer data. Test MUST target only the dedicated overlay-debug alert audience, MUST NOT broadcast to production `/ws`, consume greeting eligibility, update settings, or write interaction history, and SHALL report whether any test receiver accepted the frame.
-
-#### Scenario: Test unsaved greeting
-- **WHEN** the operator changes the template without saving and activates Test while a Studio alert test receiver is connected
-- **THEN** that receiver displays the draft greeting and production alert clients receive nothing
-
-#### Scenario: No test receiver
-- **WHEN** Test completes with no overlay-debug alert receiver
-- **THEN** the editor explains how to open the Studio alert test preview without treating the greeting as delivered
 
 ### Requirement: Viewer detail can suppress automatic greetings
 The Audience viewer inspector SHALL expose `Exclude from automatic greetings` beside the existing leaderboard visibility preference, with persistent helper text explaining that it affects both greeting types. Saving the control MUST update that canonical viewer and MUST NOT trigger a greeting immediately when exclusion is removed.
@@ -876,14 +837,14 @@ The Audience viewer inspector SHALL expose `Exclude from automatic greetings` be
 - **THEN** the saved state remains visible after reopening the viewer and future qualifying messages are silent
 
 ### Requirement: Audience provides a dedicated progression workspace
-Audience SHALL expose top-level tabs in the order Viewers, Archive, Journal, Progression, Greetings, and Awards. Progression SHALL contain Achievements, Levels, and Unlock alerts sections. The tab strip MUST scroll horizontally at constrained widths and bring the selected tab into view without wrapping or clipping its accessible label. Archive MUST NOT reuse the Journal tab or the Viewers Streams column.
+Audience SHALL expose top-level tabs in the order Viewers, Archive, Journal, Progression, and Awards. Progression SHALL contain Achievements, Levels, and Unlock alerts sections. The tab strip MUST scroll horizontally at constrained widths and bring the selected tab into view without wrapping or clipping its accessible label. Archive MUST NOT reuse the Journal tab or the Viewers Streams column.
 
 #### Scenario: Open progression after greetings shipped
 - **WHEN** the operator opens Audience and selects Progression
-- **THEN** the existing Greetings tab remains available and the progression sections load without leaving Audience
+- **THEN** the progression sections load without leaving Audience
 
 #### Scenario: Narrow window
-- **WHEN** all seven Audience tabs do not fit the available width
+- **WHEN** all Audience tabs do not fit the available width
 - **THEN** the strip scrolls horizontally and keyboard focus plus selected state remain visible
 
 #### Scenario: Open archive without Recap
@@ -1202,12 +1163,11 @@ The desktop application SHALL prepare enabled message notification audio without
 - **THEN** Test preserves the selected tone and volume and browser audio retains user-interaction recovery
 
 ### Requirement: Interactive workspace and OBS decision queue
-Operators SHALL manage viewer speech, characters, commands and the review queue from Interactive. Settings SHALL contain the LLM and TTS provider connections. Existing links to experimental settings, Audience Commands and Interactive Commands SHALL open the corresponding Interactive page.
+Interactive SHALL open Characters first. Reactions SHALL separate fixed host events from viewer actions. Queue and OBS SHALL distinguish host events, viewer speech and direct replies. Settings SHALL provide provider setup, moderation, limits, stream context and pause. Legacy links SHALL open the corresponding screen.
 
 #### Scenario: Commands use the available workspace width
-- **WHEN** the operator opens either Commands tab
-- **THEN** the outer Commands panel uses the available width without reserving a scrollbar gutter
-- **AND** scrolling is handled by the active content inside that panel
+- **WHEN** an operator opens viewer actions via a legacy command link
+- **THEN** the catalog and its controls remain reachable at desktop and narrow widths
 
 #### Scenario: Review from OBS
 - **WHEN** an actionable message has scrolled out of the OBS messages dock

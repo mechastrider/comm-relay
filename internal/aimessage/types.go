@@ -71,6 +71,7 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
+	Reaction        string            `json:"reaction,omitempty"`
 	SessionID       string            `json:"session_id,omitempty"`
 	Dialogue        *Dialogue         `json:"dialogue,omitempty"`
 	Calls           []CallMetric      `json:"calls,omitempty"`
@@ -135,6 +136,56 @@ func ParseInteraction(line string, cfg config.Config) (text, target string, matc
 		return text, "", true
 	}
 	return "", "", false
+}
+
+func (j Job) isGreeting() bool {
+	return j.Reaction == "hi" || j.Reaction == "new_viewer" || j.Reaction == "returning_viewer"
+}
+
+// speechTarget strips only a complete known chat name, leaving other input intact.
+func speechTarget(c config.AIMessages, text string) (string, string, error) {
+	trimmed := strings.TrimSpace(text)
+	name, phrase := trimmed, ""
+	if n := strings.IndexFunc(trimmed, unicode.IsSpace); n >= 0 {
+		name, phrase = trimmed[:n], strings.TrimSpace(trimmed[n:])
+	}
+	var id string
+	for _, binding := range c.Commands {
+		if strings.EqualFold(name, binding.Trigger) {
+			id = binding.CharacterID
+			break
+		}
+	}
+	for _, ch := range c.Characters {
+		if (id == "" || ch.ID != id) && (ch.ChatName == "" || !strings.EqualFold(name, ch.ChatName)) {
+			continue
+		}
+		if phrase == "" {
+			return "", "", decline(ErrInvalid, "invalid_text", 0)
+		}
+		if ch.SpeechDisabled {
+			return "", "", decline(ErrUnavailable, "character_not_configured", 0)
+		}
+		return ch.ID, phrase, nil
+	}
+	return "", text, nil
+}
+
+func (p Prepared) applyEmotionDelivery(c config.AIMessages) {
+	for _, ch := range c.Characters {
+		if ch.ID != p.CharacterID {
+			continue
+		}
+		for _, im := range ch.Images {
+			if im.ID != p.ImageID || im.Delivery == "" {
+				continue
+			}
+			for i := range p.Segments {
+				p.Segments[i].Delivery = im.Delivery
+			}
+			return
+		}
+	}
 }
 
 func validText(s string, limit int) bool {

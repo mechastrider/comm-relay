@@ -126,7 +126,7 @@ An enabled exact character command SHALL generate one moderated answer from its 
 - **AND** both input and output pass moderation before speech synthesis
 
 ### Requirement: Character reply previews are isolated and bounded
-The system SHALL support explicit paid previews for a saved character, including while chat participation is disabled. Previews MUST target that character before preparation, independently verify the result, enforce existing text, denylist and audio limits, and synthesize only an allowed reply. Previews SHALL share the single provider-work slot and respect backoff. They MUST NOT enqueue production jobs, broadcast alerts, persist audio or consume viewer cooldowns.
+Saved-character previews SHALL independently verify and synthesize an allowed reply or phrase, even with chat participation disabled. They SHALL enforce live text, denylist and audio limits, share the provider slot and respect backoff. Previews MUST NOT enqueue production jobs, broadcast, persist audio or consume cooldowns. Selecting an emotion SHALL constrain the catalog and resolve its voice locally.
 
 #### Scenario: Rehearse a reply in Studio
 - **WHEN** the operator selects the character reply sample in the Studio alert preview
@@ -148,11 +148,11 @@ The system SHALL support explicit paid previews for a saved character, including
 - **THEN** stale results are not returned and the provider slot is released
 
 ### Requirement: Built-in speech readiness and persistent stop
-Commands SHALL list built-in !say with alias !m and its readiness. Paid admission requires configured providers and eligible media. Incomplete setup SHALL allow unrelated saves. Existing conflicts with either trigger keep their route until renamed, and new conflicts MUST be rejected. Stop SHALL persist and cancel pending work and playback while retaining character bindings. Resume SHALL validate readiness.
+Interactive Settings SHALL show speech readiness. Paid admission requires configured providers and eligible media. Incomplete setup SHALL allow unrelated saves. Existing conflicts with either trigger keep their route until renamed, and new conflicts MUST be rejected. Stop SHALL persist and cancel pending work and playback while retaining character bindings. Resume SHALL validate readiness.
 
 #### Scenario: Discover viewer speech in the command catalog
-- **WHEN** an operator selects the built-in speech command on a clean profile
-- **THEN** the catalog identifies `!say` and its alias `!m`, shows readiness in the standard command editor, and provides a link to provider settings
+- **WHEN** an operator opens Interactive Settings on a clean profile
+- **THEN** the page shows readiness and provides access to provider settings
 
 #### Scenario: Stop across restart
 - **WHEN** the operator stops speech in admin or the OBS dock and restarts
@@ -176,7 +176,7 @@ AI banners SHALL identify the viewer and speaker, showing the quote alongside th
 - **THEN** one row is updated without duplicate final delivery or TTL extension
 
 ### Requirement: Configurable time to read voiced banners
-The operator SHALL be able to set a shared 0–60 second hold for viewer speech and character reply banners in Interactive → Speech. Missing configuration defaults to four seconds.
+The operator SHALL be able to set a shared 0–60 second hold for viewer speech and character reply banners in Interactive → Settings. Missing configuration defaults to four seconds.
 
 #### Scenario: Character finishes speaking
 - **WHEN** a two-second reply is dispatched with a seven-second hold

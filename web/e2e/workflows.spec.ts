@@ -114,7 +114,7 @@ test("React catalog CRUD, aliases, action-specific payload and draft navigation"
       .action,
   ).toBe("show_leaderboard");
   await page.locator("#command-trigger-input").fill("draft");
-  await page.locator("#interactive-speech-tab").click();
+  await page.locator("#interactive-settings-tab").click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
   await expect(page.locator("#command-trigger-input")).toHaveValue("draft");
@@ -151,17 +151,13 @@ test("React greetings and progression persist edits and protect the baseline lev
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(runtime.url + "/#/audience/greetings");
-  await expect(page.locator("#greeting-template")).toBeVisible();
-  await page.locator("#greeting-template").fill("Hello {viewer} from React");
-  await page.locator("#greetings-save").click();
-  await expect(page.locator("#greetings-status")).toContainText(/saved/i);
+  const first=page.getByRole("form",{name:"First-time viewer"});
+  await first.getByLabel("Host instruction").fill("Welcome the pilot.");
+  await first.getByRole("button",{name:"Save"}).click();
+  await expect(first.getByRole("status")).toContainText(/saved/i);
   await page.reload();
-  await expect(page.locator("#greeting-template")).toHaveValue(
-    "Hello {viewer} from React",
-  );
-  await page.locator("#greetings-test").click();
-  await expect(page.locator("#greetings-test")).toBeEnabled();
-  await page.locator("#audience-progression-tab").click();
+  await expect(first.getByLabel("Host instruction")).toHaveValue("Welcome the pilot.");
+  await page.goto(runtime.url + "/#/audience/progression");
   await expect(page.locator("#progression-level-xp")).toHaveAttribute(
     "readonly",
     "",

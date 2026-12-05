@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mechastrider/comm-relay/internal/credentials"
 
@@ -64,7 +65,8 @@ func TestAIPreview_StrictRequestBeforeProviderWork(t *testing.T) {
 	}
 }
 
-func TestAIIngest_QueuesWithoutOrdinaryViewerEffects(t *testing.T) {
+func testAIIngest(t *testing.T) (*ViewerIngest, *aimessage.Service, *config.Store, *store.Store) {
+	t.Helper()
 	db := testViewerStore(t)
 	cfg := testConfigStore(t)
 	vault, err := credentials.Headless("", []string{"llm-api-key=OPENAI_API_KEY", "tts-api-key=ELEVENLABS_API_KEY"})
@@ -89,6 +91,11 @@ func TestAIIngest_QueuesWithoutOrdinaryViewerEffects(t *testing.T) {
 	require.NoError(t, err)
 	ingest := NewViewerIngest(db, cfg, nil, nil, nil, nil, nil)
 	ingest.SetAIMessages(ai)
+	return ingest, ai, cfg, db
+}
+
+func TestAIIngest_QueuesWithoutOrdinaryViewerEffects(t *testing.T) {
+	ingest, ai, cfg, db := testAIIngest(t)
 	ingest.handleMessage(context.Background(), bus.ChatMessage{ID: "empty", Platform: "twitch", UserID: "viewer", Username: "Viewer", Message: "!m"})
 	require.Empty(t, ai.List(context.Background(), "", "", 10).Items)
 	ingest.handleMessage(context.Background(), bus.ChatMessage{ID: "one", Platform: "twitch", UserID: "viewer", Username: "Viewer", Message: "!say Hello"})
@@ -100,4 +107,48 @@ func TestAIIngest_QueuesWithoutOrdinaryViewerEffects(t *testing.T) {
 	require.False(t, found, "AI admission must not create ordinary viewer activity")
 	require.True(t, aiTriggerConflict(cfg, "M", nil))
 	require.True(t, aiTriggerConflict(cfg, "other", []string{"m"}))
+}
+
+func TestHostRoutesAtChatIngest(t *testing.T) {
+	ingest, ai, cfg, db := testAIIngest(t)
+	ctx := t.Context()
+	send := func(id, text string) {
+		ingest.handleMessage(ctx, bus.ChatMessage{ID: id, Platform: "twitch", UserID: "pilot", Username: "Pilot", Message: text})
+	}
+	send("legacy", "!gg")
+	require.Empty(t, ai.List(ctx, "", "", 10).Items)
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		ch := c.AIMessages.Characters[0]
+		ch.ID, ch.Label, ch.ChatName = "riana", "Riana", "riana"
+		c.AIMessages.Characters = append(c.AIMessages.Characters, ch)
+		c.AIMessages.Limits.GlobalIntervalSeconds = 0
+		c.AIMessages.Limits.ViewerCooldownSeconds = 0
+		c.AIMessages.HostID = "mason"
+		c.AIMessages.Reactions = map[string]config.AIReaction{"gg": {Enabled: true, Instruction: "Celebrate."}}
+		return nil
+	}))
+	send("extra", "!gg please")
+	send("other", "!bye")
+	require.Empty(t, ai.List(ctx, "", "", 10).Items)
+	send("first", "  !GG  ")
+	first := ai.List(ctx, "", "", 10).Items
+	require.Len(t, first, 1)
+	require.Equal(t, "gg", first[0].Reaction)
+	require.Equal(t, "mason", first[0].TargetID)
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		c.AIMessages.HostID = "riana"
+		c.AIMessages.Reactions["returning_viewer"] = config.AIReaction{Enabled: true, Instruction: "Welcome back."}
+		c.AIMessages.Reactions["hi"] = config.AIReaction{Enabled: true, Instruction: "Say hi."}
+		return nil
+	}))
+	send("second", "!gg")
+	second := ai.List(ctx, "queued", "", 10).Items
+	require.Len(t, second, 1)
+	require.Equal(t, "riana", second[0].TargetID)
+	require.NoError(t, db.StartSession(time.Now().Add(time.Minute)))
+	send("auto", "hello")
+	send("manual", "!hi")
+	require.Equal(t, "already_greeted", ai.MessageState("twitch", "manual"))
+	require.Equal(t, "queued", ai.MessageState("twitch", "auto"))
+	require.Equal(t, "returning_viewer", ai.MessageStatus("twitch", "auto").Reaction)
 }

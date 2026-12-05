@@ -12,7 +12,7 @@ for (const locale of ["ru-RU", "en-GB"]) {
       });
       await page.reload();
       const minimum = viewport.width <= 620 ? 44 : 38;
-      for (const route of ["audience/greetings", "audience/awards", "interactive/commands", "audience/progression", "audience", "settings/application", "settings/diagnostics", "studio", "live", "about"]) {
+      for (const route of ["interactive/reactions", "audience/awards", "interactive/commands", "audience/progression", "audience", "settings/application", "settings/diagnostics", "studio", "live", "about"]) {
         await page.goto(runtime.url + "/#/" + route);
         await expect(page.locator("#workspace-" + route.split("/")[0])).toBeVisible();
         if (route === "studio") {
@@ -30,7 +30,7 @@ for (const locale of ["ru-RU", "en-GB"]) {
         }), minimum);
         expect(failures, route).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), route).toBeLessThanOrEqual(1);
-        if (route === "audience/greetings" || route === "audience/awards") {
+        if (route === "audience/awards") {
           const sections = page.locator(".form-section");
           await expect(sections).toHaveCount(4);
           for (const section of await sections.all()) {
@@ -38,9 +38,9 @@ for (const locale of ["ru-RU", "en-GB"]) {
             await expect(section).toHaveCSS("border-top-style", "solid");
             await expect(section.locator(":scope > legend")).toHaveCSS("font-size", "12px");
           }
-          const save = page.locator(route.endsWith("greetings") ? "#greetings-save" : "#awards-save-button");
+          const save = page.locator("#awards-save-button");
           await expect(save).toHaveCSS("color", "rgb(51, 204, 102)");
-          const last = page.locator(route.endsWith("greetings") ? "#greeting-duration" : "#award-duration-input");
+          const last = page.locator("#award-duration-input");
           await last.scrollIntoViewIfNeeded();
           await expect(last).toBeInViewport();
         }
@@ -53,18 +53,16 @@ test("command sections follow the selected action and retain field state", async
   await page.goto(runtime.url + "/#/audience/commands");
   await page.locator("#commands-create-button").click();
   const action = page.locator("#command-action-input");
-  await action.selectOption("alert");
-  await expect(page.locator(".form-section:visible")).toHaveCount(6);
-  await page.locator("#command-splash-input").fill("Hello {viewer}");
   await action.selectOption("buff");
-  await expect(page.locator(".form-section:visible")).toHaveCount(3);
-  await expect(page.locator("#command-points-input")).toBeVisible();
-  await action.selectOption("alert");
-  await expect(page.locator("#command-splash-input")).toHaveValue("Hello {viewer}");
+  await page.locator("#command-points-input").fill("42");
+  await action.selectOption("show_leaderboard");
+  await expect(page.locator("#command-points-input")).toBeHidden();
+  await action.selectOption("buff");
+  await expect(page.locator("#command-points-input")).toHaveValue("42");
   await page.locator('[data-workspace-nav="audience"]:visible').click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-confirm").click();
-  await page.locator("#audience-greetings-tab").click();
+  await page.locator("#audience-awards-tab").click();
   const chip = page.locator(".catalog-template-chip").first();
   await chip.hover();
   await expect(chip).toHaveCSS("border-top-color", "rgb(212, 160, 23)");
@@ -76,16 +74,14 @@ test("command sections follow the selected action and retain field state", async
 
 test("greeting field errors retain their border and focus after grouping", async ({ page, runtime }) => {
   await page.goto(runtime.url + "/#/audience/greetings");
-  await page.route("**/api/greetings/update", route => route.fulfill({
-    status: 422,
-    json: { error: "Check greeting", fields: { splash_template: "Invalid template", duration_ms: "Invalid duration" } },
-  }));
-  await page.locator("#greetings-save").click();
-  for (const id of ["greeting-template", "greeting-duration"]) {
-    await expect(page.locator("#" + id)).toHaveAttribute("aria-invalid", "true");
-    await expect(page.locator("#" + id)).toHaveCSS("border-top-color", "rgb(255, 98, 104)");
-  }
-  await expect(page.locator("#greeting-template")).toBeFocused();
+  const first=page.getByRole("form",{name:"First-time viewer"});
+  const instruction=first.getByLabel("Host instruction");
+  await page.route("**/api/config/update?ai_section=reaction-new_viewer", route=>route.fulfill({status:422,json:{error:"Invalid instruction"}}));
+  await instruction.fill("Test greeting.");
+  await first.getByRole("button",{name:"Save"}).click();
+  await expect(instruction).toHaveAttribute("aria-invalid","true");
+  await expect(instruction).toBeFocused();
+  await expect(instruction).toHaveValue("Test greeting.");
 });
 
 for (const locale of ["ru-RU", "en-GB"]) {

@@ -9,9 +9,12 @@ import (
 
 // Utterance tells the provider whether to voice viewer text or answer an address.
 type Utterance struct {
-	Dialogue *Dialogue
-	Text     string
-	TargetID string
+	Kind        string
+	ViewerName  string
+	Instruction string
+	Dialogue    *Dialogue
+	Text        string
+	TargetID    string
 }
 
 // LanguageModel prepares a candidate and returns an independent final verdict.

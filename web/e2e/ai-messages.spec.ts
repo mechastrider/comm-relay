@@ -37,7 +37,7 @@ test("banner hold can be disabled and survives reload", async ({ page, runtime }
   await expect(delay).toHaveValue("4");
   await delay.fill("0");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("tabpanel", { name: "Viewer speech" }).getByText("Settings saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Settings" }).getByText("Settings saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(delay).toHaveValue("0");
 });
@@ -58,7 +58,7 @@ test("AI settings save incomplete setup and protect unsaved changes", async ({
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page
-      .getByRole("tabpanel", { name: "Viewer speech" })
+      .getByRole("tabpanel", { name: "Settings" })
       .getByText("Settings saved", { exact: true }),
   ).toBeVisible();
   await page.reload();
@@ -153,9 +153,7 @@ test("AI review keeps exact content visible after stale approval and allows retr
 });
 
 test("AI built-in speech is visible without setup and stop persists", async ({ page, runtime }) => {
-  await page.goto(runtime.url + "/#/interactive/commands");
-  await page.getByRole("option", {name:/^!say /}).click();
-  await expect(page.getByRole("heading", {name: "Edit command", exact: true})).toBeVisible();
+  await page.goto(runtime.url + "/#/interactive/settings");
   await expect(page.getByText(/Text provider not configured/)).toBeVisible();
   await page.goto(runtime.url + "/#/interactive/queue");
   await page.getByRole("button",{name:"Stop speech",exact:true}).click();
@@ -172,7 +170,7 @@ test("AI built-in speech is visible without setup and stop persists", async ({ p
 test("AI settings use shared panels and keyboard tabs at desktop and narrow widths", async ({ page, runtime }, info) => {
   await page.goto(runtime.url + "/#/settings/experimental");
   const tabs = page.getByRole("tablist", {name:"Interactive", exact:true});
-  const speech = tabs.getByRole("tab", {name:"Viewer speech"});
+  const speech = tabs.getByRole("tab", {name:"Settings"});
   await speech.focus();
   await speech.press("ArrowRight");
   await expect(page.locator("#interactive-characters-panel")).toBeVisible();
@@ -322,22 +320,16 @@ test("character artwork and direct command persist independently of provider set
   await expect(page.locator(".ai-image-binding img")).toBeVisible();
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
-  await page.locator("#interactive-commands-tab").click();
-  const prepared = page.getByRole("tab", { name: "Prepared reactions" });
-  const direct = page.getByRole("tab", { name: "Character reply" });
-  await expect(prepared).toHaveAttribute("aria-selected", "true");
-  await prepared.focus();
-  await prepared.press("ArrowRight");
-  await expect(direct).toBeFocused();
-  await expect(direct).toHaveAttribute("aria-selected", "true");
-  await expect(direct).toHaveCSS("background-image", /linear-gradient/);
-  await page.getByRole("button",{name:"Add character command"}).click();
-  await page.getByLabel("Trigger",{exact:true}).fill("jake");
+  await page.getByRole("button",{name:"Configure",exact:true}).click();
+  await page.getByLabel("Chat name",{exact:true}).fill("jake");
+  await page.getByLabel("Reply when addressed by name").check();
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Trigger",{exact:true})).toHaveValue("jake");
-  await expect(page.getByLabel("Enabled",{exact:true})).not.toBeChecked();
+  await page.getByRole("button",{name:/Jake.*!jake/}).click();
+  await page.getByRole("button",{name:"Configure",exact:true}).click();
+  await expect(page.getByLabel("Chat name",{exact:true})).toHaveValue("jake");
+  await expect(page.getByLabel("Reply when addressed by name")).toBeChecked();
   stale.ai_messages.llm.model = "secondary-client-model";
   const saved = await page.request.post(runtime.url+"/api/config/update?ai_section=providers",{data:stale});
   expect(saved.ok()).toBeTruthy();
@@ -349,7 +341,7 @@ test("character artwork and direct command persist independently of provider set
 
 test("long interactive forms scroll with the wheel in the desktop shell", async ({page,runtime}) => {
   await page.setViewportSize({width:1100,height:600});
-  for (const section of ["speech", "characters"]) {
+  for (const section of ["settings", "characters"]) {
     await page.goto(runtime.url + "/#/interactive/" + section);
     if (section === "characters") {
       await page.getByRole("button",{name:"Add character",exact:true}).click();

@@ -143,9 +143,6 @@ export function CommandFields({
             aria-invalid={!!errors.action}
             aria-describedby={"command-action-error"}
           >
-            <option value="alert" data-i18n="commands.actionAlert">
-              {t("commands.actionAlert")}
-            </option>
             <option
               value="show_leaderboard"
               data-i18n="commands.actionLeaderboard"

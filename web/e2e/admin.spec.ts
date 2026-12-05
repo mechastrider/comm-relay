@@ -11,7 +11,7 @@ const routes = [
   "interactive/queue",
   "interactive/speech",
   "settings/providers",
-  "audience/greetings",
+  "interactive/reactions",
   "audience/awards",
   "studio",
   "settings/platforms",

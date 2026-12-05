@@ -25,6 +25,7 @@ export function CharacterEditor({ character: ch, change, commands, runUpload, ha
     <details className="character-disclosure" open={hasError || undefined}>
       <summary>{t("characters.behavior")}<span>{t("ai.delivery." + ch.default_delivery)}</span></summary>
       <div className="form">
+        <label><input type="checkbox" checked={!ch.speech_disabled} onChange={e=>patch({speech_disabled:!e.target.checked})}/>{t("ai.useSpeech")}</label>
         <AIField label={t("ai.use_when")}><textarea rows={2} value={ch.use_when ?? ""} onChange={(e) => patch({ use_when: e.target.value })} /></AIField>
         <AIField label={t("ai.delivery")}><select value={ch.default_delivery} onChange={(e) => patch({ default_delivery: e.target.value })}>{deliveries.map((delivery) => <option key={delivery} value={delivery}>{t("ai.delivery." + delivery)}</option>)}</select></AIField>
       </div>
@@ -38,6 +39,8 @@ export function CharacterEditor({ character: ch, change, commands, runUpload, ha
             runUpload(async () => { const asset = await uploadAsset(file, "alert_image", t); patch({ images: ch.images.map((image, n) => n === i ? { ...image, asset, command_id: "" } : image) }); });
           }} /></AIField>
           {(im.asset || commands.find((cmd) => cmd.id === im.command_id)?.image_asset) && <img className="ai-preview" alt={im.description} src={"/overlay/assets/" + encodeURIComponent(im.asset || commands.find((cmd) => cmd.id === im.command_id)!.image_asset!)} />}
+          <AIField label={t("host.emotionVoice")}><input value={im.voice_id ?? ""} onChange={e=>patch({images:ch.images.map((item,n)=>n===i?{...item,voice_id:e.target.value}:item)})}/></AIField>
+          <AIField label={t("ai.delivery")}><select value={im.delivery ?? ""} onChange={e=>patch({images:ch.images.map((item,n)=>n===i?{...item,delivery:e.target.value}:item)})}><option value="">{t("host.inherit")}</option>{deliveries.map(d=><option key={d} value={d}>{t("ai.delivery."+d)}</option>)}</select></AIField>
           <AIField label={t("ai.situation")}><input type="text" value={im.description} onChange={(e) => patch({ images: ch.images.map((image, n) => n === i ? { ...image, description: e.target.value } : image) })} /></AIField>
           <details className="character-disclosure" open={hasError || undefined}><summary>{t("characters.imageSource")}</summary><div className="form"><AIField label={t("ai.commandImage")}><select value={im.command_id} onChange={(e) => patch({ images: ch.images.map((image, n) => n === i ? { ...image, asset: "", command_id: e.target.value } : image) })}><option value="">{t("ai.selectImage")}</option>{eligible.map((cmd) => <option key={cmd.id} value={cmd.id}>!{cmd.trigger}</option>)}</select></AIField><AIField label={t("ai.imageID")}><input type="text" value={im.id} onChange={(e) => patch({ images: ch.images.map((image, n) => n === i ? { ...image, id: e.target.value } : image) })} /></AIField></div></details>
           <div className="ai-actions">{i > 0 && <Button type="button" onClick={() => patch({ images: [im, ...ch.images.filter((_, n) => n !== i)] })}>{t("characters.makeDefault")}</Button>}<Button type="button" onClick={() => patch({ images: ch.images.filter((_, n) => n !== i) })}>{t("ai.removeImage")}</Button></div>

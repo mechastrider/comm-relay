@@ -46,7 +46,7 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 		if _, ok := j.StageTimings["queue"]; !ok {
 			j.StageTimings["queue"] = s.now().Sub(j.UpdatedAt).Milliseconds()
 		}
-		if j.TargetID != "" && j.Dialogue == nil {
+		if j.Kind == "character_reply" && j.Dialogue == nil {
 			j.Dialogue = s.dialogueLocked(j, c.AIMessages)
 		}
 	}
@@ -152,7 +152,7 @@ func (s *Service) process(ctx context.Context, id string) {
 			s.fail(ctx, id, ErrInvalid)
 			return
 		}
-		request := Utterance{Text: job.OriginalText, TargetID: job.TargetID, Dialogue: job.Dialogue}
+		request := Utterance{ViewerName: job.Name, Kind: job.Kind, Instruction: c.Reactions[job.Reaction].Instruction, Text: job.OriginalText, TargetID: job.TargetID, Dialogue: job.Dialogue}
 		started := s.now()
 		callCtx, capture := s.callContext(ctx)
 		p, usage, err := s.llm.Prepare(callCtx, c, request)
@@ -161,6 +161,11 @@ func (s *Service) process(ctx context.Context, id string) {
 			s.fail(ctx, id, err)
 			return
 		}
+		if err = validatePrepared(p, c); err != nil {
+			s.fail(ctx, id, err)
+			return
+		}
+		p.applyEmotionDelivery(c)
 		if !s.updateResult(ctx, id, p, usage, "prepare", started) {
 			return
 		}
@@ -278,7 +283,7 @@ func (s *Service) process(ctx context.Context, id string) {
 		return
 	}
 	display := current.Prepared.DisplayText
-	if job.TargetID != "" {
+	if job.Kind == "character_reply" {
 		for _, ch := range c.Characters {
 			if ch.ID == job.TargetID {
 				display = current.OriginalText + "\n" + ch.Label + ": " + display
