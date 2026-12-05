@@ -126,3 +126,27 @@ for (const locale of ["ru-RU", "en-GB"]) {
     });
   }
 }
+
+for (const width of [390, 1100]) {
+  test(`host reaction fields align with the card heading at ${width}px`, async ({ page, runtime }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(runtime.url + "/#/interactive/settings");
+    const reference = page.locator(".ai-panel").filter({ has: page.locator("textarea") }).first();
+    await expect(reference).toBeVisible();
+    const referenceBox = (await reference.boundingBox())!;
+    const referenceField = (await reference.getByRole("textbox").first().boundingBox())!;
+    const inset = referenceField.x - referenceBox.x;
+    expect(inset).toBeGreaterThan(0);
+    await page.goto(runtime.url + "/#/interactive/reactions");
+    const cards = page.getByRole("form");
+    await expect(cards).toHaveCount(5);
+    for (const card of await cards.all()) {
+      const header = await card.getByRole("heading").boundingBox();
+      const input = await card.getByRole("textbox").boundingBox();
+      const panel = await card.boundingBox();
+      expect(input!.x - panel!.x).toBeCloseTo(inset, 0);
+      expect(input!.x).toBeCloseTo(header!.x, 0);
+      expect(panel!.x + panel!.width - input!.x - input!.width).toBeCloseTo(header!.x - panel!.x, 0);
+    }
+  });
+}

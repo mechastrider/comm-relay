@@ -15,7 +15,7 @@ import {
   type AISettings,
 } from "./types";
 
-function AISection({
+export function AISection({
   title,
   children,
 }: {
