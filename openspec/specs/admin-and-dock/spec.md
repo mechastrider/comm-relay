@@ -1175,7 +1175,7 @@ Interactive SHALL open Characters first. Reactions SHALL separate fixed host eve
 - **AND** actions use the same revision and state as the admin queue
 
 ### Requirement: Character browsing is separate from editing
-Interactive Characters SHALL open a searchable gallery with portrait, name, role, command bindings and missing-setup hints. Selecting a card SHALL open a read-only detail view with local preview and collapsible summaries. Editing SHALL be explicit, with basic fields initially open and behavior, image variants and technical identifiers disclosed separately. Existing fields, uploads, deletion constraints and section-scoped saves MUST remain available.
+Interactive Characters SHALL open a searchable gallery with portrait, name, role, command bindings and missing-setup hints. Selecting a card SHALL open a read-only detail view with local preview and collapsible summaries. Editing SHALL be explicit, with basic fields initially open and behavior, image variants and technical identifiers disclosed separately. The editor SHALL accept portrait uploads, assign image identifiers automatically, and preserve deletion constraints and section-scoped saves.
 
 #### Scenario: Gallery spacing follows the scroll area
 - **WHEN** the operator browses or filters the character gallery

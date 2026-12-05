@@ -28,6 +28,10 @@ The system SHALL provide Characters, Reactions, Queue and Settings, isolated cha
 ### Requirement: Safe profile transition
 The system SHALL retain legacy artwork, bindings and history, retire static chat alerts and leave new paid reactions disabled on legacy profile load or import.
 
+#### Scenario: Operator edits a character look
+- **WHEN** the operator adds or replaces a portrait
+- **THEN** the editor accepts an uploaded image and manages its identifier automatically without offering legacy commands as image sources
+
 #### Scenario: Old alert supplies a portrait
 - **WHEN** a profile references legacy alert artwork
 - **THEN** the character retains its portrait independently of command activation
