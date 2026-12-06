@@ -11,6 +11,8 @@ import (
 	"github.com/muonsoft/errors"
 )
 
+const supportedProfileVersion = 31
+
 // inspectProfile reads the version before opening a writable SQLite connection.
 func inspectProfile(path string, backup bool) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
@@ -27,10 +29,10 @@ func inspectProfile(path string, backup bool) error {
 	if err != nil {
 		return err
 	}
-	if version > 29 {
+	if version > supportedProfileVersion {
 		return errors.Errorf("unsupported profile schema %d in %s", version, path)
 	}
-	if backup && version < 29 {
+	if backup && version < supportedProfileVersion {
 		f, err := os.CreateTemp(filepath.Dir(path), "comm-relay.pre-migration-*.db")
 		if err != nil {
 			return err

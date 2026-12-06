@@ -25,6 +25,7 @@ type ProgressionEvaluationInput struct {
 // a derived level transition. It is safe to publish only after the enclosing
 // fact transaction commits.
 type ProgressionEvaluationResult struct {
+	LevelEventID  string
 	CauseMetric   ProgressionMetric
 	Backfilled    bool
 	PreviousLevel *ProgressionLevel
@@ -37,6 +38,7 @@ type ProgressionEvaluationResult struct {
 // committed. Evaluations remain available for diagnostics, while callers can
 // consume the deduplicated unlock and level-transition fields directly.
 type ProgressionResultBundle struct {
+	LevelEventID  string
 	Evaluations   []ProgressionEvaluationResult
 	PreviousLevel *ProgressionLevel
 	CurrentLevel  *ProgressionLevel
@@ -46,6 +48,9 @@ type ProgressionResultBundle struct {
 func newProgressionResultBundle(results ...ProgressionEvaluationResult) ProgressionResultBundle {
 	bundle := ProgressionResultBundle{Evaluations: results}
 	for _, result := range results {
+		if result.LevelEventID != "" {
+			bundle.LevelEventID = result.LevelEventID
+		}
 		if result.PreviousLevel != nil {
 			bundle.PreviousLevel = result.PreviousLevel
 		}
@@ -136,8 +141,9 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 	}
 
 	if !input.Backfilled && input.HasPreviousXP && result.PreviousLevel != nil && result.CurrentLevel != nil && result.CurrentLevel.MinXP > result.PreviousLevel.MinXP {
+		result.LevelEventID = uuid.NewString()
 		if _, insertErr := tx.Exec(`INSERT INTO viewer_level_events (id, viewer_id, session_id, level_title, created_at) VALUES (?, ?, ?, ?, ?)`,
-			uuid.NewString(), input.ViewerID, unlockSessionID.String, result.CurrentLevel.Title, formatInteractionEventTime(input.Now)); insertErr != nil {
+			result.LevelEventID, input.ViewerID, unlockSessionID.String, result.CurrentLevel.Title, formatInteractionEventTime(input.Now)); insertErr != nil {
 			return ProgressionEvaluationResult{}, errors.Errorf("record live level transition: %w", insertErr)
 		}
 	}

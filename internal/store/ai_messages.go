@@ -13,14 +13,19 @@ import (
 // ErrAIConflict indicates a stale revision, duplicate source or full dedupe table.
 var ErrAIConflict = errors.New("AI message state conflict")
 
+// ErrGreetingReserved indicates that another job owns this encounter.
+var ErrGreetingReserved = errors.New("greeting already reserved")
+
 // AIRecord stores versioned opaque service data without coupling storage to providers.
 type AIRecord struct {
-	ID        string
-	Revision  int
-	State     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Payload   []byte
+	Greeting            bool
+	ViewerID, SessionID string
+	ID                  string
+	Revision            int
+	State               string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	Payload             []byte
 }
 
 // CreateAIRecord atomically reserves a source identity and inserts a job.
@@ -52,6 +57,19 @@ func (s *Store) CreateAIRecord(ctx context.Context, r AIRecord, sourceKey string
 	if err != nil {
 		return errors.Errorf("insert AI record: %w", err)
 	}
+	if r.Greeting && r.State == "queued" {
+		res, e := tx.ExecContext(ctx, "INSERT INTO host_greetings(viewer_id,session_id,job_id) SELECT id,?,? FROM viewers WHERE id=? AND hidden=0 ON CONFLICT(viewer_id,session_id) DO NOTHING", r.SessionID, r.ID, r.ViewerID)
+		if e != nil {
+			return errors.Errorf("reserve host greeting: %w", e)
+		}
+		n, e := res.RowsAffected()
+		if e != nil {
+			return errors.Errorf("check host reservation: %w", e)
+		}
+		if n == 0 {
+			return ErrGreetingReserved
+		}
+	}
 	if err = tx.Commit(); err != nil {
 		return errors.Errorf("commit AI record: %w", err)
 	}
@@ -60,7 +78,12 @@ func (s *Store) CreateAIRecord(ctx context.Context, r AIRecord, sourceKey string
 
 // UpdateAIRecord commits a compare-and-swap state transition.
 func (s *Store) UpdateAIRecord(ctx context.Context, r AIRecord, expected int) error {
-	res, err := s.db.ExecContext(ctx, "UPDATE ai_message_jobs SET revision=?,state=?,updated_at=?,payload=? WHERE id=? AND revision=?", r.Revision, r.State, r.UpdatedAt.UTC().Format(time.RFC3339Nano), string(r.Payload), r.ID, expected)
+	query := "UPDATE ai_message_jobs SET revision=?,state=?,updated_at=?,payload=? WHERE id=? AND revision=?"
+	greetingDispatch := r.Greeting && r.State == "dispatched"
+	if greetingDispatch {
+		query += " AND EXISTS (SELECT 1 FROM host_greetings g JOIN stream_sessions s ON s.id=g.session_id WHERE g.job_id=ai_message_jobs.id AND g.dispatched=0 AND s.ended_at IS NULL)"
+	}
+	res, err := s.db.ExecContext(ctx, query, r.Revision, r.State, r.UpdatedAt.UTC().Format(time.RFC3339Nano), string(r.Payload), r.ID, expected)
 	if err != nil {
 		return errors.Errorf("update AI record: %w", err)
 	}
@@ -69,6 +92,9 @@ func (s *Store) UpdateAIRecord(ctx context.Context, r AIRecord, expected int) er
 		return errors.Errorf("read AI update count: %w", err)
 	}
 	if n != 1 {
+		if greetingDispatch {
+			return ErrGreetingReserved
+		}
 		return ErrAIConflict
 	}
 	return nil

@@ -44,6 +44,9 @@ func TestCharacterPack_WhenRestoredTwice_ExpectPortablePortraitAndBinding(t *tes
 	require.Len(t, reloaded.AIMessages.Characters, 1)
 	ch := reloaded.AIMessages.Characters[0]
 	require.Equal(t, "voice-id", ch.VoiceID)
+	require.Equal(t, "askjake", ch.ChatName)
+	require.Empty(t, reloaded.AIMessages.HostID)
+	require.Empty(t, reloaded.AIMessages.Reactions)
 	require.Len(t, ch.Images, 1)
 	image := ch.Images[0]
 	require.Empty(t, image.CommandID)
@@ -59,7 +62,7 @@ func TestCharacterPack_WhenTriggerConflicts_ExpectNoCatalogChanges(t *testing.T)
 	target := openPackTestStore(t, paths.DBPath)
 	_, err := target.CreateCommand(store.CreateCommandInput{
 		Trigger: "existing", Aliases: []string{"askjake"}, Enabled: true,
-		Action: store.CommandActionAlert, SplashTemplate: "Existing command", DurationMs: 5000,
+		Action: store.CommandActionShowLeaderboard, SplashTemplate: "Existing command", DurationMs: 5000,
 	})
 	require.NoError(t, err)
 	before, err := target.ListCommands()
@@ -86,7 +89,7 @@ func exportTestCharacterPack(t *testing.T) *packimport.Pack {
 	asset, err := overlayassets.Save(paths.AssetsDir, overlayassets.KindAlertImage, tinyPNGBytes())
 	require.NoError(t, err)
 	command, err := source.CreateCommand(store.CreateCommandInput{
-		Trigger: "portrait", Enabled: true, Action: store.CommandActionAlert,
+		Trigger: "portrait", Enabled: false, Action: store.CommandActionAlert,
 		SplashTemplate: "Portrait", ImageAsset: asset, DurationMs: 5000,
 		Layout: "fullscreen", ImageFit: "contain", ImageSizePct: 90, SoundVolume: 70,
 	})

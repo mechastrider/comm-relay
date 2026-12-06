@@ -71,7 +71,7 @@ func TestPublicStatus_WhenRejected_ExpectNoTextOrPrivateReason(t *testing.T) {
 
 func TestSpeechReadiness_WhenCatalogConflict_ExpectNoPaidAdmission(t *testing.T) {
 	s, cs, _ := fixture(t)
-	_, err := s.db.CreateCommand(store.CreateCommandInput{Trigger: "m", Enabled: true, Action: "alert", SplashTemplate: "legacy", DurationMs: 1000})
+	_, err := s.db.CreateCommand(store.CreateCommandInput{Trigger: "m", Enabled: true, Action: store.CommandActionShowLeaderboard, SplashTemplate: "legacy", DurationMs: 1000})
 	require.NoError(t, err)
 	require.True(t, HasSpeechConflict(s.db))
 	require.NoError(t, s.ValidateConfig(cs.Snapshot()))

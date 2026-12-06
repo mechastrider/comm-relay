@@ -50,12 +50,16 @@ func (h *messagesHandler) handleRecent(w http.ResponseWriter, r *http.Request) {
 func (h *messagesHandler) recentMessages(ctx context.Context, limit int) []adminMessage {
 	messages := h.history.Recent(limit)
 	for i := range messages {
-		if messages[i].IsAIMessage {
-			messages[i].IsCommand = true
-			if h.ai != nil {
-				messages[i].AIState = h.ai.MessageState(messages[i].Platform, messages[i].ID)
-				messages[i].AIDisplayText = h.ai.PublishedText(messages[i].Platform, messages[i].ID)
-				messages[i].AIStatus = h.ai.MessageStatus(messages[i].Platform, messages[i].ID)
+		msg := &messages[i]
+		msg.IsCommand = msg.IsCommand || msg.IsAIMessage
+		if h.ai != nil {
+			if status := h.ai.MessageStatus(msg.Platform, msg.ID); status != nil {
+				msg.IsAIMessage = true
+				msg.AIState = status.State
+				msg.AIStatus = status
+				msg.AIDisplayText = status.DisplayText
+			} else if msg.IsAIMessage {
+				msg.AIState = "not_accepted"
 			}
 		}
 	}

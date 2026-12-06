@@ -6,7 +6,6 @@ const sections = [
   "archive",
   "history",
   "progression",
-  "greetings",
   "awards",
 ] as const;
 export function Audience() {
@@ -52,7 +51,7 @@ export function Audience() {
           id={`audience-${selected}-panel`}
           className={
             "audience-panel " +
-            (["commands", "awards", "greetings"].includes(selected)
+            (["awards"].includes(selected)
               ? "audience-catalog-panel"
               : "audience-" + selected + "-panel")
           }

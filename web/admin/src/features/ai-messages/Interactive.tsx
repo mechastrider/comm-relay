@@ -1,23 +1,45 @@
-import { useState } from "react";
-import { useBlocker, useNavigate, useParams } from "react-router";
+import { lazy, useState } from "react";
+import {
+  Navigate,
+  useBlocker,
+  useNavigate,
+  useParams,
+} from "react-router";
 import { useLocale } from "../../app/locale";
 import { Tabs } from "../../components/Tabs";
 import { Dialog } from "../../components/Dialog";
 import { Button } from "../../components/Button";
-import { Catalog } from "../catalog/Catalog";
+const Catalog = lazy(() =>
+  import("../catalog/Catalog").then((module) => ({ default: module.Catalog })),
+);
 import { AIMessages } from "./AIMessages";
 import { Characters } from "./Characters";
 
-const sections = ["queue", "speech", "characters", "commands"] as const;
+import { Reactions } from "./Reactions";
+
+const sections = ["characters", "reactions", "queue", "settings"] as const;
 type Section = (typeof sections)[number];
 
-function InteractiveEditor({ surface }: { surface: Section }) {
+function InteractiveEditor({
+  surface,
+}: {
+  surface: Section;
+}) {
   const { t } = useLocale();
   const [dirty, setDirty] = useState(false);
   const blocker = useBlocker(dirty);
   return (
     <>
-      {surface === "characters" ? <Characters onDirtyChange={setDirty} /> : <AIMessages surface={surface} onDirtyChange={setDirty} />}
+      {surface === "characters" ? (
+        <Characters onDirtyChange={setDirty} />
+      ) : surface === "reactions" ? (
+        <Reactions onDirtyChange={setDirty} />
+      ) : (
+        <AIMessages
+          surface={surface === "settings" ? "speech" : "queue"}
+          onDirtyChange={setDirty}
+        />
+      )}
       <Dialog
         id="discard-changes-dialog"
         open={blocker.state === "blocked"}
@@ -51,8 +73,20 @@ export function Interactive() {
   const { t } = useLocale();
   const navigate = useNavigate();
   const { section, mode } = useParams();
-  const selected = sections.find((item) => item === section) ?? "queue";
-  const commandMode = mode === "direct" ? "direct" : "prepared";
+  if (section === "speech")
+    return <Navigate to="/interactive/settings" replace />;
+  if (section === "commands")
+    return (
+      <Navigate
+        to={
+          mode === "direct"
+            ? "/interactive/characters"
+            : "/interactive/reactions/actions"
+        }
+        replace
+      />
+    );
+  const selected = sections.find((item) => item === section) ?? "characters";
   return (
     <section id="workspace-interactive" className="workspace workspace--active">
       <div className="audience-workspace interactive-workspace">
@@ -76,21 +110,27 @@ export function Interactive() {
           role="tabpanel"
           aria-labelledby={`interactive-${selected}-tab`}
         >
-          {selected === "commands" ? (
+          {selected === "reactions" ? (
             <>
               <Tabs
                 items={[
-                  { id: "prepared", label: t("ai.preparedCommands") },
-                  { id: "direct", label: t("ai.direct") },
+                  { id: "host", label: t("host.reaction") },
+                  { id: "actions", label: t("host.viewerActions") },
                 ]}
-                selected={commandMode}
-                onSelect={(id) => void navigate(id === "direct" ? "/interactive/commands/direct" : "/interactive/commands")}
-                label={t("interactive.commands")}
-                idPrefix="command-mode"
+                selected={mode === "actions" ? "actions" : "host"}
+                onSelect={(id) =>
+                  void navigate(
+                    id === "actions"
+                      ? "/interactive/reactions/actions"
+                      : "/interactive/reactions",
+                  )
+                }
+                label={t("interactive.reactions")}
+                idPrefix="reaction-group"
                 className="dialog-tabs settings-platform-tabs"
               />
-              <div className="audience-panel" role="tabpanel" id={`command-mode-${commandMode}-panel`} aria-labelledby={`command-mode-${commandMode}-tab`}>
-                {commandMode === "prepared" ? <Catalog kind="commands" /> : <InteractiveEditor surface="commands" />}
+              <div role="tabpanel" className="audience-panel" id={`reaction-group-${mode==="actions"?"actions":"host"}-panel`} aria-labelledby={`reaction-group-${mode==="actions"?"actions":"host"}-tab`}>
+                {mode==="actions"?<Catalog kind="commands"/>:<InteractiveEditor surface="reactions"/>}
               </div>
             </>
           ) : (

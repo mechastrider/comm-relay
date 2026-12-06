@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
@@ -64,6 +65,7 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
 		return
 	}
+	incoming.AIMessages = incoming.AIMessages.Clone()
 	if err := json.Unmarshal(body, &incoming); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON")
 		return
@@ -74,24 +76,37 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	if section := r.URL.Query().Get("ai_section"); section != "" {
 		submitted := incoming
 		incoming = prev
-		switch section {
-		case "providers":
-			incoming.AIMessages.LLM, incoming.AIMessages.TTS = submitted.AIMessages.LLM, submitted.AIMessages.TTS
-		case "commands":
-			incoming.AIMessages.Commands = submitted.AIMessages.Commands
-		case "characters":
-			incoming.AIMessages.Characters = submitted.AIMessages.Characters
-			mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
-		case "speech":
-			incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
-			incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
-			incoming.AIMessages.Limits = submitted.AIMessages.Limits
-			mergeSpeechEligibility(incoming.AIMessages.Characters, submitted.AIMessages.Characters)
-		case "stop":
-			incoming.AIMessages.Paused = true
-		default:
-			writeError(w, http.StatusBadRequest, "unknown interactive settings section")
-			return
+		if kind, ok := strings.CutPrefix(section, "reaction-"); ok && config.ValidReaction(kind) {
+			if incoming.AIMessages.Reactions == nil {
+				incoming.AIMessages.Reactions = map[string]config.AIReaction{}
+			}
+			incoming.AIMessages.Reactions[kind] = submitted.AIMessages.Reactions[kind]
+		} else {
+			switch section {
+			case "providers":
+				incoming.AIMessages.LLM, incoming.AIMessages.TTS = submitted.AIMessages.LLM, submitted.AIMessages.TTS
+			case "host":
+				incoming.AIMessages.HostID = submitted.AIMessages.HostID
+			case "reactions":
+				incoming.AIMessages.Reactions = submitted.AIMessages.Reactions
+			case "cast":
+				incoming.AIMessages.Characters = submitted.AIMessages.Characters
+				incoming.AIMessages.Commands = submitted.AIMessages.Commands
+			case "commands":
+				incoming.AIMessages.Commands = submitted.AIMessages.Commands
+			case "characters":
+				incoming.AIMessages.Characters = submitted.AIMessages.Characters
+				mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
+			case "speech":
+				incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
+				incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
+				incoming.AIMessages.Limits = submitted.AIMessages.Limits
+			case "stop":
+				incoming.AIMessages.Paused = true
+			default:
+				writeError(w, http.StatusBadRequest, "unknown interactive settings section")
+				return
+			}
 		}
 	}
 
@@ -110,6 +125,7 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		incoming.Logging = prev.Logging
 	}
 	incoming.ApplyDefaults()
+	incoming.AIMessages.SetCharacterChatNames()
 
 	if h.ai != nil {
 		if err := h.ai.ValidateConfig(incoming); err != nil {

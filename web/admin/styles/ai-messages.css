@@ -106,12 +106,4 @@
     scrollbar-gutter: stable;
   }
 
-  #interactive-commands-panel {
-    overflow-y: visible;
-    scrollbar-gutter: auto;
-  }
-
-  #command-mode-direct-panel {
-    overflow-y: auto;
-  }
 }

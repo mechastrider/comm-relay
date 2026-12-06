@@ -140,3 +140,34 @@ func TestGreetings_WhenCanonicalViewersMerge_ExpectMarkersAndExclusionUnion(t *t
 	require.NoError(t, err)
 	assert.Empty(t, noReplay.GreetingKind)
 }
+
+func TestGreetingContextUsesOnlyPreviousParticipatingStreams(t *testing.T) {
+	s, _ := openTestStore(t)
+	ctx := t.Context()
+	start := time.Now().UTC().Truncate(time.Second)
+	identity := store.ChatIdentity{Platform: "twitch", UserID: "guest", Username: "Guest"}
+	visit := func(day int) string {
+		at := start.AddDate(0, 0, day)
+		require.NoError(t, s.StartSession(at))
+		result, err := s.ApplyClassifiedChatMutationResult(identity, store.ActivitySettings{}, 0, at, true)
+		require.NoError(t, err)
+		return result.SessionID
+	}
+	session := visit(0)
+	viewer, ok := s.ViewerIDForIdentity("twitch", "guest")
+	require.True(t, ok)
+	check := func(day int, want string, long bool) {
+		signals, err := s.GreetingContextBefore(ctx, viewer, session, start.AddDate(0, 0, day))
+		require.NoError(t, err)
+		require.Equal(t, &store.GreetingContext{Familiarity: want, LongBreak: long}, signals)
+	}
+	check(0, "first_encounter", false)
+	visit(2)
+	visit(7)
+	session = visit(30)
+	check(30, "regular", false)
+	require.NoError(t, s.StartSession(start.AddDate(0, 0, 31)))
+	require.NoError(t, s.StartSession(start.AddDate(0, 0, 32)))
+	session = visit(60)
+	check(60, "regular", true)
+}

@@ -56,34 +56,16 @@ test("attributed AI banner fits long dialogue across OBS rectangles @visual",asy
  }
 });
 
-test("command panes use the full workspace width", async ({ page, runtime }) => {
-  await page.setViewportSize({ width: 1100, height: 620 });
-  await page.goto(runtime.url + "/#/interactive/commands");
-  const outer = page.locator("#interactive-commands-panel");
-  const catalog = outer.locator(".audience-catalog-layout");
-  await expect(catalog.getByRole("option", { name: /^!say / })).toBeVisible();
-  await expect.poll(() => catalog.evaluate((element) => {
-    const wrapper = element.closest("#interactive-commands-panel")!;
-    return Math.abs(wrapper.getBoundingClientRect().right - element.getBoundingClientRect().right);
-  })).toBeLessThanOrEqual(1);
-  await page.getByRole("tab", { name: "Character reply", exact: true }).click();
-  const direct = page.getByRole("tabpanel", { name: "Character reply", exact: true });
-  await expect(direct).toBeVisible();
-  await expect.poll(() => direct.evaluate((element) => {
-    const wrapper = element.closest("#interactive-commands-panel")!;
-    return Math.abs(wrapper.getBoundingClientRect().right - element.getBoundingClientRect().right);
-  })).toBeLessThanOrEqual(1);
-});
-
-test("built-in speech follows catalog styling on desktop and narrow screens @visual",async({page,runtime},info)=>{
+test("viewer actions and host reactions fit desktop and narrow screens @visual",async({page,runtime},info)=>{
  for(const width of [1100,390]) {
   await page.setViewportSize({width,height:760});
   await page.goto(runtime.url+"/#/interactive/commands");
-  await expect(page.getByRole("option",{name:/^!say /})).toBeVisible();
+  await expect(page.getByRole("option",{name:/^!like /})).toBeVisible();
   await expect.poll(()=>page.locator("#workspace-interactive").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-  await page.screenshot({path:info.outputPath(`commands-${width}.png`)});
-  await page.goto(runtime.url+"/#/settings/providers");
-  await page.screenshot({path:info.outputPath(`reference-providers-${width}.png`)});
+  await page.screenshot({path:info.outputPath(`viewer-actions-${width}.png`)});
+  await page.getByRole("tab",{name:"Host reaction",exact:true}).click();
+  await expect(page.getByRole("form",{name:"GG reaction"})).toBeVisible();
+  await page.screenshot({path:info.outputPath(`host-reactions-${width}.png`)});
  }
 });
 

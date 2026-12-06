@@ -99,6 +99,8 @@ func NewHandler(opts Options) (http.Handler, error) {
 		opts.LeaderboardVisibility,
 		contractPresentation,
 	)
+	viewerContractsHandler.ai = opts.AIMessages
+	awardsHandler.ai = opts.AIMessages
 	rewardHistoryHandler := newRewardHistoryHandler(opts.ViewerStore)
 	sessionsHandler := newSessionsHandler(opts.ViewerStore, opts.Store)
 	streamRecapsHandler := newStreamRecapsHandler(opts.ViewerStore, opts.Store, opts.StreamRecap)
