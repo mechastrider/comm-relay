@@ -136,3 +136,20 @@ func TestBusyProfileUsesSameLockWithDifferentCache(t *testing.T) {
 	_, err = packlock.Profile(dir, true)
 	require.ErrorContains(t, err, "busy")
 }
+
+func TestImplicitAwardUsesExistingDefinition(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	o := Options{Action: "export", Dir: dir, Sections: []string{"achievements"}, IDs: []string{"achievement_on_point"}}
+	transfer(t, p, o)
+	editAward(t, dir, "on_point", "Other points")
+	o.Action = "import"
+	r := transfer(t, p, o)
+	require.Equal(t, "keep", actions(r)["awards/on_point"])
+	local, err := p.DB.GetAward("on_point")
+	require.NoError(t, err)
+	require.NotEqual(t, "Other points", local.Name)
+	o.Resolve = []string{"awards/on_point"}
+	require.Equal(t, "update", actions(transfer(t, p, o))["awards/on_point"])
+}

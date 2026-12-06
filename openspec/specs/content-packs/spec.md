@@ -18,6 +18,7 @@ The desktop and headless executables SHALL run pack commands before starting the
 #### Scenario: Transfer an achievement
 - **WHEN** exporting one achievement with an award or command subject
 - **THEN** the export includes that subject by default
+- **AND** an existing dependency selected only through a reference keeps its local definition until the operator explicitly selects its replacement
 - **AND** import skips an unresolved dependency and reports the affected record
 
 ### Requirement: Preserve independent edits

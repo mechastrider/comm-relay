@@ -99,6 +99,15 @@ func decide(src, dst, sourceBase, destBase string, explicit bool) (string, strin
 		return "conflict", "both sides changed"
 	}
 }
+func (o Options) selects(k key) bool {
+	if len(o.Sections) > 0 && !slices.Contains(o.Sections, k.Section) {
+		return false
+	}
+	if len(o.IDs) > 0 && !slices.Contains(o.IDs, k.ID) {
+		return false
+	}
+	return o.Action != "import" || k.Section != "host" || o.Host || slices.Contains(o.Sections, "host")
+}
 func selection(src, dst records, o Options) map[key]bool {
 	selected := map[key]bool{}
 	var add func(key)
@@ -116,13 +125,7 @@ func selection(src, dst records, o Options) map[key]bool {
 	}
 	for _, rows := range []records{src, dst} {
 		for k := range rows {
-			if len(o.Sections) > 0 && !slices.Contains(o.Sections, k.Section) {
-				continue
-			}
-			if len(o.IDs) > 0 && !slices.Contains(o.IDs, k.ID) {
-				continue
-			}
-			if o.Action == "import" && k.Section == "host" && !o.Host && !slices.Contains(o.Sections, "host") {
+			if !o.selects(k) {
 				continue
 			}
 			add(k)
@@ -294,6 +297,13 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 			sourceBase, destBase = destBase, sourceBase
 		}
 		action, reason := decide(srcHash, dstHash, sourceBase, destBase, force)
+		// An included dependency may satisfy the reference by ID. Updating its
+		// destination definition requires selecting that record explicitly.
+		keepDependency := !export && !p.Fresh && !o.selects(k) && !slices.Contains(o.Resolve, k.String()) && src != nil && dst != nil && action != "same"
+		if keepDependency {
+			action, reason = "keep", "using existing dependency by ID"
+		}
+
 		if o.DurationsOnly {
 			if src == nil || dst == nil {
 				action, reason = "keep", "existing command required"
@@ -343,6 +353,10 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		}
 		r := Row{Section: k.Section, ID: k.ID, Action: action, Reason: reason}
 		switch action {
+		case "keep":
+			if keepDependency {
+				r.Profile, r.Pack = local.rows[k], pack.rows[k]
+			}
 		case "conflict", "invalid":
 			blocked[k] = true
 			r.Profile, r.Pack = local.rows[k], pack.rows[k]

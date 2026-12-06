@@ -85,7 +85,7 @@ export function ContentPacks() {
           const key = r.section + "/" + r.id;
           return <li key={key}><strong>{t("packs." + r.section)} · {r.id}</strong> — {t("packs." + r.action)}
             {r.reason && <span> ({r.reason})</span>}
-            {r.action === "conflict" && <details><summary>{t("packs.compare")}</summary>
+            {(r.action === "conflict" || (r.action === "keep" && r.pack !== undefined)) && <details><summary>{t("packs.compare")}</summary>
               <p>{t("packs.profile")}</p><pre className="pack-record">{JSON.stringify(r.profile ?? null, null, 2)}</pre>
               <p>{t("packs.repository")}</p><pre className="pack-record">{JSON.stringify(r.pack ?? null, null, 2)}</pre>
               {!applied && <Button type="button" disabled={busy} onClick={() => {setResolved([...resolved, key]); setReport(null);}}>
