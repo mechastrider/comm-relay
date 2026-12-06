@@ -46,6 +46,7 @@ func progressionLevelFromStore(level store.ProgressionLevel) progressionLevelRes
 
 type progressionAlertSettingsResponse struct {
 	AchievementEnabled bool      `json:"achievement_enabled"`
+	HostVoice          bool      `json:"host_voice"`
 	LevelEnabled       bool      `json:"level_enabled"`
 	Layout             string    `json:"layout"`
 	Sound              string    `json:"sound"`
@@ -58,6 +59,7 @@ type progressionAlertSettingsResponse struct {
 func progressionAlertSettingsFromStore(settings store.ProgressionAlertSettings) progressionAlertSettingsResponse {
 	return progressionAlertSettingsResponse{
 		AchievementEnabled: settings.AchievementEnabled,
+		HostVoice:          settings.HostVoice,
 		LevelEnabled:       settings.LevelEnabled,
 		Layout:             settings.Layout,
 		Sound:              settings.Sound,
@@ -201,6 +203,7 @@ type progressionAchievementRequest struct {
 }
 type progressionSettingsRequest struct {
 	AchievementEnabled bool   `json:"achievement_enabled"`
+	HostVoice          bool   `json:"host_voice"`
 	LevelEnabled       bool   `json:"level_enabled"`
 	Layout             string `json:"layout"`
 	Sound              string `json:"sound"`
@@ -347,7 +350,7 @@ func (h *progressionHandler) handleSettingsUpdate(w http.ResponseWriter, r *http
 	if !ok {
 		return
 	}
-	settings, err := h.viewerStore.UpdateProgressionAlertSettings(store.ProgressionAlertSettings{AchievementEnabled: request.AchievementEnabled, LevelEnabled: request.LevelEnabled, Layout: request.Layout, Sound: request.Sound, SoundVolume: request.SoundVolume, DurationMs: request.DurationMs}, time.Now())
+	settings, err := h.viewerStore.UpdateProgressionAlertSettings(store.ProgressionAlertSettings{AchievementEnabled: request.AchievementEnabled, LevelEnabled: request.LevelEnabled, HostVoice: request.HostVoice, Layout: request.Layout, Sound: request.Sound, SoundVolume: request.SoundVolume, DurationMs: request.DurationMs}, time.Now())
 	if err != nil {
 		progressionMutationError(w, r, "update progression settings", err)
 		return

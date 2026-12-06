@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRuntime } from "../../app/runtime";
 import { useLocale } from "../../app/locale";
 import { Button } from "../../components/Button";
+import { CharacterPreview } from "./CharacterPreview";
 import { AIField, AISection } from "./AIFields";
 import type { AISettings } from "./types";
 
 const events = ["hi", "bye", "gg", "new_viewer", "returning_viewer"];
 
-type Draft = { enabled: boolean; instruction: string };
+type Draft = { enabled: boolean; instruction: string; use_history?: boolean };
 function Reaction({
   event,
   config,
@@ -23,7 +24,7 @@ function Reaction({
 }) {
   const { t } = useLocale();
   const runtime = useRuntime();
-  const fallback = {
+  const fallback: Draft = {
     enabled: false,
     instruction: t("host.instruction." + event),
   };
@@ -32,7 +33,8 @@ function Reaction({
   const [message, setMessage] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState("");
-  const value = draft ?? saved;
+  const greeting = ["hi", "new_viewer", "returning_viewer"].includes(event);
+  const value: Draft = draft ?? saved;
   async function save() {
     setError("");
     setMessage("");
@@ -102,9 +104,17 @@ function Reaction({
             />
             <span>{t("characters.enabled")}</span>
           </label>
+          {greeting && <label className="checkbox">
+            <input type="checkbox" checked={!!value.use_history} onChange={(e) => setDraft({...value,use_history:e.target.checked})} />
+            <span>{t("host.useHistory")}</span>
+          </label>}
           <Button type="submit" disabled={!draft}>
             {t("ai.save")}
           </Button>
+          {greeting && config.host_id && <details className="character-disclosure">
+            <summary>{t("host.previewGreeting")}</summary>
+            <CharacterPreview characterID={config.host_id} limit={1000} greeting={{event, instruction:value.instruction,use_history:!!value.use_history}} />
+          </details>}
           {message && (
             <p className="field-hint" role="status">
               {message}

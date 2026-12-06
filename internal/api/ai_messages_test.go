@@ -152,3 +152,38 @@ func TestHostRoutesAtChatIngest(t *testing.T) {
 	require.Equal(t, "queued", ai.MessageState("twitch", "auto"))
 	require.Equal(t, "returning_viewer", ai.MessageStatus("twitch", "auto").Reaction)
 }
+
+func TestLivePromotionVoiceFollowsBannerAndOptIn(t *testing.T) {
+	_, ai, cfg, db := testAIIngest(t)
+	ctx := t.Context()
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error { c.AIMessages.HostID = "mason"; return nil }))
+	result, err := db.ApplyAward(store.ChatIdentity{Platform: "twitch", UserID: "guest", Username: "Guest"}, 100, 0, time.Now())
+	require.NoError(t, err)
+	require.NotEmpty(t, result.Progression.LevelEventID)
+	settings, err := db.GetProgressionAlertSettings()
+	require.NoError(t, err)
+	require.False(t, settings.HostVoice)
+	settings.LevelEnabled = true
+	_, err = db.UpdateProgressionAlertSettings(*settings, time.Now())
+	require.NoError(t, err)
+	client := &wsClient{send: make(chan []byte, 4)}
+	hub := &Hub{clients: map[*wsClient]struct{}{client: {}}}
+	publish := func() {
+		require.NoError(t, publishLiveProgression(ctx, hub, ai, db, result.ViewerID, 0, false, result.Progression))
+	}
+	publish()
+	require.NotContains(t, string(<-client.send), "event_id")
+	require.Empty(t, ai.List(ctx, "", "", 10).Items)
+	settings.HostVoice = true
+	_, err = db.UpdateProgressionAlertSettings(*settings, time.Now())
+	require.NoError(t, err)
+	publish()
+	require.Contains(t, string(<-client.send), result.Progression.LevelEventID)
+	jobs := ai.List(ctx, "", "", 10).Items
+	require.Len(t, jobs, 1)
+	require.Equal(t, result.Progression.LevelEventID, jobs[0].MessageID)
+	require.Equal(t, "level_up", jobs[0].Reaction)
+	require.NoError(t, db.UpdateProgressionAlertsDisabled(result.ViewerID, true))
+	publish()
+	require.Empty(t, client.send)
+}

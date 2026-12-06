@@ -60,6 +60,7 @@ let reconnectDelayMs = INITIAL_RECONNECT_MS;
 let shouldRun = true;
 let audioCtx = null;
 let hideTimer = null;
+let visibleUntil = 0;
 let layoutFrame = null;
 let resizeObserver = null;
 const responsiveSizingAvailable = typeof ResizeObserver === "function";
@@ -247,11 +248,22 @@ function playSound(alert) {
   ensureAudioContext(audioCtx)
     .then(function (ctx) {
       audioCtx = ctx;
-      return play(ctx);
+      if (!alert.voice) return play(ctx);
     })
     .catch(function () {
       /* autoplay policy */
     });
+}
+
+function playLevelVoice(alert) {
+  if (!alert.voice) return;
+  return playAlertAudio(audioCtx, { sound_file: alert.voice.sound_file, sound_volume: alert.sound_volume }, name => overlayAssetURL(name, overlayAssetsRevision));
+}
+
+function finishSplash() {
+  clearSplash();
+  const next = scheduler.completeVisible();
+  if (next) showSplash(next);
 }
 
 function showSplash(alert, previewAudio) {
@@ -289,20 +301,16 @@ function showSplash(alert, previewAudio) {
       ? alert.duration_ms
       : DEFAULT_DURATION_MS;
 
+  visibleUntil = Date.now() + durationMs;
   hideTimer = startSplashLifecycle({
     playSound: function () {
+      if (alert.voice) return playLevelVoice(alert);
       return previewAudio ? playCustomAlertSound(previewAudio, alert.sound_volume) : playSound(alert);
     },
-    durationMs,
+    durationMs: Math.max(durationMs, alert.voice?.duration_ms || 0),
     keepVisible: samplePreviewEnabled && params.get("scenario") !== "character_reply",
     setTimeout: window.setTimeout.bind(window),
-    onComplete: function () {
-      clearSplash();
-      const next = scheduler.completeVisible();
-      if (next) {
-        showSplash(next);
-      }
-    },
+    onComplete: finishSplash,
   });
 }
 
@@ -325,6 +333,7 @@ function handleSocketMessage(event) {
   }
   if (frame.type === "ai_message_cancel") {
     const result = scheduler.cancelAI(frame);
+    if (result.stopVoice) stopCustomAlertSound();
     if (result.canceledVisible) clearSplash();
     if (result.next) showSplash(result.next);
     return;
@@ -339,6 +348,19 @@ function handleSocketMessage(event) {
   if (debugTestEnabled && frame.type === "debug_reset") {
     scheduler.reset();
     clearSplash();
+    return;
+  }
+  if (frame.type === "level_voice") {
+    const visible = scheduler.attachLevelVoice(frame);
+    if (visible) {
+      // Keep the matching banner up until an on-time line can finish.
+      if (frame.duration_ms > 0) {
+        window.clearTimeout(hideTimer);
+        const remaining = Math.max(0, visibleUntil - Date.now());
+        hideTimer = window.setTimeout(finishSplash, Math.max(remaining, frame.duration_ms));
+      }
+      playLevelVoice(visible)?.catch(() => {});
+    }
     return;
   }
   if (frame.type === "viewer_progression") {

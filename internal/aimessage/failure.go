@@ -26,7 +26,7 @@ func transientFailure(code string) bool {
 }
 
 func (s *Service) canRetry(j *Job) bool {
-	if j.isGreeting() || j.State != "failed" || j.ConfigRevision != s.revision || !transientFailure(j.ErrorCode) {
+	if j.isGreeting() || j.Reaction == "level_up" || j.State != "failed" || j.ConfigRevision != s.revision || !transientFailure(j.ErrorCode) {
 		return false
 	}
 	if j.SessionID != "" {

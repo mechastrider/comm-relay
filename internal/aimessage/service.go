@@ -271,15 +271,20 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 	if target != "" {
 		kind = "character_reply"
 	}
-	return s.admit(ctx, platform, messageID, viewerID, name, text, target, kind, "", "")
+	return s.admit(ctx, platform, messageID, viewerID, name, text, target, kind, "", "", time.Time{})
 }
 
 // AdmitReaction pins the current host and event before queuing any paid work.
 func (s *Service) AdmitReaction(ctx context.Context, platform, messageID, viewerID, name, text, event, session string) (Job, error) {
-	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "host_reaction", event, session)
+	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "host_reaction", event, session, time.Time{})
 }
 
-func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name, text, target, kind, event, session string) (Job, error) {
+// AdmitLevelVoice schedules a short-lived greeting for one already published level banner.
+func (s *Service) AdmitLevelVoice(ctx context.Context, eventID, viewer, name, title string, deadline time.Time) (Job, error) {
+	return s.admit(ctx, "progression", eventID, viewer, name, title, "", "host_reaction", "level_up", "", deadline)
+}
+
+func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name, text, target, kind, event, session string, deadline time.Time) (Job, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.syncLocked(ctx)
@@ -287,7 +292,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	now := s.now()
 	if event != "" {
 		r := c.AIMessages.Reactions[event]
-		if !r.Enabled || c.AIMessages.HostID == "" {
+		if (!r.Enabled && event != "level_up") || c.AIMessages.HostID == "" {
 			return Job{}, decline(ErrUnavailable, "reaction_disabled", 0)
 		}
 		target = c.AIMessages.HostID
@@ -348,6 +353,21 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			job.CharacterName = ch.Label
 			break
 		}
+	}
+	if !deadline.IsZero() {
+		if !now.Before(deadline) {
+			return Job{}, decline(ErrUnavailable, "expired", 0)
+		}
+		if deadline.Before(job.ExpiresAt) {
+			job.ExpiresAt = deadline
+		}
+	}
+	if job.isGreeting() && c.AIMessages.Reactions[event].UseHistory {
+		context, err := s.db.GreetingContextBefore(ctx, viewerID, job.SessionID, now)
+		if err != nil {
+			clog.Errorf(ctx, "load greeting context: %w", err)
+		}
+		job.ViewerContext = context
 	}
 	for _, word := range c.AIMessages.Denylist {
 		if strings.Contains(strings.ToLower(text), strings.ToLower(word)) {

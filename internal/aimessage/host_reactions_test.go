@@ -123,3 +123,30 @@ func TestNamedSpeechPinsCharacterAndUsesEmotionVoice(t *testing.T) {
 	_, err = s.Admit(ctx, "twitch", "off", "viewer", "Alice", "Pilot hello")
 	require.ErrorContains(t, err, "character_not_configured")
 }
+
+func TestPromotionVoiceIsBoundToOneLiveBanner(t *testing.T) {
+	s, cfg, frames := fixture(t)
+	ctx := t.Context()
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error { c.AIMessages.HostID = "jake"; return nil }))
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	deadline := now.Add(5 * time.Second)
+	j, err := s.AdmitLevelVoice(ctx, "promotion", "viewer", "Alice", "Veteran", deadline)
+	require.NoError(t, err)
+	mockProvider(t, s, "review")
+	s.process(ctx, j.ID)
+	require.Equal(t, "review_pending", s.jobs[j.ID].State)
+	approved, err := s.Action(ctx, j.ID, s.jobs[j.ID].Revision, "approve")
+	require.NoError(t, err)
+	require.True(t, approved.ExpiresAt.Equal(deadline))
+	s.process(ctx, j.ID)
+	require.Equal(t, "dispatched", s.jobs[j.ID].State)
+	require.Equal(t, "level_voice", (*frames)[len(*frames)-1]["type"])
+	require.Equal(t, "promotion", (*frames)[len(*frames)-1]["event_id"])
+	for _, frame := range *frames {
+		require.NotEqual(t, "alert", frame["type"])
+	}
+	now = deadline
+	_, err = s.AdmitLevelVoice(ctx, "late", "viewer", "Alice", "Veteran", deadline)
+	require.Error(t, err)
+}

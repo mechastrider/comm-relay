@@ -330,6 +330,7 @@ type SessionDetail struct {
 // ProgressionAlertSettings controls shared unlock-alert presentation.
 type ProgressionAlertSettings struct {
 	AchievementEnabled bool
+	HostVoice          bool
 	LevelEnabled       bool
 	Layout             string
 	Sound              string

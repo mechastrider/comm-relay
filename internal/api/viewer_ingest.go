@@ -414,14 +414,8 @@ func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.Prog
 	if v.cfgStore != nil {
 		customAvatarsEnabled = v.cfgStore.Snapshot().CustomAvatarsEnabled
 	}
-	payload, ok, err := progressionLivePayload(v.viewerStore, viewerID, dayResetHour, customAvatarsEnabled, bundle)
-	if err != nil {
-		clog.Errorf(ctx, "build viewer progression frame: %w", err)
-		return
-	}
-	if ok {
-		v.hub.Broadcast(payload)
-		observability.Default.RecordProgressionPublished()
+	if err := publishLiveProgression(ctx, v.hub, v.ai, v.viewerStore, viewerID, dayResetHour, customAvatarsEnabled, bundle); err != nil {
+		clog.Errorf(ctx, "publish viewer progression: %w", err)
 	}
 }
 

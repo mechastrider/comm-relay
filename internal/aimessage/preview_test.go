@@ -1,9 +1,13 @@
 package aimessage
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -143,4 +147,44 @@ func TestPreview_InvalidTargetAndFinalModerationNeverSynthesize(t *testing.T) {
 			require.Empty(t, *frames)
 		})
 	}
+}
+
+func TestGreetingPreviewUsesOnlySyntheticContext(t *testing.T) {
+	s, cfg, frames := fixture(t)
+	c := cfg.Snapshot()
+	c.AIMessages.HostID = "jake"
+	require.NoError(t, cfg.Replace(c))
+	for _, tc := range []struct {
+		sample, familiarity string
+		long, enabled       bool
+	}{
+		{"first", "first_encounter", false, true}, {"regular", "regular", false, true}, {"return", "regular", true, true}, {"return", "", false, false},
+	} {
+		mockProvider(t, s, "allow")
+		transport := s.provider.Client.Transport
+		s.provider.Client.Transport = transportFunc(func(r *http.Request) (*http.Response, error) {
+			if strings.Contains(r.URL.Path, "chat/completions") {
+				body, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				r.Body = io.NopCloser(bytes.NewReader(body))
+				var envelope struct{ Messages []struct{ Content string } }
+				require.NoError(t, json.Unmarshal(body, &envelope))
+				var input map[string]any
+				require.NoError(t, json.Unmarshal([]byte(envelope.Messages[len(envelope.Messages)-1].Content), &input))
+				require.Equal(t, "Welcome aboard", input["operator_instruction"])
+				if tc.enabled {
+					require.Equal(t, map[string]any{"familiarity": tc.familiarity, "return_after_long_break": tc.long}, input["viewer_context"])
+				} else {
+					require.NotContains(t, input, "viewer_context")
+				}
+			}
+			return transport.RoundTrip(r)
+		})
+		result, err := s.PreviewGreeting(t.Context(), GreetingPreview{Sample: tc.sample, Instruction: "Welcome aboard", UseHistory: tc.enabled})
+		require.NoError(t, err)
+		require.NotEmpty(t, result.Audio)
+	}
+	require.Empty(t, *frames)
+	require.Empty(t, s.jobs)
+	require.Empty(t, s.queue)
 }

@@ -285,3 +285,24 @@ test("AI cannot evict ordinary or protected pending entries", () => {
   assert.deepEqual(scheduler.snapshot().commands,[ordinary]);
   assert.deepEqual(scheduler.snapshot().awards,[award]);
 });
+
+test("level voice follows only its live or queued promotion and expires without replay", () => {
+  let now = 100;
+  const queue = createAlertScheduler({now: () => now});
+  const card = id => alert(id, "progression", {viewer_id:"viewer",level:{title:"Veteran"},event_id:id});
+  const voice = id => ({event_id:id,job_id:"job-"+id,expires_at:new Date(200).toISOString()});
+  queue.enqueue(card("a"));
+  queue.enqueue(card("b"));
+  assert.equal(queue.attachLevelVoice(voice("other")),null);
+  assert.equal(queue.attachLevelVoice(voice("a")).id,"a");
+  assert.equal(queue.attachLevelVoice(voice("a")),null);
+  assert.equal(queue.attachLevelVoice(voice("b")),null);
+  assert.equal(queue.completeVisible().voice.event_id,"b");
+  assert.equal(queue.attachLevelVoice(voice("a")),null);
+  assert.equal(queue.cancelAI({all:true}).stopVoice,true);
+  queue.completeVisible();
+  queue.enqueue(card("c"));
+  now = 201;
+  assert.equal(queue.attachLevelVoice(voice("c")),null);
+  assert.equal(queue.snapshot().visible.voice,undefined);
+});

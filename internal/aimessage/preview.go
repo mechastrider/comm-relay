@@ -9,8 +9,11 @@ import (
 
 	"github.com/muonsoft/clog"
 
+	"unicode/utf8"
+
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/overlayassets"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 // PreviewResult is private rehearsal output, never a production job or asset.
@@ -28,11 +31,51 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (Previe
 }
 
 // PreviewMode rehearses a saved performer and optional emotion in isolation.
-func (s *Service) PreviewMode(ctx context.Context, characterID, text, kind, image string) (result PreviewResult, failure error) {
+func (s *Service) PreviewMode(ctx context.Context, characterID, text, kind, image string) (PreviewResult, error) {
+	if kind == "host_reaction" {
+		return PreviewResult{}, ErrInvalid
+	}
+	return s.preview(ctx, characterID, image, Utterance{Kind: kind, Text: text, TargetID: characterID})
+}
+
+// GreetingPreview contains an operator draft and a synthetic encounter, never a viewer ID.
+type GreetingPreview struct {
+	Sample      string `json:"sample"`
+	Instruction string `json:"instruction"`
+	UseHistory  bool   `json:"use_history"`
+}
+
+// PreviewGreeting uses the saved host and the same preparation and verification as a live greeting.
+func (s *Service) PreviewGreeting(ctx context.Context, sample GreetingPreview) (PreviewResult, error) {
+	host := s.cfg.Snapshot().AIMessages.HostID
+	if host == "" || strings.TrimSpace(sample.Instruction) == "" || utf8.RuneCountInString(sample.Instruction) > 1000 {
+		return PreviewResult{}, ErrInvalid
+	}
+	history := store.GreetingContext{}
+	switch sample.Sample {
+	case "first":
+		history.Familiarity = "first_encounter"
+	case "regular":
+		history.Familiarity = "regular"
+	case "return":
+		history.Familiarity = "regular"
+		history.LongBreak = true
+	default:
+		return PreviewResult{}, ErrInvalid
+	}
+	request := Utterance{Kind: "host_reaction", Text: "👋", ViewerName: "Alex", TargetID: host, Instruction: sample.Instruction}
+	if sample.UseHistory {
+		request.ViewerContext = &history
+	}
+	return s.preview(ctx, host, "", request)
+}
+
+func (s *Service) preview(ctx context.Context, characterID, image string, request Utterance) (result PreviewResult, failure error) {
+	kind, text := request.Kind, request.Text
 	if kind == "" {
 		kind = "character_reply"
 	}
-	if kind != "speech" && kind != "character_reply" {
+	if kind != "speech" && kind != "character_reply" && kind != "host_reaction" {
 		return result, ErrInvalid
 	}
 
@@ -113,7 +156,7 @@ func (s *Service) PreviewMode(ctx context.Context, characterID, text, kind, imag
 		}
 	}()
 	clog.Info(ctx, "AI character preview started")
-	request := Utterance{Kind: kind, Text: text, TargetID: characterID}
+	request.Kind, request.Text = kind, text
 	p, _, err := s.llm.Prepare(ctx, c.AIMessages, request)
 	if err != nil {
 		s.fail(ctx, "", err)

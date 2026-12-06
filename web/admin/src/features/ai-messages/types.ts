@@ -27,7 +27,7 @@ export interface AICharacter {
 }
 export interface AISettings {
   host_id?: string;
-  reactions?: Record<string, {enabled: boolean; instruction: string}>;
+  reactions?: Record<string, {enabled: boolean; instruction: string; use_history?:boolean}>;
   paused?: boolean;
   commands?: { trigger: string; character_id: string; enabled: boolean }[];
   llm: AIProvider;

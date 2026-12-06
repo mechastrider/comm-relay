@@ -84,6 +84,7 @@ type AICommand struct {
 
 // AIReaction configures the delivery of a fixed host event.
 type AIReaction struct {
+	UseHistory  bool   `json:"use_history,omitempty"`
 	Enabled     bool   `json:"enabled"`
 	Instruction string `json:"instruction"`
 }
