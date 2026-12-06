@@ -1,0 +1,34 @@
+## ADDED Requirements
+
+### Requirement: Bidirectional content transfer
+
+The desktop and headless executables SHALL run pack commands before starting the application. Settings SHALL offer the same preview and transfer for commands, greetings, characters and bindings, host reactions and context, awards, levels and achievements. V2 exports SHALL include referenced media and omit credentials, provider configuration, overlay presets, history and viewer data.
+
+#### Scenario: Restore a repository checkout
+- **WHEN** an operator imports a v2 export into a new profile with the host selected
+- **THEN** saved definitions retain their IDs and referenced media are installed
+- **AND** an unchanged subsequent export produces no repository diff
+
+#### Scenario: Transfer an achievement
+- **WHEN** exporting one achievement with an award or command subject
+- **THEN** the export includes that subject by default
+- **AND** import skips an unresolved dependency and reports the affected record
+
+### Requirement: Preserve independent edits
+
+The transfer SHALL compare each selected record to its last successful synchronization on both sides. A mismatch on first contact, divergent edits or a destination deletion SHALL skip the record unless the operator explicitly resolves it. An absent source SHALL never delete a destination record. Independent records SHALL continue.
+
+#### Scenario: Edit from Git and Settings
+- **WHEN** an award has diverged and another award changed only on the source
+- **THEN** the conflict report includes both versions and the independent change is applied
+- **AND** the skipped award retains its previous common version
+
+#### Scenario: Preview before writing
+- **WHEN** an operator previews import or export in Settings and then changes a selected record outside the application
+- **THEN** applying the stale preview is rejected before transfer
+- **AND** CLI dry-run and UI preview preserve both destinations
+
+#### Scenario: Read a v1 pack
+- **WHEN** an operator selects a schema-v1 pack of characters, commands or greetings
+- **THEN** CommRelay can inspect, validate and import it
+- **AND** writing a new v2 export requires another directory
