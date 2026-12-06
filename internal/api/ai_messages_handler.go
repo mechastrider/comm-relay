@@ -180,8 +180,11 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		CharacterID string `json:"character_id"`
-		Text        string `json:"text"`
+		Kind        string                     `json:"kind"`
+		Greeting    *aimessage.GreetingPreview `json:"greeting"`
+		ImageID     string                     `json:"image_id"`
+		CharacterID string                     `json:"character_id"`
+		Text        string                     `json:"text"`
 	}
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
 	d.DisallowUnknownFields()
@@ -194,7 +197,13 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid request")
 		return
 	}
-	result, err := h.service.Preview(r.Context(), body.CharacterID, body.Text)
+	var result aimessage.PreviewResult
+	var err error
+	if body.Greeting != nil {
+		result, err = h.service.PreviewGreeting(r.Context(), *body.Greeting)
+	} else {
+		result, err = h.service.PreviewMode(r.Context(), body.CharacterID, body.Text, body.Kind, body.ImageID)
+	}
 	if err != nil {
 		aiError(w, r, err)
 		return
@@ -213,7 +222,7 @@ func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool
 				return true
 			}
 		}
-		if aimessage.IsSpeechTrigger(name) {
+		if snapshot.AIMessages.Reactions[strings.ToLower(name)].Enabled || aimessage.IsSpeechTrigger(name) {
 			return true
 		}
 	}

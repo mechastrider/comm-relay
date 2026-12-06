@@ -1120,7 +1120,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       return;
     }
     if (frame.type === "ai_message_status") {
-      aiChat.status(frame);
+      if (!isAutomaticGreeting(frame)) aiChat.status(frame);
       return;
     }
     if (frame.type === "command_outcome") {
@@ -1152,11 +1152,15 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       fragments: Array.isArray(msg.fragments) ? msg.fragments : [],
       timestamp: typeof msg.timestamp === "string" ? msg.timestamp : "",
       is_command: msg.is_command === true,
-      is_ai_message: msg.is_ai_message === true,
+      is_ai_message: msg.is_ai_message === true && !isAutomaticGreeting(msg.ai_status),
       ai_status: msg.ai_status,
       ai_state: msg.ai_state,
       ai_display_text: msg.ai_display_text,
     };
+  }
+
+  function isAutomaticGreeting(status) {
+    return status?.reaction === "level_up" || status?.reaction === "new_viewer" || status?.reaction === "returning_viewer";
   }
 
   async function loadRecentMessages() {

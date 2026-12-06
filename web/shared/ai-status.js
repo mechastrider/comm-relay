@@ -1,4 +1,4 @@
-const admissionReasons = new Set(["viewer_cooldown", "global_interval", "queue_full", "provider_backoff", "missing_viewer", "invalid_text", "duplicate_message"]);
+const admissionReasons = new Set(["already_greeted","session_changed","reaction_disabled","viewer_cooldown", "global_interval", "queue_full", "provider_backoff", "missing_viewer", "invalid_text", "duplicate_message"]);
 const setupReasons = new Set(["authentication", "missing_key", "quota_exhausted", "configuration", "storage_error", "llm_not_configured", "tts_not_configured", "character_not_configured", "trigger_conflict"]);
 const admissionDeclined = (state) => admissionReasons.has(state) || setupReasons.has(state);
 
@@ -14,6 +14,7 @@ export function publicAILabel(status, t) {
   if (admissionReasons.has(status.state)) return t("ai.state." + status.state);
   if (setupReasons.has(status.state)) return t("ai.public.unavailable");
   const reply = status.kind === "character_reply";
+  if (status.kind==="host_reaction" && status.state==="dispatched") return t("host.reaction")+" · "+status.character_name;
   if (status.state === "dispatched") return reply ? t("ai.public.reply") + (status.character_name ? " · " + status.character_name : "") : t("ai.public.speech");
   if (status.state === "rejected") return t(reply ? "ai.public.replyRejected" : "ai.public.speechRejected");
   if (["queued", "preparing", "verifying", "synthesizing", "ready"].includes(status.state)) return t(reply ? "ai.public.preparingReply" : "ai.public.preparingSpeech");

@@ -9,8 +9,11 @@ import (
 
 	"github.com/muonsoft/clog"
 
+	"unicode/utf8"
+
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/overlayassets"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 // PreviewResult is private rehearsal output, never a production job or asset.
@@ -23,7 +26,59 @@ type PreviewResult struct {
 }
 
 // Preview rehearses one saved character without publishing or persisting output.
-func (s *Service) Preview(ctx context.Context, characterID, text string) (result PreviewResult, failure error) {
+func (s *Service) Preview(ctx context.Context, characterID, text string) (PreviewResult, error) {
+	return s.PreviewMode(ctx, characterID, text, "character_reply", "")
+}
+
+// PreviewMode rehearses a saved performer and optional emotion in isolation.
+func (s *Service) PreviewMode(ctx context.Context, characterID, text, kind, image string) (PreviewResult, error) {
+	if kind == "host_reaction" {
+		return PreviewResult{}, ErrInvalid
+	}
+	return s.preview(ctx, characterID, image, Utterance{Kind: kind, Text: text, TargetID: characterID})
+}
+
+// GreetingPreview contains an operator draft and a synthetic encounter, never a viewer ID.
+type GreetingPreview struct {
+	Sample      string `json:"sample"`
+	Instruction string `json:"instruction"`
+	UseHistory  bool   `json:"use_history"`
+}
+
+// PreviewGreeting uses the saved host and the same preparation and verification as a live greeting.
+func (s *Service) PreviewGreeting(ctx context.Context, sample GreetingPreview) (PreviewResult, error) {
+	host := s.cfg.Snapshot().AIMessages.HostID
+	if host == "" || strings.TrimSpace(sample.Instruction) == "" || utf8.RuneCountInString(sample.Instruction) > 1000 {
+		return PreviewResult{}, ErrInvalid
+	}
+	history := store.GreetingContext{}
+	switch sample.Sample {
+	case "first":
+		history.Familiarity = "first_encounter"
+	case "regular":
+		history.Familiarity = "regular"
+	case "return":
+		history.Familiarity = "regular"
+		history.LongBreak = true
+	default:
+		return PreviewResult{}, ErrInvalid
+	}
+	request := Utterance{Kind: "host_reaction", Text: "👋", ViewerName: "Alex", TargetID: host, Instruction: sample.Instruction}
+	if sample.UseHistory {
+		request.ViewerContext = &history
+	}
+	return s.preview(ctx, host, "", request)
+}
+
+func (s *Service) preview(ctx context.Context, characterID, image string, request Utterance) (result PreviewResult, failure error) {
+	kind, text := request.Kind, request.Text
+	if kind == "" {
+		kind = "character_reply"
+	}
+	if kind != "speech" && kind != "character_reply" && kind != "host_reaction" {
+		return result, ErrInvalid
+	}
+
 	c := s.cfg.Snapshot()
 	revision := configRevision(c)
 	text = strings.TrimSpace(text)
@@ -42,6 +97,21 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (result
 	}
 	// Validate the saved provider/catalog without requiring chat participation.
 	c.AIMessages.Characters = []config.AICharacter{*selected}
+	c.AIMessages.HostID = ""
+	c.AIMessages.Reactions = nil
+	if image != "" {
+		var images []config.AIImage
+		for _, im := range selected.Images {
+			if im.ID == image {
+				images = append(images, im)
+			}
+		}
+		if len(images) == 0 {
+			return result, ErrInvalid
+		}
+		selected.Images = images
+		c.AIMessages.Characters[0].Images = images
+	}
 	c.AIMessages.Commands = nil
 	c.Features.ExperimentalAIMessages = true
 	if err := c.Validate(); err != nil {
@@ -86,7 +156,7 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (result
 		}
 	}()
 	clog.Info(ctx, "AI character preview started")
-	request := Utterance{Text: text, TargetID: characterID}
+	request.Kind, request.Text = kind, text
 	p, _, err := s.llm.Prepare(ctx, c.AIMessages, request)
 	if err != nil {
 		s.fail(ctx, "", err)
@@ -95,6 +165,7 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (result
 	if err = validatePrepared(p, c.AIMessages); err != nil {
 		return result, err
 	}
+	p.applyEmotionDelivery(c.AIMessages)
 	if p.InputDecision != "reject" {
 		if ctx.Err() != nil || revision != configRevision(s.cfg.Snapshot()) {
 			return PreviewResult{}, ErrConflict

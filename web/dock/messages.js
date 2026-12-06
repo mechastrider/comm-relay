@@ -583,7 +583,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     }
     content.appendChild(meta);
     content.appendChild(text);
-    if (message.is_ai_message) {
+    if (message.is_ai_message || aiStates.has(key)) {
       item.dataset.aiSeverity = aiSeverity(aiState);
       const status = document.createElement("p");
       status.className = "message-list__ai-status";
@@ -591,7 +591,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
       status.textContent = "AI: " + t("ai.state." + aiState);
       content.appendChild(status);
     }
-    if (message.is_ai_message && ["review_pending", "failed", "rejected"].includes(aiState)) {
+    if ((message.is_ai_message || aiStates.has(key)) && ["review_pending", "failed", "rejected"].includes(aiState)) {
       const panelKey = key + "\0" + aiState;
       if (!reviewPanels.has(panelKey)) reviewPanels.set(panelKey, createAIReview(message.platform, message.id, t, aiState));
       content.appendChild(reviewPanels.get(panelKey));

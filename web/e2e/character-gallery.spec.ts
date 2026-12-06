@@ -107,7 +107,7 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   await expect(page.locator("#character-discard")).toBeVisible();
   await page.locator("#character-discard").getByRole("button", { name: "Keep editing" }).click();
   let saves = 0;
-  await page.route("**/api/config/update?ai_section=characters", async route => {
+  await page.route("**/api/config/update?ai_section=cast", async route => {
     if (++saves === 1) await route.fulfill({ status: 400, json: { error: "Check the highlighted fields.", fields: { "ai_messages.characters": "Choose a supported default delivery." } } });
     else await route.fallback();
   });
@@ -138,7 +138,7 @@ test("character gallery separates inspection, dirty editing and confirmed local 
     await page.screenshot({ path: info.outputPath(`editor-${width}.png`) });
   }
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.locator("#interactive-commands-tab").click();
+  await page.locator("#interactive-reactions-tab").click();
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
     await page.screenshot({ path: info.outputPath(`reference-catalog-${width}.png`) });

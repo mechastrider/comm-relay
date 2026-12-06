@@ -11,6 +11,7 @@ import (
 	"github.com/muonsoft/errors"
 
 	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 // Domain errors distinguish invalid input, stale actions and unavailable service.
@@ -71,39 +72,41 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
-	SessionID       string            `json:"session_id,omitempty"`
-	Dialogue        *Dialogue         `json:"dialogue,omitempty"`
-	Calls           []CallMetric      `json:"calls,omitempty"`
-	PublicText      string            `json:"public_text,omitempty"`
-	CharacterName   string            `json:"character_name,omitempty"`
-	TargetID        string            `json:"target_id,omitempty"`
-	Kind            string            `json:"kind,omitempty"`
-	ID              string            `json:"id"`
-	Revision        int               `json:"revision"`
-	State           string            `json:"state"`
-	CreatedAt       time.Time         `json:"created_at"`
-	UpdatedAt       time.Time         `json:"updated_at"`
-	ExpiresAt       time.Time         `json:"expires_at"`
-	ReviewExpiresAt *time.Time        `json:"review_expires_at,omitempty"`
-	Platform        string            `json:"platform"`
-	MessageID       string            `json:"message_id"`
-	ViewerID        string            `json:"viewer_id"`
-	Name            string            `json:"name"`
-	OriginalText    string            `json:"original_text"`
-	Prepared        *Prepared         `json:"prepared,omitempty"`
-	Decision        string            `json:"decision,omitempty"`
-	ReasonCode      string            `json:"reason_code,omitempty"`
-	Reason          string            `json:"reason,omitempty"`
-	Failure         *Failure          `json:"failure,omitempty"`
-	Retryable       bool              `json:"retryable,omitempty"`
-	ErrorCode       string            `json:"error_code,omitempty"`
-	Presentation    Presentation      `json:"presentation"`
-	AudioAsset      string            `json:"audio_asset,omitempty"`
-	AudioDurationMS int               `json:"audio_duration_ms,omitempty"`
-	Usage           []json.RawMessage `json:"usage"`
-	StageTimings    map[string]int64  `json:"stage_timings"`
-	ConfigRevision  string            `json:"config_revision"`
-	Approved        bool              `json:"approved"`
+	ViewerContext   *store.GreetingContext `json:"viewer_context,omitempty"`
+	Reaction        string                 `json:"reaction,omitempty"`
+	SessionID       string                 `json:"session_id,omitempty"`
+	Dialogue        *Dialogue              `json:"dialogue,omitempty"`
+	Calls           []CallMetric           `json:"calls,omitempty"`
+	PublicText      string                 `json:"public_text,omitempty"`
+	CharacterName   string                 `json:"character_name,omitempty"`
+	TargetID        string                 `json:"target_id,omitempty"`
+	Kind            string                 `json:"kind,omitempty"`
+	ID              string                 `json:"id"`
+	Revision        int                    `json:"revision"`
+	State           string                 `json:"state"`
+	CreatedAt       time.Time              `json:"created_at"`
+	UpdatedAt       time.Time              `json:"updated_at"`
+	ExpiresAt       time.Time              `json:"expires_at"`
+	ReviewExpiresAt *time.Time             `json:"review_expires_at,omitempty"`
+	Platform        string                 `json:"platform"`
+	MessageID       string                 `json:"message_id"`
+	ViewerID        string                 `json:"viewer_id"`
+	Name            string                 `json:"name"`
+	OriginalText    string                 `json:"original_text"`
+	Prepared        *Prepared              `json:"prepared,omitempty"`
+	Decision        string                 `json:"decision,omitempty"`
+	ReasonCode      string                 `json:"reason_code,omitempty"`
+	Reason          string                 `json:"reason,omitempty"`
+	Failure         *Failure               `json:"failure,omitempty"`
+	Retryable       bool                   `json:"retryable,omitempty"`
+	ErrorCode       string                 `json:"error_code,omitempty"`
+	Presentation    Presentation           `json:"presentation"`
+	AudioAsset      string                 `json:"audio_asset,omitempty"`
+	AudioDurationMS int                    `json:"audio_duration_ms,omitempty"`
+	Usage           []json.RawMessage      `json:"usage"`
+	StageTimings    map[string]int64       `json:"stage_timings"`
+	ConfigRevision  string                 `json:"config_revision"`
+	Approved        bool                   `json:"approved"`
 }
 
 func terminal(state string) bool {
@@ -135,6 +138,56 @@ func ParseInteraction(line string, cfg config.Config) (text, target string, matc
 		return text, "", true
 	}
 	return "", "", false
+}
+
+func (j Job) isGreeting() bool {
+	return j.Reaction == "hi" || j.Reaction == "new_viewer" || j.Reaction == "returning_viewer"
+}
+
+// speechTarget strips only a complete known chat name, leaving other input intact.
+func speechTarget(c config.AIMessages, text string) (string, string, error) {
+	trimmed := strings.TrimSpace(text)
+	name, phrase := trimmed, ""
+	if n := strings.IndexFunc(trimmed, unicode.IsSpace); n >= 0 {
+		name, phrase = trimmed[:n], strings.TrimSpace(trimmed[n:])
+	}
+	var id string
+	for _, binding := range c.Commands {
+		if strings.EqualFold(name, binding.Trigger) {
+			id = binding.CharacterID
+			break
+		}
+	}
+	for _, ch := range c.Characters {
+		if (id == "" || ch.ID != id) && (ch.ChatName == "" || !strings.EqualFold(name, ch.ChatName)) {
+			continue
+		}
+		if phrase == "" {
+			return "", "", decline(ErrInvalid, "invalid_text", 0)
+		}
+		if ch.SpeechDisabled {
+			return "", "", decline(ErrUnavailable, "character_not_configured", 0)
+		}
+		return ch.ID, phrase, nil
+	}
+	return "", text, nil
+}
+
+func (p Prepared) applyEmotionDelivery(c config.AIMessages) {
+	for _, ch := range c.Characters {
+		if ch.ID != p.CharacterID {
+			continue
+		}
+		for _, im := range ch.Images {
+			if im.ID != p.ImageID || im.Delivery == "" {
+				continue
+			}
+			for i := range p.Segments {
+				p.Segments[i].Delivery = im.Delivery
+			}
+			return
+		}
+	}
 }
 
 func validText(s string, limit int) bool {

@@ -33,7 +33,7 @@ export function translateAIError(message: string, t: Translate): string {
   const missingKey = /^invalid AI message: missing credential environment variable (.+)$/.exec(message);
   if (missingKey) return t("ai.error.missingEnv", { name: missingKey[1] });
   if (/^invalid AI message: catalog (trigger|alias) m is reserved while enabled$/.test(message)) return t("ai.error.reservedTrigger");
-  if (/^invalid AI message: (image command missing|select an enabled alert command with an existing image)$/.test(message)) return t("ai.error.imageCommand");
+  if (/^invalid AI message: (image command missing|character portrait image is missing)$/.test(message)) return t("ai.error.imageCommand");
   const code = message.replace(/^AI provider: /, "");
   if (["authentication", "quota_exhausted", "rate_limited"].includes(code)) return t("ai.state." + code);
   if (codes.has(code)) return t("ai.error." + code);

@@ -32,7 +32,7 @@ func (s *Service) dialogueLocked(job *Job, c config.AIMessages) *Dialogue {
 	}
 	var prior []*Job
 	for _, j := range s.jobs {
-		if job.SessionID != "" && j.SessionID == job.SessionID && j.TargetID == job.TargetID && j.ViewerID == job.ViewerID && j.State == "dispatched" && j.Prepared != nil {
+		if j.Kind == "character_reply" && job.SessionID != "" && j.SessionID == job.SessionID && j.TargetID == job.TargetID && j.ViewerID == job.ViewerID && j.State == "dispatched" && j.Prepared != nil {
 			prior = append(prior, j)
 		}
 	}

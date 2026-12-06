@@ -13,10 +13,9 @@ import { Field, FormSection } from "../../components/Field";
 import {
   presets,
   type AISettings,
-  type AICharacter,
 } from "./types";
 
-function AISection({
+export function AISection({
   title,
   children,
 }: {
@@ -98,14 +97,6 @@ export function AIFields({
 }) {
   const { t } = useLocale();
   const id = useId();
-  function character(index: number, patch: Partial<AICharacter>) {
-    change({
-      ...value,
-      characters: value.characters.map((item, i) =>
-        i === index ? { ...item, ...patch } : item,
-      ),
-    });
-  }
   return (
     <>
       {errors["ai_messages"] && (
@@ -303,22 +294,6 @@ export function AIFields({
           >
             {t("ai.addBinding")}
           </Button>
-        </AISection>
-      )}
-      {surface === "speech" && (
-        <AISection title={t("ai.useSpeech")}>
-          {value.characters.map((ch, index) => (
-            <label key={ch.id} className="checkbox">
-              <input
-                type="checkbox"
-                checked={!ch.speech_disabled}
-                onChange={(e) =>
-                  character(index, { speech_disabled: !e.target.checked })
-                }
-              />
-              {ch.label}
-            </label>
-          ))}
         </AISection>
       )}
       {surface === "speech" && (

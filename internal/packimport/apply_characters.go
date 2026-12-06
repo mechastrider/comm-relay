@@ -45,6 +45,7 @@ func planCharacters(pack *Pack, s *store.Store, existing []store.Command, opts A
 	next := cfg.AIMessages.Clone()
 	plan.sharedSettings = fresh || opts.ReplaceAISettings
 	if plan.sharedSettings {
+		next.HostID, next.Reactions = incoming.HostID, incoming.Reactions
 		next.LLM, next.TTS = incoming.LLM, incoming.TTS
 		next.StreamContext, next.Denylist, next.Limits = incoming.StreamContext, incoming.Denylist, incoming.Limits
 	}
@@ -61,6 +62,12 @@ func planCharacters(pack *Pack, s *store.Store, existing []store.Command, opts A
 		kind := ActionCreate
 		if i, ok := positions[ch.ID]; ok {
 			kind = ActionUpdate
+			if ch.ChatName == "" {
+				ch.ChatName = next.Characters[i].ChatName
+				if bindings := newBindings[ch.ID]; len(bindings) > 0 {
+					ch.ChatName = bindings[0].Trigger
+				}
+			}
 			if reflect.DeepEqual(next.Characters[i], ch) && reflect.DeepEqual(oldBindings[ch.ID], newBindings[ch.ID]) {
 				kind = ActionSkip
 			}
@@ -90,12 +97,18 @@ func planCharacters(pack *Pack, s *store.Store, existing []store.Command, opts A
 		}
 		kept = append(kept, binding)
 	}
+	for _, event := range []string{"hi", "bye", "gg"} {
+		if next.Reactions[event].Enabled && catalogNames[event] {
+			return nil, errors.Errorf("host reaction !%s conflicts with a catalog command or alias", event)
+		}
+	}
 	for _, binding := range kept {
 		if catalogNames[strings.ToLower(binding.Trigger)] {
 			return nil, errors.Errorf("catalog command or alias !%s conflicts with a character command", binding.Trigger)
 		}
 	}
 	next.Commands = kept
+	next.SetCharacterChatNames()
 	plan.next.AIMessages = next
 	if err := plan.next.Validate(); err != nil {
 		return nil, errors.Errorf("validate imported profile: %w", err)
@@ -115,9 +128,16 @@ func bindingsByCharacter(commands []config.AICommand) map[string][]config.AIComm
 func projectedCommandNames(pack *Pack, existing []store.Command) map[string]bool {
 	byTrigger := map[string][]string{}
 	for _, cmd := range existing {
+		if cmd.Action == store.CommandActionAlert {
+			continue
+		}
 		byTrigger[cmd.Trigger] = cmd.Aliases
 	}
 	for _, cmd := range pack.ResolvedCommands() {
+		if cmd.Action == store.CommandActionAlert {
+			delete(byTrigger, cmd.Trigger)
+			continue
+		}
 		byTrigger[cmd.Trigger] = cmd.Aliases
 	}
 	names := map[string]bool{}
