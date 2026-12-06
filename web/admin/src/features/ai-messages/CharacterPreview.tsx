@@ -15,9 +15,11 @@ export type CharacterPreviewResult = {
   audio_mime?: string;
 };
 
-export function CharacterPreview({ characterID, limit, images, onAllowed }: { images?: {id:string;description:string}[]; characterID: string; limit: number; onAllowed?: (result: CharacterPreviewResult, text: string) => void }) {
+export function CharacterPreview({ characterID, limit, images, onAllowed, greeting }: { greeting?: {event:string;instruction:string;use_history:boolean}; images?: {id:string;description:string}[]; characterID: string; limit: number; onAllowed?: (result: CharacterPreviewResult, text: string) => void }) {
   const { t } = useLocale();
   const [text, setText] = useState("");
+  const [sample,setSample]=useState("first");
+  const previewID = greeting ? "greeting-preview-"+greeting.event : "character-preview";
   const [kind,setKind]=useState("character_reply");
   const [image,setImage]=useState("");
   const [confirm, setConfirm] = useState(false);
@@ -39,7 +41,7 @@ export function CharacterPreview({ characterID, limit, images, onAllowed }: { im
     if (blobURL.current) URL.revokeObjectURL(blobURL.current);
     blobURL.current = "";
     try {
-      const next = await post<CharacterPreviewResult>("/api/ai-messages/preview", { ...(kind==="speech"?{kind}:{}), ...(image?{image_id:image}:{}), character_id: characterID, text: text.trim() }, current.signal);
+      const next = await post<CharacterPreviewResult>("/api/ai-messages/preview", greeting ? {greeting:{sample,instruction:greeting.instruction,use_history:greeting.use_history}} : { ...(kind==="speech"?{kind}:{}), ...(image?{image_id:image}:{}), character_id: characterID, text: text.trim() }, current.signal);
       if (current.signal.aborted) return;
       if (onAllowed && next.prepared.input_decision === "allow") {
         onAllowed(next, text.trim());
@@ -59,16 +61,16 @@ export function CharacterPreview({ characterID, limit, images, onAllowed }: { im
       if (controller.current === current) { controller.current = null; setBusy(false); }
     }
   }
-  return <section className="panel character-preview" aria-labelledby="character-preview-title">
-    <div className="panel__header"><h3 id="character-preview-title">{t("characters.try")}</h3></div>
+  return <section className="panel character-preview" aria-labelledby={previewID+"-title"}>
+    <div className="panel__header"><h3 id={previewID+"-title"}>{t(greeting?"host.previewScenario":"characters.try")}</h3></div>
     <div className="form">
       <p className="field-hint">{t("characters.localHint")}</p>
-      {!onAllowed && <AIField label={t("ai.kind")}><select value={kind} disabled={busy} onChange={e=>setKind(e.target.value)}><option value="character_reply">{t("host.ask")}</option><option value="speech">{t("host.speak")}</option></select></AIField>}
+      {!onAllowed && !greeting && <AIField label={t("ai.kind")}><select value={kind} disabled={busy} onChange={e=>setKind(e.target.value)}><option value="character_reply">{t("host.ask")}</option><option value="speech">{t("host.speak")}</option></select></AIField>}
       {images && <AIField label={t("characters.images")}><select value={image} disabled={busy} onChange={e=>setImage(e.target.value)}><option value="">{t("host.auto")}</option>{images.map(im=><option key={im.id} value={im.id}>{im.description || im.id}</option>)}</select></AIField>}
-      <AIField label={t(kind==="speech"?"host.speak":"characters.address")}><textarea value={text} disabled={busy} onChange={(event) => setText(event.target.value)} rows={2} /></AIField>
+      {greeting ? <AIField label={t("host.previewScenario")}><select value={sample} disabled={busy} onChange={e=>setSample(e.target.value)}>{["first","regular","return"].map(id=><option key={id} value={id}>{t("host.sample."+id)}</option>)}</select></AIField> : <AIField label={t(kind==="speech"?"host.speak":"characters.address")}><textarea value={text} disabled={busy} onChange={(event) => setText(event.target.value)} rows={2} /></AIField>}
       {[...text.trim()].length > limit && <p className="field-error" role="alert">{t("characters.tooLong")} {limit}</p>}
       <div className="ai-actions">
-        <Button type="button" variant="primary" disabled={busy || !text.trim() || [...text.trim()].length > limit} onClick={() => setConfirm(true)}>{t(busy ? "characters.preparing" : "characters.testReply")}</Button>
+        <Button type="button" variant="primary" disabled={busy || !(greeting ? greeting.instruction.trim() : text.trim()) || [...text.trim()].length > limit} onClick={() => setConfirm(true)}>{t(busy ? "characters.preparing" : "characters.testReply")}</Button>
         {busy && <Button type="button" onClick={() => controller.current?.abort()}>{t("characters.cancel")}</Button>}
       </div>
       {error && <p className="field-error" role="alert">{error} <Link to="/settings/providers">{t("characters.providers")}</Link></p>}
@@ -80,6 +82,6 @@ export function CharacterPreview({ characterID, limit, images, onAllowed }: { im
         {audioURL && <audio controls src={audioURL} aria-label={t("characters.listen")} onError={() => setError(t("characters.playbackFailed"))} />}
       </div>}
     </div>
-    <Dialog id="character-paid-preview" open={confirm} title={t("characters.testReply")} onClose={() => setConfirm(false)} actions={<><Button type="button" onClick={() => setConfirm(false)}>{t("characters.cancel")}</Button><Button type="button" variant="primary" onClick={() => void preview()}>{t("ai.testConfirm")}</Button></>}><p>{t("characters.paidHint")}</p></Dialog>
+    <Dialog id={greeting ? previewID+"-confirm" : "character-paid-preview"} open={confirm} title={t("characters.testReply")} onClose={() => setConfirm(false)} actions={<><Button type="button" onClick={() => setConfirm(false)}>{t("characters.cancel")}</Button><Button type="button" variant="primary" onClick={() => void preview()}>{t("ai.testConfirm")}</Button></>}><p>{t("characters.paidHint")}</p></Dialog>
   </section>;
 }

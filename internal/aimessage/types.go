@@ -11,6 +11,7 @@ import (
 	"github.com/muonsoft/errors"
 
 	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 // Domain errors distinguish invalid input, stale actions and unavailable service.
@@ -71,40 +72,41 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
-	Reaction        string            `json:"reaction,omitempty"`
-	SessionID       string            `json:"session_id,omitempty"`
-	Dialogue        *Dialogue         `json:"dialogue,omitempty"`
-	Calls           []CallMetric      `json:"calls,omitempty"`
-	PublicText      string            `json:"public_text,omitempty"`
-	CharacterName   string            `json:"character_name,omitempty"`
-	TargetID        string            `json:"target_id,omitempty"`
-	Kind            string            `json:"kind,omitempty"`
-	ID              string            `json:"id"`
-	Revision        int               `json:"revision"`
-	State           string            `json:"state"`
-	CreatedAt       time.Time         `json:"created_at"`
-	UpdatedAt       time.Time         `json:"updated_at"`
-	ExpiresAt       time.Time         `json:"expires_at"`
-	ReviewExpiresAt *time.Time        `json:"review_expires_at,omitempty"`
-	Platform        string            `json:"platform"`
-	MessageID       string            `json:"message_id"`
-	ViewerID        string            `json:"viewer_id"`
-	Name            string            `json:"name"`
-	OriginalText    string            `json:"original_text"`
-	Prepared        *Prepared         `json:"prepared,omitempty"`
-	Decision        string            `json:"decision,omitempty"`
-	ReasonCode      string            `json:"reason_code,omitempty"`
-	Reason          string            `json:"reason,omitempty"`
-	Failure         *Failure          `json:"failure,omitempty"`
-	Retryable       bool              `json:"retryable,omitempty"`
-	ErrorCode       string            `json:"error_code,omitempty"`
-	Presentation    Presentation      `json:"presentation"`
-	AudioAsset      string            `json:"audio_asset,omitempty"`
-	AudioDurationMS int               `json:"audio_duration_ms,omitempty"`
-	Usage           []json.RawMessage `json:"usage"`
-	StageTimings    map[string]int64  `json:"stage_timings"`
-	ConfigRevision  string            `json:"config_revision"`
-	Approved        bool              `json:"approved"`
+	ViewerContext   *store.GreetingContext `json:"viewer_context,omitempty"`
+	Reaction        string                 `json:"reaction,omitempty"`
+	SessionID       string                 `json:"session_id,omitempty"`
+	Dialogue        *Dialogue              `json:"dialogue,omitempty"`
+	Calls           []CallMetric           `json:"calls,omitempty"`
+	PublicText      string                 `json:"public_text,omitempty"`
+	CharacterName   string                 `json:"character_name,omitempty"`
+	TargetID        string                 `json:"target_id,omitempty"`
+	Kind            string                 `json:"kind,omitempty"`
+	ID              string                 `json:"id"`
+	Revision        int                    `json:"revision"`
+	State           string                 `json:"state"`
+	CreatedAt       time.Time              `json:"created_at"`
+	UpdatedAt       time.Time              `json:"updated_at"`
+	ExpiresAt       time.Time              `json:"expires_at"`
+	ReviewExpiresAt *time.Time             `json:"review_expires_at,omitempty"`
+	Platform        string                 `json:"platform"`
+	MessageID       string                 `json:"message_id"`
+	ViewerID        string                 `json:"viewer_id"`
+	Name            string                 `json:"name"`
+	OriginalText    string                 `json:"original_text"`
+	Prepared        *Prepared              `json:"prepared,omitempty"`
+	Decision        string                 `json:"decision,omitempty"`
+	ReasonCode      string                 `json:"reason_code,omitempty"`
+	Reason          string                 `json:"reason,omitempty"`
+	Failure         *Failure               `json:"failure,omitempty"`
+	Retryable       bool                   `json:"retryable,omitempty"`
+	ErrorCode       string                 `json:"error_code,omitempty"`
+	Presentation    Presentation           `json:"presentation"`
+	AudioAsset      string                 `json:"audio_asset,omitempty"`
+	AudioDurationMS int                    `json:"audio_duration_ms,omitempty"`
+	Usage           []json.RawMessage      `json:"usage"`
+	StageTimings    map[string]int64       `json:"stage_timings"`
+	ConfigRevision  string                 `json:"config_revision"`
+	Approved        bool                   `json:"approved"`
 }
 
 func terminal(state string) bool {

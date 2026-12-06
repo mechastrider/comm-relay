@@ -5,16 +5,18 @@ import (
 	"encoding/json"
 
 	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 // Utterance tells the provider whether to voice viewer text or answer an address.
 type Utterance struct {
-	Kind        string
-	ViewerName  string
-	Instruction string
-	Dialogue    *Dialogue
-	Text        string
-	TargetID    string
+	ViewerContext *store.GreetingContext
+	Kind          string
+	ViewerName    string
+	Instruction   string
+	Dialogue      *Dialogue
+	Text          string
+	TargetID      string
 }
 
 // LanguageModel prepares a candidate and returns an independent final verdict.

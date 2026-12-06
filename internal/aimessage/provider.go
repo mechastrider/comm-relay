@@ -265,6 +265,11 @@ func preparedSchema() map[string]any {
 }
 
 func generationPolicy(request Utterance) string {
+	if request.ViewerContext != nil {
+		base := request
+		base.ViewerContext = nil
+		return generationPolicy(base) + " Let chat familiarity inform tone. Optionally mention one detail. Never infer viewing time, rank or reasons for an absence."
+	}
 	if request.Kind == "host_reaction" {
 		return generationPolicy(Utterance{TargetID: request.TargetID, Kind: "character_reply"}) + " Generate a short host reaction to the event following the operator instruction."
 	}
@@ -401,6 +406,9 @@ func withHistory(input map[string]any, r Utterance) map[string]any {
 	if r.Instruction != "" {
 		input["operator_instruction"] = r.Instruction
 		input["viewer_name"] = r.ViewerName
+	}
+	if r.ViewerContext != nil {
+		input["viewer_context"] = r.ViewerContext
 	}
 	if r.Dialogue != nil {
 		input["history"] = r.Dialogue.History

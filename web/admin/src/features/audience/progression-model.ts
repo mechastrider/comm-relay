@@ -24,6 +24,7 @@ export interface Achievement {
   revision: Revision;
 }
 export interface ProgressionSettings {
+  host_voice: boolean;
   level_enabled: boolean;
   achievement_enabled: boolean;
   layout: string;
@@ -56,6 +57,7 @@ export const fieldMap: Record<Group, Record<string, string>> = {
     announce: "announce",
   },
   settings: {
+    "host-voice": "host_voice",
     "level-alert-enabled": "level_enabled",
     "achievement-alert-enabled": "achievement_enabled",
     "alert-layout": "layout",
@@ -123,6 +125,7 @@ export const emptyAchievement: Achievement = {
   },
 };
 export const emptySettings: ProgressionSettings = {
+  host_voice: false,
   level_enabled: true,
   achievement_enabled: true,
   layout: "card",
