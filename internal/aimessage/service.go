@@ -271,20 +271,29 @@ func (s *Service) AdmitInteraction(ctx context.Context, platform, messageID, vie
 	if target != "" {
 		kind = "character_reply"
 	}
-	return s.admit(ctx, platform, messageID, viewerID, name, text, target, kind, "", "", time.Time{})
+	return s.admit(ctx, platform, messageID, viewerID, name, text, target, kind, "", "", time.Time{}, false)
 }
 
 // AdmitReaction pins the current host and event before queuing any paid work.
 func (s *Service) AdmitReaction(ctx context.Context, platform, messageID, viewerID, name, text, event, session string) (Job, error) {
-	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "host_reaction", event, session, time.Time{})
+	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "host_reaction", event, session, time.Time{}, false)
 }
 
 // AdmitLevelVoice schedules a short-lived greeting for one already published level banner.
 func (s *Service) AdmitLevelVoice(ctx context.Context, eventID, viewer, name, title string, deadline time.Time) (Job, error) {
-	return s.admit(ctx, "progression", eventID, viewer, name, title, "", "host_reaction", "level_up", "", deadline)
+	return s.admit(ctx, "progression", eventID, viewer, name, title, "", "host_reaction", "level_up", "", deadline, false)
 }
 
-func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name, text, target, kind, event, session string, deadline time.Time) (Job, error) {
+// ForceInteraction retries an operator-selected cooldown refusal.
+func (s *Service) ForceInteraction(ctx context.Context, platform, id, viewer, name, text, target string) (Job, error) {
+	kind := "speech"
+	if target != "" {
+		kind = "character_reply"
+	}
+	return s.admit(ctx, platform, id, viewer, name, text, target, kind, "", "", time.Time{}, true)
+}
+
+func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name, text, target, kind, event, session string, deadline time.Time, force bool) (Job, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.syncLocked(ctx)
@@ -323,13 +332,20 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		observability.Default.RecordAIMessage("invalid")
 		return Job{}, decline(ErrInvalid, "invalid_text", 0)
 	}
-	if wait := s.cooldowns[viewerID].Sub(now); wait > 0 {
-		observability.Default.RecordAIMessage("rate_limited")
-		return Job{}, decline(ErrConflict, "viewer_cooldown", wait)
-	}
-	if wait := s.lastAdmission.Add(time.Duration(c.AIMessages.Limits.GlobalIntervalSeconds) * time.Second).Sub(now); wait > 0 {
-		observability.Default.RecordAIMessage("rate_limited")
-		return Job{}, decline(ErrConflict, "global_interval", wait)
+	if force {
+		status, ok := s.admissionStatuses[platform+"\x00"+messageID]
+		if !ok || status.configRevision != s.revision || status.Kind != kind || (status.State != "viewer_cooldown" && status.State != "global_interval") {
+			return Job{}, decline(ErrConflict, "not_accepted", 0)
+		}
+	} else {
+		if wait := s.cooldowns[viewerID].Sub(now); wait > 0 {
+			observability.Default.RecordAIMessage("rate_limited")
+			return Job{}, decline(ErrConflict, "viewer_cooldown", wait)
+		}
+		if wait := s.lastAdmission.Add(time.Duration(c.AIMessages.Limits.GlobalIntervalSeconds) * time.Second).Sub(now); wait > 0 {
+			observability.Default.RecordAIMessage("rate_limited")
+			return Job{}, decline(ErrConflict, "global_interval", wait)
+		}
 	}
 	if len(s.queue) >= c.AIMessages.Limits.QueueCapacity {
 		observability.Default.RecordAIMessage("queue_full")
@@ -353,6 +369,9 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			job.CharacterName = ch.Label
 			break
 		}
+	}
+	if force {
+		job.Revision = 2
 	}
 	if !deadline.IsZero() {
 		if !now.Before(deadline) {
@@ -392,6 +411,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		s.paused = "storage_error"
 		return Job{}, err
 	}
+	delete(s.admissionStatuses, platform+"\x00"+messageID)
 	s.jobs[job.ID] = job
 	s.trimHistoryLocked(ctx)
 	s.emitStatus(job)
@@ -400,6 +420,9 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	}
 	s.cooldowns[viewerID] = now.Add(time.Duration(c.AIMessages.Limits.ViewerCooldownSeconds) * time.Second)
 	s.lastAdmission = now
+	if force {
+		clog.Info(ctx, "operator accepted cooldown-refused speech", "platform", platform, "message_id", messageID)
+	}
 	observability.Default.RecordAIMessage("accepted")
 	if job.State == "rejected" {
 		logRejection(ctx, job, "denylist")

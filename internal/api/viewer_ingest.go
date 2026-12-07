@@ -72,7 +72,7 @@ func (v *ViewerIngest) Run(ctx context.Context, b *bus.Bus) {
 			if !ok {
 				return
 			}
-			if ev.Type != bus.EventChatMessageReceived {
+			if ev.Type != bus.EventChatMessageReceived || ev.Message.Hidden {
 				continue
 			}
 			v.handleMessage(ctx, ev.Message)

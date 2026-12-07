@@ -12,11 +12,13 @@ import {
   likeIconPaths,
   medalRibbonPath,
   trashIconPaths,
+  visibilityIconPaths,
 } from "../../../../shared/reward-picker";
 import { useLocale } from "../../app/locale";
 import { ApiError, post } from "../../services/api";
 import { useResource } from "../../services/resource";
 import { useMessages } from "./MessagesProvider";
+import { setChatHidden } from "../../../../shared/chat-visibility";
 import { messageKey, type ChatMessage } from "./message-model";
 import { displayName } from "./RichMessage";
 
@@ -40,6 +42,8 @@ export function MessageActions({
   const busy = useRef(false);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const [hidden, setHidden] = useState(Boolean(message.hidden));
+  const visibilityLabel = t(hidden ? "chat.restore" : "chat.hide");
   const canReward = Boolean(
     message.user_id?.trim() && message.platform?.trim(),
   );
@@ -129,6 +133,31 @@ export function MessageActions({
             <path d={medalRibbonPath} />
           </svg>
           <span className="ui-tooltip">{t("reward.action")}</span>
+        </button>
+      )}
+      {canReward && (
+        <button type="button" className="message-list__icon-button has-tooltip"
+          aria-label={visibilityLabel} disabled={!!pending}
+          onClick={async () => {
+            if (busy.current) return;
+            busy.current = true;
+            setPending("visibility");
+            try {
+              await setChatHidden(message, !hidden);
+              setHidden(!hidden);
+              report(t(hidden ? "chat.restored" : "chat.hidden"));
+            } catch (cause) {
+              report(String(cause), true);
+            } finally {
+              busy.current = false;
+              setPending("");
+            }
+          }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {visibilityIconPaths.map(d => <path key={d} d={d} />)}
+            {!hidden && <path d="M3 3l18 18" />}
+          </svg>
+          <span className="ui-tooltip">{visibilityLabel}</span>
         </button>
       )}
       {message.id && (

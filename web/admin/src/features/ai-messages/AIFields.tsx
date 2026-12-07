@@ -1,3 +1,4 @@
+import {FieldHelp} from "../../components/FieldHelp";
 import { CredentialField } from "../../components/CredentialField";
 import { translateAIError } from "./errors";
 import {
@@ -35,10 +36,12 @@ export function AISection({
 
 export function AIField({
   label,
+  help,
   error,
   children,
 }: {
   label: string;
+  help?:string;
   error?: string;
   children: ReactNode;
 }) {
@@ -60,7 +63,7 @@ export function AIField({
     : children;
   return (
     <Field>
-      <label htmlFor={id}>{label}</label>
+      {help ? <div className="field-help-heading"><label htmlFor={id}>{label}</label><FieldHelp label={label} text={help}/></div> : <label htmlFor={id}>{label}</label>}
       {control}
       {error && (
         <p
@@ -308,6 +311,7 @@ export function AIFields({
             <AIField
               key={key}
               label={t("ai.limit." + key)}
+              help={t("ai.limitHelp."+key)}
               error={errors["ai_messages.limits." + key]}
             >
               <input

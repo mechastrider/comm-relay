@@ -97,6 +97,14 @@ func New(opts Options) (*App, error) {
 	}
 
 	eventBus := bus.New(0)
+	eventBus.SetHiddenAccountLookup(func(platform, id string) bool {
+		hidden, lookupErr := viewerStore.ChatHidden(platform, id)
+		if lookupErr != nil {
+			clog.Errorf(context.Background(), "classify incoming chat account: %w", lookupErr)
+			return true
+		}
+		return hidden
+	})
 
 	commandMatcher := command.NewMatcher(viewerStore)
 	hub, err := api.NewHub(eventBus, commandMatcher, cfgStore, viewerStore)
@@ -120,6 +128,7 @@ func New(opts Options) (*App, error) {
 	history := api.NewMessageHistory(0)
 	history.SetViewerStore(viewerStore)
 	history.SetConfigStore(cfgStore)
+	history.OnHidden = func() { hub.Broadcast([]byte(`{"type":"hidden_chat_updated"}`)) }
 	statusRegistry := status.NewRegistry()
 	runtimeInfo := runtime.NewInfo()
 	emoteHTTP := emote.NewHTTPClient()

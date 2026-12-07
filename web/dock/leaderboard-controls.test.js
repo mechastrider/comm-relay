@@ -54,7 +54,8 @@ test("dock toolbar buttons are icons with accessible localized tooltips", () => 
   assert.match(styles, /\.leaderboard-toolbar__control-row\s*\{[^}]*flex-wrap:\s*nowrap;/s);
   assert.equal((markup.match(/class="ui-tooltip" role="tooltip"/g) || []).length, 6);
   assert.equal((markup.match(/class="leaderboard-toolbar__icon-button has-tooltip"/g) || []).length, 6);
-  assert.equal((markup.match(/<svg[^>]+aria-hidden="true"/g) || []).length, 7);
+  const actionButtons = markup.match(/<button[^>]+class="leaderboard-toolbar__icon-button has-tooltip"[^>]*>[\s\S]*?<\/button>/g);
+  for (const button of actionButtons) assert.match(button, /<svg[^>]+aria-hidden="true"/);
   assert.doesNotMatch(markup, /<button[^>]*>\s*(?:Show|Pin|Hide|Показать|Закрепить|Скрыть)\s*<\/button>/);
   assert.doesNotMatch(markup, /id="contract-toggle-visibility"/);
   assert.doesNotMatch(markup, /contract-(?:award|close|edit)/);

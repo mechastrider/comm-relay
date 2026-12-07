@@ -169,6 +169,7 @@ type Viewer struct {
 	ID                        string
 	CustomAvatar              string
 	LeaderboardHidden         bool
+	Pronunciation             string
 	GreetingsDisabled         bool
 	ProgressionAlertsDisabled bool
 	DisplayName               string

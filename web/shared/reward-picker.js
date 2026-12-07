@@ -321,7 +321,7 @@ function likeAwardLabel(award) {
   return name;
 }
 
-function createStrokeIcon(paths) {
+export function createStrokeIcon(paths) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
@@ -333,6 +333,7 @@ function createStrokeIcon(paths) {
   return svg;
 }
 
+export const visibilityIconPaths = ["M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"];
 export const likeIconPaths = [
     "M7 11v8",
     "M11 11V7.5a2.5 2.5 0 0 1 5 0V11h3.2a1.5 1.5 0 0 1 1.4 2.1l-2.2 6.4A2 2 0 0 1 17.6 20H11",

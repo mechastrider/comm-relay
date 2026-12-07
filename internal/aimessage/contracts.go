@@ -12,6 +12,7 @@ import (
 type Utterance struct {
 	ViewerContext *store.GreetingContext
 	Kind          string
+	ExactName     bool
 	ViewerName    string
 	Instruction   string
 	Dialogue      *Dialogue

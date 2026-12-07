@@ -59,6 +59,9 @@ func TestAdmissionDeclineRecordsSafeCause(t *testing.T) {
 	}
 	check("second", "private-id", "viewer_cooldown", 60)
 	check("third", "private-other", "global_interval", 10)
+	require.Equal(t, now.Add(10*time.Second).UnixMilli(), s.MessageStatus("twitch", "third").CooldownUntil)
+	_, forceErr := s.ForceInteraction(ctx, "twitch", "third", "private-other", "private-name", "private-text", "")
+	require.ErrorContains(t, forceErr, "queue_full")
 	now = now.Add(11 * time.Second)
 	check("fourth", "private-other", "queue_full", 0)
 	s.backoff = now.Add(3 * time.Second)

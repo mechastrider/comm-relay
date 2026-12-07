@@ -127,32 +127,13 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 			return result, err
 		}
 	}
-	s.mu.Lock()
-	if ctx.Err() != nil || revision != configRevision(s.cfg.Snapshot()) {
-		s.mu.Unlock()
-		return result, ErrConflict
+	ctx, release, err := s.reservePreview(ctx, revision)
+	if err != nil {
+		return result, err
 	}
-	if s.active != "" || len(s.queue) > 0 {
-		s.mu.Unlock()
-		return result, ErrConflict
-	}
-	if s.providerPausedLocked() {
-		s.mu.Unlock()
-		return result, ErrProviderPaused
-	}
-	if (s.paused != "" && s.paused != "configuration") || s.now().Before(s.backoff) {
-		s.mu.Unlock()
-		return result, ErrUnavailable
-	}
-	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
-	s.active, s.cancel = "preview", cancel
-	s.mu.Unlock()
+	defer release()
 	stage := "prepare"
 	defer func() {
-		cancel()
-		s.mu.Lock()
-		s.active, s.cancel = "", nil
-		s.mu.Unlock()
 		if failure != nil {
 			clog.Warn(ctx, "AI character preview failed", "stage", stage, "error", failure)
 		} else {
@@ -220,4 +201,60 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 		return PreviewResult{}, ErrConflict
 	}
 	return result, nil
+}
+
+// PreviewName renders the operator's draft without adding a live job.
+func (s *Service) PreviewName(ctx context.Context, text string) (PreviewResult, error) {
+	cfg := s.cfg.Snapshot()
+	c := cfg.AIMessages
+	if !validText(text, 128) || spokenName("", text, text, c.Denylist) == "" {
+		return PreviewResult{}, ErrInvalid
+	}
+	for _, ch := range c.Characters {
+		if c.HostID != "" && c.HostID != ch.ID {
+			continue
+		}
+		if s.provider.key(c.TTS, true) == "" {
+			return PreviewResult{}, &ProviderError{Code: "missing_key"}
+		}
+		previewCtx, release, err := s.reservePreview(ctx, configRevision(cfg))
+		if err != nil {
+			return PreviewResult{}, err
+		}
+		defer release()
+		audio, err := s.speech.Synthesize(previewCtx, c, Prepared{Segments: []Segment{{Text: text, Delivery: "neutral"}}}, ch.VoiceID)
+		if err != nil {
+			return PreviewResult{}, err
+		}
+		duration, err := overlayassets.AudioDurationSeconds(audio)
+		if err != nil || duration <= 0 || duration > float64(c.Limits.AudioMaxSeconds) || len(audio) > 10<<20 {
+			return PreviewResult{}, ErrInvalid
+		}
+		return PreviewResult{Audio: audio, AudioMIME: http.DetectContentType(audio)}, nil
+	}
+	return PreviewResult{}, ErrUnavailable
+}
+
+func (s *Service) reservePreview(ctx context.Context, revision string) (context.Context, func(), error) {
+	s.mu.Lock()
+	if ctx.Err() != nil || revision != configRevision(s.cfg.Snapshot()) {
+		s.mu.Unlock()
+		return ctx, nil, ErrConflict
+	}
+	if s.active != "" || len(s.queue) > 0 {
+		s.mu.Unlock()
+		return ctx, nil, ErrConflict
+	}
+	if s.providerPausedLocked() {
+		s.mu.Unlock()
+		return ctx, nil, ErrProviderPaused
+	}
+	if (s.paused != "" && s.paused != "configuration") || s.now().Before(s.backoff) {
+		s.mu.Unlock()
+		return ctx, nil, ErrUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	s.active, s.cancel = "preview", cancel
+	s.mu.Unlock()
+	return ctx, func() { cancel(); s.mu.Lock(); s.active, s.cancel = "", nil; s.mu.Unlock() }, nil
 }

@@ -14,8 +14,10 @@ test("local admission refusals appear below the message on " + surface, async ({
   const row = page.getByRole("listitem").filter({ hasText: "!say Hello" });
   await expect(row).toContainText("Speech queue is full");
   await expect.poll(() => !!socket).toBeTruthy();
-  socket!.send(JSON.stringify({ type: "ai_message_status", message_platform: "twitch", message_id: "declined", state: "global_interval" }));
-  await expect(row).toContainText("Requests from all viewers share a minimum interval");
+  socket!.send(JSON.stringify({ type: "ai_message_status", message_platform: "twitch", message_id: "declined", state: "global_interval", kind:"speech", cooldown_until_ms:Date.now()+60000 }));
+  await expect(row).toContainText("Skipped · global interval");
+  await expect(row.getByRole("button",{name:"Speak now"})).toBeVisible();
+  await expect(row).toContainText(/\d+s left/);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
     const fitsBelow = await row.evaluate(el => {
@@ -28,6 +30,13 @@ test("local admission refusals appear below the message on " + surface, async ({
     expect(fitsBelow).toBe(true);
     await row.screenshot({ path: info.outputPath("ai-status-" + width + ".png") });
   }
+  await page.route("**/api/ai-messages/force", async route=>{
+    expect(route.request().postDataJSON()).toEqual({platform:"twitch",id:"declined"});
+    await route.fulfill({json:{state:"queued"}});
+  });
+  await row.getByRole("button",{name:"Speak now"}).click();
+  await expect(row).toContainText("Queued");
+
 });
 }
 

@@ -241,3 +241,23 @@ The admin SHALL distinguish a successful provider connection from a pause requir
 #### Scenario: Operator resumes from the messages dock
 - **WHEN** the operator opens the existing queue in the OBS messages dock after fixing the provider
 - **THEN** the queue displays its state and offers explicit resume with success or failure feedback.
+
+### Requirement: Operator recovery for cooldown refusals
+
+The service SHALL expose the end time of a personal or global cooldown refusal. Live and the messages dock SHALL show the reason and countdown and keep the skipped status after expiry. Operators MAY submit a recent refused speech or addressed reply through POST /api/ai-messages/force. The service SHALL bypass only the cooldown checks and admit at most one job per source.
+
+#### Scenario: Operator workflow
+
+- **WHEN** a viewer speech request is refused by the global interval
+- **THEN** the dock identifies the interval, counts down and offers Speak now
+- **AND** a successful operator submission reserves a single ordinary moderated job
+
+### Requirement: Viewer name pronunciation
+
+The system SHALL keep the display name intact, normalize the speech candidate, omit unsafe names and instruct the model to skip uncertain pronunciations. The viewer editor SHALL support a local pronunciation override and isolated audio preview.
+
+#### Scenario: Operator workflow
+
+- **WHEN** an operator saves a pronunciation for a viewer with linked identities
+- **THEN** speech preparation uses the operator form for that viewer
+- **AND** preview plays privately without creating a live job

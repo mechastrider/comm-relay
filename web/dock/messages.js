@@ -1,12 +1,16 @@
+import {setChatHidden} from "/shared/chat-visibility.js";
+import { forceSpeech, remainingLabel, isSpeechCooldown } from "/shared/speech-cooldown.js";
 import { aiSeverity } from "/shared/ai-status.js";
 import { createAIReview } from "/shared/ai-review.js?v=1";
 import { appendText, createChatRender } from "/shared/chat-render.js?v=12";
 import {
   createGrantFeedbackElement,
+  createStrokeIcon,
+  visibilityIconPaths,
   createMessageDeleteControl,
   mountMessageGrantActions,
   prefetchAwards,
-} from "/shared/reward-picker.js?v=6";
+} from "/shared/reward-picker.js?v=7";
 import { applyDomTranslations, setLocale, t } from "/shared/i18n.js?v=21";
 import {
   CONTRACT_CONTENT,
@@ -74,6 +78,13 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
   let messages = [];
   const reviewPanels = new Map();
+  const visibilityFilter = document.getElementById("chat-visibility-filter");
+  const includesHidden = () => visibilityFilter.value === "all";
+  visibilityFilter.addEventListener("change", () => {
+    visibilityFilter.parentElement.dataset.active = String(includesHidden());
+    renderMessages(false);
+    if (includesHidden()) void loadRecentMessages();
+  });
   const aiStates = new Map();
   let socket = null;
   let reconnectTimer = null;
@@ -104,6 +115,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     const next = locale === "en-GB" ? "en-GB" : "ru-RU";
     setLocale(next);
     applyDomTranslations(document);
+    visibilityFilter.querySelector("optgroup").label = t("chat.visibilityFilter");
     if (emptyState) {
       emptyState.textContent = t("dock.waiting");
     }
@@ -553,7 +565,8 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     meta.appendChild(platform);
     meta.appendChild(time);
     const key = messageKey(message);
-    const aiState = aiStates.get(key) || message.ai_state || "queued";
+    const aiStatus = aiStates.get(key) || message.ai_status;
+    const aiState = aiStatus?.state || message.ai_state || "queued";
     const actions = document.createElement("div");
     actions.className = "message-list__actions";
 
@@ -589,12 +602,61 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
       status.className = "message-list__ai-status";
       status.setAttribute("role", "status");
       status.textContent = "AI: " + t("ai.state." + aiState);
+      if (isSpeechCooldown(aiState)) {
+        status.textContent = t("ai.skip." + aiState);
+        const timer = document.createElement("span");
+        timer.dataset.cooldownUntil = String(aiStatus?.cooldown_until_ms || 0);
+        timer.textContent = remainingLabel(Number(timer.dataset.cooldownUntil), Date.now(), t);
+        status.appendChild(timer);
+        if (aiStatus?.kind !== "host_reaction") {
+          const force = document.createElement("button");
+          force.type = "button";
+          force.textContent = t("ai.force");
+          force.onclick = async () => {
+            force.disabled = true;
+            try { status.textContent = await forceSpeech(message.platform, message.id, t); }
+            catch (err) { grantFeedback.hidden=false; grantFeedback.textContent=String(err); force.disabled=false; }
+          };
+          status.appendChild(force);
+        }
+      }
       content.appendChild(status);
     }
     if ((message.is_ai_message || aiStates.has(key)) && ["review_pending", "failed", "rejected"].includes(aiState)) {
       const panelKey = key + "\0" + aiState;
       if (!reviewPanels.has(panelKey)) reviewPanels.set(panelKey, createAIReview(message.platform, message.id, t, aiState));
       content.appendChild(reviewPanels.get(panelKey));
+    }
+    if (message.hidden) meta.append(t("chat.hiddenMark"));
+    if(message.user_id){
+      const button=document.createElement("button");
+      button.type="button";
+      let hidden=message.accountHidden ?? Boolean(message.hidden);
+      button.className = "message-list__icon-button has-tooltip";
+      const tooltip = document.createElement("span");
+      tooltip.className = "ui-tooltip";
+      const update = () => {
+        tooltip.textContent = t(hidden ? "chat.restore" : "chat.hide");
+        button.setAttribute("aria-label", tooltip.textContent);
+        button.replaceChildren(createStrokeIcon(hidden ? visibilityIconPaths : [...visibilityIconPaths, "M3 3l18 18"]), tooltip);
+      };
+      update();
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await setChatHidden(message, !hidden);
+          hidden = !hidden;
+          message.accountHidden = hidden;
+          update();
+          grantFeedback.textContent = t(hidden ? "chat.hidden" : "chat.restored");
+        } catch (err) {
+          grantFeedback.textContent = String(err);
+        } finally {
+          grantFeedback.hidden = false;
+          button.disabled = false;
+        }
+      };
+      actions.appendChild(button);if(!actions.parentNode)meta.appendChild(actions);
     }
     content.appendChild(grantFeedback);
     item.appendChild(buildAvatar(message));
@@ -612,7 +674,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     const previousTop = panel.scrollTop;
     const previousHeight = panel.scrollHeight;
     list.textContent = "";
-    messages.forEach(function (message) { list.appendChild(buildMessageItem(message)); });
+    messages.filter(m=>includesHidden() || !m.hidden).forEach(function (message) { list.appendChild(buildMessageItem(message)); });
     for (const [key, node] of reviewPanels) {
       if (!node.isConnected) reviewPanels.delete(key);
     }
@@ -714,7 +776,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
   async function loadRecentMessages() {
     try {
-      const response = await fetch("/api/messages/recent?limit=" + String(MESSAGE_LIMIT));
+      const response = await fetch("/api/messages/recent?limit=" + String(MESSAGE_LIMIT) + (includesHidden() ? "&include_hidden=1" : ""));
       if (!response.ok) {
         return;
       }
@@ -785,12 +847,13 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     nextSocket.addEventListener("message", function (event) {
       try {
         const wire = JSON.parse(event.data);
-        if (wire && wire.type === "message_deleted") {
+        if(wire?.type==="hidden_chat_updated"){if(includesHidden())void loadRecentMessages();}
+        else if (wire && wire.type === "message_deleted") {
           removeMessage(wire.platform, wire.id);
         } else if (wire && wire.type === "message") {
           mergeMessages([wireToMessage(wire)]);
         } else if (wire && wire.type === "ai_message_status" && typeof wire.state === "string") {
-          aiStates.set(messageKey({platform: wire.message_platform, id: wire.message_id}), wire.state);
+          aiStates.set(messageKey({platform: wire.message_platform, id: wire.message_id}), wire);
           if (aiStates.size > 100) aiStates.delete(aiStates.keys().next().value);
           renderMessages(false);
         } else if (wire && wire.type === "command_outcome") {
@@ -853,6 +916,9 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   window.setInterval(renderVisibilityStatus, 1000);
   window.setInterval(function () {
     commandOutcomeLive.tickCooldownLabels();
+    document.querySelectorAll("[data-cooldown-until]").forEach(timer => {
+      timer.textContent = remainingLabel(Number(timer.dataset.cooldownUntil), Date.now(), t);
+    });
   }, 1000);
 
   renderMessages(true);
