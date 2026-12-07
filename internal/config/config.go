@@ -107,6 +107,7 @@ const (
 	OverlayThemeDashboard     = "dashboard"
 	OverlayThemeCockpitPanel  = "cockpit_panel"
 	OverlayThemeCockpitPopups = "cockpit_popups"
+	OverlayThemePolarNight    = "polar_night"
 	OverlayThemeGRebelsPopups = "g_rebels_popups"
 )
 

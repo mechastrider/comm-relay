@@ -3,6 +3,7 @@
 import { t, setLocale } from "/shared/i18n.js";
 
 import {
+  applyThemeClasses,
   fontStack,
   panelBackground,
   normalizePanelImageFit,
@@ -11,7 +12,7 @@ import {
   normalizeAlertImageSizePct,
   overlayAssetURL,
   alertViewFromConfig,
-} from "/overlay/overlay-settings.js?v=9";
+} from "/overlay/overlay-settings.js?v=10";
 import { createChatRender } from "/shared/chat-render.js?v=12";
 import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
 import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js";
@@ -31,13 +32,6 @@ const MAX_RECONNECT_MS = 30000;
 const DEFAULT_DURATION_MS = 5000;
 const OVERLAY_FONT_SIZE_MIN = 12;
 const OVERLAY_FONT_SIZE_MAX = 48;
-const THEME_CLASSES = [
-  "overlay-theme--default",
-  "overlay-theme--dashboard",
-  "overlay-theme--cockpit-panel",
-  "overlay-theme--cockpit-popups",
-  "overlay-theme--g-rebels-popups",
-];
 const PREVIEW_BACKGROUND_CLASSES = [
   "overlay-preview--white",
   "overlay-preview--checker",
@@ -168,12 +162,7 @@ function applyAppearance() {
     String(style.border_radius || 0) + "px"
   );
   document.body.style.fontFamily = fontStack(style.font_family);
-  THEME_CLASSES.forEach(function (cls) {
-    document.body.classList.remove(cls);
-  });
-  document.body.classList.add(
-    "overlay-theme--" + String(overlayView.theme || "default").replace(/_/g, "-")
-  );
+  applyThemeClasses(document.body, overlayView.theme);
   document.body.classList.remove(
     "overlay-text-edge--none",
     "overlay-text-edge--shadow",

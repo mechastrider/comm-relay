@@ -4,6 +4,7 @@ import { createViewerStatusClient } from "/shared/viewer-status-client.js";
 import { createAIChat } from "/shared/ai-status.js";
 import { setLocale, t } from "/shared/i18n.js";
 import {
+  applyThemeClasses,
   fontStack,
   panelBackground,
   normalizePanelImageFit,
@@ -11,7 +12,7 @@ import {
   normalizePreviewBackground,
   overlayAssetURL,
   overlayViewFromConfig
-} from "/overlay/overlay-settings.js?v=9";
+} from "/overlay/overlay-settings.js?v=10";
 import {
   findEntryByMessageKey,
   rememberPendingCommandCooldown,
@@ -44,7 +45,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   const DEFAULT_DISPLAY_MODE = "normal";
   const DEFAULT_THEME = "default";
   const DISPLAY_MODES = new Set(["normal", "compact"]);
-  const THEMES = new Set(["default", "dashboard", "cockpit_panel", "cockpit_popups", "g_rebels_popups"]);
+  const THEMES = new Set(["default", "dashboard", "cockpit_panel", "cockpit_popups", "polar_night", "g_rebels_popups"]);
   const INITIAL_RECONNECT_MS = 1000;
   const MAX_RECONNECT_MS = 30000;
   const LEAVE_ANIMATION_MS = 220;
@@ -330,14 +331,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     document.body.classList.add(
       config.displayMode === "compact" ? "overlay--compact" : "overlay--normal"
     );
-    document.body.classList.remove(
-      "overlay-theme--default",
-      "overlay-theme--dashboard",
-      "overlay-theme--cockpit-panel",
-      "overlay-theme--cockpit-popups",
-      "overlay-theme--g-rebels-popups"
-    );
-    document.body.classList.add("overlay-theme--" + config.theme.replace(/_/g, "-"));
+    applyThemeClasses(document.body, config.theme);
     document.body.classList.remove(
       "overlay-platform-marker--stripe",
       "overlay-platform-marker--icon",
@@ -671,7 +665,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   }
 
   function cockpitThemeEnabled() {
-    return config.theme === "cockpit_panel" || config.theme === "cockpit_popups" || config.theme === "g_rebels_popups";
+    return config.theme === "cockpit_panel" || config.theme === "cockpit_popups" || config.theme === "polar_night" || config.theme === "g_rebels_popups";
   }
 
   function normalizePlatform(platform) {

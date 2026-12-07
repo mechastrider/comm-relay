@@ -1,20 +1,20 @@
 "use strict";
 
 import {
+  applyThemeClasses,
   fontStack,
   normalizePanelImageFit,
   normalizePreviewBackground,
   overlayAssetURL,
   panelBackground,
   recapViewFromConfig,
-} from "/overlay/overlay-settings.js?v=8";
+} from "/overlay/overlay-settings.js?v=10";
 import { readCachedLocale, setLocale, t } from "/shared/i18n.js?v=18";
 import { normalizeRecapSnapshot, RECAP_WINDOW_SESSION, SAMPLE_RECAP, visibleRecapFromFrame } from "./recap-model.js?v=2";
 import { renderRecap } from "./recap-render.js?v=3";
 
 const INITIAL_RECONNECT_MS = 1000;
 const MAX_RECONNECT_MS = 30000;
-const THEME_CLASSES = ["default", "dashboard", "cockpit-panel", "cockpit-popups", "g-rebels-popups"];
 const TEXT_EDGE_CLASSES = ["none", "shadow", "outline"];
 const PANEL_IMAGE_FIT_CLASSES = ["cover", "contain", "fill", "tile"];
 const params = new URLSearchParams(window.location.search);
@@ -52,8 +52,7 @@ function applyAppearance() {
     "--recap-text-edge-strength",
     String(style.text_edge_strength || 0)
   );
-  THEME_CLASSES.forEach(function (name) { document.body.classList.remove("overlay-theme--" + name); });
-  document.body.classList.add("overlay-theme--" + String(view.theme || "default").replace(/_/g, "-"));
+  applyThemeClasses(document.body, view.theme);
   TEXT_EDGE_CLASSES.forEach(function (name) { document.body.classList.remove("overlay-text-edge--" + name); });
   document.body.classList.add(
     "overlay-text-edge--" + (style.text_edge === "none" || style.text_edge === "outline" ? style.text_edge : "shadow")

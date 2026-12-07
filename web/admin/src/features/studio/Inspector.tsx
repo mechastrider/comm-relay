@@ -115,6 +115,9 @@ export function Inspector({
                 >
                   {t("obs.themeCockpitPopups")}
                 </option>
+                <option value="polar_night" data-i18n="obs.themePolarNight">
+                  {t("obs.themePolarNight")}
+                </option>
                 <option value="g_rebels_popups" data-i18n="obs.themeGRebels">
                   {t("obs.themeGRebels")}
                 </option>

@@ -11,6 +11,17 @@ const emblems = {
   star: [shield, star],
   laurel: [shield, star, "M5 27Q0 21 2 11m21 16q5-6 3-16M2 18l3 2m21-2-3 2M3 23l3 1m19-1-3 1"],
 };
+const iceShield = "M14 1 24 6v12l-4 6-6 6-6-6-4-6V6Z";
+const crystal = "m14 5 2.5 6 6.5 1-5 4.5 1.5 6.5-5.5-3.5L8.5 23l1.5-6.5-5-4.5 6.5-1Z";
+const polarEmblems = {
+  shield: [iceShield, "m4 6 10 5 10-5m-10 5v18"],
+  chevron_1: [iceShield, "m7 18 7-7 7 7-7-3Z"],
+  chevron_2: [iceShield, "m7 13 7-6 7 6-7-3Zm0 7 7-6 7 6-7-3Z"],
+  chevron_3: [iceShield, "m8 10 6-5 6 5-6-2Zm0 6 6-5 6 5-6-2Zm0 6 6-5 6 5-6-2Z"],
+  star: [iceShield, crystal, "m14 5 0 10 5.5 8M14 15l-5.5 8"],
+  laurel: [crystal, "m14 5 0 10 5.5 8M14 15l-5.5 8",
+    "M13 29Q3 25 2 12m0 3 3-3m-2 8 4-4m-2 8 4-3m6 8q10-4 11-17m0 3-3-3m2 8-4-4m2 8-4-3"],
+};
 const paths = {
   like: ["M20.5 5.5a5 5 0 0 0-8.5 3 5 5 0 0 0-8.5-3C-1 10 6 16 12 21c6-5 13-11 8.5-15.5Z"],
   buff: ["m14 2-10 12h7l-1 8L21 9h-8Z"],
@@ -37,7 +48,10 @@ export function createLevelBadge(level, translate = t) {
   badge.setAttribute("role", "img");
   badge.setAttribute("aria-label", label);
   badge.title = label;
-  badge.append(svg(emblems[emblem], "0 0 28 32"));
+  const symbol = svg(emblems[emblem], "0 0 28 32");
+  const winter = svg(polarEmblems[emblem], "0 0 28 32");
+  winter.setAttribute("class", "viewer-level-badge__polar");
+  badge.append(symbol, winter);
   return badge;
 }
 

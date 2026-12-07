@@ -12,6 +12,7 @@ const THEMES = new Set([
   "dashboard",
   "cockpit_panel",
   "cockpit_popups",
+  "polar_night",
   "g_rebels_popups",
 ]);
 
@@ -22,6 +23,14 @@ const PANEL_OPACITY_QUERY = /^(?:(?:0|1)(?:\.\d*)?|\.\d+)$/;
 export function normalizeTheme(theme) {
   const value = String(theme || "").trim().toLowerCase();
   return THEMES.has(value) ? value : "default";
+}
+
+// Polar Night inherits the MW5 popup layout on each OBS surface.
+export function applyThemeClasses(body, theme) {
+  for (const name of THEMES) {
+    const active = name === theme || (name === "cockpit_popups" && theme === "polar_night");
+    body.classList.toggle("overlay-theme--" + name.replace(/_/g, "-"), active);
+  }
 }
 
 export function normalizePanelImageFit(value) {
@@ -75,6 +84,11 @@ export function defaultStyleForTheme(theme) {
       break;
     case "cockpit_panel":
       style.panel_opacity = 0;
+      break;
+    case "polar_night":
+      style.panel_color = "#081b38";
+      style.panel_opacity = 0.76;
+      style.platform_marker = "both";
       break;
     case "cockpit_popups":
     case "g_rebels_popups":
@@ -272,6 +286,7 @@ export function recapDefaultPanelOpacity(theme) {
     case "cockpit_panel":
       return 0.70;
     case "cockpit_popups":
+    case "polar_night":
       return 0.76;
     case "g_rebels_popups":
       return 0.78;
@@ -507,7 +522,7 @@ export function defaultLeaderboardTitle(theme, layout) {
   const normalizedLayout = normalizeLeaderboardLayout(layout);
   if (
     normalizedLayout === "panel" &&
-    ["cockpit_panel", "cockpit_popups", "g_rebels_popups"].includes(normalizedTheme)
+    ["cockpit_panel", "cockpit_popups", "polar_night", "g_rebels_popups"].includes(normalizedTheme)
   ) {
     return "COMMRELAY RANKING";
   }
