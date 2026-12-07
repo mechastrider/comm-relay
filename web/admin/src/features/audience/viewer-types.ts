@@ -1,6 +1,7 @@
 import type { Achievement, Level } from "./progression-model";
 import type { VisualStatus } from "../../components/ViewerVisuals";
 export interface Identity {
+  chat_hidden?: boolean;
   platform: string;
   user_id: string;
   username: string;

@@ -249,8 +249,6 @@ export default {
   "viewers.pronunciationSaved": "Произношение сохранено",
   "viewers.listen": "Прослушать",
   "viewers.playing": "Идёт предпрослушивание",
-  "chat.hiddenAccounts": "Скрытые пользователи чата",
-  "chat.findAccount": "Найти зрителя",
   "chat.hide": "Скрыть из чата",
   "chat.restore": "Вернуть в чат",
   "chat.hidden": "Аккаунт скрыт",

@@ -47,6 +47,7 @@ func newViewersHandler(
 }
 
 type viewerIdentityResponse struct {
+	ChatHidden  bool   `json:"chat_hidden,omitempty"`
 	Platform    string `json:"platform"`
 	UserID      string `json:"user_id"`
 	Username    string `json:"username"`
@@ -211,6 +212,16 @@ func (h *viewersHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 		customAvatarsEnabled = h.cfgStore.Snapshot().CustomAvatarsEnabled
 	}
 	response := viewerSummaryFromStore(*viewer, true, customAvatarsEnabled)
+	for i := range response.Identities {
+		identity := &response.Identities[i]
+		identity.ChatHidden, err = h.viewerStore.ChatHidden(identity.Platform, identity.UserID)
+		if err != nil {
+			clog.Errorf(r.Context(), "get viewer chat visibility: %w", err)
+			writeError(w, http.StatusInternalServerError, "failed to get viewer")
+			return
+		}
+	}
+
 	progress, err := h.viewerStore.GetViewerProgression(viewer.ID)
 	if err != nil {
 		clog.Errorf(r.Context(), "get viewer progression: %w", err)

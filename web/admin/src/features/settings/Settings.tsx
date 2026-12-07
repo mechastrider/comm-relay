@@ -1,4 +1,3 @@
-import { HiddenAccounts } from "./HiddenAccounts";
 import { AIMessages } from "../ai-messages/AIMessages";
 import { Button } from "../../components/Button";
 import { useReportSaveStatus } from "../../app/save-status";
@@ -382,7 +381,6 @@ export function Settings() {
                     />
                   )}
                   </form>
-                  {section === "application" && <HiddenAccounts />}
                   {section === "data" && <ContentPacks />}
                 </div>
               </div>

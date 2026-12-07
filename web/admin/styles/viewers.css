@@ -1487,3 +1487,11 @@ table.data-table.audience-viewers-table > tbody > tr > th {
   .progression-switch { flex-wrap: nowrap; }
   .progression-catalog-layout .audience-catalog-editor__actions { flex-wrap: wrap; }
 }
+
+.audience-detail__account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--primitive-space-3);
+}

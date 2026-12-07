@@ -1,3 +1,4 @@
+import { setChatHidden } from "../../../../shared/chat-visibility";
 import { Field } from "../../components/Field";
 import { LevelBadge, ViewerAmmo } from "../../components/ViewerVisuals";
 import { Button, IconButton } from "../../components/Button";
@@ -415,16 +416,21 @@ export function ViewerDetail({
               {viewer.identities?.length ? (
                 viewer.identities.map((identity) => (
                   <li
+                    className="audience-detail__account"
                     key={identity.platform + ":" + identity.user_id}
                     title={identity.display_name || identity.username}
                   >
-                    {t("viewers.identityLine", {
+                    <span>{t("viewers.identityLine", {
                       platform: t("platform." + identity.platform),
-                      name:
-                        identity.display_name ||
-                        identity.username ||
-                        identity.user_id,
-                    })}
+                      name: identity.display_name || identity.username || identity.user_id,
+                    })}</span>
+                    <Button type="button" className="btn-small" disabled={busy}
+                      onClick={() => void mutate(
+                        () => setChatHidden(identity, !identity.chat_hidden),
+                        identity.chat_hidden ? "chat.restored" : "chat.hidden",
+                      )}>
+                      {t(identity.chat_hidden ? "chat.restore" : "chat.hide")}
+                    </Button>
                   </li>
                 ))
               ) : (

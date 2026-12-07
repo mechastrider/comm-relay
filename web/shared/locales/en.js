@@ -249,8 +249,6 @@ export default {
   "viewers.pronunciationSaved": "Pronunciation saved",
   "viewers.listen": "Listen",
   "viewers.playing": "Playing preview",
-  "chat.hiddenAccounts": "Hidden chat accounts",
-  "chat.findAccount": "Find viewer",
   "chat.hide": "Hide from chat",
   "chat.restore": "Restore to chat",
   "chat.hidden": "Account hidden",

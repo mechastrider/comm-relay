@@ -1,27 +1,28 @@
 import { test, expect } from "./fixtures";
 
-test("operator can search, hide, restart and restore a platform account", async ({
+test("viewer details can hide and restore one linked account across restart", async ({
   page,
   runtime,
 }) => {
-  await page.goto(runtime.url + "/#/settings/application");
-  const panel = page
-    .locator("section.panel")
-    .filter({
-      has: page.getByRole("heading", { name: "Hidden chat accounts" }),
-    });
-  await panel.getByRole("searchbox").fill("Night");
-  await panel.getByRole("button", { name: "Night Owl" }).click();
-  await panel.getByRole("button", { name: "Hide from chat" }).click();
-  await expect(
-    panel.getByRole("button", { name: "Restore to chat" }),
-  ).toBeVisible();
+  const merge = await page.request.post(runtime.url + "/api/viewers/merge", {
+    data: { from_id: "e2e-viewer-1", into_id: "e2e-viewer-0" },
+  });
+  expect(merge.ok()).toBe(true);
+  const openViewer = async () => {
+    await page.goto(runtime.url + "/#/audience");
+    await page.getByRole("button", { name: "Night Owl", exact: true }).click();
+  };
+  await openViewer();
+  const account = page.locator(".audience-detail__account").filter({ hasText: "Night Owl" });
+  await account.getByRole("button", { name: "Hide from chat" }).click();
+  await expect(account.getByRole("button", { name: "Restore to chat" })).toBeVisible();
+  await expect(page.locator(".audience-detail__account").filter({hasText: "PixelFox"}).getByRole("button", { name: "Hide from chat" })).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
   await runtime.restart();
   await page.reload();
-  await panel.getByRole("button", { name: "Restore to chat" }).click();
-  await expect(
-    panel.getByRole("button", { name: "Restore to chat" }),
-  ).toHaveCount(0);
+  await openViewer();
+  await account.getByRole("button", { name: "Restore to chat" }).click();
+  await expect(account.getByRole("button", { name: "Hide from chat" })).toBeVisible();
 });
 
 test("speech limit help opens from the keyboard and dismisses on Escape", async ({
