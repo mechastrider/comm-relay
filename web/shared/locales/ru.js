@@ -1,7 +1,8 @@
 /** Russian UI strings for CommRelay admin and OBS dock. */
 export default {
   "packs.title": "Паки контента",
-  "packs.action": "Операция",
+  "packs.back": "Назад",
+  "packs.skipped": "Пропущено: {count}",
   "packs.import": "Импорт",
   "packs.export": "Экспорт",
   "packs.directory": "Полный путь к каталогу пака",
@@ -22,7 +23,7 @@ export default {
   "packs.profile": "В профиле",
   "packs.repository": "В паке",
   "packs.resolve": "Выбрать версию источника и пересмотреть план",
-  "packs.apply": "Применить план",
+  "packs.apply": "Применить план ({count})",
   "packs.same": "Без изменений",
   "packs.create": "Добавление",
   "packs.update": "Обновление",

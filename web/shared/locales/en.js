@@ -1,7 +1,8 @@
 /** English UI strings for CommRelay admin and OBS dock. */
 export default {
   "packs.title": "Content packs",
-  "packs.action": "Operation",
+  "packs.back": "Back",
+  "packs.skipped": "Skipped: {count}",
   "packs.import": "Import",
   "packs.export": "Export",
   "packs.directory": "Absolute pack directory path",
@@ -22,7 +23,7 @@ export default {
   "packs.profile": "Profile version",
   "packs.repository": "Pack version",
   "packs.resolve": "Select source version and preview again",
-  "packs.apply": "Apply plan",
+  "packs.apply": "Apply plan ({count})",
   "packs.same": "Unchanged",
   "packs.create": "Create",
   "packs.update": "Update",

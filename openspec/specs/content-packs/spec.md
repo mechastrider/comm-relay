@@ -12,8 +12,13 @@ The desktop and headless executables SHALL run pack commands before starting the
 
 #### Scenario: Return to content pack settings
 - **WHEN** an operator returns to Settings or reloads the same admin client
-- **THEN** the form restores the last operation and directory and the selected categories for that operation
+- **THEN** Settings shows the last directory and separate import and export buttons, emphasizing the last operation
 - **AND** import and export share the directory and remember their category selections independently
+
+#### Scenario: Review a transfer in the dialog
+- **WHEN** an operator opens either transfer action
+- **THEN** the dialog restores its selections and previews changes and skipped records before applying
+- **AND** unchanged records are collapsed, conflicts can be compared in place, and the footer stays reachable while scrolling
 
 #### Scenario: Restore a repository checkout
 - **WHEN** an operator imports a v2 export into a new profile with the host selected

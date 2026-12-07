@@ -2,6 +2,7 @@ import { useState } from "react";
 import { readPreference, useLocale, writePreference } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
 import { Field, FormSection } from "../../components/Field";
 import { post } from "../../services/api";
 
@@ -50,6 +51,7 @@ export function ContentPacks() {
   const [selections, setSelections] = useState(() => ({
     import: savedSections("import"), export: savedSections("export"),
   }));
+  const [open, setOpen] = useState(false);
   const selected = selections[action];
   const [ids, setIDs] = useState("");
   const [report, setReport] = useState<Report | null>(null);
@@ -66,16 +68,18 @@ export function ContentPacks() {
     reset(); setSelections(current => ({ ...current, [action]: next }));
     writePreference(preferenceKey + action + ".sections", JSON.stringify(next));
   }
-  async function transfer(preview: boolean) {
+  async function transfer(preview: boolean, resolve = resolved) {
     setBusy(true); setError("");
     try {
       const result = await post<Report>("/api/packs/" + action, {
         directory: directory.trim(), sections: selected, ids: selected.length === 1 ? ids.split(",").map(x => x.trim()).filter(Boolean) : [],
-        resolve: resolved, dry_run: preview, expected: preview ? "" : report?.token,
+        resolve, dry_run: preview, expected: preview ? "" : report?.token,
       });
-      setReport(result); setApplied(!preview);
-      if (!preview && action === "import") await refreshConfig();
-    } catch (e) { setReport(null); setError(e instanceof Error ? e.message : String(e)); }
+      setResolved(resolve); setReport(result); setApplied(!preview);
+      if (!preview && action === "import") {
+        try { await refreshConfig(); } catch (e) { setError(String(e)); }
+      }
+    } catch (e) { setResolved([]); setReport(null); setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }
   async function browse() {
@@ -84,14 +88,44 @@ export function ContentPacks() {
     catch (e) { setError(String(e)); }
     finally { setBusy(false); }
   }
+  function start(next: Action) {
+    reset(); setIDs(""); setAction(next); setOpen(true);
+    writePreference(preferenceKey + "action", next);
+  }
+  const rows = report?.rows ?? [];
+  const unchanged = rows.filter(row => row.action === "same");
+  const visible = rows.filter(row => row.action !== "same");
+  const changes = visible.filter(row => row.action === "create" || row.action === "update").length;
+  function record(r: Row) {
+    const key = r.section + "/" + r.id;
+    return <li key={key}><strong>{t("packs." + r.section)} · {r.id}</strong> — {t("packs." + r.action)}
+      {r.reason && <span> ({r.reason})</span>}
+      {(r.action === "conflict" || (r.action === "keep" && r.pack !== undefined)) && <details><summary>{t("packs.compare")}</summary>
+        <p>{t("packs.profile")}</p><pre className="pack-record">{JSON.stringify(r.profile ?? null, null, 2)}</pre>
+        <p>{t("packs.repository")}</p><pre className="pack-record">{JSON.stringify(r.pack ?? null, null, 2)}</pre>
+        {!applied && <Button type="button" disabled={busy} onClick={() => void transfer(true, [...resolved, key])}>
+          {t("packs.resolve")}</Button>}</details>}
+    </li>;
+  }
   return <section className="panel" aria-labelledby="pack-title">
     <header className="panel__header"><h3 id="pack-title">{t("packs.title")}</h3></header>
-    <form className="form" aria-labelledby="pack-title" aria-busy={busy} onSubmit={e => {e.preventDefault(); if (!busy && directory.trim() && selected.length) void transfer(true);}}>
-      <Field><label htmlFor="pack-action">{t("packs.action")}</label>
-        <select id="pack-action" disabled={busy} value={action} onChange={e => {
-          const next = e.target.value as Action; reset(); setAction(next);
-          writePreference(preferenceKey + "action", next);
-        }}>{(["import", "export"] as const).map(x => <option key={x} value={x}>{t("packs." + x)}</option>)}</select></Field>
+    <div className="panel__body">
+      {directory && <p className="pack-path">{t("packs.directory")} · {directory}</p>}
+      <div className="pack-actions">{(["import", "export"] as const).map(mode =>
+        <Button key={mode} variant={mode === action ? "primary" : "secondary"} onClick={() => start(mode)}>
+          {t("packs." + mode)}…
+        </Button>)}</div>
+    </div>
+    <Dialog id="pack-dialog" open={open} onClose={() => { if (!busy) setOpen(false); }} title={t("packs." + action)}
+      actions={<>
+        <Button disabled={busy} onClick={() => setOpen(false)}>{t("dialog.close")}</Button>
+        {report && !applied && <Button disabled={busy} onClick={reset}>{t("packs.back")}</Button>}
+        {!report && <Button variant="primary" type="submit" form="pack-options" disabled={busy || !directory.trim() || !selected.length}>{t("packs.preview")}</Button>}
+        {report && !applied && <Button variant="primary" disabled={busy} onClick={() => void transfer(false)}>{t("packs.apply", { count: changes })}</Button>}
+      </>}>
+      {!report && <form id="pack-options" className="form" aria-busy={busy} onSubmit={e => {
+        e.preventDefault(); if (!busy && directory.trim() && selected.length) void transfer(true);
+      }}>
       <Field><label htmlFor="pack-directory">{t("packs.directory")}</label>
         <input type="text" id="pack-directory" value={directory} disabled={busy}
           onChange={e => changeDirectory(e.target.value)} />
@@ -103,23 +137,15 @@ export function ContentPacks() {
         }} /><span>{t("packs." + s)}</span></label>)}</FormSection>
       {selected.length === 1 && <Field><label htmlFor="pack-ids">{t("packs.ids")}</label>
         <input type="text" id="pack-ids" value={ids} disabled={busy} onChange={e => { reset(); setIDs(e.target.value); }} /></Field>}
-      <Button type="submit" disabled={busy || !directory.trim() || !selected.length}>{t("packs.preview")}</Button>
+      </form>}
       {error && <p className="field-error" role="alert">{error}</p>}
       {report && <>
-        <p role="status">{t(applied ? "packs.finished" : "packs.planned", { slug: report.slug, count: report.rows.length })}</p>
-        <ul>{report.rows.map(r => {
-          const key = r.section + "/" + r.id;
-          return <li key={key}><strong>{t("packs." + r.section)} · {r.id}</strong> — {t("packs." + r.action)}
-            {r.reason && <span> ({r.reason})</span>}
-            {(r.action === "conflict" || (r.action === "keep" && r.pack !== undefined)) && <details><summary>{t("packs.compare")}</summary>
-              <p>{t("packs.profile")}</p><pre className="pack-record">{JSON.stringify(r.profile ?? null, null, 2)}</pre>
-              <p>{t("packs.repository")}</p><pre className="pack-record">{JSON.stringify(r.pack ?? null, null, 2)}</pre>
-              {!applied && <Button type="button" disabled={busy} onClick={() => {setResolved([...resolved, key]); setReport(null);}}>
-                {t("packs.resolve")}</Button>}</details>}
-          </li>;
-        })}</ul>
-        {!applied && <Button type="button" variant="primary" disabled={busy} onClick={() => void transfer(false)}>{t("packs.apply")}</Button>}
+        <p role="status">{t(applied ? "packs.finished" : "packs.planned", { slug: report.slug, count: rows.length })}
+          {" · "}{t("packs.skipped", { count: visible.length - changes })}</p>
+        {visible.length > 0 && <ul>{visible.map(record)}</ul>}
+        {unchanged.length > 0 && <details><summary>{t("packs.same")} ({unchanged.length})</summary>
+          <ul>{unchanged.map(record)}</ul></details>}
       </>}
-    </form>
+    </Dialog>
   </section>;
 }
