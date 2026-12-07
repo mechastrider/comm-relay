@@ -4,6 +4,11 @@
 
 The desktop and headless executables SHALL run pack commands before starting the application. Settings SHALL offer the same preview and transfer for commands, greetings, characters and bindings, host reactions and context, awards, levels and achievements. V2 exports SHALL include referenced media and omit credentials, provider configuration, overlay presets, history and viewer data.
 
+#### Scenario: Return to content pack settings
+- **WHEN** an operator returns to Settings or reloads the same admin client
+- **THEN** the form restores the last operation and directory and the selected categories for that operation
+- **AND** import and export share the directory and remember their category selections independently
+
 #### Scenario: Restore a repository checkout
 - **WHEN** an operator imports a v2 export into a new profile with the host selected
 - **THEN** saved definitions retain their IDs and referenced media are installed

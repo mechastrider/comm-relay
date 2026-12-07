@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocale } from "../../app/locale";
+import { readPreference, useLocale, writePreference } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
 import { Field, FormSection } from "../../components/Field";
@@ -10,7 +10,22 @@ type Action = "import" | "export";
 type Row = { section: string; id: string; action: string; reason?: string; profile?: unknown; pack?: unknown };
 type Report = { slug: string; token: string; rows: Row[] };
 
-function chooseDirectory(): Promise<string> {
+const preferenceKey = "commRelay.contentPacks.";
+
+function savedSections(action: Action): string[] {
+  const saved = readPreference(preferenceKey + action + ".sections", "");
+  if (saved) {
+    try {
+      const values: unknown = JSON.parse(saved);
+      if (Array.isArray(values) && values.every(value => typeof value === "string")) {
+        return sections.filter(section => values.includes(section));
+      }
+    } catch { /* Use the initial selection when a preference is malformed. */ }
+  }
+  return action === "export" ? sections : sections.filter(section => section !== "host");
+}
+
+function chooseDirectory(directory: string): Promise<string> {
   const origin = /Windows/.test(navigator.userAgent) ? "http://wails.localhost" : "wails://wails";
   const channel = new MessageChannel();
   return new Promise((resolve, reject) => {
@@ -23,16 +38,19 @@ function chooseDirectory(): Promise<string> {
       if (data.error) reject(new Error(String(data.error)));
       else resolve(data.path ?? "");
     };
-    window.parent.postMessage({ type: "comm-relay:pack-directory" }, origin, [channel.port2]);
+    window.parent.postMessage({ type: "comm-relay:pack-directory", directory }, origin, [channel.port2]);
   });
 }
 
 export function ContentPacks() {
   const { t } = useLocale();
   const { refreshConfig } = useRuntime();
-  const [action, setAction] = useState<Action>("import");
-  const [directory, setDirectory] = useState("");
-  const [selected, setSelected] = useState(sections.filter(s => s !== "host"));
+  const [action, setAction] = useState<Action>(() => readPreference(preferenceKey + "action", "import") === "export" ? "export" : "import");
+  const [directory, setDirectory] = useState(() => readPreference(preferenceKey + "directory", ""));
+  const [selections, setSelections] = useState(() => ({
+    import: savedSections("import"), export: savedSections("export"),
+  }));
+  const selected = selections[action];
   const [ids, setIDs] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [resolved, setResolved] = useState<string[]>([]);
@@ -40,6 +58,14 @@ export function ContentPacks() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   function reset() { setReport(null); setResolved([]); setApplied(false); setError(""); }
+  function changeDirectory(path: string) {
+    reset(); setDirectory(path);
+    writePreference(preferenceKey + "directory", path);
+  }
+  function changeSelection(next: string[]) {
+    reset(); setSelections(current => ({ ...current, [action]: next }));
+    writePreference(preferenceKey + action + ".sections", JSON.stringify(next));
+  }
   async function transfer(preview: boolean) {
     setBusy(true); setError("");
     try {
@@ -54,7 +80,7 @@ export function ContentPacks() {
   }
   async function browse() {
     setBusy(true);
-    try { const path = await chooseDirectory(); if (path) { reset(); setDirectory(path); } }
+    try { const path = await chooseDirectory(directory); if (path) changeDirectory(path); }
     catch (e) { setError(String(e)); }
     finally { setBusy(false); }
   }
@@ -64,16 +90,16 @@ export function ContentPacks() {
       <Field><label htmlFor="pack-action">{t("packs.action")}</label>
         <select id="pack-action" disabled={busy} value={action} onChange={e => {
           const next = e.target.value as Action; reset(); setAction(next);
-          setSelected(next === "export" ? sections : sections.filter(x => x !== "host"));
+          writePreference(preferenceKey + "action", next);
         }}>{(["import", "export"] as const).map(x => <option key={x} value={x}>{t("packs." + x)}</option>)}</select></Field>
       <Field><label htmlFor="pack-directory">{t("packs.directory")}</label>
         <input type="text" id="pack-directory" value={directory} disabled={busy}
-          onChange={e => { reset(); setDirectory(e.target.value); }} />
+          onChange={e => changeDirectory(e.target.value)} />
         {window.parent !== window && <Button type="button" disabled={busy} onClick={() => void browse()}>{t("packs.browse")}</Button>}
       </Field>
       <FormSection title={t("packs.sections")} disabled={busy}>{sections.map(s =>
         <label className="checkbox" key={s}><input type="checkbox" checked={selected.includes(s)} onChange={e => {
-          reset(); setSelected(e.target.checked ? [...selected, s] : selected.filter(x => x !== s));
+          changeSelection(e.target.checked ? [...selected, s] : selected.filter(x => x !== s));
         }} /><span>{t("packs." + s)}</span></label>)}</FormSection>
       {selected.length === 1 && <Field><label htmlFor="pack-ids">{t("packs.ids")}</label>
         <input type="text" id="pack-ids" value={ids} disabled={busy} onChange={e => { reset(); setIDs(e.target.value); }} /></Field>}

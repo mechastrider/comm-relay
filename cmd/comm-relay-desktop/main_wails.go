@@ -50,11 +50,17 @@ func (api *DesktopAPI) SavePNGFile(dialogTitle, defaultFilename, pngBase64 strin
 }
 
 // ChoosePackDirectory opens a directory picker in the trusted desktop shell.
-func (api *DesktopAPI) ChoosePackDirectory() (string, error) {
+func (api *DesktopAPI) ChoosePackDirectory(directory string) (string, error) {
 	if api == nil || api.app == nil || api.app.wailsCtx == nil {
 		return "", errors.New("desktop api not ready")
 	}
-	return runtime.OpenDirectoryDialog(api.app.wailsCtx, runtime.OpenDialogOptions{CanCreateDirectories: true})
+	options := runtime.OpenDialogOptions{CanCreateDirectories: true}
+	if filepath.IsAbs(directory) {
+		if info, err := os.Stat(directory); err == nil && info.IsDir() {
+			options.DefaultDirectory = directory
+		}
+	}
+	return runtime.OpenDirectoryDialog(api.app.wailsCtx, options)
 }
 
 //go:embed frontend

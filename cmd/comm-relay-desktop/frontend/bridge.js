@@ -41,7 +41,9 @@ window.addEventListener("message", function (event) {
   if (event.data?.type === "comm-relay:pack-directory") {
     const port = event.ports[0];
     port.postMessage({ ready: true });
-    Promise.resolve().then(() => window.go.main.DesktopAPI.ChoosePackDirectory())
+    Promise.resolve().then(() => window.go.main.DesktopAPI.ChoosePackDirectory(
+      typeof event.data.directory === "string" ? event.data.directory : "",
+    ))
       .then(path => port.postMessage({ path }), error => port.postMessage({ error: String(error) }))
       .finally(() => port.close());
     return;
