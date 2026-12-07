@@ -60,3 +60,40 @@ test("speech limit help opens from the keyboard and dismisses on Escape", async 
   await field.getByRole("spinbutton").click();
   await expect(field.getByRole("tooltip")).toHaveCount(0);
 });
+
+for (const path of ["/", "/dock/messages"]) {
+  test("message visibility filter keeps the toolbar stable on " + path, async ({page,runtime}, info) => {
+    const message = {platform:"vk", username:"Viewer", timestamp:new Date().toISOString()};
+    await page.route("**/api/messages/recent?*", route => {
+      const messages = [{...message, id:"ordinary", message:"Ordinary line", hidden:false}];
+      if (new URL(route.request().url()).searchParams.get("include_hidden") === "1") {
+        messages.push({...message, id:"hidden", message:"Service account line", hidden:true});
+      }
+      return route.fulfill({json:{messages}});
+    });
+    await page.goto(runtime.url + path);
+    const filter = page.getByRole("combobox",{name:"Message visibility"});
+    const toolbar = page.locator(path === "/" ? ".live-work-area .console-header" : ".leaderboard-toolbar");
+    for (const width of [1280,390]) {
+      await page.setViewportSize({width,height:800});
+      await expect(filter).toHaveValue("ordinary");
+      await expect(page.getByText("Ordinary line",{exact:true})).toBeVisible();
+      await expect(page.getByText("Service account line",{exact:true})).toHaveCount(0);
+      const height = await toolbar.evaluate(node => node.getBoundingClientRect().height);
+      if (path === "/") {
+        await page.locator("#live-events-tab").click();
+        await expect(filter).toHaveCount(0);
+        expect(await toolbar.evaluate(node => node.getBoundingClientRect().height)).toBe(height);
+        await page.locator("#live-messages-tab").click();
+      }
+      await filter.focus();
+      await filter.press("ArrowDown");
+      await expect(page.getByText("Service account line",{exact:true})).toBeVisible();
+      await expect(filter.locator("..")).toHaveAttribute("data-active","true");
+      expect(await toolbar.evaluate(node => node.getBoundingClientRect().height)).toBe(height);
+      await toolbar.screenshot({path:info.outputPath("message-filter-"+width+".png")});
+      await filter.selectOption("ordinary");
+      await expect(page.getByText("Service account line",{exact:true})).toHaveCount(0);
+    }
+  });
+}

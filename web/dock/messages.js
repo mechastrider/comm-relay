@@ -78,8 +78,13 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
   let messages = [];
   const reviewPanels = new Map();
-  const showHidden=document.getElementById("show-hidden");
-  showHidden.addEventListener("change",()=>{renderMessages(false);if(showHidden.checked) void loadRecentMessages();});
+  const visibilityFilter = document.getElementById("chat-visibility-filter");
+  const includesHidden = () => visibilityFilter.value === "all";
+  visibilityFilter.addEventListener("change", () => {
+    visibilityFilter.parentElement.dataset.active = String(includesHidden());
+    renderMessages(false);
+    if (includesHidden()) void loadRecentMessages();
+  });
   const aiStates = new Map();
   let socket = null;
   let reconnectTimer = null;
@@ -110,6 +115,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     const next = locale === "en-GB" ? "en-GB" : "ru-RU";
     setLocale(next);
     applyDomTranslations(document);
+    visibilityFilter.querySelector("optgroup").label = t("chat.visibilityFilter");
     if (emptyState) {
       emptyState.textContent = t("dock.waiting");
     }
@@ -668,7 +674,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     const previousTop = panel.scrollTop;
     const previousHeight = panel.scrollHeight;
     list.textContent = "";
-    messages.filter(m=>showHidden.checked || !m.hidden).forEach(function (message) { list.appendChild(buildMessageItem(message)); });
+    messages.filter(m=>includesHidden() || !m.hidden).forEach(function (message) { list.appendChild(buildMessageItem(message)); });
     for (const [key, node] of reviewPanels) {
       if (!node.isConnected) reviewPanels.delete(key);
     }
@@ -770,7 +776,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
   async function loadRecentMessages() {
     try {
-      const response = await fetch("/api/messages/recent?limit=" + String(MESSAGE_LIMIT) + (showHidden.checked ? "&include_hidden=1" : ""));
+      const response = await fetch("/api/messages/recent?limit=" + String(MESSAGE_LIMIT) + (includesHidden() ? "&include_hidden=1" : ""));
       if (!response.ok) {
         return;
       }
@@ -841,7 +847,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     nextSocket.addEventListener("message", function (event) {
       try {
         const wire = JSON.parse(event.data);
-        if(wire?.type==="hidden_chat_updated"){if(showHidden.checked)void loadRecentMessages();}
+        if(wire?.type==="hidden_chat_updated"){if(includesHidden())void loadRecentMessages();}
         else if (wire && wire.type === "message_deleted") {
           removeMessage(wire.platform, wire.id);
         } else if (wire && wire.type === "message") {
