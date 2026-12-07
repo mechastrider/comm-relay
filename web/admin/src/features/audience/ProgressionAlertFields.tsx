@@ -34,6 +34,10 @@ export function ProgressionAlertFields({
         </span>
       </label>
       <label className="checkbox">
+        <input type="checkbox" id="progression-host-voice" checked={Boolean(values["progression-host-voice"])} disabled={busy || !values["progression-level-alert-enabled"]} onChange={e => change("progression-host-voice",e.target.checked)} />
+        <span>{t("host.levelVoice")}</span>
+      </label>
+      <label className="checkbox">
         <input
           id="progression-achievement-alert-enabled"
           type="checkbox"

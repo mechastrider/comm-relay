@@ -11,7 +11,7 @@ The system SHALL persist chat commands in local SQLite. Each command SHALL have 
 
 #### Scenario: Existing alert command
 - **WHEN** an existing command row is read after upgrade
-- **THEN** its action is `alert`, its aliases list is empty, and its splash behavior is unchanged
+- **THEN** its action, aliases, presentation and assets remain available as legacy data
 
 #### Scenario: Create alert command
 - **WHEN** the operator creates an alert command with trigger `lurk`
@@ -19,7 +19,7 @@ The system SHALL persist chat commands in local SQLite. Each command SHALL have 
 
 #### Scenario: Create command
 - **WHEN** the operator creates an alert command with trigger `lurk`
-- **THEN** `GET /api/commands` includes it and chat line `!lurk` can match it after save
+- **THEN** `GET /api/commands` includes it and chat never executes the static alert
 
 #### Scenario: Delete seed
 - **WHEN** the operator deletes the seeded `gg` command
@@ -27,7 +27,7 @@ The system SHALL persist chat commands in local SQLite. Each command SHALL have 
 
 #### Scenario: Save custom image
 - **WHEN** the operator updates an alert command with a stored `image_asset` filename
-- **THEN** `GET /api/commands` returns that filename and a later match uses it
+- **THEN** `GET /api/commands` returns that filename for legacy media consumers
 
 #### Scenario: Create leaderboard action
 - **WHEN** the operator creates trigger `leaderboard` with action `show_leaderboard`
@@ -130,7 +130,7 @@ On first initialization of a new local database, the system SHALL insert enabled
 - **THEN** the next startup completes starter command initialization in the persisted locale
 
 ### Requirement: Server matches a whole bang command line
-The matcher SHALL retain whole-line, trimmed, lowercase bang-command parsing. After parsing, it SHALL match an enabled command by exact canonical trigger, exact alias, or the unique one-edit typo rule. After enabled-command and per-viewer cooldown checks, an `alert` action SHALL enqueue its current splash, while `show_leaderboard` SHALL request leaderboard display with reason `command` and MUST NOT enqueue an alert. Unknown, disabled, parameterized, extra-word, or non-bang lines SHALL retain current ordinary-chat behavior.
+The matcher SHALL trim whole bang lines and resolve enabled viewer actions by canonical trigger, alias or unique one-edit typo, excluding static alerts. A successful leaderboard action SHALL request display with reason `command`. Unknown, disabled or unmatched lines retain ordinary-chat behavior subject to the fixed host-command rules.
 
 #### Scenario: Viewer requests leaderboard
 - **WHEN** enabled `show_leaderboard` trigger `leaderboard` matches `  !LEADERBOARD  ` outside cooldown
@@ -138,7 +138,7 @@ The matcher SHALL retain whole-line, trimmed, lowercase bang-command parsing. Af
 
 #### Scenario: Bang gg
 - **WHEN** a viewer sends `  !GG  ` and alert command `gg` is enabled
-- **THEN** the server treats it as command `gg` and enqueues its alert
+- **THEN** only an explicitly enabled host GG reaction may voice a response
 
 #### Scenario: Missing bang
 - **WHEN** a viewer sends `leaderboard`

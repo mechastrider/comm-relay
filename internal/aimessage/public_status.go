@@ -17,15 +17,18 @@ import (
 
 // PublicStatus contains only audience-safe data, never moderation diagnostics.
 type PublicStatus struct {
-	Type          string `json:"type"`
-	Platform      string `json:"message_platform"`
-	MessageID     string `json:"message_id"`
-	Name          string `json:"name"`
-	Kind          string `json:"kind"`
-	State         string `json:"state"`
-	Revision      int    `json:"revision"`
-	DisplayText   string `json:"display_text"`
-	CharacterName string `json:"character_name"`
+	configRevision string
+	CooldownUntil  int64  `json:"cooldown_until_ms,omitempty"`
+	Reaction       string `json:"reaction,omitempty"`
+	Type           string `json:"type"`
+	Platform       string `json:"message_platform"`
+	MessageID      string `json:"message_id"`
+	Name           string `json:"name"`
+	Kind           string `json:"kind"`
+	State          string `json:"state"`
+	Revision       int    `json:"revision"`
+	DisplayText    string `json:"display_text"`
+	CharacterName  string `json:"character_name"`
 }
 
 func publicStatus(j *Job) PublicStatus {
@@ -33,14 +36,14 @@ func publicStatus(j *Job) PublicStatus {
 	// Old dispatched records completed all moderation stages before publication.
 	if text == "" && j.State == "dispatched" && j.Prepared != nil {
 		text = j.Prepared.DisplayText
-		if j.TargetID != "" {
+		if j.Kind == "character_reply" {
 			text = j.OriginalText
 		}
 	}
 	if j.State == "rejected" {
 		text = ""
 	}
-	return PublicStatus{Type: "ai_message_status", Platform: j.Platform, MessageID: j.MessageID, Name: j.Name, Kind: j.Kind, State: j.State, Revision: j.Revision, DisplayText: text, CharacterName: j.CharacterName}
+	return PublicStatus{Reaction: j.Reaction, Type: "ai_message_status", Platform: j.Platform, MessageID: j.MessageID, Name: j.Name, Kind: j.Kind, State: j.State, Revision: j.Revision, DisplayText: text, CharacterName: j.CharacterName}
 }
 
 func (s *Service) emitStatus(j *Job) { s.emit(publicStatus(j)) }
@@ -87,16 +90,32 @@ func decline(category error, reason string, wait time.Duration) *admissionError 
 	return &admissionError{category: category, reason: reason, waitSeconds: int((wait + time.Second - 1) / time.Second)}
 }
 
+// AdmissionReason returns a localized-status key for an operator action.
+func AdmissionReason(err error) string {
+	if rejection, ok := errors.As[*admissionError](err); ok {
+		return rejection.reason
+	}
+	return ""
+}
+
 func (e *admissionError) Error() string { return e.category.Error() + ": " + e.reason }
 func (e *admissionError) Unwrap() error { return e.category }
 
 // ReportAdmission records bounded safe failure feedback without provider work.
-func (s *Service) ReportAdmission(ctx context.Context, platform, id, name, target string, err error) {
+func (s *Service) ReportAdmission(ctx context.Context, platform, id, name, kind string, err error) {
+	reaction := ""
+	if config.ValidReaction(kind) {
+		reaction, kind = kind, "host_reaction"
+	}
+	var cooldownUntil int64
 	state := "storage_error"
 	attrs := []slog.Attr{slog.String("platform", platform), slog.String("message_id", id)}
 	if rejection, ok := errors.As[*admissionError](err); ok {
 		state = rejection.reason
 		if rejection.waitSeconds > 0 {
+			if state == "viewer_cooldown" || state == "global_interval" {
+				cooldownUntil = s.now().Add(time.Duration(rejection.waitSeconds) * time.Second).UnixMilli()
+			}
 			attrs = append(attrs, slog.Int("wait_seconds", rejection.waitSeconds))
 		}
 	}
@@ -105,13 +124,12 @@ func (s *Service) ReportAdmission(ctx context.Context, platform, id, name, targe
 		s.emit(v)
 		return
 	}
-	kind := "speech"
-	if target != "" {
-		kind = "character_reply"
+	if kind == "" {
+		kind = "speech"
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := PublicStatus{Type: "ai_message_status", Platform: platform, MessageID: id, Name: name, Kind: kind, State: state, Revision: 1}
+	v := PublicStatus{configRevision: s.revision, CooldownUntil: cooldownUntil, Reaction: reaction, Type: "ai_message_status", Platform: platform, MessageID: id, Name: name, Kind: kind, State: state, Revision: 1}
 	if s.admissionStatuses == nil {
 		s.admissionStatuses = map[string]PublicStatus{}
 	}
@@ -135,7 +153,7 @@ func (s *Service) publishApproved(ctx context.Context, id string, c config.AIMes
 		return false
 	}
 	j.PublicText = j.Prepared.DisplayText
-	if j.TargetID != "" {
+	if j.Kind == "character_reply" {
 		j.PublicText = j.OriginalText
 	}
 	for _, ch := range c.Characters {
@@ -161,6 +179,9 @@ func HasSpeechConflict(db *store.Store) bool {
 		return true
 	}
 	for _, cmd := range commands {
+		if cmd.Action == store.CommandActionAlert {
+			continue
+		}
 		for _, token := range append([]string{cmd.Trigger}, cmd.Aliases...) {
 			if IsSpeechTrigger(token) {
 				return true
@@ -209,6 +230,11 @@ func (s *Service) availableReadiness(c config.Config) string {
 	state := s.readiness(c, "")
 	if state == "ready" || state == "paused" {
 		return state
+	}
+	for _, r := range c.AIMessages.Reactions {
+		if r.Enabled && s.readiness(c, c.AIMessages.HostID) == "ready" {
+			return "ready"
+		}
 	}
 	for _, binding := range c.AIMessages.Commands {
 		if binding.Enabled && s.readiness(c, binding.CharacterID) == "ready" {

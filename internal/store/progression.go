@@ -710,7 +710,7 @@ func (s *Store) GetProgressionAlertSettings() (*ProgressionAlertSettings, error)
 }
 
 func (s *Store) getProgressionAlertSettingsLocked() (*ProgressionAlertSettings, error) {
-	settings, err := scanProgressionAlertSettings(s.db.QueryRow(`SELECT achievement_enabled, level_enabled, layout, sound, sound_volume, duration_ms, created_at, updated_at FROM progression_alert_settings WHERE id = 1`))
+	settings, err := scanProgressionAlertSettings(s.db.QueryRow(`SELECT achievement_enabled, level_enabled, host_voice, layout, sound, sound_volume, duration_ms, created_at, updated_at FROM progression_alert_settings WHERE id = 1`))
 	if errors.Is(err, sql.ErrNoRows) {
 		return &ProgressionAlertSettings{Layout: "card", SoundVolume: 70, DurationMs: 5000}, nil
 	}
@@ -730,7 +730,7 @@ func (s *Store) UpdateProgressionAlertSettings(settings ProgressionAlertSettings
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.Exec(`INSERT INTO progression_alert_settings (id, achievement_enabled, level_enabled, layout, sound, sound_volume, duration_ms, created_at, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET achievement_enabled = excluded.achievement_enabled, level_enabled = excluded.level_enabled, layout = excluded.layout, sound = excluded.sound, sound_volume = excluded.sound_volume, duration_ms = excluded.duration_ms, updated_at = excluded.updated_at`, boolInt(settings.AchievementEnabled), boolInt(settings.LevelEnabled), strings.TrimSpace(strings.ToLower(settings.Layout)), strings.TrimSpace(settings.Sound), settings.SoundVolume, settings.DurationMs, formatTime(now), formatTime(now))
+	_, err := s.db.Exec(`INSERT INTO progression_alert_settings (id, achievement_enabled, level_enabled, host_voice, layout, sound, sound_volume, duration_ms, created_at, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET achievement_enabled = excluded.achievement_enabled, level_enabled = excluded.level_enabled, host_voice = excluded.host_voice, layout = excluded.layout, sound = excluded.sound, sound_volume = excluded.sound_volume, duration_ms = excluded.duration_ms, updated_at = excluded.updated_at`, boolInt(settings.AchievementEnabled), boolInt(settings.LevelEnabled), boolInt(settings.HostVoice), strings.TrimSpace(strings.ToLower(settings.Layout)), strings.TrimSpace(settings.Sound), settings.SoundVolume, settings.DurationMs, formatTime(now), formatTime(now))
 	if err != nil {
 		return nil, errors.Errorf("save progression alert settings: %w", err)
 	}
@@ -752,7 +752,7 @@ func scanProgressionAlertSettings(scanner interface{ Scan(...any) error }) (Prog
 	var settings ProgressionAlertSettings
 	var achievements, level int
 	var created, updated string
-	if err := scanner.Scan(&achievements, &level, &settings.Layout, &settings.Sound, &settings.SoundVolume, &settings.DurationMs, &created, &updated); err != nil {
+	if err := scanner.Scan(&achievements, &level, &settings.HostVoice, &settings.Layout, &settings.Sound, &settings.SoundVolume, &settings.DurationMs, &created, &updated); err != nil {
 		return ProgressionAlertSettings{}, err
 	}
 	var err error

@@ -1,9 +1,11 @@
 package config
 
 import (
+	"maps"
 	"net"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -37,6 +39,8 @@ type AIImageStyle struct {
 
 // AIImage is an operator-approved visual variation.
 type AIImage struct {
+	VoiceID     string       `json:"voice_id,omitempty"`
+	Delivery    string       `json:"delivery,omitempty"`
 	Style       AIImageStyle `json:"style,omitzero"`
 	Asset       string       `json:"asset,omitempty"`
 	ID          string       `json:"id"`
@@ -46,6 +50,7 @@ type AIImage struct {
 
 // AICharacter binds a selectable persona to a voice and image catalog.
 type AICharacter struct {
+	ChatName        string    `json:"chat_name,omitempty"`
 	UseWhen         string    `json:"use_when,omitempty"`
 	SpeechDisabled  bool      `json:"speech_disabled,omitempty"`
 	ID              string    `json:"id"`
@@ -77,10 +82,28 @@ type AICommand struct {
 	Enabled     bool   `json:"enabled"`
 }
 
+// AIReaction configures the delivery of a fixed host event.
+type AIReaction struct {
+	UseHistory  bool   `json:"use_history,omitempty"`
+	Enabled     bool   `json:"enabled"`
+	Instruction string `json:"instruction"`
+}
+
+// ValidReaction reports whether the event is one of the five fixed host reactions.
+func ValidReaction(kind string) bool {
+	switch kind {
+	case "hi", "bye", "gg", "new_viewer", "returning_viewer":
+		return true
+	}
+	return false
+}
+
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
-	Paused   bool        `json:"paused"`
-	Commands []AICommand `json:"commands,omitempty"`
+	HostID    string                `json:"host_id,omitempty"`
+	Reactions map[string]AIReaction `json:"reactions,omitempty"`
+	Paused    bool                  `json:"paused"`
+	Commands  []AICommand           `json:"commands,omitempty"`
 
 	LLM           AIProvider    `json:"llm"`
 	TTS           AIProvider    `json:"tts"`
@@ -185,17 +208,76 @@ func (c *Config) validateAI(fields FieldErrors) {
 			if !aiIdentifier.MatchString(im.ID) || images[im.ID] || (im.CommandID == "" && im.Asset == "") || (im.Asset != "" && (!ValidOverlayAssetName(im.Asset) || !aiImageExtension.MatchString(im.Asset))) || utf8.RuneCountInString(im.Description) > 1000 {
 				fields["ai_messages.characters"] = "Image IDs must be unique per character and reference a command."
 			}
+			if im.VoiceID != "" && !aiIdentifier.MatchString(im.VoiceID) || im.Delivery != "" && !ValidAIDelivery(im.Delivery) {
+				fields["ai_messages.characters"] = "Choose a supported emotion voice and delivery."
+			}
 			images[im.ID] = true
 		}
+	}
+	if a.HostID != "" && !seen[a.HostID] {
+		fields["ai_messages.host_id"] = "Choose an existing host."
+	}
+	for kind, r := range a.Reactions {
+		if !ValidReaction(kind) || utf8.RuneCountInString(r.Instruction) > 1000 || r.Enabled && (a.HostID == "" || strings.TrimSpace(r.Instruction) == "") {
+			fields["ai_messages.reactions"] = "Choose a host and enter an instruction for each enabled reaction."
+		}
+	}
+	owners := map[string]string{}
+	for _, ch := range a.Characters {
+		if ch.ChatName == "" {
+			continue
+		}
+		name := strings.ToLower(ch.ChatName)
+		if !aiIdentifier.MatchString(ch.ChatName) || owners[name] != "" {
+			fields["ai_messages.characters"] = "Choose a unique character chat name."
+		}
+		owners[name] = ch.ID
 	}
 	triggers := map[string]bool{"m": true}
 	for _, cmd := range a.Commands {
 		trigger := strings.ToLower(cmd.Trigger)
-		if !aiIdentifier.MatchString(cmd.Trigger) || triggers[trigger] || !seen[cmd.CharacterID] {
+		if owners[trigger] != "" && owners[trigger] != cmd.CharacterID || a.Reactions[trigger].Enabled || !aiIdentifier.MatchString(cmd.Trigger) || triggers[trigger] || !seen[cmd.CharacterID] {
 			fields["ai_messages.commands"] = "Choose a unique trigger and an existing character."
 		}
 		triggers[trigger] = true
 	}
+}
+
+// SetCharacterChatNames fills pre-upgrade names while preserving legacy command aliases.
+func (a *AIMessages) SetCharacterChatNames() bool {
+	used := make(map[string]bool)
+	primary := make(map[string]string)
+	for _, cmd := range a.Commands {
+		used[strings.ToLower(cmd.Trigger)] = true
+		if primary[cmd.CharacterID] == "" {
+			primary[cmd.CharacterID] = cmd.Trigger
+		}
+	}
+	for _, ch := range a.Characters {
+		if ch.ChatName != "" {
+			used[strings.ToLower(ch.ChatName)] = true
+		}
+	}
+	changed := false
+	for i, ch := range a.Characters {
+		if ch.ChatName != "" {
+			continue
+		}
+		name := primary[ch.ID]
+		if name == "" {
+			name = strings.ToLower(ch.Label)
+			if !aiIdentifier.MatchString(name) || used[name] {
+				name = strings.ToLower(ch.ID)
+			}
+			for n := 1; used[name]; n++ {
+				name = "character-" + strconv.Itoa(n)
+			}
+		}
+		a.Characters[i].ChatName = name
+		used[strings.ToLower(name)] = true
+		changed = true
+	}
+	return changed
 }
 
 // ValidAIDelivery reports whether a semantic direction belongs to the fixed vocabulary.
@@ -209,6 +291,7 @@ func ValidAIDelivery(s string) bool {
 
 // Clone returns a settings snapshot with independent slice storage.
 func (a AIMessages) Clone() AIMessages {
+	a.Reactions = maps.Clone(a.Reactions)
 	a.Denylist = append([]string{}, a.Denylist...)
 	a.Commands = append([]AICommand(nil), a.Commands...)
 	a.Characters = append([]AICharacter{}, a.Characters...)

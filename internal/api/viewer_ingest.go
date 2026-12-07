@@ -72,7 +72,7 @@ func (v *ViewerIngest) Run(ctx context.Context, b *bus.Bus) {
 			if !ok {
 				return
 			}
-			if ev.Type != bus.EventChatMessageReceived {
+			if ev.Type != bus.EventChatMessageReceived || ev.Message.Hidden {
 				continue
 			}
 			v.handleMessage(ctx, ev.Message)
@@ -81,8 +81,10 @@ func (v *ViewerIngest) Run(ctx context.Context, b *bus.Bus) {
 }
 
 func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
-	if v.ai != nil {
-		if text, target, ok := parseAIInteraction(msg.Message, v.cfgStore.Snapshot(), v.viewerStore); ok {
+	cfg := v.cfgStore.Snapshot()
+	event := hostCommand(msg.Message, cfg)
+	if v.ai != nil && event == "" {
+		if text, target, ok := parseAIInteraction(msg.Message, cfg, v.viewerStore); ok {
 			viewerID := ""
 			if msg.Platform != "" && msg.UserID != "" {
 				viewerID = msg.Platform + ":" + msg.UserID
@@ -91,7 +93,11 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 				}
 			}
 			if _, err := v.ai.AdmitInteraction(ctx, msg.Platform, msg.ID, viewerID, command.DisplayName(msg.Username, msg.DisplayName), text, target); err != nil {
-				v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, command.DisplayName(msg.Username, msg.DisplayName), target, err)
+				kind := "speech"
+				if target != "" {
+					kind = "character_reply"
+				}
+				v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, command.DisplayName(msg.Username, msg.DisplayName), kind, err)
 			}
 			return
 		}
@@ -125,7 +131,6 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		return
 	}
 
-	cfg := v.cfgStore.Snapshot()
 	activity := store.ActivitySettings{
 		IntervalSeconds: cfg.ActivityIntervalSeconds,
 		SessionLimit:    cfg.ActivitySessionLimit,
@@ -143,7 +148,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		Username:    msg.Username,
 		DisplayName: msg.DisplayName,
 		AvatarURL:   msg.AvatarURL,
-	}, activity, cfg.DayResetHour, now, matchedCmd == nil)
+	}, activity, cfg.DayResetHour, now, matchedCmd == nil && !fixedHostCommand(msg.Message))
 	if err != nil {
 		clog.Errorf(ctx, "apply chat to viewer store: %w", err)
 		return
@@ -179,32 +184,13 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		}
 	}
 
-	if result.GreetingKind != "" {
-		if result.GreetingSuppressed != "" {
-			observability.Default.RecordGreetingSuppressed(result.GreetingSuppressed)
-			clog.Debug(ctx, "greeting suppressed",
-				slog.String("greeting_kind", string(result.GreetingKind)),
-				slog.String("platform", msg.Platform),
-				slog.String("user_id", msg.UserID),
-				slog.String("reason", result.GreetingSuppressed),
-			)
-		} else if v.hub != nil {
-			greeting, greetingErr := v.viewerStore.GetGreeting(result.GreetingKind)
-			if greetingErr != nil {
-				clog.Errorf(ctx, "load greeting definition: %w", greetingErr)
-			} else {
-				name := command.DisplayName(msg.Username, msg.DisplayName)
-				text := command.SubstituteTemplate(greeting.SplashTemplate, command.TemplateVars{Viewer: name, Streamer: cfg.StreamerDisplayName, Message: msg.Message})
-				alertMsg := fillChatMessageAvatar(v.viewerStore, v.cfgStore, msg)
-				payload, payloadErr := greetingAlertWirePayload(*greeting, name, alertMsg.AvatarURL, text, now)
-				if payloadErr != nil {
-					clog.Errorf(ctx, "greeting wire payload: %w", payloadErr)
-				} else {
-					v.hub.Broadcast(payload)
-					observability.Default.RecordGreetingFired(string(result.GreetingKind))
-					clog.Info(ctx, "greeting fired", slog.String("greeting_kind", string(result.GreetingKind)), slog.String("platform", msg.Platform), slog.String("user_id", msg.UserID))
-				}
-			}
+	if event == "" && result.GreetingKind != "" && result.GreetingSuppressed != "excluded" && cfg.AIMessages.Reactions[string(result.GreetingKind)].Enabled {
+		event = string(result.GreetingKind)
+	}
+	if event != "" && v.ai != nil {
+		name := command.DisplayName(msg.Username, msg.DisplayName)
+		if _, admitErr := v.ai.AdmitReaction(ctx, msg.Platform, msg.ID, chatViewerID, name, msg.Message, event, result.SessionID); admitErr != nil {
+			v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, name, event, admitErr)
 		}
 	}
 	v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour)
@@ -260,7 +246,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		return
 	}
 
-	event := store.AppendInteractionEventInput{
+	interaction := store.AppendInteractionEventInput{
 		Kind:           store.InteractionEventCommand,
 		ViewerID:       viewerID,
 		CommandID:      matchedCmd.ID,
@@ -268,7 +254,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		Points:         0,
 		Now:            now,
 	}
-	commandProgression, err := v.viewerStore.AppendInteractionEventResult(event)
+	commandProgression, err := v.viewerStore.AppendInteractionEventResult(interaction)
 	if err != nil {
 		clog.Errorf(ctx, "append command interaction event: %w", err)
 	}
@@ -284,23 +270,6 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		return
 	}
 
-	if v.hub != nil {
-		name := command.DisplayName(msg.Username, msg.DisplayName)
-		text := command.SubstituteTemplate(matchedCmd.SplashTemplate, command.TemplateVars{
-			Viewer:   name,
-			Streamer: cfg.StreamerDisplayName,
-			Points:   0,
-			Message:  msg.Message,
-		})
-		alertMsg := fillChatMessageAvatar(v.viewerStore, v.cfgStore, msg)
-		alertPayload, alertErr := alertWirePayload(matchedCmd, alertMsg, text, 0)
-		if alertErr != nil {
-			clog.Errorf(ctx, "alert wire payload: %w", alertErr)
-			return
-		}
-		v.hub.Broadcast(alertPayload)
-	}
-	v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour)
 }
 
 func (v *ViewerIngest) handleSocialCommand(
@@ -445,14 +414,8 @@ func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.Prog
 	if v.cfgStore != nil {
 		customAvatarsEnabled = v.cfgStore.Snapshot().CustomAvatarsEnabled
 	}
-	payload, ok, err := progressionLivePayload(v.viewerStore, viewerID, dayResetHour, customAvatarsEnabled, bundle)
-	if err != nil {
-		clog.Errorf(ctx, "build viewer progression frame: %w", err)
-		return
-	}
-	if ok {
-		v.hub.Broadcast(payload)
-		observability.Default.RecordProgressionPublished()
+	if err := publishLiveProgression(ctx, v.hub, v.ai, v.viewerStore, viewerID, dayResetHour, customAvatarsEnabled, bundle); err != nil {
+		clog.Errorf(ctx, "publish viewer progression: %w", err)
 	}
 }
 

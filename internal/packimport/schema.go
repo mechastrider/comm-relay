@@ -25,6 +25,7 @@ type Pack struct {
 	Greetings     []GreetingSpec  `yaml:"greetings"`
 	Commands      []CommandSpec   `yaml:"commands"`
 	packDir       string
+	characters    *characterPack
 }
 
 // PackMeta describes pack identity metadata.
@@ -135,8 +136,14 @@ func LoadPackDir(packDir string) (*Pack, error) {
 	}
 
 	pack.packDir = absDir
+	if err := loadCharacterPack(&pack); err != nil {
+		return nil, err
+	}
 	return &pack, nil
 }
+
+// HasCharacters reports whether this pack includes a portable character catalog.
+func (p *Pack) HasCharacters() bool { return p.characters != nil }
 
 // Dir returns the absolute pack directory path.
 func (p *Pack) Dir() string {
@@ -304,8 +311,8 @@ func validateSchema(pack *Pack) error {
 	if strings.TrimSpace(pack.Pack.Slug) == "" {
 		return errors.New("pack.slug is required")
 	}
-	if len(pack.Commands) == 0 {
-		return errors.New("commands must contain at least one entry")
+	if len(pack.Commands) == 0 && len(pack.Greetings) == 0 && (pack.characters == nil || len(pack.characters.Settings.Characters) == 0) {
+		return errors.New("pack must contain at least one command, greeting or character")
 	}
 
 	usedNames := make(map[string]struct{}, len(pack.Commands))

@@ -1,3 +1,4 @@
+import {FieldHelp} from "../../components/FieldHelp";
 import { CredentialField } from "../../components/CredentialField";
 import { translateAIError } from "./errors";
 import {
@@ -13,10 +14,9 @@ import { Field, FormSection } from "../../components/Field";
 import {
   presets,
   type AISettings,
-  type AICharacter,
 } from "./types";
 
-function AISection({
+export function AISection({
   title,
   children,
 }: {
@@ -36,10 +36,12 @@ function AISection({
 
 export function AIField({
   label,
+  help,
   error,
   children,
 }: {
   label: string;
+  help?:string;
   error?: string;
   children: ReactNode;
 }) {
@@ -61,7 +63,7 @@ export function AIField({
     : children;
   return (
     <Field>
-      <label htmlFor={id}>{label}</label>
+      {help ? <div className="field-help-heading"><label htmlFor={id}>{label}</label><FieldHelp label={label} text={help}/></div> : <label htmlFor={id}>{label}</label>}
       {control}
       {error && (
         <p
@@ -86,6 +88,7 @@ export interface ImageCommand {
 }
 export function AIFields({
   value,
+  savedProviders,
   change,
   surface,
   errors,
@@ -94,18 +97,10 @@ export function AIFields({
   change: (next: AISettings) => void;
   surface: string;
   errors: Record<string, string>;
-  credentials?: Record<string, boolean>;
+  savedProviders?: Pick<AISettings, "llm" | "tts">;
 }) {
   const { t } = useLocale();
   const id = useId();
-  function character(index: number, patch: Partial<AICharacter>) {
-    change({
-      ...value,
-      characters: value.characters.map((item, i) =>
-        i === index ? { ...item, ...patch } : item,
-      ),
-    });
-  }
   return (
     <>
       {errors["ai_messages"] && (
@@ -172,7 +167,11 @@ export function AIFields({
                   )}
                 </datalist>
               )}
-              <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
+              {profile.base_url === savedProviders?.[kind].base_url ? (
+                <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
+              ) : (
+                <p className="field-hint" role="status">{t("ai.credential.unsaved")}</p>
+              )}
               <AIField
                 label={t("ai.timeout")}
                 error={errors[`ai_messages.${kind}.timeout_seconds`]}
@@ -208,6 +207,7 @@ export function AIFields({
             <textarea
               rows={3}
               maxLength={4000}
+              placeholder={t("ai.streamExample")}
               value={value.stream_context}
               onChange={(e) =>
                 change({ ...value, stream_context: e.target.value })
@@ -305,28 +305,13 @@ export function AIFields({
         </AISection>
       )}
       {surface === "speech" && (
-        <AISection title={t("ai.useSpeech")}>
-          {value.characters.map((ch, index) => (
-            <label key={ch.id} className="checkbox">
-              <input
-                type="checkbox"
-                checked={!ch.speech_disabled}
-                onChange={(e) =>
-                  character(index, { speech_disabled: !e.target.checked })
-                }
-              />
-              {ch.label}
-            </label>
-          ))}
-        </AISection>
-      )}
-      {surface === "speech" && (
         <AISection title={t("ai.limits")}>
           <p className="field-hint">{t("ai.budgetHint")}</p>
           {Object.entries(value.limits).map(([key, n]) => (
             <AIField
               key={key}
               label={t("ai.limit." + key)}
+              help={t("ai.limitHelp."+key)}
               error={errors["ai_messages.limits." + key]}
             >
               <input

@@ -1,3 +1,4 @@
+import { MessageVisibilityFilter } from "./MessageVisibilityFilter";
 import { Button, IconButton } from "../../components/Button";
 import { useRef, useState } from "react";
 import { useLocale } from "../../app/locale";
@@ -157,34 +158,37 @@ export function Live() {
                     void messages.refresh();
                   }}
                 />
-                {tab !== "contracts" && (
-                  <IconButton
-                    id={`refresh-${tab}`}
-                    type="button"
-                    className="icon-btn--compact has-tooltip"
-                    aria-label={t("shell.refresh")}
-                    onClick={refresh}
-                  >
-                    <svg
-                      className="icon-btn__icon"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
+                <div className="live-message-tools">
+                  {tab === "messages" && <MessageVisibilityFilter includeHidden={messages.showHidden} onChange={messages.setShowHidden} />}
+                  {tab !== "contracts" && (
+                    <IconButton
+                      id={`refresh-${tab}`}
+                      type="button"
+                      className="icon-btn--compact has-tooltip"
+                      aria-label={t("shell.refresh")}
+                      onClick={refresh}
                     >
-                      <path d="M20 11a8 8 0 1 0 2 5.3" strokeLinecap="round" />
-                      <path
-                        d="M20 4v7h-7"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    <span className="ui-tooltip" role="tooltip">
-                      {t("shell.refresh")}
-                    </span>
-                  </IconButton>
-                )}
+                      <svg
+                        className="icon-btn__icon"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                      >
+                        <path d="M20 11a8 8 0 1 0 2 5.3" strokeLinecap="round" />
+                        <path
+                          d="M20 4v7h-7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <span className="ui-tooltip" role="tooltip">
+                        {t("shell.refresh")}
+                      </span>
+                    </IconButton>
+                  )}
+                </div>
               </div>
             </div>
             <div className="live-tab-panels">

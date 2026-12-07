@@ -22,6 +22,7 @@ import {
   ApplicationFields,
   type FieldValues,
 } from "./Fields";
+import { ContentPacks } from "./ContentPacks";
 import { DiagnosticsView } from "./Diagnostics";
 
 const allSections = [...sections, "providers", "diagnostics"] as const;
@@ -349,17 +350,12 @@ export function Settings() {
             ) : !config ? (
               <p role="status">{runtime.configError || t("state.loading")}</p>
             ) : (
-              <form
-                id="settings-section-form"
-                className="settings-section__form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void save();
-                }}
-              >
-                <div
-                  className={`settings-section__body${section === "application" ? " settings-application-body" : ""}`}
-                >
+              <div className="settings-section__form">
+                <div className={`settings-section__body${section === "application" ? " settings-application-body" : ""}`}>
+                  <form id="settings-section-form" className="settings-fields-form" onSubmit={(event) => {
+                    event.preventDefault();
+                    void save();
+                  }}>
                   {section === "platforms" && (
                     <Tabs
                       items={[
@@ -384,8 +380,10 @@ export function Settings() {
                       platform={platform}
                     />
                   )}
+                  </form>
+                  {section === "data" && <ContentPacks />}
                 </div>
-              </form>
+              </div>
             )}
           </section>
         </div>

@@ -7,12 +7,15 @@ export interface AIProvider {
   timeout_seconds: number;
 }
 export interface AIImage {
+  voice_id?: string;
+  delivery?: string;
   asset?: string;
   id: string;
   command_id: string;
   description: string;
 }
 export interface AICharacter {
+  chat_name?: string;
   use_when?: string;
   speech_disabled?: boolean;
   id: string;
@@ -23,6 +26,8 @@ export interface AICharacter {
   images: AIImage[];
 }
 export interface AISettings {
+  host_id?: string;
+  reactions?: Record<string, {enabled: boolean; instruction: string; use_history?:boolean}>;
   paused?: boolean;
   commands?: { trigger: string; character_id: string; enabled: boolean }[];
   llm: AIProvider;
@@ -33,6 +38,9 @@ export interface AISettings {
   characters: AICharacter[];
 }
 export interface AIJob {
+  reaction?: string;
+  character_name?: string;
+  updated_at?: string;
   kind?: string;
   target_id?: string;
   id: string;
@@ -58,6 +66,7 @@ export interface AIJob {
   presentation: { image_asset: string };
 }
 export interface AIPage {
+  capture?: boolean;
   items: AIJob[];
   next_cursor?: string;
   service_state: string;

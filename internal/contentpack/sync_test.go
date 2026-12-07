@@ -1,0 +1,155 @@
+package contentpack
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/mechastrider/comm-relay/internal/packimport"
+	"github.com/mechastrider/comm-relay/internal/packlock"
+	"github.com/mechastrider/comm-relay/internal/store"
+)
+
+func testProfile(t *testing.T) *Profile {
+	t.Helper()
+	paths := packimport.ResolveConfigPaths(t.TempDir())
+	db, err := store.Open(paths.DBPath, store.OpenOptions{})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	cfg, err := OfflineConfig(db, paths.ConfigPath)
+	require.NoError(t, err)
+	return &Profile{DB: db, Config: cfg, Paths: paths}
+}
+func transfer(t *testing.T, p *Profile, o Options) Result {
+	t.Helper()
+	r, err := Run(context.Background(), p, o)
+	require.NoError(t, err)
+	return r
+}
+func actions(r Result) map[string]string {
+	m := map[string]string{}
+	for _, row := range r.Rows {
+		m[row.Section+"/"+row.ID] = row.Action
+	}
+	return m
+}
+func editAward(t *testing.T, dir, id, name string) {
+	t.Helper()
+	path := filepath.Join(dir, "awards", id+".json")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var a award
+	require.NoError(t, decode(data, &a))
+	a.Name = name
+	require.NoError(t, atomicWrite(path, bytesOf(a)))
+}
+
+func TestIndependentEditsAndConflicts(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	profile := testProfile(t)
+	dir := filepath.Join(t.TempDir(), "repo")
+	o := Options{Action: "export", Dir: dir, Sections: []string{"awards"}}
+	require.False(t, transfer(t, profile, o).HasSkips())
+	editAward(t, dir, "joke", "Repository joke")
+	editAward(t, dir, "clutch", "Repository clutch")
+	a, err := profile.DB.GetAward("joke")
+	require.NoError(t, err)
+	a.Name = "Local joke"
+	_, err = profile.DB.UpdateAward(store.UpdateAwardInput(*a))
+	require.NoError(t, err)
+	statuses := actions(transfer(t, profile, o))
+	require.Equal(t, "conflict", statuses["awards/joke"])
+	require.Equal(t, "keep", statuses["awards/clutch"])
+	o.Action = "import"
+	o.DryRun = true
+	preview := transfer(t, profile, o)
+	require.Equal(t, "update", actions(preview)["awards/clutch"])
+	a, err = profile.DB.GetAward("clutch")
+	require.NoError(t, err)
+	require.NotEqual(t, "Repository clutch", a.Name)
+	editAward(t, dir, "clutch", "Final clutch")
+	o.Expected = preview.Token
+	o.DryRun = false
+	_, err = Run(context.Background(), profile, o)
+	require.ErrorContains(t, err, "changed since preview")
+	o.Expected = ""
+	r := transfer(t, profile, o)
+	require.Equal(t, "conflict", actions(r)["awards/joke"])
+	a, err = profile.DB.GetAward("clutch")
+	require.NoError(t, err)
+	require.Equal(t, "Final clutch", a.Name)
+	a, err = profile.DB.GetAward("joke")
+	require.NoError(t, err)
+	require.Equal(t, "Local joke", a.Name)
+	o.Resolve = []string{"awards/joke"}
+	require.Equal(t, "update", actions(transfer(t, profile, o))["awards/joke"])
+	o.Action = "export"
+	o.Resolve = nil
+	for _, row := range transfer(t, profile, o).Rows {
+		require.Equal(t, "same", row.Action)
+	}
+	require.NoError(t, os.Remove(filepath.Join(dir, "awards", "joke.json")))
+	require.Equal(t, "conflict", actions(transfer(t, profile, o))["awards/joke"])
+	require.NoFileExists(t, filepath.Join(dir, "awards", "joke.json"))
+}
+
+func TestAchievementBackupRestoresDependenciesAndRevisions(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	src := testProfile(t)
+	dst := testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	o := Options{Dir: dir, Action: "export", Sections: []string{"achievements"}, IDs: []string{"achievement_on_point"}}
+	r := transfer(t, src, o)
+	require.False(t, r.HasSkips())
+	require.Len(t, r.Rows, 2)
+	require.FileExists(t, filepath.Join(dir, "awards", "on_point.json"))
+	a, err := src.DB.GetAchievement("achievement_on_point")
+	require.NoError(t, err)
+	path := filepath.Join(dir, "achievements", a.ID+".json")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var rule achievement
+	require.NoError(t, decode(data, &rule))
+	o.Action = "import"
+	require.False(t, transfer(t, dst, o).HasSkips())
+	rule.Target++
+	require.NoError(t, atomicWrite(path, bytesOf(rule)))
+	require.False(t, transfer(t, dst, o).HasSkips())
+	restored, err := dst.DB.GetAchievement(rule.ID)
+	require.NoError(t, err)
+	require.Equal(t, a.ActiveRevision+1, restored.ActiveRevision)
+	require.Equal(t, "same", actions(transfer(t, dst, o))["achievements/"+a.ID])
+	rule.Target = 0
+	require.NoError(t, atomicWrite(path, bytesOf(rule)))
+	require.True(t, transfer(t, nil, Options{Action: "validate", Dir: dir}).HasSkips())
+}
+
+func TestBusyProfileUsesSameLockWithDifferentCache(t *testing.T) {
+	dir := t.TempDir()
+	lock, err := packlock.Profile(dir, false)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, lock.Close()) }()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	_, err = packlock.Profile(dir, true)
+	require.ErrorContains(t, err, "busy")
+}
+
+func TestImplicitAwardUsesExistingDefinition(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	o := Options{Action: "export", Dir: dir, Sections: []string{"achievements"}, IDs: []string{"achievement_on_point"}}
+	transfer(t, p, o)
+	editAward(t, dir, "on_point", "Other points")
+	o.Action = "import"
+	r := transfer(t, p, o)
+	require.Equal(t, "keep", actions(r)["awards/on_point"])
+	local, err := p.DB.GetAward("on_point")
+	require.NoError(t, err)
+	require.NotEqual(t, "Other points", local.Name)
+	o.Resolve = []string{"awards/on_point"}
+	require.Equal(t, "update", actions(transfer(t, p, o))["awards/on_point"])
+}

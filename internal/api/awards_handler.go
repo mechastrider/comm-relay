@@ -11,6 +11,7 @@ import (
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
+	"github.com/mechastrider/comm-relay/internal/aimessage"
 	"github.com/mechastrider/comm-relay/internal/command"
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/leaderboard"
@@ -19,6 +20,7 @@ import (
 )
 
 type awardsHandler struct {
+	ai                   *aimessage.Service
 	viewerStore          *store.Store
 	hub                  *Hub
 	leaderboardPublisher *LeaderboardPublisher
@@ -399,11 +401,8 @@ func (h *awardsHandler) handleGrant(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.hub.Broadcast(alertPayload)
-	if progressionPayload, ok, progressionErr := progressionLivePayload(h.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Progression); progressionErr != nil {
-		clog.Errorf(r.Context(), "build award progression frame: %w", progressionErr)
-	} else if ok {
-		h.hub.Broadcast(progressionPayload)
-		observability.Default.RecordProgressionPublished()
+	if err := publishLiveProgression(r.Context(), h.hub, h.ai, h.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Progression); err != nil {
+		clog.Errorf(r.Context(), "publish viewer progression: %w", err)
 	}
 	observability.Default.RecordAwardGranted()
 	clog.Info(r.Context(), "award granted",

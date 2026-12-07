@@ -4,7 +4,11 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
+
+	"github.com/mechastrider/comm-relay/internal/packlock"
 
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
@@ -35,6 +39,7 @@ import (
 
 // App runs CommRelay HTTP services and connectors until stopped.
 type App struct {
+	profileLock *os.File
 	Config      *config.Store
 	eventBus    *bus.Bus
 	runner      runnable.Runnable
@@ -48,6 +53,17 @@ type App struct {
 
 // New wires config, event bus, WebSocket hub, HTTP API, and connectors without starting them.
 func New(opts Options) (*App, error) {
+	dir := filepath.Dir(opts.ConfigPath)
+	lock, err := packlock.Profile(dir, false)
+	if err != nil {
+		return nil, err
+	}
+	owned := false
+	defer func() {
+		if !owned {
+			_ = lock.Close()
+		}
+	}()
 	viewerStore, cfgStore, err := openProfile(opts)
 	if err != nil {
 		return nil, errors.Errorf("open profile: %w", err)
@@ -81,6 +97,14 @@ func New(opts Options) (*App, error) {
 	}
 
 	eventBus := bus.New(0)
+	eventBus.SetHiddenAccountLookup(func(platform, id string) bool {
+		hidden, lookupErr := viewerStore.ChatHidden(platform, id)
+		if lookupErr != nil {
+			clog.Errorf(context.Background(), "classify incoming chat account: %w", lookupErr)
+			return true
+		}
+		return hidden
+	})
 
 	commandMatcher := command.NewMatcher(viewerStore)
 	hub, err := api.NewHub(eventBus, commandMatcher, cfgStore, viewerStore)
@@ -104,6 +128,7 @@ func New(opts Options) (*App, error) {
 	history := api.NewMessageHistory(0)
 	history.SetViewerStore(viewerStore)
 	history.SetConfigStore(cfgStore)
+	history.OnHidden = func() { hub.Broadcast([]byte(`{"type":"hidden_chat_updated"}`)) }
 	statusRegistry := status.NewRegistry()
 	runtimeInfo := runtime.NewInfo()
 	emoteHTTP := emote.NewHTTPClient()
@@ -214,7 +239,8 @@ func New(opts Options) (*App, error) {
 	mgr.Register(processes...)
 
 	closeViewerStore = false
-	return &App{Config: cfgStore,
+	owned = true
+	return &App{Config: cfgStore, profileLock: lock,
 		eventBus:    eventBus,
 		runner:      mgr,
 		viewerStore: viewerStore,
@@ -277,6 +303,10 @@ func (a *App) Stop(ctx context.Context) error {
 			return errors.Errorf("close viewer store: %w", err)
 		}
 		a.viewerStore = nil
+	}
+	if a.profileLock != nil {
+		_ = a.profileLock.Close()
+		a.profileLock = nil
 	}
 
 	return nil

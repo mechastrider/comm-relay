@@ -6,10 +6,13 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mechastrider/comm-relay/internal/packcli"
+
 	"github.com/mechastrider/comm-relay/internal/bootstrap"
 )
 
 func main() {
+	packcli.Dispatch()
 	configPath := flag.String("config", "", "path to config.json")
 	addr := flag.String("addr", "", "HTTP listen address (overrides config server_port)")
 	webRoot := flag.String("web", "", "path to web static assets on disk (default: embedded in binary)")

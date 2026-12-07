@@ -1,0 +1,3 @@
+- [x] Gate credential editing on the saved endpoint.
+- [x] Expose the pause in connection test results and preview failures.
+- [x] Localize recovery and cover both setup paths with regression tests.

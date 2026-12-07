@@ -1,0 +1,340 @@
+// Package contentpack transfers operator-owned content between a profile and a Git directory.
+package contentpack
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+
+	"github.com/mechastrider/comm-relay/internal/aimessage"
+
+	"github.com/muonsoft/errors"
+
+	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/store"
+)
+
+var sections = []string{"awards", "commands", "greetings", "characters", "host", "levels", "achievements"}
+
+type key struct{ Section, ID string }
+
+func (k key) String() string { return k.Section + "/" + k.ID }
+
+type records map[key]any
+type command struct {
+	ID              string   `json:"id"`
+	Action          string   `json:"action"`
+	Trigger         string   `json:"trigger"`
+	Aliases         []string `json:"aliases"`
+	Enabled         bool     `json:"enabled"`
+	CooldownSeconds int      `json:"cooldown_seconds"`
+	Points          *int     `json:"points"`
+	AwardID         string   `json:"award_id"`
+	SplashTemplate  string   `json:"splash_template"`
+	Sound           string   `json:"sound"`
+	DurationMs      int      `json:"duration_ms"`
+	ImageAsset      string   `json:"image_asset"`
+	SoundFile       string   `json:"sound_file"`
+	SoundVolume     int      `json:"sound_volume"`
+	Layout          string   `json:"layout"`
+	ImageFit        string   `json:"image_fit"`
+	ImageSizePct    int      `json:"image_size_pct"`
+}
+type award struct {
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Points         int    `json:"points"`
+	SplashTemplate string `json:"splash_template"`
+	Sound          string `json:"sound"`
+	DurationMs     int    `json:"duration_ms"`
+	ImageAsset     string `json:"image_asset"`
+	SoundFile      string `json:"sound_file"`
+	SoundVolume    int    `json:"sound_volume"`
+	Layout         string `json:"layout"`
+	ImageFit       string `json:"image_fit"`
+	ImageSizePct   int    `json:"image_size_pct"`
+}
+type greeting struct {
+	ID             store.GreetingKind `json:"id"`
+	Enabled        bool               `json:"enabled"`
+	SplashTemplate string             `json:"splash_template"`
+	Sound          string             `json:"sound"`
+	DurationMs     int                `json:"duration_ms"`
+	ImageAsset     string             `json:"image_asset"`
+	SoundFile      string             `json:"sound_file"`
+	SoundVolume    int                `json:"sound_volume"`
+	Layout         string             `json:"layout"`
+	ImageFit       string             `json:"image_fit"`
+	ImageSizePct   int                `json:"image_size_pct"`
+}
+type level struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Emblem    string `json:"emblem"`
+	MinXP     int    `json:"min_xp"`
+	LikeQuota int    `json:"like_quota"`
+	BuffQuota int    `json:"buff_quota"`
+	Announce  bool   `json:"announce"`
+}
+
+type achievement struct {
+	ID          string                  `json:"id"`
+	Name        string                  `json:"name"`
+	Description string                  `json:"description"`
+	Enabled     bool                    `json:"enabled"`
+	Secret      bool                    `json:"secret"`
+	Announce    bool                    `json:"announce"`
+	Repeatable  bool                    `json:"repeatable"`
+	Metric      store.ProgressionMetric `json:"metric"`
+	SubjectID   string                  `json:"subject_id,omitempty"`
+	Target      int                     `json:"target"`
+}
+type character struct {
+	config.AICharacter
+	Bindings []config.AICommand `json:"bindings,omitempty"`
+}
+type host struct {
+	HostID        string                       `json:"host_id"`
+	Reactions     map[string]config.AIReaction `json:"reactions,omitempty"`
+	StreamContext string                       `json:"stream_context,omitempty"`
+}
+
+func blank(section string) any {
+	switch section {
+	case "awards":
+		return new(award)
+	case "commands":
+		return new(command)
+	case "greetings":
+		return new(greeting)
+	case "levels":
+		return new(level)
+	case "achievements":
+		return new(achievement)
+	case "characters":
+		return new(character)
+	case "host":
+		return new(host)
+	}
+	return nil
+}
+func recordID(v any) string {
+	switch x := v.(type) {
+	case *command:
+		return x.ID
+	case *greeting:
+		return string(x.ID)
+	case *award:
+		return x.ID
+	case *level:
+		return x.ID
+	case *achievement:
+		return x.ID
+	case *character:
+		return x.ID
+	case *host:
+		return "host"
+	}
+	return ""
+}
+func dependencies(v any) []key {
+	switch x := v.(type) {
+	case *host:
+		if x.HostID != "" {
+			return []key{{"characters", x.HostID}}
+		}
+	case *achievement:
+		switch x.Metric {
+		case store.ProgressionMetricAwardCount:
+			return []key{{"awards", x.SubjectID}}
+		case store.ProgressionMetricCommandCount:
+			return []key{{"commands", x.SubjectID}}
+		}
+	case *command:
+		if x.AwardID != "" {
+			return []key{{"awards", x.AwardID}}
+		}
+	}
+	return nil
+}
+func readProfile(db *store.Store, cfg config.Config) (records, error) {
+	rows := records{}
+	awards, err := db.ListAwards()
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range awards {
+		x := award(a)
+		rows[key{"awards", x.ID}] = &x
+	}
+	commands, err := db.ListCommands()
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range commands {
+		x := command(c)
+		rows[key{"commands", x.ID}] = &x
+	}
+	greetings, err := db.ListGreetings()
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range greetings {
+		x := greeting(g)
+		rows[key{"greetings", string(x.ID)}] = &x
+	}
+	levels, err := db.ListProgressionLevels()
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range levels {
+		rows[key{"levels", l.ID}] = &level{l.ID, l.Title, l.Emblem, l.MinXP, l.LikeQuota, l.BuffQuota, l.Announce}
+	}
+	achievements, err := db.ListAchievements()
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range achievements {
+		r := a.Revision
+		rows[key{"achievements", a.ID}] = &achievement{a.ID, a.Name, a.Description, a.Enabled, a.Secret, a.Announce, r.Repeatable, r.Metric, r.SubjectID, r.Target}
+	}
+	ai := cfg.AIMessages
+	for _, c := range ai.Characters {
+		x := &character{AICharacter: c}
+		for _, b := range ai.Commands {
+			if b.CharacterID == c.ID {
+				x.Bindings = append(x.Bindings, b)
+			}
+		}
+		for i, im := range x.Images {
+			if im.CommandID != "" {
+				cmd, ok := rows[key{"commands", im.CommandID}].(*command)
+				if !ok || cmd.Action != store.CommandActionAlert {
+					continue
+				}
+				x.Images[i].Asset = cmd.ImageAsset
+				x.Images[i].CommandID = ""
+				x.Images[i].Style = config.AIImageStyle{Layout: cmd.Layout, ImageFit: cmd.ImageFit, ImageSizePct: cmd.ImageSizePct, SoundVolume: cmd.SoundVolume}
+			}
+		}
+		rows[key{"characters", c.ID}] = x
+	}
+	rows[key{"host", "host"}] = &host{ai.HostID, ai.Reactions, ai.StreamContext}
+	return rows, nil
+}
+func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
+	switch x := v.(type) {
+	case *command:
+		for _, name := range append([]string{x.Trigger}, x.Aliases...) {
+			if aimessage.IsSpeechTrigger(name) {
+				return errors.Errorf("speech uses !%s", name)
+			}
+		}
+		if err := checkTriggers(cfg.Snapshot().AIMessages, store.Command(*x)); err != nil {
+			return err
+		}
+		if exists {
+			_, err := db.UpdateCommand(store.UpdateCommandInput(*x))
+			return err
+		}
+		_, err := db.CreateCommand(store.CreateCommandInput(*x))
+		return err
+	case *award:
+		if exists {
+			_, err := db.UpdateAward(store.UpdateAwardInput(*x))
+			return err
+		}
+		_, err := db.CreateAward(store.CreateAwardInput(*x))
+		return err
+	case *greeting:
+		_, err := db.UpdateGreeting(store.Greeting(*x))
+		return err
+	case *level:
+		input := store.CreateProgressionLevelInput{ID: x.ID, Title: x.Title, Emblem: x.Emblem, MinXP: x.MinXP, LikeQuota: x.LikeQuota, BuffQuota: x.BuffQuota, Announce: x.Announce}
+		if exists {
+			_, err := db.UpdateProgressionLevel(input)
+			return err
+		}
+		_, err := db.CreateProgressionLevel(input)
+		return err
+	case *achievement:
+		input := store.CreateAchievementInput{ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectID: x.SubjectID, Target: x.Target}
+		if x.SubjectID != "" {
+			switch x.Metric {
+			case store.ProgressionMetricAwardCount:
+				a, err := db.GetAward(x.SubjectID)
+				if err != nil {
+					return err
+				}
+				input.SubjectLabel = a.Name
+			case store.ProgressionMetricCommandCount:
+				c, err := db.GetCommand(x.SubjectID)
+				if err != nil {
+					return err
+				}
+				input.SubjectLabel = c.Trigger
+			}
+		}
+		if exists {
+			_, err := db.UpdateAchievement(input)
+			return err
+		}
+		_, err := db.CreateAchievement(input)
+		return err
+	}
+	return cfg.Mutate(func(c *config.Config) error {
+		ai := &c.AIMessages
+		switch x := v.(type) {
+		case *host:
+			ai.HostID, ai.Reactions, ai.StreamContext = x.HostID, x.Reactions, x.StreamContext
+		case *character:
+			for _, b := range x.Bindings {
+				if b.CharacterID != x.ID {
+					return errors.Errorf("binding references another character")
+				}
+				if strings.EqualFold(b.Trigger, "say") && !slices.Contains(ai.Commands, b) {
+					return errors.Errorf("reserved trigger: say")
+				}
+			}
+			for _, im := range x.Images {
+				if im.CommandID != "" || im.Asset == "" {
+					return errors.Errorf("character portrait requires a portable image")
+				}
+			}
+			i := slices.IndexFunc(ai.Characters, func(c config.AICharacter) bool { return c.ID == x.ID })
+			if i < 0 {
+				ai.Characters = append(ai.Characters, x.AICharacter)
+			} else {
+				ai.Characters[i] = x.AICharacter
+			}
+			ai.Commands = slices.DeleteFunc(ai.Commands, func(b config.AICommand) bool { return b.CharacterID == x.ID })
+			ai.Commands = append(ai.Commands, x.Bindings...)
+		}
+		commands, err := db.ListCommands()
+		if err != nil {
+			return err
+		}
+		for _, cmd := range commands {
+			if cmd.Action != store.CommandActionAlert {
+				if err := checkTriggers(*ai, cmd); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+func checkTriggers(ai config.AIMessages, c store.Command) error {
+	for _, n := range append([]string{c.Trigger}, c.Aliases...) {
+		if ai.Reactions[strings.ToLower(n)].Enabled {
+			return errors.Errorf("host uses !%s", n)
+		}
+		for _, b := range ai.Commands {
+			if strings.EqualFold(b.Trigger, n) {
+				return errors.Errorf("character %s uses !%s", b.CharacterID, n)
+			}
+		}
+	}
+	return nil
+}
+func bytesOf(v any) []byte { b, _ := json.MarshalIndent(v, "", "  "); return append(b, '\n') }

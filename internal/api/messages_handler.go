@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"sort"
 	"strconv"
 
 	"github.com/muonsoft/clog"
@@ -42,20 +43,30 @@ func (h *messagesHandler) handleRecent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusOK, recentMessagesResponse{
-		Messages: h.recentMessages(r.Context(), limit),
-	})
+	messages := h.recentMessages(r.Context(), limit)
+	if r.URL.Query().Get("include_hidden") == "1" {
+		messages = append(messages, h.history.recentHidden()...)
+		sort.SliceStable(messages, func(i, j int) bool { return messages[i].Timestamp < messages[j].Timestamp })
+		if limit > 0 && len(messages) > limit {
+			messages = messages[len(messages)-limit:]
+		}
+	}
+	writeJSON(w, 200, recentMessagesResponse{Messages: messages})
 }
 
 func (h *messagesHandler) recentMessages(ctx context.Context, limit int) []adminMessage {
 	messages := h.history.Recent(limit)
 	for i := range messages {
-		if messages[i].IsAIMessage {
-			messages[i].IsCommand = true
-			if h.ai != nil {
-				messages[i].AIState = h.ai.MessageState(messages[i].Platform, messages[i].ID)
-				messages[i].AIDisplayText = h.ai.PublishedText(messages[i].Platform, messages[i].ID)
-				messages[i].AIStatus = h.ai.MessageStatus(messages[i].Platform, messages[i].ID)
+		msg := &messages[i]
+		msg.IsCommand = msg.IsCommand || msg.IsAIMessage
+		if h.ai != nil {
+			if status := h.ai.MessageStatus(msg.Platform, msg.ID); status != nil {
+				msg.IsAIMessage = true
+				msg.AIState = status.State
+				msg.AIStatus = status
+				msg.AIDisplayText = status.DisplayText
+			} else if msg.IsAIMessage {
+				msg.AIState = "not_accepted"
 			}
 		}
 	}
@@ -146,4 +157,50 @@ func (h *messagesHandler) handleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	h.hub.broadcast(payload)
 	writeJSON(w, http.StatusOK, deleteMessageResponse{Deleted: true})
+}
+
+func (h *messagesHandler) handleForce(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Platform string `json:"platform"`
+		ID       string `json:"id"`
+	}
+	if r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req) != nil || req.ID == "" || req.Platform == "" {
+		writeError(w, 400, "expected platform and id")
+		return
+	}
+	if h.viewerStore == nil || h.ai == nil || h.history == nil || h.history.cfgStore == nil {
+		writeError(w, 503, "unavailable")
+		return
+	}
+	for _, msg := range h.history.Recent(h.history.capacity) {
+		if msg.ID != req.ID || msg.Platform != req.Platform {
+			continue
+		}
+		hidden, err := h.viewerStore.ChatHidden(msg.Platform, msg.UserID)
+		if err != nil || hidden {
+			writeError(w, 409, "account unavailable")
+			return
+		}
+		text, target, ok := parseAIInteraction(msg.Message, h.history.cfgStore.Snapshot(), h.viewerStore)
+		if !ok {
+			writeError(w, 409, "message no longer eligible")
+			return
+		}
+		viewer := msg.Platform + ":" + msg.UserID
+		if id, found := h.viewerStore.ViewerIDForIdentity(msg.Platform, msg.UserID); found {
+			viewer = id
+		}
+		job, err := h.ai.ForceInteraction(r.Context(), msg.Platform, msg.ID, viewer, command.DisplayName(msg.Username, msg.DisplayName), text, target)
+		if err != nil {
+			if reason := aimessage.AdmissionReason(err); reason != "" {
+				writeJSON(w, http.StatusConflict, map[string]string{"code": reason, "error": err.Error()})
+				return
+			}
+			aiError(w, r, err)
+			return
+		}
+		writeJSON(w, 200, map[string]string{"state": job.State})
+		return
+	}
+	writeError(w, 404, "message expired")
 }

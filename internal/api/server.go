@@ -99,6 +99,8 @@ func NewHandler(opts Options) (http.Handler, error) {
 		opts.LeaderboardVisibility,
 		contractPresentation,
 	)
+	viewerContractsHandler.ai = opts.AIMessages
+	awardsHandler.ai = opts.AIMessages
 	rewardHistoryHandler := newRewardHistoryHandler(opts.ViewerStore)
 	sessionsHandler := newSessionsHandler(opts.ViewerStore, opts.Store)
 	streamRecapsHandler := newStreamRecapsHandler(opts.ViewerStore, opts.Store, opts.StreamRecap)
@@ -107,7 +109,10 @@ func NewHandler(opts Options) (http.Handler, error) {
 	visibilityHandler := &leaderboardVisibilityHandler{controller: opts.LeaderboardVisibility, hub: opts.Hub}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/packs/import", packHandler(opts))
+	mux.HandleFunc("POST /api/packs/export", packHandler(opts))
 	registerAIRoutes(mux, opts.AIMessages)
+	mux.HandleFunc("POST /api/ai-messages/force", messagesHandler.handleForce)
 	instanceID := ""
 	if rt != nil {
 		instanceID = rt.InstanceID
@@ -136,6 +141,8 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /api/viewers/get", viewersHandler.handleGet)
 	mux.HandleFunc("POST /api/viewers/status", viewersHandler.handleVisualStatus)
 	mux.HandleFunc("POST /api/viewers/merge", viewersHandler.handleMerge)
+	mux.HandleFunc("GET /api/chat-visibility", viewersHandler.handleHiddenAccounts)
+	mux.HandleFunc("POST /api/chat-visibility/update", viewersHandler.updateHiddenAccount)
 	mux.HandleFunc("POST /api/viewers/update", viewersHandler.handleUpdate)
 	mux.HandleFunc("POST /api/viewers/avatar/upload", viewersHandler.handleAvatarUpload)
 	mux.HandleFunc("POST /api/viewers/avatar/clear", viewersHandler.handleAvatarClear)
@@ -224,5 +231,5 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.Handle("GET /shared/", http.StripPrefix("/shared/", http.FileServer(http.FS(static.shared))))
 	mux.Handle("GET /", http.FileServer(http.FS(static.admin)))
 
-	return mux, nil
+	return coordinatePackWrites(mux), nil
 }

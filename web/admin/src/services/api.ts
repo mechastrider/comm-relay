@@ -12,6 +12,7 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly fields: Record<string, string> = {},
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -58,6 +59,7 @@ export async function request<T>(
         ? details.error
         : `HTTP ${response.status}`,
       fields,
+      typeof details.code === "string" ? details.code : undefined,
     );
   }
   return body as T;

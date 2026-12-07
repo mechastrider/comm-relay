@@ -15,9 +15,10 @@ import (
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
-func TestCommandFire_WhenBangGG_ExpectInteractionEvent(t *testing.T) {
+func TestCommandFire_WhenLeaderboard_ExpectInteractionEvent(t *testing.T) {
 	b := bus.New(0)
 	env := newTestEnv(t, b)
+	installLeaderboardCommand(t, env.ViewerStore)
 	viewerID := seedViewer(t, env, "twitch", "42", "Alice")
 
 	require.NoError(t, b.Publish(bus.ChatMessageReceived(bus.ChatMessage{
@@ -26,7 +27,7 @@ func TestCommandFire_WhenBangGG_ExpectInteractionEvent(t *testing.T) {
 		UserID:      "42",
 		Username:    "alice",
 		DisplayName: "Alice",
-		Message:     "!gg",
+		Message:     "!scores",
 	})))
 
 	deadline := time.Now().Add(2 * time.Second)
@@ -35,7 +36,7 @@ func TestCommandFire_WhenBangGG_ExpectInteractionEvent(t *testing.T) {
 		require.NoError(t, listErr)
 		for _, event := range events {
 			if event.Kind == store.InteractionEventCommand {
-				require.Equal(t, "gg", event.CommandTrigger)
+				require.Equal(t, "scores", event.CommandTrigger)
 				require.Equal(t, viewerID, event.ViewerID)
 				require.Equal(t, 0, event.Points)
 				return
@@ -47,9 +48,10 @@ func TestCommandFire_WhenBangGG_ExpectInteractionEvent(t *testing.T) {
 	t.Fatal("expected one command interaction event")
 }
 
-func TestCommandFire_WhenUnseenIdentityBangGG_ExpectEventHasViewerID(t *testing.T) {
+func TestCommandFire_WhenUnseenIdentityLeaderboard_ExpectEventHasViewerID(t *testing.T) {
 	b := bus.New(0)
 	env := newTestEnv(t, b)
+	installLeaderboardCommand(t, env.ViewerStore)
 
 	cfg := env.ConfigStore.Snapshot()
 	cfg.ActivityXP = 0
@@ -73,10 +75,10 @@ func TestCommandFire_WhenUnseenIdentityBangGG_ExpectEventHasViewerID(t *testing.
 		UserID:      "new-user",
 		Username:    "newbie",
 		DisplayName: "Newbie",
-		Message:     "!gg",
+		Message:     "!scores",
 	})))
 
-	var sawAlert bool
+	var sawOutcome bool
 	deadline := time.Now().Add(2 * time.Second)
 	require.NoError(t, conn.SetReadDeadline(deadline))
 	for time.Now().Before(deadline) {
@@ -86,12 +88,12 @@ func TestCommandFire_WhenUnseenIdentityBangGG_ExpectEventHasViewerID(t *testing.
 		if json.Unmarshal(data, &frame) != nil {
 			continue
 		}
-		if frame["type"] == "alert" {
-			sawAlert = true
+		if frame["type"] == "command_outcome" {
+			sawOutcome = true
 			break
 		}
 	}
-	require.True(t, sawAlert, "expected alert frame")
+	require.True(t, sawOutcome, "expected command outcome")
 
 	viewerID, ok := env.ViewerStore.ViewerIDForIdentity("twitch", "new-user")
 	require.True(t, ok)
@@ -105,7 +107,7 @@ func TestCommandFire_WhenUnseenIdentityBangGG_ExpectEventHasViewerID(t *testing.
 		for _, event := range events {
 			if event.Kind == store.InteractionEventCommand &&
 				event.ViewerID == viewerID &&
-				event.CommandTrigger == "gg" {
+				event.CommandTrigger == "scores" {
 				return true
 			}
 		}
@@ -131,6 +133,7 @@ func TestCommandFire_WhenUnseenIdentityBangGG_ExpectEventHasViewerID(t *testing.
 func TestCommandFire_WhenCooldown_ExpectOneInteractionEvent(t *testing.T) {
 	b := bus.New(0)
 	env := newTestEnv(t, b)
+	installLeaderboardCommand(t, env.ViewerStore)
 	seedViewer(t, env, "twitch", "42", "Alice")
 
 	publish := func(id string) {
@@ -139,7 +142,7 @@ func TestCommandFire_WhenCooldown_ExpectOneInteractionEvent(t *testing.T) {
 			Platform: "twitch",
 			UserID:   "42",
 			Username: "alice",
-			Message:  "!gg",
+			Message:  "!scores",
 		})))
 	}
 
