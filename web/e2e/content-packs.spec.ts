@@ -45,6 +45,7 @@ test("Settings previews and applies Git pack edits", {tag: "@browser"}, async ({
     await panel.getByRole("button", { name: "Back" }).click();
     await expect(panel.getByLabel("Absolute pack directory path")).toHaveValue(dir);
     await panel.getByRole("button", { name: "Preview" }).click();
+    await expect(panel.getByRole("button", { name: "Apply plan" })).toBeEnabled();
     await writeFile(file, JSON.stringify({ ...award, name: "Last Git edit" }));
     await panel.getByRole("button", { name: "Apply plan" }).click();
     await expect(panel.getByRole("alert")).toContainText("preview");
