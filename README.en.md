@@ -217,6 +217,21 @@ Operator settings and characters live in `comm-relay.db`. Media stays in `overla
 
 Do not publish `config.pre-migration.json` if it contains an OAuth client secret or tokens.
 
+## Content packs in Git
+
+Open **Settings → Data → Content packs** to preview and transfer commands, greetings, characters and media, host reactions, award types, levels and achievements. Select the host section explicitly to switch the active host. Provider configuration, credentials and viewer history stay in the profile.
+
+Close CommRelay before using its installed executable against the profile. Start a v2 export in a new or empty directory. Commit the entire directory, including `pack.yaml`, the section directories with one JSON document per ID, and `media/`.
+
+```sh
+comm-relay-desktop pack export ./packs/my-stream --data-dir ./profile
+comm-relay-desktop pack validate ./packs/my-stream
+comm-relay-desktop pack import ./packs/my-stream --data-dir ./profile --dry-run
+comm-relay-desktop pack import ./packs/my-stream --data-dir ./profile --apply-host
+```
+
+Edits on both sides produce a per-record conflict. Unrelated records continue. Review both versions before choosing the source with `--resolve awards/clutch`. Removing a file keeps the profile entry. Use `--section achievements --id achievement_on_point` to include one achievement and its subject, or `--external-dependencies` to export the reference alone. Use `pack inspect`, `--json` or `pack --help` for automation. Exit 3 reports skipped conflicts or invalid records. Import v1 directly and export v2 into a separate directory. On macOS invoke the executable under `Contents/MacOS/`. The server executable also supports `pack`.
+
 ## Updating
 
 **Before launching the new version**, close CommRelay and copy the entire user-data directory, including `config.json`, `comm-relay.db`, any companion database files, and `overlay-assets`. The database holds viewers, XP, catalogs, and history; the assets folder holds images, audio, and portraits.

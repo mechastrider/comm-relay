@@ -251,3 +251,11 @@ func looksLikeText(data []byte) bool {
 	}
 	return !bytes.Contains(sample, []byte{0}) && strings.Contains(string(sample), "<")
 }
+
+// AlertAssetExtension validates portable media using the same rules as catalog uploads.
+func AlertAssetExtension(kind AssetKind, data []byte) (string, error) {
+	if kind != KindAlertImage && kind != KindAlertSound {
+		return "", ErrInvalidKind
+	}
+	return detectExtForKind(kind, data)
+}

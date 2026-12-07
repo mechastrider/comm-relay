@@ -109,6 +109,8 @@ func NewHandler(opts Options) (http.Handler, error) {
 	visibilityHandler := &leaderboardVisibilityHandler{controller: opts.LeaderboardVisibility, hub: opts.Hub}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/packs/import", packHandler(opts))
+	mux.HandleFunc("POST /api/packs/export", packHandler(opts))
 	registerAIRoutes(mux, opts.AIMessages)
 	instanceID := ""
 	if rt != nil {
@@ -226,5 +228,5 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.Handle("GET /shared/", http.StripPrefix("/shared/", http.FileServer(http.FS(static.shared))))
 	mux.Handle("GET /", http.FileServer(http.FS(static.admin)))
 
-	return mux, nil
+	return coordinatePackWrites(mux), nil
 }

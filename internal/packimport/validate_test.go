@@ -75,7 +75,7 @@ func TestValidatePack_WhenNoCommandsOrCharacters_ExpectError(t *testing.T) {
 			err = packimport.ValidatePack(pack)
 
 			// Assert
-			require.ErrorContains(t, err, "at least one command or character")
+			require.ErrorContains(t, err, "at least one command, greeting or character")
 		})
 	}
 }

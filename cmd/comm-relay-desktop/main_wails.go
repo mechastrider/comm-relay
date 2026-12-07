@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mechastrider/comm-relay/internal/packcli"
+
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 	"github.com/pior/runnable"
@@ -45,6 +47,20 @@ func (api *DesktopAPI) SavePNGFile(dialogTitle, defaultFilename, pngBase64 strin
 		return "", errors.New("desktop api not ready")
 	}
 	return desktopbridge.WritePNGWithSaveDialog(api.app.wailsCtx, dialogTitle, defaultFilename, pngBase64)
+}
+
+// ChoosePackDirectory opens a directory picker in the trusted desktop shell.
+func (api *DesktopAPI) ChoosePackDirectory(directory string) (string, error) {
+	if api == nil || api.app == nil || api.app.wailsCtx == nil {
+		return "", errors.New("desktop api not ready")
+	}
+	options := runtime.OpenDialogOptions{CanCreateDirectories: true}
+	if filepath.IsAbs(directory) {
+		if info, err := os.Stat(directory); err == nil && info.IsDir() {
+			options.DefaultDirectory = directory
+		}
+	}
+	return runtime.OpenDirectoryDialog(api.app.wailsCtx, options)
 }
 
 //go:embed frontend
@@ -204,6 +220,7 @@ var (
 )
 
 func main() {
+	packcli.Dispatch()
 	flag.StringVar(&configPathFlag, "config", "", "path to config.json (default: OS user config dir)")
 	flag.StringVar(&webRootFlag, "web", "", "path to web static assets on disk (default: embedded)")
 	flag.BoolVar(&debugFlag, "debug", false, "enable debug logging")

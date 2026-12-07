@@ -311,8 +311,8 @@ func validateSchema(pack *Pack) error {
 	if strings.TrimSpace(pack.Pack.Slug) == "" {
 		return errors.New("pack.slug is required")
 	}
-	if len(pack.Commands) == 0 && (pack.characters == nil || len(pack.characters.Settings.Characters) == 0) {
-		return errors.New("pack must contain at least one command or character")
+	if len(pack.Commands) == 0 && len(pack.Greetings) == 0 && (pack.characters == nil || len(pack.characters.Settings.Characters) == 0) {
+		return errors.New("pack must contain at least one command, greeting or character")
 	}
 
 	usedNames := make(map[string]struct{}, len(pack.Commands))

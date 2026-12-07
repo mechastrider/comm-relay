@@ -4,7 +4,11 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
+
+	"github.com/mechastrider/comm-relay/internal/packlock"
 
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
@@ -35,6 +39,7 @@ import (
 
 // App runs CommRelay HTTP services and connectors until stopped.
 type App struct {
+	profileLock *os.File
 	Config      *config.Store
 	eventBus    *bus.Bus
 	runner      runnable.Runnable
@@ -48,6 +53,17 @@ type App struct {
 
 // New wires config, event bus, WebSocket hub, HTTP API, and connectors without starting them.
 func New(opts Options) (*App, error) {
+	dir := filepath.Dir(opts.ConfigPath)
+	lock, err := packlock.Profile(dir, false)
+	if err != nil {
+		return nil, err
+	}
+	owned := false
+	defer func() {
+		if !owned {
+			_ = lock.Close()
+		}
+	}()
 	viewerStore, cfgStore, err := openProfile(opts)
 	if err != nil {
 		return nil, errors.Errorf("open profile: %w", err)
@@ -214,7 +230,8 @@ func New(opts Options) (*App, error) {
 	mgr.Register(processes...)
 
 	closeViewerStore = false
-	return &App{Config: cfgStore,
+	owned = true
+	return &App{Config: cfgStore, profileLock: lock,
 		eventBus:    eventBus,
 		runner:      mgr,
 		viewerStore: viewerStore,
@@ -277,6 +294,10 @@ func (a *App) Stop(ctx context.Context) error {
 			return errors.Errorf("close viewer store: %w", err)
 		}
 		a.viewerStore = nil
+	}
+	if a.profileLock != nil {
+		_ = a.profileLock.Close()
+		a.profileLock = nil
 	}
 
 	return nil
