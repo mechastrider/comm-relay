@@ -642,12 +642,15 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
-            <label
-              htmlFor="activity-session-limit"
-              data-i18n="iface.activitySessionLimit"
-            >
-              {t("iface.activitySessionLimit")}
-            </label>
+            <div className="field-help-heading">
+              <label
+                htmlFor="activity-session-limit"
+                data-i18n="iface.activitySessionLimit"
+              >
+                {t("iface.activitySessionLimit")}
+              </label>
+              <FieldHelp label={t("iface.activitySessionLimit")} text={t("iface.activitySessionLimitHint")}/>
+            </div>
             <input
               id="activity-session-limit"
               name="activity_session_limit"
@@ -661,7 +664,6 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               }
               aria-invalid={Boolean(errors["activity_session_limit"])}
             />
-            <FieldHelp label={t("iface.activitySessionLimit")} text={t("iface.activitySessionLimitHint")}/>
             <p
               id="activity-session-limit-error"
               className="field-error"
@@ -672,9 +674,12 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
-            <label htmlFor="activity-xp" data-i18n="iface.activityXP">
-              {t("iface.activityXP")}
-            </label>
+            <div className="field-help-heading">
+              <label htmlFor="activity-xp" data-i18n="iface.activityXP">
+                {t("iface.activityXP")}
+              </label>
+              <FieldHelp label={t("iface.activityXP")} text={t("iface.activityXPHint")}/>
+            </div>
             <input
               id="activity-xp"
               name="activity_xp"
@@ -688,7 +693,6 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               }
               aria-invalid={Boolean(errors["activity_xp"])}
             />
-            <FieldHelp label={t("iface.activityXP")} text={t("iface.activityXPHint")}/>
             <p
               id="activity-xp-error"
               className="field-error"
@@ -776,9 +780,12 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
-            <label htmlFor="day-reset-hour" data-i18n="iface.dayResetHour">
-              {t("iface.dayResetHour")}
-            </label>
+            <div className="field-help-heading">
+              <label htmlFor="day-reset-hour" data-i18n="iface.dayResetHour">
+                {t("iface.dayResetHour")}
+              </label>
+              <FieldHelp label={t("iface.dayResetHour")} text={t("iface.dayResetHourHint")}/>
+            </div>
             <input
               id="day-reset-hour"
               name="day_reset_hour"
@@ -793,7 +800,6 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               }
               aria-invalid={Boolean(errors["day_reset_hour"])}
             />
-            <FieldHelp label={t("iface.dayResetHour")} text={t("iface.dayResetHourHint")}/>
             <p
               id="day-reset-hour-error"
               className="field-error"
@@ -835,43 +841,47 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
-            <label className="checkbox" htmlFor="hide-command-messages">
-              <input
-                id="hide-command-messages"
-                name="hide_command_messages"
-                type="checkbox"
-                checked={Boolean(values["hide-command-messages"])}
-                onChange={(event) =>
-                  onChange("hide-command-messages", event.currentTarget.checked)
-                }
-                aria-invalid={Boolean(errors["hide_command_messages"])}
-              />
-              <span data-i18n="iface.hideCommandMessages">
-                {t("iface.hideCommandMessages")}
-              </span>
-            </label>
-            <FieldHelp label={t("iface.hideCommandMessages")} text={t("iface.hideCommandMessagesHint")}/>
+            <div className="field-help-heading">
+              <label className="checkbox" htmlFor="hide-command-messages">
+                <input
+                  id="hide-command-messages"
+                  name="hide_command_messages"
+                  type="checkbox"
+                  checked={Boolean(values["hide-command-messages"])}
+                  onChange={(event) =>
+                    onChange("hide-command-messages", event.currentTarget.checked)
+                  }
+                  aria-invalid={Boolean(errors["hide_command_messages"])}
+                />
+                <span data-i18n="iface.hideCommandMessages">
+                  {t("iface.hideCommandMessages")}
+                </span>
+              </label>
+              <FieldHelp label={t("iface.hideCommandMessages")} text={t("iface.hideCommandMessagesHint")}/>
+            </div>
           </Field>
           <Field>
-            <label className="checkbox" htmlFor="hide-command-cooldown-overlay">
-              <input
-                id="hide-command-cooldown-overlay"
-                name="hide_command_cooldown_overlay"
-                type="checkbox"
-                checked={Boolean(values["hide-command-cooldown-overlay"])}
-                onChange={(event) =>
-                  onChange(
-                    "hide-command-cooldown-overlay",
-                    event.currentTarget.checked,
-                  )
-                }
-                aria-invalid={Boolean(errors["hide_command_cooldown_overlay"])}
-              />
-              <span data-i18n="iface.hideCommandCooldownOverlay">
-                {t("iface.hideCommandCooldownOverlay")}
-              </span>
-            </label>
-            <FieldHelp label={t("iface.hideCommandCooldownOverlay")} text={t("iface.hideCommandCooldownOverlayHint")}/>
+            <div className="field-help-heading">
+              <label className="checkbox" htmlFor="hide-command-cooldown-overlay">
+                <input
+                  id="hide-command-cooldown-overlay"
+                  name="hide_command_cooldown_overlay"
+                  type="checkbox"
+                  checked={Boolean(values["hide-command-cooldown-overlay"])}
+                  onChange={(event) =>
+                    onChange(
+                      "hide-command-cooldown-overlay",
+                      event.currentTarget.checked,
+                    )
+                  }
+                  aria-invalid={Boolean(errors["hide_command_cooldown_overlay"])}
+                />
+                <span data-i18n="iface.hideCommandCooldownOverlay">
+                  {t("iface.hideCommandCooldownOverlay")}
+                </span>
+              </label>
+              <FieldHelp label={t("iface.hideCommandCooldownOverlay")} text={t("iface.hideCommandCooldownOverlayHint")}/>
+            </div>
           </Field>
           <Field>
             <label className="checkbox" htmlFor="custom-avatars-enabled">

@@ -63,7 +63,7 @@ export function AIField({
     : children;
   return (
     <Field>
-      {help ? <div><label htmlFor={id}>{label}</label> <FieldHelp label={label} text={help}/></div> : <label htmlFor={id}>{label}</label>}
+      {help ? <div className="field-help-heading"><label htmlFor={id}>{label}</label><FieldHelp label={label} text={help}/></div> : <label htmlFor={id}>{label}</label>}
       {control}
       {error && (
         <p

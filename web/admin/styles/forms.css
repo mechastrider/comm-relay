@@ -395,10 +395,45 @@
   min-height: var(--control-min-height);
 }
 
-.settings-field-help { display: inline-flex; align-items: baseline; gap: .45rem; }
-.settings-field-help > button { border: 1px solid currentColor; border-radius: 50%; background: transparent; color: inherit; inline-size: 1.5rem; block-size: 1.5rem; cursor: help; flex: none; }
+.field-help-heading {
+  display: flex;
+  align-items: center;
+  column-gap: 2px;
+}
 
-.settings-field-help { position: relative; }
+.settings-field-help {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.settings-field-help > button {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: help;
+}
+
+.settings-field-help > button > span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--heading-section-size);
+  block-size: var(--heading-section-size);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font: 600 calc(var(--heading-section-size) * .8)/1 sans-serif;
+}
+
+.settings-field-help > button:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+
 .settings-field-help > [role="tooltip"] {
   position: absolute;
   z-index: 30;

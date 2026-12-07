@@ -65,7 +65,7 @@ export function FieldHelp({ label, text }: { label: string; text: string }) {
           setOpen(true);
         }}
       >
-        ?
+        <span aria-hidden="true">?</span>
       </button>
       {open && (
         <span ref={tip} id={id} role="tooltip" className="field-hint">
