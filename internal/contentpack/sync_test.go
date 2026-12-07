@@ -84,6 +84,30 @@ func TestIndependentEditsAndConflicts(t *testing.T) {
 	a, err = profile.DB.GetAward("joke")
 	require.NoError(t, err)
 	require.Equal(t, "Local joke", a.Name)
+	o.KeepProfile = []string{"awards/joke"}
+	o.DryRun = true
+	accepted := transfer(t, profile, o)
+	require.Equal(t, "accepted", actions(accepted)["awards/joke"])
+	skip := o
+	skip.KeepProfile = nil
+	require.Equal(t, "conflict", actions(transfer(t, profile, skip))["awards/joke"])
+	o.Expected = accepted.Token
+	o.DryRun = false
+	require.Equal(t, "accepted", actions(transfer(t, profile, o))["awards/joke"])
+	require.Equal(t, "same", actions(transfer(t, profile, skip))["awards/joke"])
+	packData, err := os.ReadFile(filepath.Join(dir, "awards", "joke.json"))
+	require.NoError(t, err)
+	require.Contains(t, string(packData), "Repository joke")
+	a, err = profile.DB.GetAward("joke")
+	require.NoError(t, err)
+	require.Equal(t, "Local joke", a.Name)
+	o.Expected = ""
+	o.KeepProfile = nil
+	o.Action = "export"
+	require.Equal(t, "conflict", actions(transfer(t, profile, o))["awards/joke"])
+	editAward(t, dir, "joke", "Revised repository joke")
+	o.Action = "import"
+	require.Equal(t, "conflict", actions(transfer(t, profile, o))["awards/joke"])
 	o.Resolve = []string{"awards/joke"}
 	require.Equal(t, "update", actions(transfer(t, profile, o))["awards/joke"])
 	o.Action = "export"
@@ -94,6 +118,35 @@ func TestIndependentEditsAndConflicts(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(dir, "awards", "joke.json")))
 	require.Equal(t, "conflict", actions(transfer(t, profile, o))["awards/joke"])
 	require.NoFileExists(t, filepath.Join(dir, "awards", "joke.json"))
+}
+
+func TestKeepDeletedProfileRecord(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	profile := testProfile(t)
+	o := Options{Action: "export", Dir: filepath.Join(t.TempDir(), "pack"), Sections: []string{"awards"}, IDs: []string{"joke"}}
+	transfer(t, profile, o)
+	require.NoError(t, profile.DB.DeleteAward("joke"))
+	o.Action = "import"
+	o.DryRun = true
+	conflict := transfer(t, profile, o)
+	require.Equal(t, "conflict", conflict.Rows[0].Action)
+	require.True(t, conflict.Rows[0].Selectable)
+	o.KeepProfile = []string{"awards/joke"}
+	o.Snapshot = conflict.Snapshot
+	editAward(t, o.Dir, "joke", "Revised")
+	_, err := Run(context.Background(), profile, o)
+	require.ErrorContains(t, err, "changed since preview")
+	o.Snapshot = ""
+	o.DryRun = false
+	require.Equal(t, "accepted", transfer(t, profile, o).Rows[0].Action)
+	o.KeepProfile = nil
+	require.Equal(t, "same", transfer(t, profile, o).Rows[0].Action)
+	_, err = profile.DB.GetAward("joke")
+	require.ErrorIs(t, err, store.ErrAwardNotFound)
+	editAward(t, o.Dir, "joke", "Final")
+	require.Equal(t, "conflict", transfer(t, profile, o).Rows[0].Action)
+	o.Resolve = []string{"awards/joke"}
+	require.Equal(t, "create", transfer(t, profile, o).Rows[0].Action)
 }
 
 func TestAchievementBackupRestoresDependenciesAndRevisions(t *testing.T) {

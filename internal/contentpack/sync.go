@@ -22,6 +22,8 @@ type Options struct {
 	DurationsOnly bool     `json:"-"`
 	LegacyAI      bool     `json:"-"`
 	External      bool     `json:"external_dependencies,omitempty"`
+	Snapshot      string   `json:"snapshot,omitempty"`
+	KeepProfile   []string `json:"keep_profile,omitempty"`
 	Expected      string   `json:"expected,omitempty"`
 	Action        string   `json:"action"`
 	Dir           string   `json:"directory"`
@@ -54,25 +56,28 @@ func OfflineConfig(db *store.Store, path string) (*config.Store, error) {
 
 // Row describes one item in a preview or a completed operation.
 type Row struct {
-	Section string `json:"section"`
-	ID      string `json:"id"`
-	Action  string `json:"action"`
-	Reason  string `json:"reason,omitempty"`
-	Profile any    `json:"profile,omitempty"`
-	Pack    any    `json:"pack,omitempty"`
+	Selectable bool   `json:"selectable,omitempty"`
+	Section    string `json:"section"`
+	ID         string `json:"id"`
+	Action     string `json:"action"`
+	Reason     string `json:"reason,omitempty"`
+	Profile    any    `json:"profile,omitempty"`
+	Pack       any    `json:"pack,omitempty"`
 }
 
 // Result contains all selected records, including independent skips.
 type Result struct {
-	Token   string `json:"token,omitempty"`
-	Slug    string `json:"slug"`
-	Version int    `json:"schema_version"`
-	Rows    []Row  `json:"rows"`
+	Snapshot string `json:"snapshot,omitempty"`
+	Token    string `json:"token,omitempty"`
+	Slug     string `json:"slug"`
+	Version  int    `json:"schema_version"`
+	Rows     []Row  `json:"rows"`
 }
 
 type commonVersion struct {
-	Profile string `json:"profile"`
-	Pack    string `json:"pack"`
+	AcceptedImport string `json:"accepted_import,omitempty"`
+	Profile        string `json:"profile"`
+	Pack           string `json:"pack"`
 }
 
 func decide(src, dst, sourceBase, destBase string, explicit bool) (string, string) {
@@ -151,6 +156,11 @@ func orderedKeys(wanted map[key]bool) []key {
 // Run previews or applies one pack, updating the common ancestor only after a successful transfer.
 func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 	var result Result
+	for _, id := range o.KeepProfile {
+		if o.Action != "import" || o.DurationsOnly || slices.Contains(o.Resolve, id) {
+			return result, errors.Errorf("keep_profile requires an import and one choice per record")
+		}
+	}
 	if o.Dir == "" {
 		return result, errors.Errorf("pack directory is required")
 	}
@@ -244,7 +254,12 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 	selectionOptions := o
 	selectionOptions.DryRun = false
 	selectionOptions.Expected = ""
-	result.Token = digest(append(bytesOf(selectionOptions), bytesOf(fingerprints)...))
+	selectionOptions.Snapshot = ""
+	result.Snapshot = digest(bytesOf(fingerprints))
+	if o.Snapshot != "" && o.Snapshot != result.Snapshot {
+		return result, errors.Errorf("content changed since preview; preview again")
+	}
+	result.Token = digest(append(bytesOf(selectionOptions), result.Snapshot...))
 	if o.Expected != "" && o.Expected != result.Token {
 		return result, errors.Errorf("content changed since preview; preview again")
 	}
@@ -290,20 +305,30 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		}
 		src, dst := source.rows[k], dest.rows[k]
 		srcHash, dstHash := hashRecord(src), hashRecord(dst)
-		force := slices.Contains(o.Resolve, k.String()) || (!export && (p.Fresh || k.Section == "host" && baseline[k.String()].Pack == "" && (o.Host || slices.Contains(o.Sections, "host"))))
 		common := baseline[k.String()]
 		sourceBase, destBase := common.Pack, common.Profile
 		if export {
 			sourceBase, destBase = destBase, sourceBase
 		}
-		action, reason := decide(srcHash, dstHash, sourceBase, destBase, force)
-		// An included dependency may satisfy the reference by ID. Updating its
-		// destination definition requires selecting that record explicitly.
-		keepDependency := !export && !p.Fresh && !o.selects(k) && !slices.Contains(o.Resolve, k.String()) && src != nil && dst != nil && action != "same"
-		if keepDependency {
+		takeSource := slices.Contains(o.Resolve, k.String())
+		bootstrapImport := !export && (p.Fresh || k.Section == "host" && common.Pack == "" && (o.Host || slices.Contains(o.Sections, "host")))
+		action, reason := decide(srcHash, dstHash, sourceBase, destBase, bootstrapImport)
+		// Included dependencies use the existing definition unless explicitly replaced.
+		if !export && !p.Fresh && !o.selects(k) && src != nil && dst != nil && action != "same" {
 			action, reason = "keep", "using existing dependency by ID"
 		}
-
+		selectable := !export && !o.DurationsOnly && src != nil && (action == "conflict" || action == "keep")
+		// Remember only the reviewed pair. Export still uses its actual sync ancestor.
+		pair := dstHash + "/" + srcHash
+		acknowledged := !export && !o.DurationsOnly && !takeSource && common.AcceptedImport == pair
+		switch {
+		case takeSource:
+			action, reason = decide(srcHash, dstHash, sourceBase, destBase, true)
+		case acknowledged:
+			action, reason, selectable = "same", "", false
+		case src != nil && action != "same" && slices.Contains(o.KeepProfile, k.String()):
+			action, reason = "accepted", ""
+		}
 		if o.DurationsOnly {
 			if src == nil || dst == nil {
 				action, reason = "keep", "existing command required"
@@ -352,19 +377,23 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 			}
 		}
 		r := Row{Section: k.Section, ID: k.ID, Action: action, Reason: reason}
+		if selectable && action != "invalid" {
+			r.Selectable = true
+			r.Profile, r.Pack = local.rows[k], pack.rows[k]
+		}
 		switch action {
-		case "keep":
-			if keepDependency {
-				r.Profile, r.Pack = local.rows[k], pack.rows[k]
-			}
+		case "accepted":
+			common.AcceptedImport = pair
+			baseline[k.String()] = common
+			dirty = true
 		case "conflict", "invalid":
 			blocked[k] = true
 			r.Profile, r.Pack = local.rows[k], pack.rows[k]
 		case "create", "update", "same":
-			if src != nil && !o.DurationsOnly {
-				next := commonVersion{srcHash, srcHash}
+			if src != nil && !o.DurationsOnly && !acknowledged {
+				next := commonVersion{Profile: srcHash, Pack: srcHash}
 				if action == "same" {
-					next = commonVersion{hashRecord(local.rows[k]), hashRecord(pack.rows[k])}
+					next = commonVersion{Profile: hashRecord(local.rows[k]), Pack: hashRecord(pack.rows[k])}
 				} else {
 					dest.rows[k] = src
 				}

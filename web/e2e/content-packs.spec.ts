@@ -55,6 +55,40 @@ test("Settings previews and applies Git pack edits", {tag: "@browser"}, async ({
     await expect(panel.getByRole("button", { name: "Close" })).toBeInViewport();
     const catalog = await (await page.request.get(runtime.url + "/api/awards")).json();
     expect(catalog.awards.find((a: {id: string}) => a.id === "clutch").name).toBe("Last Git edit");
+    await writeFile(file, JSON.stringify({ ...award, name: "Conflicting Git edit" }));
+    const savedAward = catalog.awards.find((a: {id: string}) => a.id === "clutch");
+    const updated = await page.request.post(runtime.url + "/api/awards/update", {
+      data: { ...savedAward, name: "Local edit" },
+    });
+    expect(updated.ok()).toBeTruthy();
+    await panel.getByRole("button", { name: "Close" }).click();
+    await openImport.click();
+    await panel.getByRole("button", { name: "Preview" }).click();
+    const conflict = panel.getByRole("listitem").filter({ has: page.getByRole("group", { name: "Decision for clutch" }) });
+    await conflict.getByText("Compare versions").click();
+    await expect(conflict.getByRole("rowheader")).toHaveText("Name");
+    await expect(conflict.getByRole("cell", { name: "Local edit" })).toBeVisible();
+    for (const width of [1280, 480]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect(conflict.getByRole("cell", { name: "Conflicting Git edit" })).toBeInViewport();
+      await expect(panel.getByRole("button", { name: "Apply plan" })).toBeInViewport();
+    }
+    await conflict.getByRole("radio", { name: "Take pack version" }).focus();
+    await page.keyboard.press("Space");
+    await expect(conflict.getByRole("radio", { name: "Take pack version" })).toBeChecked();
+    await expect(panel.getByRole("status")).toContainText("From pack: 1");
+    await conflict.getByRole("radio", { name: "Keep profile version" }).check();
+    await expect(panel.getByRole("status")).toContainText("Keep profile: 1");
+    await panel.getByRole("button", { name: "Apply plan" }).click();
+    await expect(panel.getByRole("status")).toContainText("Finished");
+    await panel.getByRole("button", { name: "Close" }).click();
+    await openImport.click();
+    await panel.getByRole("button", { name: "Preview" }).click();
+    await expect(panel.getByRole("status")).toContainText("Plan");
+    const unchanged = panel.locator("details").filter({ has: page.locator("summary", { hasText: "Unchanged" }) });
+    await unchanged.locator("summary").click();
+    await expect(unchanged.getByRole("listitem").filter({ hasText: "Award types · clutch" })).toContainText("Unchanged");
+    await expect(panel.getByRole("group", { name: "Decision for clutch" })).toHaveCount(0);
     await rm(file);
     const locale = await page.request.post(runtime.url + "/api/config/update?partial=1", {
       data: { admin: { time_locale: "ru-RU" } },
