@@ -262,6 +262,7 @@ test("Russian settings explain runtime, proxy and offline recovery without raw k
     page.getByText("Для Twitch пока недоступно.", { exact: false }),
   ).toContainText("«Сеть»");
   await page.locator("#settings-data-tab").click();
+  await page.locator("#activity-xp").locator("..").getByRole("button").click();
   await expect(
     page.getByText("XP начисляется без баннера", { exact: false }),
   ).not.toContainText("eligible");

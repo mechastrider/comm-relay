@@ -1,4 +1,3 @@
-import {setChatHidden} from "../../../../shared/chat-visibility";
 import { forceSpeech, remainingLabel, isSpeechCooldown } from "../../../../shared/speech-cooldown";
 import { aiSeverity } from "../../../../shared/ai-status";
 import { createAIReview } from "../../../../shared/ai-review";
@@ -35,7 +34,6 @@ function MessageRow({
 }) {
   const { t, locale } = useLocale();
   const [feedback, setFeedback] = useState({ text: "", error: false });
-  const [hidden,setHidden]=useState(Boolean(message.hidden));
   const reviewHost = useRef<HTMLDivElement>(null);
   const pendingReview = message.is_ai_message && ["review_pending", "failed", "rejected"].includes(message.ai_state || "");
   useEffect(() => {
@@ -74,10 +72,6 @@ function MessageRow({
           </time>
           {!message.is_ai_message && <OutcomeBadge message={message} now={now} />}
           {message.hidden && <span>{t("chat.hiddenMark")}</span>}
-          {message.user_id && <button className="message-list__icon-button" title={t(hidden ? "chat.restore" : "chat.hide")} aria-label={t(hidden ? "chat.restore" : "chat.hide")} onClick={async ()=>{
-            try{await setChatHidden(message,!hidden);setHidden(!hidden);setFeedback({text:t(hidden?"chat.restored":"chat.hidden"),error:false});}
-            catch(err){setFeedback({text:String(err),error:true});}
-          }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>{!hidden && <path d="M3 3l18 18"/>}</svg></button>}
           <MessageActions
             message={message}
             awards={awards}

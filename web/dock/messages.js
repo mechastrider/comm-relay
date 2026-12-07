@@ -5,10 +5,12 @@ import { createAIReview } from "/shared/ai-review.js?v=1";
 import { appendText, createChatRender } from "/shared/chat-render.js?v=12";
 import {
   createGrantFeedbackElement,
+  createStrokeIcon,
+  visibilityIconPaths,
   createMessageDeleteControl,
   mountMessageGrantActions,
   prefetchAwards,
-} from "/shared/reward-picker.js?v=6";
+} from "/shared/reward-picker.js?v=7";
 import { applyDomTranslations, setLocale, t } from "/shared/i18n.js?v=21";
 import {
   CONTRACT_CONTENT,
@@ -624,12 +626,29 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
       const button=document.createElement("button");
       button.type="button";
       let hidden=message.accountHidden ?? Boolean(message.hidden);
-      button.textContent=t(hidden?"chat.restore":"chat.hide");
-      button.onclick=async()=>{
-        button.disabled=true;
-        try{await setChatHidden(message,!hidden);hidden=!hidden;message.accountHidden=hidden;button.textContent=t(hidden?"chat.undo":"chat.hide");grantFeedback.textContent=t(hidden?"chat.hidden":"chat.restored");}
-        catch(err){grantFeedback.textContent=String(err);}
-        grantFeedback.hidden=false;button.disabled=false;
+      button.className = "message-list__icon-button has-tooltip";
+      const tooltip = document.createElement("span");
+      tooltip.className = "ui-tooltip";
+      const update = () => {
+        tooltip.textContent = t(hidden ? "chat.restore" : "chat.hide");
+        button.setAttribute("aria-label", tooltip.textContent);
+        button.replaceChildren(createStrokeIcon(hidden ? visibilityIconPaths : [...visibilityIconPaths, "M3 3l18 18"]), tooltip);
+      };
+      update();
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await setChatHidden(message, !hidden);
+          hidden = !hidden;
+          message.accountHidden = hidden;
+          update();
+          grantFeedback.textContent = t(hidden ? "chat.hidden" : "chat.restored");
+        } catch (err) {
+          grantFeedback.textContent = String(err);
+        } finally {
+          grantFeedback.hidden = false;
+          button.disabled = false;
+        }
       };
       actions.appendChild(button);if(!actions.parentNode)meta.appendChild(actions);
     }
