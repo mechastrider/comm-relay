@@ -251,6 +251,8 @@ export default {
   "viewers.playing": "Идёт предпрослушивание",
   "chat.hide": "Скрыть из чата",
   "chat.restore": "Вернуть в чат",
+  "chat.accountHidden": "Скрыт из чата",
+  "chat.accountVisible": "В чате",
   "chat.hidden": "Аккаунт скрыт",
   "chat.restored": "Аккаунт возвращён в чат",
   "chat.showHidden": "Показать скрытые",

@@ -251,6 +251,8 @@ export default {
   "viewers.playing": "Playing preview",
   "chat.hide": "Hide from chat",
   "chat.restore": "Restore to chat",
+  "chat.accountHidden": "Hidden from chat",
+  "chat.accountVisible": "Visible in chat",
   "chat.hidden": "Account hidden",
   "chat.restored": "Account restored",
   "chat.showHidden": "Show hidden",
