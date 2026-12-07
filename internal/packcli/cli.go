@@ -24,6 +24,7 @@ const usage = `Usage: pack {inspect|validate|import|export} DIRECTORY [options]
   --id ID              restrict a single section (repeatable)
   --apply-host         switch the active host and reactions
   --resolve SECTION/ID explicitly take the source version for this record
+  --keep-profile SECTION/ID accept the local version for this import conflict
   --external-dependencies export references without bundling their targets
   --dry-run            show the plan without changing the profile or pack
   --json               print a machine-readable report
@@ -64,7 +65,7 @@ func Run(args []string, out, diagnostics io.Writer) int {
 	flags.BoolVar(&o.DryRun, "dry-run", false, "preview")
 	flags.BoolVar(&o.Host, "apply-host", false, "apply host")
 	flags.BoolVar(&asJSON, "json", false, "JSON report")
-	for name, target := range map[string]*[]string{"section": &o.Sections, "id": &o.IDs, "resolve": &o.Resolve} {
+	for name, target := range map[string]*[]string{"section": &o.Sections, "id": &o.IDs, "resolve": &o.Resolve, "keep-profile": &o.KeepProfile} {
 		flags.Func(name, name, func(s string) error { *target = append(*target, contentpack.Sections(s)...); return nil })
 	}
 	if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
