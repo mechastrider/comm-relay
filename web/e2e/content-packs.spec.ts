@@ -55,5 +55,15 @@ test("Settings previews and applies Git pack edits", {tag: "@browser"}, async ({
     await expect(panel.getByRole("button", { name: "Close" })).toBeInViewport();
     const catalog = await (await page.request.get(runtime.url + "/api/awards")).json();
     expect(catalog.awards.find((a: {id: string}) => a.id === "clutch").name).toBe("Last Git edit");
+    await rm(file);
+    const locale = await page.request.post(runtime.url + "/api/config/update?partial=1", {
+      data: { admin: { time_locale: "ru-RU" } },
+    });
+    expect(locale.ok()).toBeTruthy();
+    await page.reload();
+    await page.getByRole("button", { name: "Импорт…" }).click();
+    await panel.getByRole("button", { name: "Предпросмотр" }).click();
+    const missingAward = panel.getByRole("listitem").filter({ hasText: "clutch" });
+    await expect(missingAward).toContainText("Сохранение текущей версии (запись отсутствует в источнике)");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

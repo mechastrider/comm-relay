@@ -6,6 +6,8 @@ import { Dialog } from "../../components/Dialog";
 import { Field, FormSection } from "../../components/Field";
 import { post } from "../../services/api";
 
+import { packReason } from "./packReason";
+
 const sections = ["commands", "greetings", "characters", "host", "awards", "levels", "achievements"];
 type Action = "import" | "export";
 type Row = { section: string; id: string; action: string; reason?: string; profile?: unknown; pack?: unknown };
@@ -99,7 +101,7 @@ export function ContentPacks() {
   function record(r: Row) {
     const key = r.section + "/" + r.id;
     return <li key={key}><strong>{t("packs." + r.section)} · {r.id}</strong> — {t("packs." + r.action)}
-      {r.reason && <span> ({r.reason})</span>}
+      {r.reason && <span> ({packReason(r.reason, t)})</span>}
       {(r.action === "conflict" || (r.action === "keep" && r.pack !== undefined)) && <details><summary>{t("packs.compare")}</summary>
         <p>{t("packs.profile")}</p><pre className="pack-record">{JSON.stringify(r.profile ?? null, null, 2)}</pre>
         <p>{t("packs.repository")}</p><pre className="pack-record">{JSON.stringify(r.pack ?? null, null, 2)}</pre>
