@@ -6,7 +6,7 @@ Product brief: [`docs/concept.md`](docs/concept.md) (Russian). Interactive-syste
 
 ## Branch workflow
 
-Before each repository task, follow [dev-branch-workflow](.agents/skills/dev-branch-workflow/SKILL.md) to check remote branches, restore a missing `dev` from `main`, and bring `main` into `dev` before starting work. Feature PRs target `dev` by default. Independent hotfixes and promotion of a stream-tested batch target `main`.
+Before each repository task, follow [dev-branch-workflow](.agents/skills/dev-branch-workflow/SKILL.md) to check remote branches, restore a missing `dev` from `main`, and bring `main` into `dev` before starting work. If that merge conflicts, an explicitly requested independent hotfix may start from `origin/main` once the conflict is reported. Resume synchronization after the hotfix lands. Feature PRs target `dev` by default. Independent hotfixes and promotion of a stream-tested batch target `main`.
 
 ## Project Overview
 
