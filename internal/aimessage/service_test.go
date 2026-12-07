@@ -513,8 +513,8 @@ func TestProviderPause_UpdatedKeyWorksButPreviewRequiresResume(t *testing.T) {
 	require.Error(t, err)
 	t.Setenv("OPENAI_API_KEY", "replacement")
 	for _, profile := range []string{"llm", "tts"} {
-		result, err := s.Test(ctx, profile)
-		require.NoError(t, err)
+		result, testErr := s.Test(ctx, profile)
+		require.NoError(t, testErr)
 		require.Equal(t, true, result["resume_required"])
 	}
 	calls := mockProvider(t, s, "allow")
