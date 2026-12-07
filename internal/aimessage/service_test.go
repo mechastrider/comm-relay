@@ -495,6 +495,38 @@ func TestExplicitProviderTest_QuotaFailureAlsoPausesAdmission(t *testing.T) {
 	require.Empty(t, *frames)
 }
 
+func TestProviderPause_UpdatedKeyWorksButPreviewRequiresResume(t *testing.T) {
+	s, _, _ := fixture(t)
+	ctx := t.Context()
+	s.provider.Client.Transport = transportFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("xi-api-key") != "" {
+			return response(wave(1)), nil
+		}
+		if r.Header.Get("Authorization") != "Bearer replacement" {
+			rejected := response(nil)
+			rejected.StatusCode = http.StatusUnauthorized
+			return rejected, nil
+		}
+		return response(completion(t, map[string]string{"status": "ok"})), nil
+	})
+	_, err := s.Test(ctx, "llm")
+	require.Error(t, err)
+	t.Setenv("OPENAI_API_KEY", "replacement")
+	for _, profile := range []string{"llm", "tts"} {
+		result, err := s.Test(ctx, profile)
+		require.NoError(t, err)
+		require.Equal(t, true, result["resume_required"])
+	}
+	calls := mockProvider(t, s, "allow")
+	_, err = s.Preview(ctx, "jake", "Hello")
+	require.ErrorIs(t, err, ErrProviderPaused)
+	require.Zero(t, *calls)
+	require.NoError(t, s.Resume(ctx))
+	_, err = s.Preview(ctx, "jake", "Hello")
+	require.NoError(t, err)
+	require.Equal(t, 3, *calls)
+}
+
 func TestExplicitProviderTest_AcceptsConnectionAcknowledgement(t *testing.T) {
 	s, _, frames := fixture(t)
 	calls := 0

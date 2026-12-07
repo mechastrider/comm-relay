@@ -85,6 +85,7 @@ export interface ImageCommand {
 }
 export function AIFields({
   value,
+  savedProviders,
   change,
   surface,
   errors,
@@ -93,7 +94,7 @@ export function AIFields({
   change: (next: AISettings) => void;
   surface: string;
   errors: Record<string, string>;
-  credentials?: Record<string, boolean>;
+  savedProviders?: Pick<AISettings, "llm" | "tts">;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -163,7 +164,11 @@ export function AIFields({
                   )}
                 </datalist>
               )}
-              <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
+              {profile.base_url === savedProviders?.[kind].base_url ? (
+                <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
+              ) : (
+                <p className="field-hint" role="status">{t("ai.credential.unsaved")}</p>
+              )}
               <AIField
                 label={t("ai.timeout")}
                 error={errors[`ai_messages.${kind}.timeout_seconds`]}

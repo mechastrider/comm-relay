@@ -17,10 +17,11 @@ import (
 // Domain errors distinguish invalid input, stale actions and unavailable service.
 var (
 	// ErrInvalid indicates invalid input or provider output.
-	ErrInvalid     = errors.New("invalid AI message")
-	ErrConflict    = errors.New("AI message state conflict")
-	ErrUnavailable = errors.New("AI messages unavailable")
-	ErrNotFound    = errors.New("AI message not found")
+	ErrInvalid        = errors.New("invalid AI message")
+	ErrConflict       = errors.New("AI message state conflict")
+	ErrUnavailable    = errors.New("AI messages unavailable")
+	ErrProviderPaused = errors.Errorf("%w: provider failure requires resume", ErrUnavailable)
+	ErrNotFound       = errors.New("AI message not found")
 )
 
 // Segment separates spoken text from a semantic delivery direction.

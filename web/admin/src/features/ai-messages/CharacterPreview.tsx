@@ -56,7 +56,12 @@ export function CharacterPreview({ characterID, limit, images, onAllowed, greeti
       }
       setResult(next);
     } catch (cause) {
-      if (!current.signal.aborted) setError(t(cause instanceof ApiError && cause.status === 409 ? "characters.previewBusy" : "characters.previewFailed"));
+      if (current.signal.aborted) return;
+      if (cause instanceof ApiError && cause.status === 503 && cause.code === "provider_paused") {
+        setError("characters.previewPaused");
+      } else {
+        setError(cause instanceof ApiError && cause.status === 409 ? "characters.previewBusy" : "characters.previewFailed");
+      }
     } finally {
       if (controller.current === current) { controller.current = null; setBusy(false); }
     }
@@ -73,13 +78,15 @@ export function CharacterPreview({ characterID, limit, images, onAllowed, greeti
         <Button type="button" variant="primary" disabled={busy || !(greeting ? greeting.instruction.trim() : text.trim()) || [...text.trim()].length > limit} onClick={() => setConfirm(true)}>{t(busy ? "characters.preparing" : "characters.testReply")}</Button>
         {busy && <Button type="button" onClick={() => controller.current?.abort()}>{t("characters.cancel")}</Button>}
       </div>
-      {error && <p className="field-error" role="alert">{error} <Link to="/settings/providers">{t("characters.providers")}</Link></p>}
+      {error && <p className="field-error" role="alert">{t(error)} {error === "characters.previewPaused"
+        ? <Link to="/interactive/queue">{t("interactive.queue")}</Link>
+        : <Link to="/settings/providers">{t("characters.providers")}</Link>}</p>}
       {result && <div className="character-preview-result" role="status">
         <p>{t("characters.decision." + result.prepared.input_decision)}</p>
         {result.prepared.display_text && <blockquote>{result.prepared.display_text}</blockquote>}
         {result.prepared.reason && <p>{result.prepared.reason}</p>}
         {result.presentation.image_asset && <img className="ai-preview" alt={t("characters.selectedImage")} src={"/overlay/assets/" + encodeURIComponent(result.presentation.image_asset)} />}
-        {audioURL && <audio controls src={audioURL} aria-label={t("characters.listen")} onError={() => setError(t("characters.playbackFailed"))} />}
+        {audioURL && <audio controls src={audioURL} aria-label={t("characters.listen")} onError={() => setError("characters.playbackFailed")} />}
       </div>}
     </div>
     <Dialog id={greeting ? previewID+"-confirm" : "character-paid-preview"} open={confirm} title={t("characters.testReply")} onClose={() => setConfirm(false)} actions={<><Button type="button" onClick={() => setConfirm(false)}>{t("characters.cancel")}</Button><Button type="button" variant="primary" onClick={() => void preview()}>{t("ai.testConfirm")}</Button></>}><p>{t("characters.paidHint")}</p></Dialog>

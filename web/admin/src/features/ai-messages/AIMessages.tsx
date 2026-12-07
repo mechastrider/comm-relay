@@ -47,7 +47,7 @@ export function AIMessages({
   const errorSummaryRef = useRef<HTMLParagraphElement>(null);
   const [test, setTest] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<
-    { kind: "success"; elapsedMs: number } | { kind: "error"; message: string } | null
+    { kind: "success"; elapsedMs: number; resumeRequired?: boolean } | { kind: "error"; message: string } | null
   >(null);
   const testCloseRef = useRef<HTMLButtonElement>(null);
   const [retryJob, setRetryJob] = useState<AIJob | null>(null);
@@ -126,8 +126,8 @@ export function AIMessages({
     void run(async () => {
       setTestResult(null);
       try {
-        const result = await post<{ elapsed_ms: number }>("/api/ai-messages/test", { profile });
-        setTestResult({ kind: "success", elapsedMs: result.elapsed_ms });
+        const result = await post<{ elapsed_ms: number; resume_required?: boolean }>("/api/ai-messages/test", { profile });
+        setTestResult({ kind: "success", elapsedMs: result.elapsed_ms, resumeRequired: result.resume_required });
       } catch (cause) {
         setTestResult({ kind: "error", message: describeProviderTestError(cause, t) });
       }
@@ -268,7 +268,7 @@ export function AIMessages({
                 }}
                 surface={surface}
                 errors={fields}
-                credentials={page?.credentials}
+                savedProviders={runtime.config?.ai_messages}
               />
             </fieldset>
             <div className="settings-section__actions ai-save">
@@ -500,6 +500,9 @@ export function AIMessages({
           {testResult?.kind === "success" &&
             t("ai.testSuccess", { elapsed: testResult.elapsedMs })}
         </div>
+        {testResult?.kind === "success" && testResult.resumeRequired && (
+          <p>{t("ai.resumeAfterTest")} <Link to="/interactive/queue">{t("interactive.queue")}</Link></p>
+        )}
         {!busy && testResult?.kind !== "success" && <p>{t("ai.testHint")}</p>}
       </Dialog>
       <Dialog
