@@ -4,6 +4,10 @@ This guide is for AI agents working on **CommRelay** — a local Go application 
 
 Product brief: [`docs/concept.md`](docs/concept.md) (Russian). Interactive-system hub and idea registry: [`docs/interactive/`](docs/interactive/) (Russian). Next horizon: [`docs/roadmap.md`](docs/roadmap.md) (Russian). Open product/UX questions (unresolved): [`docs/open-questions.md`](docs/open-questions.md) (Russian). Canonical implemented behavior: [`openspec/specs/`](openspec/specs/).
 
+## Branch workflow
+
+Before each repository task, follow [dev-branch-workflow](.agents/skills/dev-branch-workflow/SKILL.md) to check remote branches, restore a missing `dev` from `main`, and bring `main` into `dev` before starting work. Feature PRs target `dev` by default. Independent hotfixes and promotion of a stream-tested batch target `main`.
+
 ## Project Overview
 
 - **Local-only**: no cloud relay; one binary, HTTP + WebSocket on localhost.
