@@ -21,6 +21,8 @@ import {
 
 type Operation = (messages: ChatMessage[]) => ChatMessage[];
 interface MessageState {
+  showHidden:boolean;
+  setShowHidden:(value:boolean)=>void;
   messages: ChatMessage[];
   loading: boolean;
   error: string;
@@ -35,6 +37,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     settings.current = config?.admin.message_sound;
   }, [config]);
+  const [showHidden,setShowHidden]=useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -84,7 +87,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     setError("");
     try {
       const payload = await request<{ messages: ChatMessage[] }>(
-        "/api/messages/recent?limit=20",
+        "/api/messages/recent?limit=20"+(showHidden?"&include_hidden=1":""),
         { signal: controller.signal },
       );
       if (controller.signal.aborted) return;
@@ -97,7 +100,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
             message.command_outcome,
         }));
       const newMessages = next.some(
-        (message) => !known.current.has(messageKey(message)),
+        (message) => !message.hidden && !known.current.has(messageKey(message)),
       );
       for (const operation of pending.current) next = operation(next);
       next = next.slice(-20);
@@ -117,7 +120,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [showHidden]);
   useEffect(() => {
     void initAudio();
     void refresh();
@@ -133,16 +136,17 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
       closeAudio();
     };
   }, [refresh]);
-  const aiStates = useRef(new Map<string, string>());
+  const aiStates = useRef(new Map<string, NonNullable<ChatMessage["ai_status"]>>());
   useWire((frame) => {
  if (frame.type === "ai_message_status" && typeof frame.state === "string") {
  const key = String(frame.message_platform) + "\0" + String(frame.message_id);
- aiStates.current.set(key, frame.state);
+ const status = {state: frame.state, kind: String(frame.kind), cooldown_until_ms: Number(frame.cooldown_until_ms || 0)};
+ aiStates.current.set(key, status);
  if (aiStates.current.size > 100) aiStates.current.delete(aiStates.current.keys().next().value!);
- mutate((items) => items.map((item) => messageKey(item) === key ? {...item, is_ai_message:true, ai_state: String(frame.state)} : item));
+ mutate((items) => items.map((item) => messageKey(item) === key ? {...item, is_ai_message:true, ai_state: String(frame.state), ai_status: status} : item));
  return;
  }
-    if (frame.type === "reconnected") {
+    if (frame.type === "reconnected" || (showHidden && frame.type === "hidden_chat_updated")) {
       void refresh();
       return;
     }
@@ -177,7 +181,8 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     if (known.current.size > 1000)
       known.current.delete(known.current.keys().next().value!);
     if(aiStates.current.has(key)) message.is_ai_message=true;
-    message.ai_state = aiStates.current.get(key) ?? message.ai_state;
+    message.ai_status = aiStates.current.get(key) ?? message.ai_status;
+    message.ai_state = message.ai_status?.state ?? message.ai_state;
     message.command_outcome =
       outcomes.current.get(key) ?? message.command_outcome;
     mutate((messages) =>
@@ -190,7 +195,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   });
   return (
     <Context.Provider
-      value={{ messages, loading, error, refresh, remove, granted }}
+      value={{ showHidden,setShowHidden,messages, loading, error, refresh, remove, granted }}
     >
       {children}
     </Context.Provider>

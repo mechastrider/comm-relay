@@ -81,6 +81,7 @@ export function Live() {
             {t("live.browserClientsCount", {
               count: diagnostics?.websocket_clients ?? "—",
             })}
+            {tab==="messages" && <label className="checkbox"><input type="checkbox" checked={messages.showHidden} onChange={e=>messages.setShowHidden(e.target.checked)}/>{t("chat.showHidden")}</label>}
           </p>
           <div className="live-status-strip__preset">
             <label htmlFor="live-active-preset">{t("live.activePreset")}</label>

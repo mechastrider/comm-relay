@@ -1,3 +1,4 @@
+import {FieldHelp} from "../../components/FieldHelp";
 import { CredentialField } from "../../components/CredentialField";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
@@ -660,12 +661,7 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               }
               aria-invalid={Boolean(errors["activity_session_limit"])}
             />
-            <p
-              className="field-hint"
-              data-i18n="iface.activitySessionLimitHint"
-            >
-              {t("iface.activitySessionLimitHint")}
-            </p>
+            <FieldHelp label={t("iface.activitySessionLimit")} text={t("iface.activitySessionLimitHint")}/>
             <p
               id="activity-session-limit-error"
               className="field-error"
@@ -692,9 +688,7 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               }
               aria-invalid={Boolean(errors["activity_xp"])}
             />
-            <p className="field-hint" data-i18n="iface.activityXPHint">
-              {t("iface.activityXPHint")}
-            </p>
+            <FieldHelp label={t("iface.activityXP")} text={t("iface.activityXPHint")}/>
             <p
               id="activity-xp-error"
               className="field-error"
@@ -799,9 +793,7 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               }
               aria-invalid={Boolean(errors["day_reset_hour"])}
             />
-            <p className="field-hint" data-i18n="iface.dayResetHourHint">
-              {t("iface.dayResetHourHint")}
-            </p>
+            <FieldHelp label={t("iface.dayResetHour")} text={t("iface.dayResetHourHint")}/>
             <p
               id="day-reset-hour-error"
               className="field-error"
@@ -858,9 +850,7 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
                 {t("iface.hideCommandMessages")}
               </span>
             </label>
-            <p className="field-hint" data-i18n="iface.hideCommandMessagesHint">
-              {t("iface.hideCommandMessagesHint")}
-            </p>
+            <FieldHelp label={t("iface.hideCommandMessages")} text={t("iface.hideCommandMessagesHint")}/>
           </Field>
           <Field>
             <label className="checkbox" htmlFor="hide-command-cooldown-overlay">
@@ -881,12 +871,7 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
                 {t("iface.hideCommandCooldownOverlay")}
               </span>
             </label>
-            <p
-              className="field-hint"
-              data-i18n="iface.hideCommandCooldownOverlayHint"
-            >
-              {t("iface.hideCommandCooldownOverlayHint")}
-            </p>
+            <FieldHelp label={t("iface.hideCommandCooldownOverlay")} text={t("iface.hideCommandCooldownOverlayHint")}/>
           </Field>
           <Field>
             <label className="checkbox" htmlFor="custom-avatars-enabled">

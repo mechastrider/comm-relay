@@ -279,3 +279,12 @@
     height: clamp(24rem, 75dvh, 42rem);
   }
 }
+
+.live-status-strip__clients .checkbox { display: inline-flex; margin-inline-start: .75rem; }
+
+@media (max-width: 600px) {
+  .live-work-area .console-actions.live-toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

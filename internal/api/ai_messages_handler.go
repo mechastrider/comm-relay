@@ -170,6 +170,24 @@ func registerAIRoutes(mux *http.ServeMux, service *aimessage.Service) {
 		service.SetCapture(*body.Enabled)
 		writeJSON(w, 200, body)
 	})
+	mux.HandleFunc("POST /api/ai-messages/pronunciation-preview", func(w http.ResponseWriter, r *http.Request) {
+		if !h.available(w) {
+			return
+		}
+		var input struct {
+			Text string `json:"text"`
+		}
+		if r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&input) != nil {
+			writeError(w, 400, "expected JSON")
+			return
+		}
+		result, err := service.PreviewName(r.Context(), input.Text)
+		if err != nil {
+			aiError(w, r, err)
+			return
+		}
+		writeJSON(w, 200, result)
+	})
 	mux.HandleFunc("POST /api/ai-messages/preview", h.preview)
 	for _, action := range []string{"approve", "retry", "reject", "cancel", "stop", "resume", "clear-history", "test"} {
 		mux.HandleFunc("POST /api/ai-messages/"+action, h.action(action))

@@ -79,3 +79,36 @@ func TestSpeechReadiness_WhenCatalogConflict_ExpectNoPaidAdmission(t *testing.T)
 	_, err = s.Admit(context.Background(), "twitch", "one", "viewer", "Alice", "Hello")
 	require.ErrorIs(t, err, ErrUnavailable)
 }
+
+func TestForcedCooldownOnlyCreatesOneJob(t *testing.T) {
+	s, cs, _ := fixture(t)
+	require.NoError(t, cs.Mutate(func(c *config.Config) error { c.AIMessages.Limits.ViewerCooldownSeconds = 60; return nil }))
+	ctx := t.Context()
+	_, err := s.Admit(ctx, "vk", "one", "viewer", "Viewer", "hello")
+	require.NoError(t, err)
+	_, err = s.Admit(ctx, "vk", "two", "viewer", "Viewer", "again")
+	require.Error(t, err)
+	s.ReportAdmission(ctx, "vk", "two", "Viewer", "speech", err)
+	_, err = s.ForceInteraction(ctx, "vk", "two", "viewer", "Viewer", "again", "")
+	require.NoError(t, err)
+	_, err = s.ForceInteraction(ctx, "vk", "two", "viewer", "Viewer", "again", "")
+	require.ErrorIs(t, err, ErrConflict)
+}
+func TestSpokenName(t *testing.T) {
+	for _, tc := range []struct{ name, override, want string }{
+		{"@Mary_Jane", "", "Mary Jane"}, {"R2-D2", "", "R2-D2"}, {"https://example.com", "", ""}, {"bad_name", "", ""}, {"@Viewer", "Крокер", "Крокер"},
+	} {
+		require.Equal(t, tc.want, spokenName("youtube", tc.name, tc.override, []string{"bad"}))
+	}
+}
+
+func TestPronunciationPreviewOnlyCallsSpeechProvider(t *testing.T) {
+	s, _, frames := fixture(t)
+	calls := mockProvider(t, s, "allow")
+	result, err := s.PreviewName(t.Context(), "Крокер")
+	require.NoError(t, err)
+	require.NotEmpty(t, result.Audio)
+	require.Equal(t, 1, *calls)
+	require.Empty(t, *frames)
+	require.Empty(t, s.List(t.Context(), "", "", 10).Items)
+}

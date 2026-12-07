@@ -48,10 +48,12 @@ export function ViewerDetail({
     alive = useRef(true),
     body = useRef<HTMLDivElement>(null);
   const viewer = detail.data;
+  const [spokenDraft,setSpokenDraft]=useState<string|null>(null);
+  const pronunciation=spokenDraft ?? viewer?.pronunciation ?? "";
   const name = nameDraft ?? viewer?.display_name ?? "";
   useEffect(() => {
-    onDirty(nameDraft !== null && nameDraft !== viewer?.display_name);
-  }, [nameDraft, viewer?.display_name, onDirty]);
+    onDirty((nameDraft !== null && nameDraft !== viewer?.display_name) || (spokenDraft !== null && spokenDraft !== (viewer?.pronunciation ?? "")));
+  }, [nameDraft, spokenDraft, viewer?.display_name, viewer?.pronunciation, onDirty]);
   useEffect(() => {
     onBusy(busy);
   }, [busy, onBusy]);
@@ -341,6 +343,15 @@ export function ViewerDetail({
                 {t("viewers.saveName")}
               </Button>
             </form>
+            <Field>
+              <label htmlFor="viewer-pronunciation">{t("viewers.pronunciation")}</label>
+              <input id="viewer-pronunciation" value={pronunciation} maxLength={128} disabled={busy} onChange={e=>setSpokenDraft(e.target.value)}/>
+              <Button type="button" disabled={busy || spokenDraft===null} onClick={()=>void mutate(()=>post("/api/viewers/update",{id,pronunciation}),"viewers.pronunciationSaved",()=>setSpokenDraft(null))}>{t("settings.saveSection")}</Button>
+              <Button type="button" disabled={busy || !pronunciation.trim()} onClick={()=>void mutate(async ()=>{
+                const result=await post<{audio:string;audio_mime:string}>("/api/ai-messages/pronunciation-preview",{text:pronunciation});
+                await new Audio("data:"+result.audio_mime+";base64,"+result.audio).play();
+              },"viewers.playing")}>{t("viewers.listen")}</Button>
+            </Field>
             {(
               [
                 {

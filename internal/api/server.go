@@ -112,6 +112,7 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("POST /api/packs/import", packHandler(opts))
 	mux.HandleFunc("POST /api/packs/export", packHandler(opts))
 	registerAIRoutes(mux, opts.AIMessages)
+	mux.HandleFunc("POST /api/ai-messages/force", messagesHandler.handleForce)
 	instanceID := ""
 	if rt != nil {
 		instanceID = rt.InstanceID
@@ -140,6 +141,8 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /api/viewers/get", viewersHandler.handleGet)
 	mux.HandleFunc("POST /api/viewers/status", viewersHandler.handleVisualStatus)
 	mux.HandleFunc("POST /api/viewers/merge", viewersHandler.handleMerge)
+	mux.HandleFunc("GET /api/chat-visibility", viewersHandler.handleHiddenAccounts)
+	mux.HandleFunc("POST /api/chat-visibility/update", viewersHandler.updateHiddenAccount)
 	mux.HandleFunc("POST /api/viewers/update", viewersHandler.handleUpdate)
 	mux.HandleFunc("POST /api/viewers/avatar/upload", viewersHandler.handleAvatarUpload)
 	mux.HandleFunc("POST /api/viewers/avatar/clear", viewersHandler.handleAvatarClear)

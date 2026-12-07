@@ -144,6 +144,9 @@ func (s *Store) mergeGreetingStateLocked(tx *sql.Tx, fromID, intoID string) erro
 	if err := tx.QueryRow(`SELECT greetings_disabled, progression_alerts_disabled, first_ordinary_message_at FROM viewers WHERE id = ?`, intoID).Scan(&intoDisabled, &intoProgressionDisabled, &intoFirst); err != nil {
 		return errors.Errorf("load destination greeting state: %w", err)
 	}
+	if _, err := tx.Exec("UPDATE viewers SET pronunciation=(SELECT pronunciation FROM viewers WHERE id=?) WHERE id=? AND pronunciation=''", fromID, intoID); err != nil {
+		return errors.Errorf("merge pronunciation: %w", err)
+	}
 	mergedFirst := earlierTimestamp(fromFirst, intoFirst)
 	if _, err := tx.Exec(`UPDATE viewers SET greetings_disabled = ?, progression_alerts_disabled = ?, first_ordinary_message_at = ? WHERE id = ?`, boolInt(fromDisabled != 0 || intoDisabled != 0), boolInt(fromProgressionDisabled != 0 || intoProgressionDisabled != 0), mergedFirst, intoID); err != nil {
 		return errors.Errorf("merge viewer greeting state: %w", err)

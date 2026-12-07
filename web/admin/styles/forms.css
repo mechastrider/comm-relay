@@ -394,3 +394,23 @@
   gap: var(--primitive-space-3);
   min-height: var(--control-min-height);
 }
+
+.settings-field-help { display: inline-flex; align-items: baseline; gap: .45rem; }
+.settings-field-help > button { border: 1px solid currentColor; border-radius: 50%; background: transparent; color: inherit; inline-size: 1.5rem; block-size: 1.5rem; cursor: help; flex: none; }
+
+.settings-field-help { position: relative; }
+.settings-field-help > [role="tooltip"] {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  inline-size: max-content;
+  max-inline-size: min(18rem, 70vw);
+  padding: .4rem .6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: .8rem;
+  line-height: 1.4;
+}

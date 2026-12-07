@@ -17,16 +17,18 @@ import (
 
 // PublicStatus contains only audience-safe data, never moderation diagnostics.
 type PublicStatus struct {
-	Reaction      string `json:"reaction,omitempty"`
-	Type          string `json:"type"`
-	Platform      string `json:"message_platform"`
-	MessageID     string `json:"message_id"`
-	Name          string `json:"name"`
-	Kind          string `json:"kind"`
-	State         string `json:"state"`
-	Revision      int    `json:"revision"`
-	DisplayText   string `json:"display_text"`
-	CharacterName string `json:"character_name"`
+	configRevision string
+	CooldownUntil  int64  `json:"cooldown_until_ms,omitempty"`
+	Reaction       string `json:"reaction,omitempty"`
+	Type           string `json:"type"`
+	Platform       string `json:"message_platform"`
+	MessageID      string `json:"message_id"`
+	Name           string `json:"name"`
+	Kind           string `json:"kind"`
+	State          string `json:"state"`
+	Revision       int    `json:"revision"`
+	DisplayText    string `json:"display_text"`
+	CharacterName  string `json:"character_name"`
 }
 
 func publicStatus(j *Job) PublicStatus {
@@ -88,6 +90,14 @@ func decline(category error, reason string, wait time.Duration) *admissionError 
 	return &admissionError{category: category, reason: reason, waitSeconds: int((wait + time.Second - 1) / time.Second)}
 }
 
+// AdmissionReason returns a localized-status key for an operator action.
+func AdmissionReason(err error) string {
+	if rejection, ok := errors.As[*admissionError](err); ok {
+		return rejection.reason
+	}
+	return ""
+}
+
 func (e *admissionError) Error() string { return e.category.Error() + ": " + e.reason }
 func (e *admissionError) Unwrap() error { return e.category }
 
@@ -97,11 +107,15 @@ func (s *Service) ReportAdmission(ctx context.Context, platform, id, name, kind 
 	if config.ValidReaction(kind) {
 		reaction, kind = kind, "host_reaction"
 	}
+	var cooldownUntil int64
 	state := "storage_error"
 	attrs := []slog.Attr{slog.String("platform", platform), slog.String("message_id", id)}
 	if rejection, ok := errors.As[*admissionError](err); ok {
 		state = rejection.reason
 		if rejection.waitSeconds > 0 {
+			if state == "viewer_cooldown" || state == "global_interval" {
+				cooldownUntil = s.now().Add(time.Duration(rejection.waitSeconds) * time.Second).UnixMilli()
+			}
 			attrs = append(attrs, slog.Int("wait_seconds", rejection.waitSeconds))
 		}
 	}
@@ -115,7 +129,7 @@ func (s *Service) ReportAdmission(ctx context.Context, platform, id, name, kind 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := PublicStatus{Reaction: reaction, Type: "ai_message_status", Platform: platform, MessageID: id, Name: name, Kind: kind, State: state, Revision: 1}
+	v := PublicStatus{configRevision: s.revision, CooldownUntil: cooldownUntil, Reaction: reaction, Type: "ai_message_status", Platform: platform, MessageID: id, Name: name, Kind: kind, State: state, Revision: 1}
 	if s.admissionStatuses == nil {
 		s.admissionStatuses = map[string]PublicStatus{}
 	}

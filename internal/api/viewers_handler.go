@@ -68,6 +68,7 @@ type viewerSummaryResponse struct {
 	AvatarURL                 string                      `json:"avatar_url,omitempty"`
 	CustomAvatar              string                      `json:"custom_avatar,omitempty"`
 	LeaderboardHidden         bool                        `json:"leaderboard_hidden,omitempty"`
+	Pronunciation             string                      `json:"pronunciation,omitempty"`
 	GreetingsDisabled         bool                        `json:"greetings_disabled"`
 	ProgressionAlertsDisabled bool                        `json:"progression_alerts_disabled"`
 	MessageCount              int                         `json:"message_count"`
@@ -101,6 +102,7 @@ func viewerSummaryFromStore(viewer store.Viewer, includeIdentities bool, customA
 		DisplayName:               viewer.DisplayName,
 		AvatarURL:                 store.ViewerPortraitURL(viewer, customAvatarsEnabled),
 		LeaderboardHidden:         viewer.LeaderboardHidden,
+		Pronunciation:             viewer.Pronunciation,
 		GreetingsDisabled:         viewer.GreetingsDisabled,
 		ProgressionAlertsDisabled: viewer.ProgressionAlertsDisabled,
 		MessageCount:              viewer.MessageCount,
@@ -278,6 +280,7 @@ type updateViewerRequest struct {
 	ID                        string  `json:"id"`
 	DisplayName               *string `json:"display_name"`
 	LeaderboardHidden         *bool   `json:"leaderboard_hidden"`
+	Pronunciation             *string `json:"pronunciation"`
 	GreetingsDisabled         *bool   `json:"greetings_disabled"`
 	ProgressionAlertsDisabled *bool   `json:"progression_alerts_disabled"`
 }
@@ -298,6 +301,20 @@ func (h *viewersHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	if request.ID == "" {
 		writeError(w, http.StatusBadRequest, "id is required")
 		return
+	}
+	if request.Pronunciation != nil {
+		if len([]rune(*request.Pronunciation)) > 128 {
+			writeError(w, 400, "pronunciation too long")
+			return
+		}
+		if err := h.viewerStore.UpdatePronunciation(request.ID, *request.Pronunciation); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, 404, "viewer not found")
+			} else {
+				writeError(w, 500, "failed to update viewer")
+			}
+			return
+		}
 	}
 	if request.DisplayName == nil && request.LeaderboardHidden == nil && request.GreetingsDisabled == nil && request.ProgressionAlertsDisabled == nil {
 		writeJSON(w, http.StatusOK, map[string]bool{"updated": true})
@@ -485,4 +502,37 @@ func storeNormalizePeriod(period string) string {
 	default:
 		return "session"
 	}
+}
+
+func (h *viewersHandler) handleHiddenAccounts(w http.ResponseWriter, r *http.Request) {
+	if h.viewerStore == nil {
+		writeError(w, 503, "viewer store unavailable")
+		return
+	}
+	accounts, err := h.viewerStore.HiddenChatAccounts()
+	if err != nil {
+		writeError(w, 500, "cannot load accounts")
+		return
+	}
+	writeJSON(w, 200, accounts)
+}
+func (h *viewersHandler) updateHiddenAccount(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		store.ChatAccount
+		Hidden *bool `json:"hidden"`
+	}
+	if h.viewerStore == nil {
+		writeError(w, 503, "viewer store unavailable")
+		return
+	}
+	if r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body) != nil || body.Hidden == nil || body.Platform == "" || body.UserID == "" {
+		writeError(w, 400, "expected platform, user_id and hidden")
+		return
+	}
+	if err := h.viewerStore.SetChatHidden(body.ChatAccount, *body.Hidden); err != nil {
+		writeError(w, 500, "cannot update account")
+		return
+	}
+	clog.Info(r.Context(), "chat account visibility updated")
+	writeJSON(w, 200, map[string]bool{"hidden": *body.Hidden})
 }
