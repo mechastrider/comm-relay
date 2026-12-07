@@ -73,8 +73,8 @@ test("Settings previews and applies Git pack edits", {tag: "@browser"}, async ({
       await expect(conflict.getByRole("cell", { name: "Conflicting Git edit" })).toBeInViewport();
       await expect(panel.getByRole("button", { name: "Apply plan" })).toBeInViewport();
     }
-    await conflict.getByRole("radio", { name: "Skip for now" }).focus();
-    await page.keyboard.press("ArrowLeft");
+    await conflict.getByRole("radio", { name: "Take pack version" }).focus();
+    await page.keyboard.press("Space");
     await expect(conflict.getByRole("radio", { name: "Take pack version" })).toBeChecked();
     await expect(panel.getByRole("status")).toContainText("From pack: 1");
     await conflict.getByRole("radio", { name: "Keep profile version" }).check();
