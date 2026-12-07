@@ -15,6 +15,7 @@ var ErrInvalidConfig = errors.New("invalid config")
 
 // Config holds application settings persisted in config.json.
 type Config struct {
+	DesktopWindow              DesktopWindow               `json:"desktop_window,omitzero"`
 	Features                   Features                    `json:"features"`
 	AIMessages                 AIMessages                  `json:"ai_messages"`
 	ServerPort                 int                         `json:"server_port"`

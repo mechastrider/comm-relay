@@ -29,7 +29,9 @@ func TestProfileImportAndRestart(t *testing.T) {
 	archive, err := os.ReadFile(filepath.Join(dir, "config.pre-migration.json"))
 	require.NoError(t, err)
 	require.Equal(t, legacy, archive)
+	frame := config.DesktopWindow{Platform: "windows", X: -1200, Y: 80, Width: 1040, Height: 680, Maximized: true}
 	require.NoError(t, c.Mutate(func(v *config.Config) error {
+		v.DesktopWindow = frame
 		v.ServerPort = 19235
 		v.AIMessages.Characters = []config.AICharacter{{ID: "hero", Label: "Hero", VoiceID: "voice", DefaultDelivery: "neutral", Images: []config.AIImage{{ID: "hero-image", CommandID: "picture"}}}}
 		return nil
@@ -46,6 +48,7 @@ func TestProfileImportAndRestart(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = db.Close() }()
 	v = c.Snapshot()
+	require.Equal(t, frame, v.DesktopWindow)
 	require.Equal(t, 19235, v.ServerPort)
 	require.Equal(t, "hero-image", v.AIMessages.Characters[0].Images[0].ID)
 }
