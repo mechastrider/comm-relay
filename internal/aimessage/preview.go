@@ -136,6 +136,10 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 		s.mu.Unlock()
 		return result, ErrConflict
 	}
+	if s.providerPausedLocked() {
+		s.mu.Unlock()
+		return result, ErrProviderPaused
+	}
 	if (s.paused != "" && s.paused != "configuration") || s.now().Before(s.backoff) {
 		s.mu.Unlock()
 		return result, ErrUnavailable

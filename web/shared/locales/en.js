@@ -257,6 +257,8 @@ export default {
   "ai.testHint": "One request will use the saved settings and provider quota. Nothing is sent to the live overlay.",
   "ai.testSchemaDetail": "Test response field \"{field}\". {reason} Check whether the saved model supports the selected output mode.",
   "ai.testPending": "Testing the connection…",
+  "ai.resumeAfterTest": "Admission is still paused. Open the queue and select Resume admission.",
+  "characters.previewPaused": "Admission paused after a provider error. Open the queue, resume admission, then try the preview again.",
   "ai.testSuccess": "Connection verified. Response time was {elapsed} ms.",
   "ai.dispatchedHint": "Dispatched means the event was sent, not confirmed audible playback. History is never replayed.",
   "ai.empty": "No messages yet. Viewers can send !say followed by text when enabled.",

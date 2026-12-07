@@ -41,6 +41,8 @@ func aiError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, 409, "AI message changed, expired, or queue is full")
 	case errors.Is(err, aimessage.ErrNotFound):
 		writeError(w, 404, "AI message not found")
+	case errors.Is(err, aimessage.ErrProviderPaused):
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Provider failure paused admission", "code": "provider_paused"})
 	case errors.Is(err, aimessage.ErrUnavailable):
 		writeError(w, 503, "AI messages disabled or paused")
 	default:

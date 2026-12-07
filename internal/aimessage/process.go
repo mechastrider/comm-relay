@@ -481,6 +481,15 @@ func (s *Service) removeAudio(name string) {
 	}
 }
 
+// providerPausedLocked reports failures that require an explicit operator resume.
+func (s *Service) providerPausedLocked() bool {
+	switch s.paused {
+	case "authentication", "missing_key", "quota_exhausted":
+		return true
+	}
+	return false
+}
+
 // Test is explicitly paid and never produces a production alert.
 func (s *Service) Test(ctx context.Context, profile string) (map[string]any, error) {
 	s.mu.Lock()
@@ -495,6 +504,7 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 	defer func() { cancel(); s.mu.Lock(); s.active = ""; s.cancel = nil; s.mu.Unlock() }()
 	c := s.cfg.Snapshot().AIMessages
 	started := s.now()
+	result := map[string]any{"profile": profile}
 	switch profile {
 	case "llm":
 		usage, err := s.llm.TestConnection(ctx, c.LLM)
@@ -502,7 +512,7 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 			s.fail(ctx, "", err)
 			return nil, err
 		}
-		return map[string]any{"profile": profile, "usage": usage, "elapsed_ms": s.now().Sub(started).Milliseconds()}, nil
+		result["usage"] = usage
 	case "tts":
 		if len(c.Characters) == 0 {
 			return nil, ErrInvalid
@@ -516,10 +526,15 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"profile": profile, "duration_seconds": duration, "elapsed_ms": s.now().Sub(started).Milliseconds()}, nil
+		result["duration_seconds"] = duration
 	default:
 		return nil, ErrInvalid
 	}
+	result["elapsed_ms"] = s.now().Sub(started).Milliseconds()
+	s.mu.Lock()
+	result["resume_required"] = s.providerPausedLocked() || s.cfg.Snapshot().AIMessages.Paused
+	s.mu.Unlock()
+	return result, nil
 }
 
 // Referenced protects media used by pending jobs and recent playback.

@@ -378,7 +378,7 @@ test("paid LLM test shows progress and results in the dialog", async ({ page, ru
       return;
     }
     await secondResponse;
-    await route.fulfill({ json: { profile: "llm", elapsed_ms: 20 } });
+    await route.fulfill({ json: { profile: "llm", elapsed_ms: 20, resume_required: true } });
   });
   await page.goto(runtime.url + "/?provider-test#/settings/providers");
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
@@ -418,6 +418,8 @@ test("paid LLM test shows progress and results in the dialog", async ({ page, ru
     finishSecondResponse();
   }
   await expect(status).toHaveText("Подключение работает. Время ответа — 20 мс.");
+  await expect(dialog.getByText(/приём запросов пока приостановлен/i)).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Очередь и история" })).toHaveAttribute("href", /interactive\/queue$/);
   await expect(confirm).toHaveCount(0);
   await expect(close).toBeFocused();
   await dialog.screenshot({ path: info.outputPath("provider-test-success.png") });
@@ -508,7 +510,17 @@ test("saved desktop API key stays visible until an explicit replacement", async 
   await input.fill("new-test-value");
   await empty.getByRole("button", { name: "Save key", exact: true }).click();
   await expect(saved.getByRole("status")).toContainText("Saved");
-  expect(mutations).toEqual(["replace", "replace", "delete", "replace"]);
+  await page.getByLabel("API base URL", { exact: true }).first().fill("https://example.com/v1");
+  await expect(page.getByText("Save the endpoint before updating the key.", { exact: true })).toBeVisible();
+  await expect(replace).toHaveCount(0);
+  await expect(page.locator('input[type="password"]')).toHaveCount(1); // TTS only.
+  state = "missing";
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Save the endpoint before updating the key.", { exact: true })).toHaveCount(0);
+  await empty.getByLabel("API key", { exact: true }).fill("new-test-value");
+  await empty.getByRole("button", { name: "Save key", exact: true }).click();
+  await expect(saved.getByRole("status")).toContainText("Saved");
+  expect(mutations).toEqual(["replace", "replace", "delete", "replace", "replace"]);
 });
 
 test("service key is explicitly bound to the saved endpoint", { tag: "@provider-key" }, async ({ page, runtime }) => {
