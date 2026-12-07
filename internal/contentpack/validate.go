@@ -1,0 +1,62 @@
+package contentpack
+
+import (
+	"path/filepath"
+
+	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/store"
+)
+
+// Exercise the actual catalog validators in an isolated profile. Missing external
+// subjects are reported separately and can be resolved on the target profile.
+func validateRecords(b *bundle, scratch string) error {
+	path := filepath.Join(scratch, "validate.db")
+	db, err := store.Open(path, store.OpenOptions{TimeLocale: b.manifest.Pack.Locale})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	cfg, err := OfflineConfig(db, path)
+	if err != nil {
+		return err
+	}
+	current, err := readProfile(db, cfg.Snapshot())
+	if err != nil {
+		return err
+	}
+	for _, k := range orderedKeys(selection(b.rows, nil, Options{})) {
+		v := b.rows[k]
+		if v == nil || b.issues[k] != "" {
+			continue
+		}
+		// Provide valid scratch subjects for externally referenced catalog entries.
+		for _, dep := range dependencies(v) {
+			if current[dep] != nil || b.rows[dep] != nil {
+				continue
+			}
+			var subject any
+			switch dep.Section {
+			case "awards":
+				subject = &award{ID: dep.ID, Name: dep.ID, Points: 1, Layout: "card", ImageFit: "contain"}
+			case "commands":
+				subject = &command{ID: dep.ID, Trigger: "ext_" + digest([]byte(dep.ID))[:20], Action: store.CommandActionShowLeaderboard}
+			case "characters":
+				subject = &character{AICharacter: config.AICharacter{ID: dep.ID, Label: dep.ID, VoiceID: "external", DefaultDelivery: "neutral", Images: []config.AIImage{{ID: "external", Asset: "external.png"}}}}
+			}
+			if e := persist(db, cfg, subject, false); e != nil {
+				b.issues[k] = e.Error()
+				break
+			}
+			current[dep] = subject
+		}
+		if b.issues[k] != "" {
+			continue
+		}
+		if e := persist(db, cfg, v, current[k] != nil); e != nil {
+			b.issues[k] = e.Error()
+			continue
+		}
+		current[k] = v
+	}
+	return nil
+}

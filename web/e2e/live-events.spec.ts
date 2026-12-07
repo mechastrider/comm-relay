@@ -10,7 +10,8 @@ test("message action icons match dock dimensions", async ({ page, runtime }) => 
   for (const path of ["/dock/messages", "/"]) {
     await page.goto(runtime.url + path);
     const actions = page.getByRole("listitem").filter({ hasText: message.message }).locator(".message-list__actions button");
-    await expect(actions).toHaveCount(3);
+    await expect(actions).toHaveCount(4);
+    await expect(actions.filter({ hasText: "Hide from chat" })).toHaveCount(1);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
       for (const button of await actions.all()) {

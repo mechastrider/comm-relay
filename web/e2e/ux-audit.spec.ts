@@ -123,7 +123,7 @@ test("inspector, progression lists and media previews expose valid accessible se
     page.locator('#awards-list [role="option"]').first(),
   ).toHaveAttribute("tabindex", "0");
   await page.goto(runtime.url + "/#/audience/greetings");
-  await expect(page.locator("#greeting-image-preview")).toHaveRole("group");
+  await expect(page.getByRole("form",{name:"First-time viewer"})).toBeVisible();
 });
 
 test("achievement subject uses catalog names and preserves unavailable IDs with retry", async ({
@@ -262,6 +262,7 @@ test("Russian settings explain runtime, proxy and offline recovery without raw k
     page.getByText("Для Twitch пока недоступно.", { exact: false }),
   ).toContainText("«Сеть»");
   await page.locator("#settings-data-tab").click();
+  await page.locator("#activity-xp").locator("..").getByRole("button").click();
   await expect(
     page.getByText("XP начисляется без баннера", { exact: false }),
   ).not.toContainText("eligible");

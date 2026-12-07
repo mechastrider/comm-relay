@@ -64,7 +64,9 @@ func (h *Hub) Run(ctx context.Context) {
 			}
 			switch ev.Type {
 			case bus.EventChatMessageReceived:
-				h.handleChatMessage(ctx, ev.Message)
+				if !ev.Message.Hidden {
+					h.handleChatMessage(ctx, ev.Message)
+				}
 			case bus.EventLeaderboardVisibilityChanged:
 				h.handleLeaderboardVisibility(ctx, ev.LeaderboardVisibility)
 			}

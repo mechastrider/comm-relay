@@ -38,6 +38,16 @@ window.addEventListener("message", function (event) {
     });
     return;
   }
+  if (event.data?.type === "comm-relay:pack-directory") {
+    const port = event.ports[0];
+    port.postMessage({ ready: true });
+    Promise.resolve().then(() => window.go.main.DesktopAPI.ChoosePackDirectory(
+      typeof event.data.directory === "string" ? event.data.directory : "",
+    ))
+      .then(path => port.postMessage({ path }), error => port.postMessage({ error: String(error) }))
+      .finally(() => port.close());
+    return;
+  }
   if (event.data?.type !== "comm-relay:desktop-save") return;
   const port = event.ports[0];
   const api = window.go?.main?.DesktopAPI;

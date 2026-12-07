@@ -29,6 +29,7 @@ func (s *Store) ApplyChatResult(
 
 // ChatMutationResult describes the observable effects of one counted chat line.
 type ChatMutationResult struct {
+	SessionID            string
 	ReplacedAvatarCache  string
 	XPChanged            bool
 	MeaningfulRankChange bool
@@ -180,7 +181,7 @@ func (s *Store) applyChatMutationResult(
 	}
 
 	return ChatMutationResult{
-		ReplacedAvatarCache:  replacedCache,
+		SessionID: sessionID, ReplacedAvatarCache: replacedCache,
 		XPChanged:            xpChanged,
 		MeaningfulRankChange: meaningfulRankChange,
 		GreetingKind:         greetingKind,

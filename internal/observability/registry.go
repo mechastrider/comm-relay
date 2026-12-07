@@ -16,6 +16,7 @@ var Default = NewRegistry()
 
 // Snapshot is a point-in-time view of pipeline counters exposed via diagnostics.
 type Snapshot struct {
+	ChatMessagesHidden    uint64            `json:"chat_messages_hidden"`
 	AIMessages            map[string]uint64 `json:"ai_messages"`
 	BusDrops              map[string]uint64 `json:"bus_drops"`
 	WebSocketDrops        map[string]uint64 `json:"websocket_drops"`
@@ -32,8 +33,9 @@ type Snapshot struct {
 
 // Registry tracks delivery and product-event counters.
 type Registry struct {
-	mu         sync.Mutex
-	aiMessages map[string]uint64
+	chatMessagesHidden atomic.Uint64
+	mu                 sync.Mutex
+	aiMessages         map[string]uint64
 
 	busDrops           map[string]uint64
 	busDropLogCounts   map[string]uint64
@@ -263,6 +265,7 @@ func (r *Registry) Snapshot() Snapshot {
 		AIMessages:            aiMessages,
 		BusDrops:              busDrops,
 		WebSocketDrops:        wsDrops,
+		ChatMessagesHidden:    r.chatMessagesHidden.Load(),
 		CommandsFired:         r.commandsFired.Load(),
 		CommandsSuppressed:    suppressed,
 		AwardsGranted:         r.awardsGranted.Load(),
@@ -300,3 +303,6 @@ func (r *Registry) RecordAIMessage(state string) {
 	defer r.mu.Unlock()
 	r.aiMessages[state]++
 }
+
+// RecordHiddenChat counts incoming lines routed only to operator history.
+func (r *Registry) RecordHiddenChat() { r.chatMessagesHidden.Add(1) }

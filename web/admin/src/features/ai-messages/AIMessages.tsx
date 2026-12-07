@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { JobAudit } from "./JobAudit";
 import { describeFailure, describeProviderTestError, translateAIError } from "./errors";
 import {
   useCallback,
@@ -30,6 +32,7 @@ export function AIMessages({
   const { t } = useLocale();
   const [draft, setDraft] = useState<AISettings | null>(null);
   const [tab, setTab] = useState(surface === "queue" ? "review" : "settings");
+  const [pendingCapture, setPendingCapture] = useState<boolean | null>(null);
   const [page, setPage] = useState<AIPage | null>(null);
   const [older, setOlder] = useState<AIJob[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -44,7 +47,7 @@ export function AIMessages({
   const errorSummaryRef = useRef<HTMLParagraphElement>(null);
   const [test, setTest] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<
-    { kind: "success"; elapsedMs: number } | { kind: "error"; message: string } | null
+    { kind: "success"; elapsedMs: number; resumeRequired?: boolean } | { kind: "error"; message: string } | null
   >(null);
   const testCloseRef = useRef<HTMLButtonElement>(null);
   const [retryJob, setRetryJob] = useState<AIJob | null>(null);
@@ -123,8 +126,8 @@ export function AIMessages({
     void run(async () => {
       setTestResult(null);
       try {
-        const result = await post<{ elapsed_ms: number }>("/api/ai-messages/test", { profile });
-        setTestResult({ kind: "success", elapsedMs: result.elapsed_ms });
+        const result = await post<{ elapsed_ms: number; resume_required?: boolean }>("/api/ai-messages/test", { profile });
+        setTestResult({ kind: "success", elapsedMs: result.elapsed_ms, resumeRequired: result.resume_required });
       } catch (cause) {
         setTestResult({ kind: "error", message: describeProviderTestError(cause, t) });
       }
@@ -187,7 +190,7 @@ export function AIMessages({
   const jobs = (tab === "review" ? review : allJobs).filter(
     (job) =>
       (!kind || kind === (job.kind || "speech")) &&
-      (!target || target === job.target_id),
+      (!target || target === (job.target_id || job.prepared?.character_id)),
   );
   const current = allJobs.find((job) => job.id === selected);
   const nextCursor = cursor ?? page?.next_cursor;
@@ -212,10 +215,17 @@ export function AIMessages({
       )}
       {(surface === "speech" || surface === "queue") && (
         <div className="ai-service-bar">
-          <p className="field-hint" role="status">
-            {t("ai.service")}:{" "}
-            {t("ai.state." + ((surface === "speech" ? page?.speech_state : undefined) ?? page?.service_state ?? "loading"))}
-          </p>
+          <div className="ai-actions">
+            <p className="field-hint" role="status">
+              {t("ai.service")}:{" "}
+              {t("ai.state." + ((surface === "speech" ? page?.speech_state : undefined) ?? page?.service_state ?? "loading"))}
+            </p>
+            {surface === "speech" && (
+              <Link className="btn-physical btn-small" to="/settings/providers">
+                {t("ai.configureProviders")} <span aria-hidden="true">↗</span>
+              </Link>
+            )}
+          </div>
           {tab !== "settings" && error && (
             <p role="alert" className="field-error">
               {translateAIError(error, t)}
@@ -258,7 +268,7 @@ export function AIMessages({
                 }}
                 surface={surface}
                 errors={fields}
-                credentials={page?.credentials}
+                savedProviders={runtime.config?.ai_messages}
               />
             </fieldset>
             <div className="settings-section__actions ai-save">
@@ -323,6 +333,7 @@ export function AIMessages({
             >
               <option value="">{t("ai.allKinds")}</option>
               <option value="speech">{t("interactive.speech")}</option>
+              <option value="host_reaction">{t("host.reaction")}</option>
               <option value="character_reply">{t("ai.direct")}</option>
             </select>
             <select
@@ -347,10 +358,10 @@ export function AIMessages({
                 {jobs.map((job) => (
                   <li key={job.id} className="panel ai-job">
                     <Button type="button" onClick={() => setSelected(job.id)}>
-                      {job.name} · {t("ai.state." + job.state)}
+                      {t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech")} · {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
                     </Button>
                     <p>{job.prepared?.display_text ?? job.original_text}</p>
-                    <small>{new Date(job.created_at).toLocaleString()} </small>
+                    <small>{new Date(job.created_at).toLocaleString()} {job.updated_at && ["dispatched","failed","expired","rejected","canceled"].includes(job.state) && " · " + (Date.parse(job.updated_at)-Date.parse(job.created_at)) + " ms"} </small>
                     {job.error_code && (
                       <p className="field-error">{describeFailure(job, t)}</p>
                     )}
@@ -371,6 +382,25 @@ export function AIMessages({
                   </li>
                 ))}
               </ul>
+            )}
+            {tab === "recent" && !dock && page && (
+              <label>
+                <input type="checkbox" checked={pendingCapture ?? !!page.capture} disabled={busy}
+                  onChange={(event) => {
+                    const enabled = event.target.checked;
+                    void run(async () => {
+                      setPendingCapture(enabled);
+                      try {
+                        await post("/api/ai-messages/capture", { enabled });
+                        await refresh();
+                      } finally {
+                        setPendingCapture(null);
+                      }
+                    }, false);
+                  }}
+                />
+                {t("ai.capture")}
+              </label>
             )}
             {tab === "recent" && nextCursor && (
               <Button
@@ -470,6 +500,9 @@ export function AIMessages({
           {testResult?.kind === "success" &&
             t("ai.testSuccess", { elapsed: testResult.elapsedMs })}
         </div>
+        {testResult?.kind === "success" && testResult.resumeRequired && (
+          <p>{t("ai.resumeAfterTest")} <Link to="/interactive/queue">{t("interactive.queue")}</Link></p>
+        )}
         {!busy && testResult?.kind !== "success" && <p>{t("ai.testHint")}</p>}
       </Dialog>
       <Dialog
@@ -552,6 +585,8 @@ export function AIMessages({
               />
             )}
             <p>{current.reason}</p>
+            <JobAudit key={current.id} id={current.id} revision={current.revision} dock={dock} addressed={current.kind==="character_reply"} />
+            {current.stage_timings?.queue != null && <p>{t("ai.queueTime")} {current.stage_timings.queue} ms</p>}
             {current.error_code && (
               <small>{t("ai.jobId", { id: current.id })}</small>
             )}

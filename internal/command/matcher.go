@@ -1,6 +1,7 @@
 package command
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -85,6 +86,7 @@ func (m *Matcher) LookupMatch(line string) (LookupMatch, bool) {
 		return LookupMatch{Token: token, Remainder: remainder}, true
 	}
 
+	commands = slices.DeleteFunc(commands, func(c store.Command) bool { return c.Action == store.CommandActionAlert })
 	if match, matched := m.matchTokenInCatalog(token, remainder, commands); matched {
 		return match, true
 	}

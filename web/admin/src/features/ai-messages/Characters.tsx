@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 import { useRuntime } from "../../app/runtime";
 import { useLocale } from "../../app/locale";
 import { useReportSaveStatus } from "../../app/save-status";
@@ -18,6 +17,8 @@ export function Characters({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
   const [draft, setDraft] = useState<AICharacter[] | null>(null);
   const [selectedID, setSelectedID] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [addressEnabled,setAddressEnabled]=useState<boolean|null>(null);
+  const [chatName,setChatName]=useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [commands, setCommands] = useState<ImageCommand[]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -35,7 +36,7 @@ export function Characters({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
   const config = runtime.config?.ai_messages;
   const characters = draft ?? config?.characters ?? [];
   const character = characters.find((ch) => ch.id === selectedID);
-  const dirty = draft !== null;
+  const dirty = draft !== null || chatName !== null || addressEnabled!==null;
   useReportSaveStatus(dirty, busy);
   useEffect(() => { onDirtyChange(dirty || busy); return () => onDirtyChange(false); }, [dirty, busy, onDirtyChange]);
   useEffect(() => {
@@ -69,7 +70,7 @@ export function Characters({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
     finishLeave(destination);
   }
   function finishLeave(destination: "back" | "cancel") {
-    setDraft(null); setEditing(false); setError(""); setFeedback(""); setDiscard(null);
+    setAddressEnabled(null); setChatName(null); setDraft(null); setEditing(false); setError(""); setFeedback(""); setDiscard(null);
     if (destination === "back" || !config?.characters.some((ch) => ch.id === selectedID)) {
       returnID.current = selectedID; setSelectedID(null);
     }
@@ -84,8 +85,23 @@ export function Characters({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
     } finally { locked.current = false; setBusy(false); }
   }
   async function persist(next: AICharacter[]) {
-    await runtime.updateConfig((latest) => ({ ...latest, ai_messages: { ...latest.ai_messages!, characters: next } }), "characters");
-    setDraft(null); setEditing(false); setFeedback(t("ai.saved"));
+    await runtime.updateConfig((latest) => {
+      const current = latest.ai_messages!;
+      const commands = [...(current.commands ?? [])];
+      const edited = next.find(ch => ch.id === selectedID);
+      if (edited && (chatName !== null || addressEnabled !== null)) {
+        const index = commands.findIndex(cmd => cmd.character_id === edited.id);
+        const trigger = (chatName ?? edited.chat_name ?? commands[index]?.trigger ?? "").trim();
+        if (trigger) {
+          const binding = { trigger, character_id: edited.id, enabled: addressEnabled ?? commands[index]?.enabled ?? false };
+          if (index >= 0) commands[index] = binding;
+          else commands.push(binding);
+        } else if (index >= 0) commands.splice(index, 1);
+      }
+      const characters = next.map(ch => ch.id === selectedID && chatName !== null ? {...ch, chat_name: chatName.trim()} : ch);
+      return {...latest, ai_messages: {...current, characters, commands}};
+    },"cast");
+    setAddressEnabled(null); setChatName(null); setDraft(null); setEditing(false); setFeedback(t("ai.saved"));
   }
   if (!config) return <p role="status">{runtime.configError || t("state.loading")}</p>;
   const filtered = characters.filter((ch) => [ch.label, ch.description, ...bindings(ch.id).map((cmd) => "!" + cmd.trigger)].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
@@ -102,7 +118,7 @@ export function Characters({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
       {!filtered.length && <p className="field-hint">{t(characters.length ? "characters.noMatches" : "characters.empty")}</p>}
       <ul className="character-gallery">{filtered.map((ch) => <li key={ch.id}><button type="button" className="character-card" ref={(node) => { if (node) cards.current.set(ch.id, node); else cards.current.delete(ch.id); }} onClick={() => { if (locked.current) return; setSelectedID(ch.id); setFeedback(""); setError(""); }}>
         <div className="character-art">{portrait(ch) ? <img src={portrait(ch)} alt="" /> : <span>{t("characters.noImage")}</span>}</div>
-        <strong>{ch.label || t("ai.character")}</strong><span className="character-role">{ch.description || t("characters.noRole")}</span>
+        <strong>{ch.label || t("ai.character")}{ch.id===config.host_id && " · "+t("host.title")}</strong><span className="character-role">{ch.description || t("characters.noRole")}</span>
         <span className="character-bindings">{bindings(ch.id).map((cmd) => <span key={cmd.trigger}>!{cmd.trigger}{!cmd.enabled && " · " + t("characters.disabled")}</span>)}</span>
         <span className="field-hint">{missing(ch) || t("characters.configured")}</span>
       </button></li>)}</ul>
@@ -111,15 +127,18 @@ export function Characters({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
       <div className="character-detail">
         <aside className="character-identity"><div className="character-art">{portrait(character) ? <img src={portrait(character)} alt={character.label} /> : <span>{t("characters.noImage")}</span>}</div><h2 ref={heading} tabIndex={-1}>{character.label || t("ai.character")}</h2><p>{character.description}</p><p className="character-bindings">{bindings(character.id).map((cmd) => <span key={cmd.trigger}>!{cmd.trigger}</span>)}</p>{missing(character) && <p className="field-hint">{missing(character)}</p>}</aside>
         <div className="character-content">
-          {editing ? <form className="settings-section__form ai-form" onSubmit={(event) => { event.preventDefault(); if (draft) void run(() => persist(draft)); }}>
-            <fieldset className="ai-fields" disabled={busy} aria-busy={busy}><CharacterEditor character={character} commands={commands} hasError={!!error} runUpload={(action) => void run(action)} change={(next) => { setDraft(characters.map((ch) => ch.id === next.id ? next : ch)); setError(""); }} /></fieldset>
+          {editing ? <form className="settings-section__form ai-form" onSubmit={(event) => { event.preventDefault(); if (dirty) void run(() => persist(characters)); }}>
+            <fieldset className="ai-fields" disabled={busy} aria-busy={busy}><CharacterEditor character={character} commands={commands} hasError={!!error} runUpload={(action) => void run(action)} change={(next) => { setDraft(characters.map((ch) => ch.id === next.id ? next : ch)); setError(""); }}>
+                <AIField label={t("host.chatName")}><input type="text" value={chatName ?? character.chat_name ?? bindings(character.id)[0]?.trigger ?? ""} onChange={e=>setChatName(e.target.value)}/></AIField><label className="checkbox"><input type="checkbox" checked={addressEnabled ?? bindings(character.id)[0]?.enabled ?? false} onChange={e=>setAddressEnabled(e.target.checked)}/><span>{t("host.directEnabled")}</span></label>
+              </CharacterEditor></fieldset>
             <div className="settings-section__actions ai-save"><Button type="submit" variant="primary" disabled={busy || !dirty}>{t(busy ? "characters.saving" : "ai.save")}</Button><Button type="button" disabled={busy} onClick={() => leave("cancel")}>{t("characters.cancel")}</Button></div>
           </form> : <>
-            <CharacterPreview key={JSON.stringify(character)} characterID={character.id} limit={config.limits.input_max_chars} />
+            <Button type="button" disabled={busy || config.host_id===character.id} onClick={()=>void run(async()=>{await runtime.updateConfig(latest=>({...latest,ai_messages:{...latest.ai_messages!,host_id:character.id}}),"host");setFeedback(t("ai.saved"));})}>{t(config.host_id===character.id?"host.title":"host.assign")}</Button>
+            <CharacterPreview images={character.images} key={JSON.stringify(character)} characterID={character.id} limit={config.limits.input_max_chars} />
             <details className="character-disclosure"><summary>{t("characters.personaVoice")}<span>{t("ai.delivery." + character.default_delivery)}</span></summary><div className="form"><p>{character.description || t("characters.noRole")}</p><p>{t("ai.voice_id")}: {character.voice_id || t("characters.noVoice")}</p><p>{t("ai.use_when")}: {character.use_when || "—"}</p></div></details>
             <details className="character-disclosure"><summary>{t("characters.images")}<span>{character.images.length}</span></summary><div className="character-image-gallery">{character.images.map((im, i) => { const asset = im.asset || commands.find((cmd) => cmd.id === im.command_id)?.image_asset; return <figure key={im.id}>{asset && <img src={"/overlay/assets/" + encodeURIComponent(asset)} alt={im.description} />}<figcaption>{i === 0 && <strong>{t("ai.defaultImage")} · </strong>}{im.description || "—"}</figcaption></figure>; })}</div></details>
-            <details className="character-disclosure"><summary>{t("characters.usage")}<span>{bindings(character.id).map((cmd) => "!" + cmd.trigger).join(", ") || t("characters.noCommands")}</span></summary><div className="form"><p>{t(character.speech_disabled ? "characters.speechOff" : "characters.speechOn")}</p>{bindings(character.id).map((cmd) => <p key={cmd.trigger}>!{cmd.trigger} · {t(cmd.enabled ? "characters.enabled" : "characters.disabled")}</p>)}<Link to="/interactive/commands/direct">{t("characters.manageCommands")}</Link></div></details>
-            <div className="ai-actions"><Button type="button" variant="danger" disabled={busy || bindings(character.id).length > 0} onClick={() => setDeleting(true)}>{t("ai.removeCharacter")}</Button>{bindings(character.id).length > 0 && <p className="field-hint">{t("ai.unlinkFirst")}</p>}</div>
+            <details className="character-disclosure"><summary>{t("characters.usage")}<span>{bindings(character.id).map((cmd) => "!" + cmd.trigger).join(", ") || t("characters.noCommands")}</span></summary><div className="form"><p>{t(character.speech_disabled ? "characters.speechOff" : "characters.speechOn")}</p>{bindings(character.id).map((cmd) => <p key={cmd.trigger}>!{cmd.trigger} · {t(cmd.enabled ? "characters.enabled" : "characters.disabled")}</p>)}</div></details>
+            <div className="ai-actions"><Button type="button" variant="danger" disabled={busy || config.host_id===character.id || bindings(character.id).length > 0} onClick={() => setDeleting(true)}>{t("ai.removeCharacter")}</Button>{bindings(character.id).length > 0 && <p className="field-hint">{t("ai.unlinkFirst")}</p>}</div>
           </>}
         </div>
       </div>

@@ -22,6 +22,8 @@ var gooseInit sync.Once
 
 // Store is the local SQLite viewer stats database.
 type Store struct {
+	visibilityMu               sync.Mutex
+	hiddenAccounts             map[[2]string]bool
 	profileRevision            int64
 	mu                         sync.Mutex
 	db                         *sql.DB

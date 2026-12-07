@@ -18,6 +18,7 @@ rules:
     - Write in English
     - "Required sections: Why, What Changes, Capabilities, Impact"
     - "Capabilities lists new/modified spec slugs (matching openspec/specs/<slug>/)"
+    - For changes to content structures, fields or sections, state the import/export impact in the proposal. Ask the operator during design if it is unclear which data belongs in Git backups.
   specs:
     - Write in English
     - Use WHEN/THEN/AND scenario format for all testable requirements
@@ -35,6 +36,7 @@ rules:
     - "Group by area: backend, frontend, docs, verification"
     - Each checklist item should be completable in under 2 hours
     - "Verification section must include exact test/lint commands to run"
+    - For portable content changes, include tasks for both transfer directions and verify a round trip, older pack compatibility and safe handling of conflicts.
     - "Do not mandate CHANGELOG bullets unless the change is streamer-visible"
 
 operations:

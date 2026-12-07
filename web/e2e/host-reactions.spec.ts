@@ -1,0 +1,86 @@
+import { test, expect } from "./fixtures";
+
+test("assign a host and persist only the selected GG reaction", async ({
+  page,
+  runtime,
+}) => {
+  const config = await (
+    await page.request.get(runtime.url + "/api/config")
+  ).json();
+  config.ai_messages.characters = ["Jake", "Riana"].map((label) => ({
+    id: label.toLowerCase(),
+    label,
+    description: "Pilot",
+    voice_id: "voice",
+    default_delivery: "neutral",
+    images: [
+      {
+        id: "portrait",
+        asset: "asset_test.png",
+        description: "Default portrait",
+      },
+    ],
+  }));
+  expect(
+    (
+      await page.request.post(
+        runtime.url + "/api/config/update?ai_section=characters",
+        { data: config },
+      )
+    ).ok(),
+  ).toBe(true);
+  await page.goto(runtime.url + "/#/interactive");
+  await page.reload();
+  await page.getByRole("button", { name: /Jake.*Pilot/ }).click();
+  await page.getByRole("button", { name: "Assign as host" }).click();
+  await expect(
+    page.getByRole("button", { name: "Host", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("tab", { name: "Reactions" }).click();
+  const gg = page.getByRole("form", { name: "GG reaction" });
+  await gg.getByRole("checkbox").check();
+  await gg.getByLabel("Host instruction").fill("Celebrate the match.");
+  await gg.getByRole("button", { name: "Save" }).click();
+  await expect(gg.getByRole("status")).toContainText("Settings saved");
+  await page.goto(runtime.url + "/#/audience/greetings");
+  await expect(page).toHaveURL(/interactive\/reactions/);
+  await expect(gg.getByRole("checkbox")).toBeChecked();
+  await expect(
+    page
+      .getByRole("form", { name: "Greeting", exact: true })
+      .getByRole("checkbox", {name:"Enabled",exact:true}),
+  ).not.toBeChecked();
+  const greeting = page.getByRole("form", {name:"Greeting",exact:true});
+  await greeting.getByLabel("Use viewer history").check();
+  await greeting.getByLabel("Host instruction").fill("Welcome the pilot.");
+  await greeting.getByRole("button",{name:"Save",exact:true}).click();
+  await expect(greeting.getByRole("status")).toContainText("Settings saved");
+  await greeting.getByText("Preview greeting",{exact:true}).click();
+  let requests = 0;
+  await page.route("**/api/ai-messages/preview", async route => {
+    requests++;
+    expect(route.request().postDataJSON()).toEqual({greeting:{sample:"return",instruction:"Welcome the pilot.",use_history:true}});
+    await route.fulfill({json:{prepared:{input_decision:"allow",display_text:"Good to see you again!"},presentation:{}}});
+  });
+  await greeting.getByRole("combobox",{name:"Encounter scenario"}).selectOption("return");
+  await greeting.getByRole("button",{name:"Test reply",exact:true}).click();
+  expect(requests).toBe(0);
+  await page.getByRole("button",{name:"Run paid test"}).click();
+  await expect(greeting.getByText("Good to see you again!")).toBeVisible();
+  await page.getByRole("tab", { name: "Characters" }).click();
+  await page.getByRole("button", { name: /Riana.*Pilot/ }).click();
+  await page.getByRole("button", { name: "Assign as host" }).click();
+  await expect(
+    page.getByRole("button", { name: "Host", exact: true }),
+  ).toBeDisabled();
+  await runtime.restart();
+  await page.goto(runtime.url + "/#/interactive/reactions");
+  await page.reload();
+  await expect(gg).toContainText("Riana");
+  await expect(gg.getByLabel("Host instruction")).toHaveValue(
+    "Celebrate the match.",
+  );
+  await page.setViewportSize({ width: 390, height: 700 });
+  await gg.getByLabel("Host instruction").focus();
+  await expect(gg.getByLabel("Host instruction")).toBeInViewport();
+});

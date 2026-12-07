@@ -41,6 +41,8 @@ func aiError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, 409, "AI message changed, expired, or queue is full")
 	case errors.Is(err, aimessage.ErrNotFound):
 		writeError(w, 404, "AI message not found")
+	case errors.Is(err, aimessage.ErrProviderPaused):
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Provider failure paused admission", "code": "provider_paused"})
 	case errors.Is(err, aimessage.ErrUnavailable):
 		writeError(w, 503, "AI messages disabled or paused")
 	default:
@@ -138,6 +140,54 @@ func (h aiMessagesHandler) action(action string) http.HandlerFunc {
 func registerAIRoutes(mux *http.ServeMux, service *aimessage.Service) {
 	h := aiMessagesHandler{service: service}
 	mux.HandleFunc("GET /api/ai-messages", h.list)
+	mux.HandleFunc("GET /api/ai-messages/detail", func(w http.ResponseWriter, r *http.Request) {
+		if !h.available(w) {
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		detail, err := service.Detail(r.Context(), r.URL.Query().Get("id"), r.URL.Query().Get("traces") == "true")
+		if err != nil {
+			aiError(w, r, err)
+			return
+		}
+		writeJSON(w, 200, detail)
+	})
+	mux.HandleFunc("POST /api/ai-messages/capture", func(w http.ResponseWriter, r *http.Request) {
+		if !h.available(w) {
+			return
+		}
+		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+			writeError(w, http.StatusUnsupportedMediaType, "expected JSON")
+			return
+		}
+		var body struct {
+			Enabled *bool `json:"enabled"`
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body) != nil || body.Enabled == nil {
+			writeError(w, 400, "expected enabled")
+			return
+		}
+		service.SetCapture(*body.Enabled)
+		writeJSON(w, 200, body)
+	})
+	mux.HandleFunc("POST /api/ai-messages/pronunciation-preview", func(w http.ResponseWriter, r *http.Request) {
+		if !h.available(w) {
+			return
+		}
+		var input struct {
+			Text string `json:"text"`
+		}
+		if r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&input) != nil {
+			writeError(w, 400, "expected JSON")
+			return
+		}
+		result, err := service.PreviewName(r.Context(), input.Text)
+		if err != nil {
+			aiError(w, r, err)
+			return
+		}
+		writeJSON(w, 200, result)
+	})
 	mux.HandleFunc("POST /api/ai-messages/preview", h.preview)
 	for _, action := range []string{"approve", "retry", "reject", "cancel", "stop", "resume", "clear-history", "test"} {
 		mux.HandleFunc("POST /api/ai-messages/"+action, h.action(action))
@@ -150,8 +200,11 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		CharacterID string `json:"character_id"`
-		Text        string `json:"text"`
+		Kind        string                     `json:"kind"`
+		Greeting    *aimessage.GreetingPreview `json:"greeting"`
+		ImageID     string                     `json:"image_id"`
+		CharacterID string                     `json:"character_id"`
+		Text        string                     `json:"text"`
 	}
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
 	d.DisallowUnknownFields()
@@ -164,7 +217,13 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid request")
 		return
 	}
-	result, err := h.service.Preview(r.Context(), body.CharacterID, body.Text)
+	var result aimessage.PreviewResult
+	var err error
+	if body.Greeting != nil {
+		result, err = h.service.PreviewGreeting(r.Context(), *body.Greeting)
+	} else {
+		result, err = h.service.PreviewMode(r.Context(), body.CharacterID, body.Text, body.Kind, body.ImageID)
+	}
 	if err != nil {
 		aiError(w, r, err)
 		return
@@ -183,7 +242,7 @@ func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool
 				return true
 			}
 		}
-		if aimessage.IsSpeechTrigger(name) {
+		if snapshot.AIMessages.Reactions[strings.ToLower(name)].Enabled || aimessage.IsSpeechTrigger(name) {
 			return true
 		}
 	}

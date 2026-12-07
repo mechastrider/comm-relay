@@ -23,6 +23,7 @@ test("progression guards catalog, record and route changes and retains filters",
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, runtime.url);
   const title = page.locator("#progression-level-title");
+  await expect(title).toHaveValue(/\S/);
   const original = await title.inputValue();
   await title.fill("Unsaved level");
   await page.locator("#progression-achievement-tab").click();
@@ -35,7 +36,7 @@ test("progression guards catalog, record and route changes and retains filters",
   await page.locator("#progression-level-new").click();
   await page.keyboard.press("Escape");
   await expect(title).toHaveValue("Unsaved level");
-  await page.locator("#audience-greetings-tab").click();
+  await page.locator("#audience-awards-tab").click();
   await page.locator("#discard-changes-cancel").click();
   await expect(title).toHaveValue("Unsaved level");
   await page.locator("#progression-achievement-tab").click();
@@ -88,6 +89,10 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
   );
   await page.locator("#progression-alerts-open").click();
   await expect(sound).toHaveValue(original);
+  await page.locator("#progression-level-alert-enabled").check();
+  const voice = page.getByLabel("Congratulate in the host’s voice");
+  await expect(voice).not.toBeChecked();
+  await voice.check();
   await page.locator("#progression-level-alert-enabled").uncheck();
   await page.locator("#progression-submit-8").click();
   await expect(page.locator("#progression-settings-status")).toContainText(
@@ -101,6 +106,7 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
     await page.request.get(runtime.url + "/api/progression/settings")
   ).json();
   expect(settings.level_enabled).toBe(false);
+  expect(settings.host_voice).toBe(true);
   await page.locator("#progression-achievement-tab").click();
   await page.locator("#discard-changes-confirm").click();
   await page.locator("#progression-level-tab").click();

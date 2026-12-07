@@ -73,8 +73,12 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   let requests = 0;
   await page.route("**/api/ai-messages/preview", async route => {
     requests++;
+    if (requests === 1) {
+      await route.fulfill({ status: 503, json: { error: "Provider failure paused admission", code: "provider_paused" } });
+      return;
+    }
     expect(route.request().postDataJSON()).toEqual({ character_id: "jake", text: "How is the repair?" });
-    await route.fulfill({ json: { prepared: { input_decision: requests === 1 ? "review" : "allow", display_text: "Almost ready, commander.", reason: requests === 1 ? "Check context" : "" }, presentation: {}, ...(requests > 1 ? { audio: silentWave(), audio_mime: "audio/wav" } : {}) } });
+    await route.fulfill({ json: { prepared: { input_decision: requests === 2 ? "review" : "allow", display_text: "Almost ready, commander.", reason: requests === 2 ? "Check context" : "" }, presentation: {}, ...(requests > 2 ? { audio: silentWave(), audio_mime: "audio/wav" } : {}) } });
   });
   await page.goto(runtime.url + "/#/interactive/characters");
   await page.reload();
@@ -90,8 +94,12 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   await page.getByRole("button", { name: "Test reply", exact: true }).click();
   expect(requests).toBe(0);
   await page.locator("#character-paid-preview").getByRole("button", { name: /Run|Confirm|test/i }).click();
+  const recovery = page.getByRole("alert").filter({ hasText: "Admission paused after a provider error" });
+  await expect(recovery.getByRole("link", { name: "Queue and history" })).toHaveAttribute("href", /interactive\/queue$/);
+  await page.getByRole("button", { name: "Test reply", exact: true }).click();
+  await page.locator("#character-paid-preview").getByRole("button", { name: "Run paid test" }).click();
   await expect(page.getByText("Almost ready, commander.")).toBeVisible();
-  expect(requests).toBe(1);
+  expect(requests).toBe(2);
   await expect(page.locator("audio")).toHaveCount(0);
   await page.getByRole("button", { name: "Test reply", exact: true }).click();
   await page.locator("#character-paid-preview").getByRole("button", { name: "Run paid test" }).click();
@@ -107,7 +115,7 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   await expect(page.locator("#character-discard")).toBeVisible();
   await page.locator("#character-discard").getByRole("button", { name: "Keep editing" }).click();
   let saves = 0;
-  await page.route("**/api/config/update?ai_section=characters", async route => {
+  await page.route("**/api/config/update?ai_section=cast", async route => {
     if (++saves === 1) await route.fulfill({ status: 400, json: { error: "Check the highlighted fields.", fields: { "ai_messages.characters": "Choose a supported default delivery." } } });
     else await route.fallback();
   });
@@ -138,7 +146,7 @@ test("character gallery separates inspection, dirty editing and confirmed local 
     await page.screenshot({ path: info.outputPath(`editor-${width}.png`) });
   }
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.locator("#interactive-commands-tab").click();
+  await page.locator("#interactive-reactions-tab").click();
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
     await page.screenshot({ path: info.outputPath(`reference-catalog-${width}.png`) });

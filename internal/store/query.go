@@ -115,7 +115,7 @@ func (s *Store) List(q string, dayResetHour int, now time.Time) ([]Viewer, error
 			v.id,
 			v.custom_avatar,
 			v.leaderboard_hidden,
-			v.greetings_disabled,
+			v.pronunciation, v.greetings_disabled,
 			v.progression_alerts_disabled,
 			v.display_name,
 			v.message_count,
@@ -228,7 +228,7 @@ func (s *Store) Get(id string, dayResetHour int, now time.Time) (*Viewer, error)
 			v.id,
 			v.custom_avatar,
 			v.leaderboard_hidden,
-			v.greetings_disabled,
+			v.pronunciation, v.greetings_disabled,
 			v.progression_alerts_disabled,
 			v.display_name,
 			v.message_count,
@@ -331,7 +331,7 @@ func scanViewerListRow(rows *sql.Rows) (Viewer, error) {
 		&viewer.ID,
 		&viewer.CustomAvatar,
 		&leaderboardHidden,
-		&greetingsDisabled,
+		&viewer.Pronunciation, &greetingsDisabled,
 		&progressionAlertsDisabled,
 		&displayOverride,
 		&viewer.MessageCount,
@@ -377,7 +377,7 @@ func scanViewerSummaryRow(row *sql.Row) (Viewer, error) {
 		&viewer.ID,
 		&viewer.CustomAvatar,
 		&leaderboardHidden,
-		&greetingsDisabled,
+		&viewer.Pronunciation, &greetingsDisabled,
 		&progressionAlertsDisabled,
 		&displayOverride,
 		&viewer.MessageCount,
@@ -458,4 +458,25 @@ func loadVisibleViewer(q rowQuerier, viewerID string) error {
 	}
 
 	return nil
+}
+
+// UpdatePronunciation saves the local spoken-name override.
+func (s *Store) UpdatePronunciation(id, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := loadVisibleViewer(s.db, id); err != nil {
+		return err
+	}
+	_, err := s.db.Exec("UPDATE viewers SET pronunciation=? WHERE id=?", strings.TrimSpace(value), id)
+	return err
+}
+
+// Pronunciation returns the override, including an empty value for new viewers.
+func (s *Store) Pronunciation(id string) (string, error) {
+	var value string
+	err := s.db.QueryRow("SELECT pronunciation FROM viewers WHERE id=?", id).Scan(&value)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return value, err
 }
