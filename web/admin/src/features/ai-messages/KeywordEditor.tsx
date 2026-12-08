@@ -214,7 +214,7 @@ export function KeywordEditor({
               </AIField>
               <Button
                 type="button"
-                disabled={!sample.trim()}
+                disabled={busy || !sample.trim()}
                 onClick={() => void check()}
               >
                 {t("keywords.check")}
