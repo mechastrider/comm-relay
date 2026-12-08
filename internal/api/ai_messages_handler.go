@@ -202,13 +202,14 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Kind        string                     `json:"kind"`
+		Rules       []config.KeywordRule       `json:"rules"`
 		Keyword     *config.KeywordRule        `json:"keyword"`
 		Greeting    *aimessage.GreetingPreview `json:"greeting"`
 		ImageID     string                     `json:"image_id"`
 		CharacterID string                     `json:"character_id"`
 		Text        string                     `json:"text"`
 	}
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20))
 	d.DisallowUnknownFields()
 	if d.Decode(&body) != nil {
 		writeError(w, 400, "invalid request")
@@ -221,8 +222,12 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	var result aimessage.PreviewResult
 	var err error
-	if body.Keyword != nil {
-		result, err = h.service.PreviewKeyword(r.Context(), body.Text, *body.Keyword)
+	if body.Keyword != nil || body.Rules != nil {
+		if body.Keyword != nil {
+			body.Keyword.Enabled = true
+			body.Rules = []config.KeywordRule{*body.Keyword}
+		}
+		result, err = h.service.PreviewKeywords(r.Context(), body.Text, body.Rules)
 	} else if body.Greeting != nil {
 		result, err = h.service.PreviewGreeting(r.Context(), *body.Greeting)
 	} else {
@@ -253,7 +258,7 @@ func (h aiMessagesHandler) checkKeywords(w http.ResponseWriter, r *http.Request)
 		aiError(w, r, err)
 		return
 	}
-	writeJSON(w, 200, match)
+	writeJSON(w, 200, map[string]any{"candidates": match})
 }
 func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool {
 	if cfg == nil {

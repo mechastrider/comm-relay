@@ -16,7 +16,7 @@ import {
   type AISettings,
 } from "./types";
 
-const limitMax: Record<string, number> = { banner_hold_seconds: 60, keyword_interval_seconds: 3600, keyword_attempts_per_hour: 3600 };
+const limitMax: Record<string, number> = { banner_hold_seconds: 60, keyword_air_pause_seconds: 3600, keyword_requests_per_hour: 3600 };
 
 export function AISection({
   title,
@@ -319,7 +319,7 @@ export function AIFields({
               <input
                 type="number"
                 min={
-                  key === "banner_hold_seconds" || key.includes("cooldown") || key.includes("interval") ? 0 : 1
+                  key === "keyword_air_pause_seconds" || key === "banner_hold_seconds" || key.includes("cooldown") || key.includes("interval") ? 0 : 1
                 }
                 max={limitMax[key]}
                 value={n}

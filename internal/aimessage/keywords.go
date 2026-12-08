@@ -11,31 +11,38 @@ import (
 
 var keywordToken = regexp.MustCompile(`[\p{L}\p{N}]+`)
 
-// KeywordMatch identifies the selected rule and the words found in the source.
-type KeywordMatch struct {
-	RuleID string   `json:"rule_id"`
-	Words  []string `json:"words"`
+// KeywordCandidate describes one locally eligible rule in operator order.
+type KeywordCandidate struct {
+	RuleID      string   `json:"rule_id"`
+	Name        string   `json:"name"`
+	Words       []string `json:"words"`
+	Approximate bool     `json:"approximate"`
+	CharacterID string   `json:"character_id"`
+	Instruction string   `json:"instruction"`
+	ImageIDs    []string `json:"image_ids"`
 }
 
 func normalized(word string) string { return strings.ReplaceAll(strings.ToLower(word), "ё", "е") }
 
-// MatchKeywords prefers exact matches in operator order. Tied fuzzy rules stay silent.
-func MatchKeywords(text string, rules []config.KeywordRule) KeywordMatch {
+// MatchKeywords keeps all matching rules, including overlapping approximate matches.
+func MatchKeywords(text string, rules []config.KeywordRule, host string) []KeywordCandidate {
 	if strings.HasPrefix(strings.TrimSpace(text), "!") {
-		return KeywordMatch{}
+		return []KeywordCandidate{}
 	}
 	words := keywordToken.FindAllString(text, -1)
 	tokens := make([]string, len(words))
 	for i, w := range words {
 		tokens[i] = normalized(w)
 	}
-	var fuzzy KeywordMatch
-	count := 0
+	matches := []KeywordCandidate{}
 	for _, rule := range rules {
 		if !rule.Enabled {
 			continue
 		}
-		match := KeywordMatch{RuleID: rule.ID}
+		match := KeywordCandidate{RuleID: rule.ID, Name: rule.Name, CharacterID: rule.CharacterID, Instruction: rule.Instruction, ImageIDs: rule.ImageIDs}
+		if match.CharacterID == "" {
+			match.CharacterID = host
+		}
 		approximate := false
 		for _, group := range rule.Groups {
 			start, end, cost := matchGroup(tokens, group, rule.AllowTypo)
@@ -49,16 +56,10 @@ func MatchKeywords(text string, rules []config.KeywordRule) KeywordMatch {
 		if match.RuleID == "" {
 			continue
 		}
-		if !approximate {
-			return match
-		}
-		count++
-		fuzzy = match
+		match.Approximate = approximate
+		matches = append(matches, match)
 	}
-	if count == 1 {
-		return fuzzy
-	}
-	return KeywordMatch{}
+	return matches
 }
 
 func matchGroup(words, phrases []string, fuzzy bool) (start, end, best int) {
@@ -113,18 +114,43 @@ func oneEdit(a, b []rune) bool {
 	return true
 }
 
-func keywordCatalog(chars []config.AICharacter, ids []string) []config.AICharacter {
-	if len(ids) == 0 {
-		return chars
-	}
-	chars = slices.Clone(chars)
-	for i, ch := range chars {
-		chars[i].Images = nil
+// candidateCatalog limits provider-visible characters and emotions to the union of eligible rules.
+func candidateCatalog(chars []config.AICharacter, candidates []KeywordCandidate) []config.AICharacter {
+	var out []config.AICharacter
+	for _, ch := range chars {
+		var images []config.AIImage
 		for _, im := range ch.Images {
-			if slices.Contains(ids, im.ID) {
-				chars[i].Images = append(chars[i].Images, im)
+			for _, candidate := range candidates {
+				if candidate.CharacterID == ch.ID && (len(candidate.ImageIDs) == 0 || slices.Contains(candidate.ImageIDs, im.ID)) {
+					images = append(images, im)
+					break
+				}
 			}
 		}
+		if len(images) > 0 {
+			ch.Images = images
+			out = append(out, ch)
+		}
 	}
-	return chars
+	return out
+}
+
+func validateSelection(p Prepared, c config.AIMessages, request Utterance) error {
+	if request.Kind == "keyword_reaction" {
+		found := false
+		if p.InputDecision == "skip" || p.InputDecision == "reject" {
+			found = p.RuleID == ""
+		} else {
+			for _, candidate := range request.Candidates {
+				if candidate.RuleID == p.RuleID && candidate.CharacterID == p.CharacterID && (len(candidate.ImageIDs) == 0 || slices.Contains(candidate.ImageIDs, p.ImageID)) {
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			return &ProviderError{Code: "schema_mismatch", Field: "rule_id", Rule: "invalid_selection"}
+		}
+	}
+	return validateCandidate(p, c, request.Kind)
 }

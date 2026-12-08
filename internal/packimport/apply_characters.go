@@ -53,6 +53,8 @@ func planCharacters(pack *Pack, s *store.Store, existing []store.Command, opts A
 		}
 		next.HostID, next.Reactions = incoming.HostID, incoming.Reactions
 		next.LLM, next.TTS = incoming.LLM, incoming.TTS
+		incoming.Limits.KeywordAirPauseSeconds = next.Limits.KeywordAirPauseSeconds
+		incoming.Limits.KeywordRequestsPerHour = next.Limits.KeywordRequestsPerHour
 		next.StreamContext, next.Denylist, next.Limits = incoming.StreamContext, incoming.Denylist, incoming.Limits
 	}
 

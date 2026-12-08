@@ -8,7 +8,13 @@ import { CharacterPreview } from "./CharacterPreview";
 import { ReactionDialog } from "./ReactionDialog";
 import type { AISettings, KeywordRule } from "./types";
 
-type Match = { rule_id: string; words: string[] | null };
+type Match = {
+  rule_id: string;
+  name: string;
+  words: string[];
+  approximate: boolean;
+  character_id: string;
+};
 export type ChangeRules = (
   update: (rules: KeywordRule[]) => KeywordRule[],
 ) => Promise<void>;
@@ -33,7 +39,7 @@ export function KeywordEditor({
   const { t } = useLocale();
   const [rule, setRule] = useState(initial);
   const [sample, setSample] = useState("");
-  const [match, setMatch] = useState<Match>();
+  const [match, setMatch] = useState<Match[]>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const revision = useRef(0);
@@ -57,22 +63,19 @@ export function KeywordEditor({
     return current.map((r) => (r.id === rule.id ? rule : r));
   }
   const rules = config.keyword_rules ?? [];
-  const winner =
-    match?.rule_id === rule.id
-      ? rule
-      : rules.find((r) => r.id === match?.rule_id);
+  function rehearsalRules() {
+    return replace(rules).map((r) => r.id === rule.id ? { ...r, enabled: true } : r);
+  }
   async function check() {
     invalidate();
     const version = revision.current;
     setBusy(true);
     try {
-      const result = await post<Match>("/api/ai-messages/check-keywords", {
+      const result = await post<{ candidates: Match[] }>("/api/ai-messages/check-keywords", {
         text: sample,
-        rules: replace(rules).map((r) =>
-          r.id === rule.id ? { ...r, enabled: true } : r,
-        ),
+        rules: rehearsalRules(),
       });
-      if (version === revision.current) setMatch(result);
+      if (version === revision.current) setMatch(result.candidates);
     } catch (e) {
       if (version === revision.current)
         setError(
@@ -220,21 +223,21 @@ export function KeywordEditor({
                 {t("keywords.check")}
               </Button>
               {match && (
-                <p role="status">
-                  {winner ? (
-                    <>
-                      {winner.name} · <mark>{match.words?.join(" · ")}</mark>
-                    </>
-                  ) : (
-                    t("keywords.none")
-                  )}
-                </p>
+                <div role="status">
+                  {match.length ? (
+                    <ul>{match.map(candidate => (
+                      <li key={candidate.rule_id}>
+                        {candidate.name} · {config.characters.find(ch => ch.id === candidate.character_id)?.label ?? t("host.unassigned")} · <mark>{candidate.words.join(" · ")}</mark> · {t(candidate.approximate ? "keywords.approximate" : "keywords.exact")}
+                      </li>
+                    ))}</ul>
+                  ) : t("keywords.none")}
+                </div>
               )}
-              {winner && (winner.character_id || config.host_id) && (
+              {match?.some(candidate => candidate.character_id) && (
                 <CharacterPreview
-                  keyword={winner}
+                  keyword={rehearsalRules()}
                   sampleText={sample}
-                  characterID={winner.character_id || config.host_id || ""}
+                  characterID=""
                   limit={config.limits.input_max_chars}
                 />
               )}

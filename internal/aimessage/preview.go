@@ -72,30 +72,25 @@ func (s *Service) PreviewGreeting(ctx context.Context, sample GreetingPreview) (
 }
 
 // CheckKeywords validates a draft and runs the same local match as chat ingestion.
-func (s *Service) CheckKeywords(text string, rules []config.KeywordRule) (KeywordMatch, error) {
+func (s *Service) CheckKeywords(text string, rules []config.KeywordRule) ([]KeywordCandidate, error) {
 	c := s.cfg.Snapshot().AIMessages
 	validationRules := slices.Clone(rules)
 	for i := range validationRules {
 		validationRules[i].Enabled = false
 	}
 	if !validText(text, c.Limits.InputMaxChars) || !c.ValidKeywordRules(validationRules) {
-		return KeywordMatch{}, ErrInvalid
+		return nil, ErrInvalid
 	}
-	return MatchKeywords(text, rules), nil
+	return MatchKeywords(text, rules, c.HostID), nil
 }
 
-// PreviewKeyword rehearses the eligible draft rule without creating a live job.
-func (s *Service) PreviewKeyword(ctx context.Context, text string, rule config.KeywordRule) (PreviewResult, error) {
-	rule.Enabled = true
-	match, err := s.CheckKeywords(text, []config.KeywordRule{rule})
-	if err != nil || match.RuleID == "" {
+// PreviewKeywords rehearses the same candidates as a free draft check.
+func (s *Service) PreviewKeywords(ctx context.Context, text string, rules []config.KeywordRule) (PreviewResult, error) {
+	candidates, err := s.CheckKeywords(text, rules)
+	if err != nil || len(candidates) == 0 {
 		return PreviewResult{}, ErrInvalid
 	}
-	target := rule.CharacterID
-	if target == "" {
-		target = s.cfg.Snapshot().AIMessages.HostID
-	}
-	return s.preview(ctx, target, "", Utterance{Kind: "keyword_reaction", Text: text, TargetID: target, Instruction: rule.Instruction, ImageIDs: rule.ImageIDs})
+	return s.preview(ctx, "", "", Utterance{Kind: "keyword_reaction", Text: text, Candidates: candidates})
 }
 
 func (s *Service) preview(ctx context.Context, characterID, image string, request Utterance) (result PreviewResult, failure error) {
@@ -113,20 +108,16 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 	if !validText(text, c.AIMessages.Limits.InputMaxChars) {
 		return result, ErrInvalid
 	}
-	var selected *config.AICharacter
-	for _, ch := range c.AIMessages.Characters {
-		if ch.ID == characterID {
-			selected = &ch
-			break
-		}
+	if kind == "keyword_reaction" {
+		c.AIMessages.Characters = candidateCatalog(c.AIMessages.Characters, request.Candidates)
+	} else {
+		c.AIMessages.Characters = slices.DeleteFunc(slices.Clone(c.AIMessages.Characters), func(ch config.AICharacter) bool { return ch.ID != characterID })
 	}
-	if selected == nil {
+	if len(c.AIMessages.Characters) == 0 {
 		return result, ErrNotFound
 	}
-	// Validate the saved provider/catalog without requiring chat participation.
+	selected := &c.AIMessages.Characters[0]
 	c.AIMessages.KeywordRules = nil
-	c.AIMessages.Characters = keywordCatalog([]config.AICharacter{*selected}, request.ImageIDs)
-	selected = &c.AIMessages.Characters[0]
 	c.AIMessages.HostID = ""
 	c.AIMessages.Reactions = nil
 	if image != "" {
@@ -152,9 +143,11 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 			return result, &ProviderError{Code: "missing_key"}
 		}
 	}
-	for _, im := range selected.Images {
-		if _, err := s.resolve(*selected, im); err != nil {
-			return result, err
+	for _, ch := range c.AIMessages.Characters {
+		for _, im := range ch.Images {
+			if _, err := s.resolve(ch, im); err != nil {
+				return result, err
+			}
 		}
 	}
 	ctx, release, err := s.reservePreview(ctx, revision)
@@ -177,11 +170,11 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 		s.fail(ctx, "", err)
 		return result, err
 	}
-	if err = validateCandidate(p, c.AIMessages, kind); err != nil {
+	if err = validateSelection(p, c.AIMessages, request); err != nil {
 		return result, err
 	}
 	p.applyEmotionDelivery(c.AIMessages)
-	if p.InputDecision != "reject" && p.InputDecision != "skip" {
+	if kind != "keyword_reaction" && p.InputDecision != "reject" && p.InputDecision != "skip" {
 		if ctx.Err() != nil || revision != configRevision(s.cfg.Snapshot()) {
 			return PreviewResult{}, ErrConflict
 		}

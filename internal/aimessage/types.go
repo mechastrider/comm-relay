@@ -39,6 +39,7 @@ type Verdict struct {
 
 // Prepared is a validated candidate, not an executable model action.
 type Prepared struct {
+	RuleID        string    `json:"rule_id,omitempty"`
 	DisplayText   string    `json:"display_text"`
 	Segments      []Segment `json:"segments"`
 	CharacterID   string    `json:"character_id"`
@@ -73,6 +74,7 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
+	Candidates      []KeywordCandidate     `json:"keyword_candidates,omitempty"`
 	Keyword         *config.KeywordRule    `json:"keyword,omitempty"`
 	ViewerContext   *store.GreetingContext `json:"viewer_context,omitempty"`
 	Reaction        string                 `json:"reaction,omitempty"`

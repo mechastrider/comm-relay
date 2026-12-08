@@ -273,7 +273,7 @@ func generationPolicy(request Utterance) string {
 		return generationPolicy(base) + " Let chat familiarity inform tone. Optionally mention one detail. Never infer viewing time, rank or reasons for an absence."
 	}
 	if request.Kind == "keyword_reaction" {
-		return generationPolicy(Utterance{TargetID: request.TargetID, Kind: "character_reply"}) + " Follow the operator instruction to decide whether it is appropriate to interject based on this message alone. If context is missing or this is irrelevant, return input_decision skip, empty text and segments. Otherwise answer briefly."
+		return generationPolicy(Utterance{TargetID: "candidate", Kind: "character_reply"}) + " Choose the most relevant keyword candidate, using list order only to break ties. Approximate matches are weak evidence. Return its rule_id, character_id and an image permitted by that rule. An empty image_ids list permits all listed images for that character. For skip or reject return an empty rule_id. Follow the operator instruction to decide whether it is appropriate to interject based on this message alone. If context is missing or this is irrelevant, return input_decision skip, empty text and segments. Otherwise answer briefly."
 	}
 	if request.Kind == "host_reaction" {
 		return generationPolicy(Utterance{TargetID: request.TargetID, Kind: "character_reply"}) + " Generate a short host reaction to the event following the operator instruction."
@@ -298,9 +298,11 @@ func (p *Provider) Prepare(ctx context.Context, c config.AIMessages, request Utt
 	}
 	schema := preparedSchema()
 	if request.Kind == "keyword_reaction" {
+		schema["properties"].(map[string]any)["rule_id"] = stringSchema()
+		schema["required"] = append(schema["required"].([]string), "rule_id")
 		schema["properties"].(map[string]any)["input_decision"] = map[string]any{"type": "string", "enum": []string{"allow", "reject", "review", "skip"}}
 	}
-	usage, err := p.chat(ctx, c.LLM, generationPolicy(request)+namePolicy, withHistory(map[string]any{"viewer_text": request.Text, "stream_context": c.StreamContext, "catalog": catalog}, request), schema, &out, func() error { return validateCandidate(out, c, request.Kind) })
+	usage, err := p.chat(ctx, c.LLM, generationPolicy(request)+namePolicy, withHistory(map[string]any{"viewer_text": request.Text, "stream_context": c.StreamContext, "catalog": catalog}, request), schema, &out, func() error { return validateSelection(out, c, request) })
 	return out, usage, err
 }
 
@@ -412,6 +414,9 @@ func safeUsage(raw json.RawMessage) json.RawMessage {
 }
 
 func withHistory(input map[string]any, r Utterance) map[string]any {
+	if len(r.Candidates) > 0 {
+		input["keyword_candidates"] = r.Candidates
+	}
 	if r.Instruction != "" {
 		input["operator_instruction"] = r.Instruction
 	}

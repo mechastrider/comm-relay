@@ -8,14 +8,14 @@ import { AIField } from "./AIFields";
 import type { AIJob, KeywordRule } from "./types";
 
 export type CharacterPreviewResult = {
-  prepared: NonNullable<AIJob["prepared"]> & { input_decision: string; reason: string };
+  prepared: NonNullable<AIJob["prepared"]> & { input_decision: string; reason: string; rule_id?:string };
   presentation: { image_asset: string; layout: string; image_fit: string; image_size_pct: number; sound_volume: number };
   duration_seconds: number;
   audio?: string;
   audio_mime?: string;
 };
 
-export function CharacterPreview({ characterID, limit, images, onAllowed, greeting, keyword, sampleText }: { keyword?:KeywordRule; sampleText?:string; greeting?: {event:string;instruction:string;use_history:boolean}; images?: {id:string;description:string}[]; characterID: string; limit: number; onAllowed?: (result: CharacterPreviewResult, text: string) => void }) {
+export function CharacterPreview({ characterID, limit, images, onAllowed, greeting, keyword, sampleText }: { keyword?:KeywordRule[]; sampleText?:string; greeting?: {event:string;instruction:string;use_history:boolean}; images?: {id:string;description:string}[]; characterID: string; limit: number; onAllowed?: (result: CharacterPreviewResult, text: string) => void }) {
   const { t } = useLocale();
   const [enteredText, setText] = useState("");
   const text=sampleText ?? enteredText;
@@ -42,7 +42,7 @@ export function CharacterPreview({ characterID, limit, images, onAllowed, greeti
     if (blobURL.current) URL.revokeObjectURL(blobURL.current);
     blobURL.current = "";
     try {
-      const next = await post<CharacterPreviewResult>("/api/ai-messages/preview", keyword ? {keyword,text} : greeting ? {greeting:{sample,instruction:greeting.instruction,use_history:greeting.use_history}} : { ...(kind==="speech"?{kind}:{}), ...(image?{image_id:image}:{}), character_id: characterID, text: text.trim() }, current.signal);
+      const next = await post<CharacterPreviewResult>("/api/ai-messages/preview", keyword ? {rules:keyword,text} : greeting ? {greeting:{sample,instruction:greeting.instruction,use_history:greeting.use_history}} : { ...(kind==="speech"?{kind}:{}), ...(image?{image_id:image}:{}), character_id: characterID, text: text.trim() }, current.signal);
       if (current.signal.aborted) return;
       if (onAllowed && next.prepared.input_decision === "allow") {
         onAllowed(next, text.trim());
@@ -83,13 +83,13 @@ export function CharacterPreview({ characterID, limit, images, onAllowed, greeti
         ? <Link to="/interactive/queue">{t("interactive.queue")}</Link>
         : <Link to="/settings/providers">{t("characters.providers")}</Link>}</p>}
       {result && <div className="character-preview-result" role="status">
-        <p>{t("characters.decision." + result.prepared.input_decision)}</p>
+        <p>{t("characters.decision." + result.prepared.input_decision)} {keyword?.find(rule => rule.id === result.prepared.rule_id)?.name}</p>
         {result.prepared.display_text && <blockquote>{result.prepared.display_text}</blockquote>}
         {result.prepared.reason && <p>{result.prepared.reason}</p>}
         {result.presentation.image_asset && <img className="ai-preview" alt={t("characters.selectedImage")} src={"/overlay/assets/" + encodeURIComponent(result.presentation.image_asset)} />}
         {audioURL && <audio controls src={audioURL} aria-label={t("characters.listen")} onError={() => setError("characters.playbackFailed")} />}
       </div>}
     </div>
-    <Dialog id={greeting || keyword ? previewID+"-confirm" : "character-paid-preview"} open={confirm} title={t("characters.testReply")} onClose={() => setConfirm(false)} actions={<><Button type="button" onClick={() => setConfirm(false)}>{t("characters.cancel")}</Button><Button type="button" variant="primary" onClick={() => void preview()}>{t("ai.testConfirm")}</Button></>}><p>{t("characters.paidHint")}</p></Dialog>
+    <Dialog id={greeting || keyword ? previewID+"-confirm" : "character-paid-preview"} open={confirm} title={t("characters.testReply")} onClose={() => setConfirm(false)} actions={<><Button type="button" onClick={() => setConfirm(false)}>{t("characters.cancel")}</Button><Button type="button" variant="primary" onClick={() => void preview()}>{t("ai.testConfirm")}</Button></>}><p>{t(keyword ? "keywords.paidHint" : "characters.paidHint")}</p></Dialog>
   </section>;
 }

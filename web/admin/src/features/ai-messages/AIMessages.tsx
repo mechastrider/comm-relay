@@ -359,7 +359,7 @@ export function AIMessages({
                 {jobs.map((job) => (
                   <li key={job.id} className="panel ai-job">
                     <Button type="button" onClick={() => setSelected(job.id)}>
-                      {job.keyword?.name || t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech")} · {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
+                      {job.keyword?.name || t(job.kind==="keyword_reaction" ? "keywords.title" : job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech")} · {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
                     </Button>
                     <p>{job.prepared?.display_text ?? job.original_text}</p>
                     <small>{new Date(job.created_at).toLocaleString()} {job.updated_at && ["skipped","dispatched","failed","expired","rejected","canceled"].includes(job.state) && " · " + (Date.parse(job.updated_at)-Date.parse(job.created_at)) + " ms"} </small>
