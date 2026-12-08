@@ -100,10 +100,11 @@ func ValidReaction(kind string) bool {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
-	HostID    string                `json:"host_id,omitempty"`
-	Reactions map[string]AIReaction `json:"reactions,omitempty"`
-	Paused    bool                  `json:"paused"`
-	Commands  []AICommand           `json:"commands,omitempty"`
+	KeywordRules []KeywordRule         `json:"keyword_rules,omitzero"`
+	HostID       string                `json:"host_id,omitempty"`
+	Reactions    map[string]AIReaction `json:"reactions,omitempty"`
+	Paused       bool                  `json:"paused"`
+	Commands     []AICommand           `json:"commands,omitempty"`
 
 	LLM           AIProvider    `json:"llm"`
 	TTS           AIProvider    `json:"tts"`
@@ -214,6 +215,9 @@ func (c *Config) validateAI(fields FieldErrors) {
 			images[im.ID] = true
 		}
 	}
+	if !a.ValidKeywordRules(a.KeywordRules) {
+		fields["ai_messages.keyword_rules"] = "Check rule names, groups, instruction, performer and emotions."
+	}
 	if a.HostID != "" && !seen[a.HostID] {
 		fields["ai_messages.host_id"] = "Choose an existing host."
 	}
@@ -291,6 +295,7 @@ func ValidAIDelivery(s string) bool {
 
 // Clone returns a settings snapshot with independent slice storage.
 func (a AIMessages) Clone() AIMessages {
+	a.KeywordRules = cloneKeywordRules(a.KeywordRules)
 	a.Reactions = maps.Clone(a.Reactions)
 	a.Denylist = append([]string{}, a.Denylist...)
 	a.Commands = append([]AICommand(nil), a.Commands...)

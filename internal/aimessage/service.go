@@ -39,6 +39,7 @@ type Service struct {
 	jobs              map[string]*Job
 	queue             []string
 	cooldowns         map[string]time.Time
+	keywordAttempts   map[string][]time.Time
 	lastAdmission     time.Time
 	revision          string
 	active            string
@@ -279,6 +280,11 @@ func (s *Service) AdmitReaction(ctx context.Context, platform, messageID, viewer
 	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "host_reaction", event, session, time.Time{}, false)
 }
 
+// AdmitKeyword queues a locally matched ordinary viewer message.
+func (s *Service) AdmitKeyword(ctx context.Context, platform, messageID, viewerID, name, text, id, session string) (Job, error) {
+	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "keyword_reaction", id, session, time.Time{}, false)
+}
+
 // AdmitLevelVoice schedules a short-lived greeting for one already published level banner.
 func (s *Service) AdmitLevelVoice(ctx context.Context, eventID, viewer, name, title string, deadline time.Time) (Job, error) {
 	return s.admit(ctx, "progression", eventID, viewer, name, title, "", "host_reaction", "level_up", "", deadline, false)
@@ -299,7 +305,20 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.syncLocked(ctx)
 	c := s.cfg.Snapshot()
 	now := s.now()
-	if event != "" {
+	var keyword *config.KeywordRule
+	if kind == "keyword_reaction" {
+		var err error
+		keyword, err = s.keywordAdmission(c.AIMessages, event, text, now)
+		if err != nil {
+			return Job{}, err
+		}
+		target = keyword.CharacterID
+		if target == "" {
+			target = c.AIMessages.HostID
+		}
+		event = "keyword"
+
+	} else if event != "" {
 		r := c.AIMessages.Reactions[event]
 		if (!r.Enabled && event != "level_up") || c.AIMessages.HostID == "" {
 			return Job{}, decline(ErrUnavailable, "reaction_disabled", 0)
@@ -347,7 +366,14 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			return Job{}, decline(ErrConflict, "global_interval", wait)
 		}
 	}
-	if len(s.queue) >= c.AIMessages.Limits.QueueCapacity {
+	waiting := len(s.queue)
+	// An opportunistic reaction must never consume the last explicit request slot.
+	if waiting > 0 {
+		if last := s.jobs[s.queue[waiting-1]]; last != nil && last.Keyword != nil {
+			waiting--
+		}
+	}
+	if waiting >= c.AIMessages.Limits.QueueCapacity {
 		observability.Default.RecordAIMessage("queue_full")
 		return Job{}, decline(ErrConflict, "queue_full", 0)
 	}
@@ -355,7 +381,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if messageID == "" {
 		sourceKey = "ephemeral:" + uuid.NewString()
 	}
-	job := &Job{Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
+	job := &Job{Keyword: keyword, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
 	for _, ch := range c.AIMessages.Characters {
 		if ch.ID == target {
 			sessionID, err := s.db.CurrentSessionID()
@@ -416,10 +442,18 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.trimHistoryLocked(ctx)
 	s.emitStatus(job)
 	if job.State == "queued" {
-		s.queue = append(s.queue, job.ID)
+		if keyword == nil && waiting < len(s.queue) {
+			s.queue = slices.Insert(s.queue, waiting, job.ID)
+		} else {
+			s.queue = append(s.queue, job.ID)
+		}
 	}
-	s.cooldowns[viewerID] = now.Add(time.Duration(c.AIMessages.Limits.ViewerCooldownSeconds) * time.Second)
-	s.lastAdmission = now
+	if keyword != nil {
+		s.keywordAttempts[keyword.ID] = append(s.keywordAttempts[keyword.ID], now)
+	} else {
+		s.cooldowns[viewerID] = now.Add(time.Duration(c.AIMessages.Limits.ViewerCooldownSeconds) * time.Second)
+		s.lastAdmission = now
+	}
 	if force {
 		clog.Info(ctx, "operator accepted cooldown-refused speech", "platform", platform, "message_id", messageID)
 	}
@@ -429,6 +463,45 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		observability.Default.RecordAIMessage("rejected")
 	}
 	return cloneJob(job), nil
+}
+
+func (s *Service) keywordAdmission(c config.AIMessages, event, text string, now time.Time) (*config.KeywordRule, error) {
+	if !validText(text, c.Limits.InputMaxChars) || MatchKeywords(text, c.KeywordRules).RuleID != event {
+		return nil, decline(ErrUnavailable, "reaction_disabled", 0)
+	}
+	var keyword *config.KeywordRule
+	for _, r := range c.KeywordRules {
+		if r.ID == event && r.Enabled {
+			keyword = &r
+			break
+		}
+	}
+	if keyword == nil {
+		return nil, decline(ErrUnavailable, "reaction_disabled", 0)
+	}
+
+	for _, j := range s.jobs {
+		if j.Keyword != nil && j.Keyword.ID == event && !terminal(j.State) {
+			observability.Default.RecordAIMessage("keyword_busy")
+			return nil, decline(ErrConflict, "keyword_busy", 0)
+		}
+	}
+	attempts := s.keywordAttempts[event]
+	for len(attempts) > 0 && !attempts[0].After(now.Add(-time.Hour)) {
+		attempts = attempts[1:]
+	}
+	if len(attempts) >= 10 || len(attempts) > 0 && now.Sub(attempts[len(attempts)-1]) < time.Minute {
+		observability.Default.RecordAIMessage("keyword_limit")
+		return nil, decline(ErrConflict, "keyword_limit", 0)
+	}
+	if s.keywordAttempts == nil {
+		s.keywordAttempts = map[string][]time.Time{}
+	}
+	s.keywordAttempts[event] = attempts
+	if s.active != "" || len(s.queue) > 0 {
+		return nil, decline(ErrConflict, "queue_full", 0)
+	}
+	return keyword, nil
 }
 
 func (s *Service) syncLocked(ctx context.Context) {

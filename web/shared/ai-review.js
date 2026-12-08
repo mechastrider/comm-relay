@@ -51,7 +51,7 @@ export function createAIReview(platform, messageID, t, state = "review_pending")
       const display = document.createElement("p");
       display.textContent = job.prepared.display_text;
       const character = document.createElement("p");
-      character.textContent = [t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech"),job.name,job.character_name || job.prepared.character_id, job.prepared.image_id].join(" / ");
+      character.textContent = [job.keyword?.name || t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech"),job.name,job.character_name || job.prepared.character_id, job.prepared.image_id].join(" / ");
       details.append(summary, display, character);
       if (job.kind === "character_reply") {
         const memory = document.createElement("details");

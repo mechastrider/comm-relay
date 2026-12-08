@@ -73,6 +73,7 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
+	Keyword         *config.KeywordRule    `json:"keyword,omitempty"`
 	ViewerContext   *store.GreetingContext `json:"viewer_context,omitempty"`
 	Reaction        string                 `json:"reaction,omitempty"`
 	SessionID       string                 `json:"session_id,omitempty"`
@@ -112,7 +113,7 @@ type Job struct {
 
 func terminal(state string) bool {
 	switch state {
-	case "rejected", "expired", "canceled", "failed", "dispatched":
+	case "skipped", "rejected", "expired", "canceled", "failed", "dispatched":
 		return true
 	}
 	return false
@@ -142,6 +143,9 @@ func ParseInteraction(line string, cfg config.Config) (text, target string, matc
 }
 
 func (j Job) isGreeting() bool {
+	if j.Keyword != nil {
+		return false
+	}
 	return j.Reaction == "hi" || j.Reaction == "new_viewer" || j.Reaction == "returning_viewer"
 }
 
@@ -203,6 +207,12 @@ func validText(s string, limit int) bool {
 	return true
 }
 func validDecision(s string) bool { return s == "allow" || s == "reject" || s == "review" }
+func validateCandidate(p Prepared, c config.AIMessages, kind string) error {
+	if kind == "keyword_reaction" && p.InputDecision == "skip" && p.DisplayText == "" && len(p.Segments) == 0 {
+		return nil
+	}
+	return validatePrepared(p, c)
+}
 func validatePrepared(p Prepared, c config.AIMessages) error {
 	invalid := func(field, rule string) error {
 		return &ProviderError{Code: "schema_mismatch", Field: field, Rule: rule}

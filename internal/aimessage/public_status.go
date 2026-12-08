@@ -36,7 +36,7 @@ func publicStatus(j *Job) PublicStatus {
 	// Old dispatched records completed all moderation stages before publication.
 	if text == "" && j.State == "dispatched" && j.Prepared != nil {
 		text = j.Prepared.DisplayText
-		if j.Kind == "character_reply" {
+		if j.Kind == "character_reply" || j.Keyword != nil {
 			text = j.OriginalText
 		}
 	}
@@ -153,7 +153,7 @@ func (s *Service) publishApproved(ctx context.Context, id string, c config.AIMes
 		return false
 	}
 	j.PublicText = j.Prepared.DisplayText
-	if j.Kind == "character_reply" {
+	if j.Kind == "character_reply" || j.Keyword != nil {
 		j.PublicText = j.OriginalText
 	}
 	for _, ch := range c.Characters {
@@ -230,6 +230,15 @@ func (s *Service) availableReadiness(c config.Config) string {
 	state := s.readiness(c, "")
 	if state == "ready" || state == "paused" {
 		return state
+	}
+	for _, rule := range c.AIMessages.KeywordRules {
+		target := rule.CharacterID
+		if target == "" {
+			target = c.AIMessages.HostID
+		}
+		if rule.Enabled && s.readiness(c, target) == "ready" {
+			return "ready"
+		}
 	}
 	for _, r := range c.AIMessages.Reactions {
 		if r.Enabled && s.readiness(c, c.AIMessages.HostID) == "ready" {

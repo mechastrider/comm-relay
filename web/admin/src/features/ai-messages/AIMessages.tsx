@@ -333,6 +333,7 @@ export function AIMessages({
             >
               <option value="">{t("ai.allKinds")}</option>
               <option value="speech">{t("interactive.speech")}</option>
+              <option value="keyword_reaction">{t("keywords.title")}</option>
               <option value="host_reaction">{t("host.reaction")}</option>
               <option value="character_reply">{t("ai.direct")}</option>
             </select>
@@ -358,10 +359,10 @@ export function AIMessages({
                 {jobs.map((job) => (
                   <li key={job.id} className="panel ai-job">
                     <Button type="button" onClick={() => setSelected(job.id)}>
-                      {t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech")} · {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
+                      {job.keyword?.name || t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech")} · {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
                     </Button>
                     <p>{job.prepared?.display_text ?? job.original_text}</p>
-                    <small>{new Date(job.created_at).toLocaleString()} {job.updated_at && ["dispatched","failed","expired","rejected","canceled"].includes(job.state) && " · " + (Date.parse(job.updated_at)-Date.parse(job.created_at)) + " ms"} </small>
+                    <small>{new Date(job.created_at).toLocaleString()} {job.updated_at && ["skipped","dispatched","failed","expired","rejected","canceled"].includes(job.state) && " · " + (Date.parse(job.updated_at)-Date.parse(job.created_at)) + " ms"} </small>
                     {job.error_code && (
                       <p className="field-error">{describeFailure(job, t)}</p>
                     )}
@@ -534,6 +535,7 @@ export function AIMessages({
               ) : (
                 ![
                   "dispatched",
+                  "skipped",
                   "rejected",
                   "expired",
                   "canceled",
@@ -563,7 +565,7 @@ export function AIMessages({
         {current && (
           <>
             <p>
-              {current.name} · {t("ai.state." + current.state)}
+              {current.keyword && current.keyword.name + " · "}{current.character_name && current.character_name + " · "}{current.name} · {t("ai.state." + current.state)}
             </p>
             <h3>{t("ai.original")}</h3>
             <p>{current.original_text}</p>

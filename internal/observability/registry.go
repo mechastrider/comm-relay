@@ -295,7 +295,7 @@ func (r *Registry) RecordAIMessage(state string) {
 		return
 	}
 	switch state {
-	case "accepted", "invalid", "rate_limited", "queue_full", "queued", "preparing", "verifying", "review_pending", "synthesizing", "ready", "dispatched", "rejected", "expired", "canceled", "failed":
+	case "accepted", "invalid", "rate_limited", "queue_full", "queued", "preparing", "verifying", "review_pending", "synthesizing", "ready", "skipped", "keyword_busy", "keyword_limit", "dispatched", "rejected", "expired", "canceled", "failed":
 	default:
 		state = "other"
 	}

@@ -3,6 +3,7 @@ package aimessage
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"strings"
 	"time"
@@ -32,7 +33,7 @@ func (s *Service) Preview(ctx context.Context, characterID, text string) (Previe
 
 // PreviewMode rehearses a saved performer and optional emotion in isolation.
 func (s *Service) PreviewMode(ctx context.Context, characterID, text, kind, image string) (PreviewResult, error) {
-	if kind == "host_reaction" {
+	if kind == "keyword_reaction" || kind == "host_reaction" {
 		return PreviewResult{}, ErrInvalid
 	}
 	return s.preview(ctx, characterID, image, Utterance{Kind: kind, Text: text, TargetID: characterID})
@@ -70,12 +71,39 @@ func (s *Service) PreviewGreeting(ctx context.Context, sample GreetingPreview) (
 	return s.preview(ctx, host, "", request)
 }
 
+// CheckKeywords validates a draft and runs the same local match as chat ingestion.
+func (s *Service) CheckKeywords(text string, rules []config.KeywordRule) (KeywordMatch, error) {
+	c := s.cfg.Snapshot().AIMessages
+	validationRules := slices.Clone(rules)
+	for i := range validationRules {
+		validationRules[i].Enabled = false
+	}
+	if !validText(text, c.Limits.InputMaxChars) || !c.ValidKeywordRules(validationRules) {
+		return KeywordMatch{}, ErrInvalid
+	}
+	return MatchKeywords(text, rules), nil
+}
+
+// PreviewKeyword rehearses the eligible draft rule without creating a live job.
+func (s *Service) PreviewKeyword(ctx context.Context, text string, rule config.KeywordRule) (PreviewResult, error) {
+	rule.Enabled = true
+	match, err := s.CheckKeywords(text, []config.KeywordRule{rule})
+	if err != nil || match.RuleID == "" {
+		return PreviewResult{}, ErrInvalid
+	}
+	target := rule.CharacterID
+	if target == "" {
+		target = s.cfg.Snapshot().AIMessages.HostID
+	}
+	return s.preview(ctx, target, "", Utterance{Kind: "keyword_reaction", Text: text, TargetID: target, Instruction: rule.Instruction, ImageIDs: rule.ImageIDs})
+}
+
 func (s *Service) preview(ctx context.Context, characterID, image string, request Utterance) (result PreviewResult, failure error) {
 	kind, text := request.Kind, request.Text
 	if kind == "" {
 		kind = "character_reply"
 	}
-	if kind != "speech" && kind != "character_reply" && kind != "host_reaction" {
+	if kind != "speech" && kind != "character_reply" && kind != "host_reaction" && kind != "keyword_reaction" {
 		return result, ErrInvalid
 	}
 
@@ -96,7 +124,9 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 		return result, ErrNotFound
 	}
 	// Validate the saved provider/catalog without requiring chat participation.
-	c.AIMessages.Characters = []config.AICharacter{*selected}
+	c.AIMessages.KeywordRules = nil
+	c.AIMessages.Characters = keywordCatalog([]config.AICharacter{*selected}, request.ImageIDs)
+	selected = &c.AIMessages.Characters[0]
 	c.AIMessages.HostID = ""
 	c.AIMessages.Reactions = nil
 	if image != "" {
@@ -147,11 +177,11 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 		s.fail(ctx, "", err)
 		return result, err
 	}
-	if err = validatePrepared(p, c.AIMessages); err != nil {
+	if err = validateCandidate(p, c.AIMessages, kind); err != nil {
 		return result, err
 	}
 	p.applyEmotionDelivery(c.AIMessages)
-	if p.InputDecision != "reject" {
+	if p.InputDecision != "reject" && p.InputDecision != "skip" {
 		if ctx.Err() != nil || revision != configRevision(s.cfg.Snapshot()) {
 			return PreviewResult{}, ErrConflict
 		}

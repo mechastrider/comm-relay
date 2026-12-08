@@ -1154,7 +1154,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   }
 
   function isAutomaticGreeting(status) {
-    return status?.reaction === "level_up" || status?.reaction === "new_viewer" || status?.reaction === "returning_viewer";
+    return status?.kind === "keyword_reaction" || status?.reaction === "level_up" || status?.reaction === "new_viewer" || status?.reaction === "returning_viewer";
   }
 
   async function loadRecentMessages() {

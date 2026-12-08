@@ -83,6 +83,8 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 			incoming.AIMessages.Reactions[kind] = submitted.AIMessages.Reactions[kind]
 		} else {
 			switch section {
+			case "keyword-rules":
+				incoming.AIMessages.KeywordRules = submitted.AIMessages.KeywordRules
 			case "providers":
 				incoming.AIMessages.LLM, incoming.AIMessages.TTS = submitted.AIMessages.LLM, submitted.AIMessages.TTS
 			case "host":

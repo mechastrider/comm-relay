@@ -84,3 +84,25 @@ test("assign a host and persist only the selected GG reaction", async ({
   await gg.getByLabel("Host instruction").focus();
   await expect(gg.getByLabel("Host instruction")).toBeInViewport();
 });
+
+test("keyword draft matches Cyrillic typos and survives restart", async ({page,runtime})=>{
+  await page.goto(runtime.url + "/#/interactive/reactions");
+  const section=page.getByRole("region",{name:"Chat keywords",exact:true});
+  await section.getByRole("button",{name:"Add rule"}).click();
+  await section.getByLabel("Rule name").fill("Age");
+  await section.getByLabel("Words and phrases",{exact:true}).fill("джейк\nвозраст|сколько лет");
+  await section.getByLabel("When and how to respond").fill("Only answer a question about your age.");
+  await section.getByLabel("Allow one typo",{exact:false}).check();
+  await section.getByRole("button",{name:"Save",exact:true}).click();
+  await expect(section.getByRole("status")).toContainText("Settings saved");
+  await runtime.restart();
+  await page.reload();
+  await expect(section.getByLabel("Rule name")).toHaveValue("Age");
+  await page.setViewportSize({width:390,height:700});
+  await section.getByLabel("Sample chat message",{exact:true}).fill("Сколько лет, Джйек?");
+  await section.getByRole("button",{name:"Check match"}).click();
+  await expect(section.getByRole("status")).toContainText("Джйек");
+  await section.getByLabel("Sample chat message",{exact:true}).fill("Привет, Джейк!");
+  await section.getByRole("button",{name:"Check match"}).click();
+  await expect(section.getByRole("status")).toContainText("No unambiguous match");
+});

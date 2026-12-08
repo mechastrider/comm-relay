@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/muonsoft/clog"
 
@@ -192,6 +194,9 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		if _, admitErr := v.ai.AdmitReaction(ctx, msg.Platform, msg.ID, chatViewerID, name, msg.Message, event, result.SessionID); admitErr != nil {
 			v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, name, event, admitErr)
 		}
+	}
+	if event == "" && matchedCmd == nil && v.ai != nil && cfg.AIEnabled() && len(cfg.AIMessages.KeywordRules) > 0 {
+		v.tryKeywordReaction(ctx, msg, cfg.AIMessages, chatViewerID, result.SessionID)
 	}
 	v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour)
 
@@ -421,3 +426,18 @@ func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.Prog
 
 // SetAIMessages connects experimental command admission before ordinary chat effects.
 func (v *ViewerIngest) SetAIMessages(service *aimessage.Service) { v.ai = service }
+
+// tryKeywordReaction leaves ordinary chat and activity intact when the background job is skipped.
+func (v *ViewerIngest) tryKeywordReaction(ctx context.Context, msg bus.ChatMessage, c config.AIMessages, viewer, session string) {
+	if msg.Hidden || msg.IsAIMessage || slices.ContainsFunc(msg.Badges, func(b string) bool { return strings.EqualFold(strings.SplitN(b, "/", 2)[0], "bot") }) || utf8.RuneCountInString(msg.Message) > c.Limits.InputMaxChars {
+		return
+	}
+	match := aimessage.MatchKeywords(msg.Message, c.KeywordRules)
+	if match.RuleID == "" {
+		return
+	}
+	_, err := v.ai.AdmitKeyword(ctx, msg.Platform, msg.ID, viewer, command.DisplayName(msg.Username, msg.DisplayName), msg.Message, match.RuleID, session)
+	if err != nil {
+		clog.Debug(ctx, "keyword reaction skipped", "rule", match.RuleID, "reason", err)
+	}
+}

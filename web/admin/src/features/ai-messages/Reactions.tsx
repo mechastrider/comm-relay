@@ -6,6 +6,8 @@ import { CharacterPreview } from "./CharacterPreview";
 import { AIField, AISection } from "./AIFields";
 import type { AISettings } from "./types";
 
+import { KeywordRules } from "./KeywordRules";
+
 const events = ["hi", "bye", "gg", "new_viewer", "returning_viewer"];
 
 type Draft = { enabled: boolean; instruction: string; use_history?: boolean };
@@ -135,7 +137,8 @@ export function Reactions({
   const { t } = useLocale();
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState(0);
-  const dirty = Object.keys(drafts).length > 0 || saving > 0;
+  const [keywordDirty,setKeywordDirty]=useState(false);
+  const dirty = keywordDirty || Object.keys(drafts).length > 0 || saving > 0;
   useEffect(() => {
     onDirtyChange(dirty);
     if (!dirty) return;
@@ -148,6 +151,7 @@ export function Reactions({
     return <p role="status">{runtime.configError || t("state.loading")}</p>;
   return (
     <div className="ai-workspace">
+      <KeywordRules config={config} onDirty={setKeywordDirty}/>
       {events.map((event) => (
         <Reaction
           key={event}

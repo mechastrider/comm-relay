@@ -92,7 +92,7 @@ export function alertRenderModel(alert) {
   };
   if (alert && alert.source === "ai_message" && alert.character_name) {
     return {...base, kind:"ai", name, characterName:text(alert.character_name), viewerText:text(alert.viewer_text),
-      reply:alert.kind === "character_reply", text:text(alert.response_text || alert.text)};
+      reply:alert.kind === "character_reply" || alert.kind === "keyword_reaction", text:text(alert.response_text || alert.text)};
   }
   if (alert && alert.source === "progression") {
     const level = alert.level && typeof alert.level === "object" ? alert.level : null;

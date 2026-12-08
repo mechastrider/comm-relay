@@ -187,3 +187,27 @@ func TestLivePromotionVoiceFollowsBannerAndOptIn(t *testing.T) {
 	publish()
 	require.Empty(t, client.send)
 }
+
+func TestOrdinaryChatRoutesOnlyEligibleKeywordMatches(t *testing.T) {
+	ingest, ai, cfg, db := testAIIngest(t)
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		c.AIMessages.KeywordRules = []config.KeywordRule{{ID: "major", Name: "Major", CharacterID: "mason", Enabled: true, AllowTypo: true, Groups: [][]string{{"товарищ майор"}}, Instruction: "Answer direct calls."}}
+		return nil
+	}))
+	msg := bus.ChatMessage{Platform: "twitch", UserID: "guest", Username: "Guest", Message: "Товарищ маойр!", ID: "bot", Badges: []string{"bot/1"}}
+	ingest.handleMessage(t.Context(), msg)
+	msg.Badges = nil
+	msg.ID = "command"
+	msg.Message = "!unknown товарищ майор"
+	ingest.handleMessage(t.Context(), msg)
+	require.Empty(t, ai.List(t.Context(), "", "", 10).Items)
+	msg.ID = "ordinary"
+	msg.Message = "Товарищ маойр!"
+	ingest.handleMessage(t.Context(), msg)
+	jobs := ai.List(t.Context(), "queued", "", 10).Items
+	require.Len(t, jobs, 1)
+	require.Equal(t, "major", jobs[0].Keyword.ID)
+	require.Equal(t, msg.Message, jobs[0].OriginalText)
+	_, ok := db.ViewerIDForIdentity(msg.Platform, msg.UserID)
+	require.True(t, ok)
+}

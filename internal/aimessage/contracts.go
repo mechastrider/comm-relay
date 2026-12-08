@@ -10,6 +10,7 @@ import (
 
 // Utterance tells the provider whether to voice viewer text or answer an address.
 type Utterance struct {
+	ImageIDs      []string
 	ViewerContext *store.GreetingContext
 	Kind          string
 	ExactName     bool
