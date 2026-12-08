@@ -43,6 +43,10 @@ func loadCharacterPack(pack *Pack) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	var manifest characterPack
+	// Older manifests omit the two keyword limits. Preserve validation of the other required limits.
+	defaults := config.DefaultAIMessages().Limits
+	manifest.Settings.Limits.KeywordIntervalSeconds = defaults.KeywordIntervalSeconds
+	manifest.Settings.Limits.KeywordAttemptsPerHour = defaults.KeywordAttemptsPerHour
 	if err := decoder.Decode(&manifest); err != nil {
 		return errors.Errorf("read %s: %w", characterManifest, err)
 	}

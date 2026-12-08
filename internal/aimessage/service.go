@@ -490,7 +490,8 @@ func (s *Service) keywordAdmission(c config.AIMessages, event, text string, now 
 	for len(attempts) > 0 && !attempts[0].After(now.Add(-time.Hour)) {
 		attempts = attempts[1:]
 	}
-	if len(attempts) >= 10 || len(attempts) > 0 && now.Sub(attempts[len(attempts)-1]) < time.Minute {
+	interval := time.Duration(c.Limits.KeywordIntervalSeconds) * time.Second
+	if len(attempts) >= c.Limits.KeywordAttemptsPerHour || len(attempts) > 0 && now.Sub(attempts[len(attempts)-1]) < interval {
 		observability.Default.RecordAIMessage("keyword_limit")
 		return nil, decline(ErrConflict, "keyword_limit", 0)
 	}

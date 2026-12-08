@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
@@ -239,7 +240,7 @@ export function KeywordRules({
               />
               {t("characters.enabled")}
             </label>
-            <p className="field-hint">{t("keywords.limits")}</p>
+            <p className="field-hint"><Link to="/interactive/settings">{t("keywords.limits")}</Link></p>
           </>
         )}
         <Button type="button" disabled={!draft} onClick={() => void run(false)}>

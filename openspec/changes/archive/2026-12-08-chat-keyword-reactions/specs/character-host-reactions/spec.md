@@ -9,8 +9,13 @@ The system SHALL evaluate enabled ordered groups of words or phrases locally. Ea
 - **AND** preparation may choose silence, consuming one attempt and producing no audio or alert
 
 #### Scenario: A rule is busy or over budget
-- **WHEN** its previous job is pending, the last attempt was under one minute ago or ten admissions occurred within the last running hour
+- **WHEN** its previous job is pending, the configured interval has not elapsed or the configured number of admissions occurred in the preceding hour
 - **THEN** the system skips that background request before provider work and gives queued explicit interactions priority
+
+#### Scenario: Configure keyword limits in Interactive Settings
+- **WHEN** an operator saves a minimum interval (0–3600 seconds) and rolling hourly maximum (1–3600 attempts)
+- **THEN** each rule independently uses those limits and counts silent decisions, retaining recent attempts when the limits change
+- **AND** profiles missing the settings default to 60 seconds and 10 attempts per hour
 
 #### Scenario: Rehearse an operator draft
 - **WHEN** the operator checks a sample

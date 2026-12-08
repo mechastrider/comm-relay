@@ -3,6 +3,7 @@ package aimessage
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -76,4 +77,24 @@ func TestKeywordRehearsalAndReviewedLiveResponse(t *testing.T) {
 	require.Equal(t, 2, *calls)
 	require.Equal(t, "review_pending", s.jobs[j.ID].State)
 	require.Empty(t, *frames)
+}
+
+func TestConfiguredKeywordLimitsApplyToRecentAttempts(t *testing.T) {
+	now := time.Now()
+	s := Service{keywordAttempts: map[string][]time.Time{"bye": {now.Add(-40 * time.Minute), now.Add(-12 * time.Second)}}}
+	c := config.DefaultAIMessages()
+	c.KeywordRules = []config.KeywordRule{{ID: "bye", Enabled: true, Groups: [][]string{{"пока"}}}, {ID: "other", Enabled: true, Groups: [][]string{{"привет"}}}}
+	c.Limits.KeywordIntervalSeconds = 13
+	_, err := s.keywordAdmission(c, "bye", "пока", now)
+	require.ErrorContains(t, err, "keyword_limit")
+	c.Limits.KeywordIntervalSeconds = 12
+	_, err = s.keywordAdmission(c, "bye", "пока", now)
+	require.NoError(t, err)
+	c.Limits.KeywordAttemptsPerHour = 2
+	_, err = s.keywordAdmission(c, "bye", "пока", now)
+	require.ErrorContains(t, err, "keyword_limit")
+	_, err = s.keywordAdmission(c, "other", "привет", now)
+	require.NoError(t, err)
+	_, err = s.keywordAdmission(c, "bye", "пока", now.Add(20*time.Minute))
+	require.NoError(t, err)
 }

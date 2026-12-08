@@ -106,3 +106,19 @@ test("keyword draft matches Cyrillic typos and survives restart", async ({page,r
   await section.getByRole("button",{name:"Check match"}).click();
   await expect(section.getByRole("status")).toContainText("No unambiguous match");
 });
+
+test("shared keyword limits persist in Interactive Settings", async ({ page, runtime }) => {
+  await page.goto(runtime.url + "/#/interactive/settings");
+  const interval = page.getByLabel("Keyword reaction interval, seconds", { exact: true });
+  const hourly = page.getByLabel("Keyword reaction attempts per hour", { exact: true });
+  await expect(interval).toHaveValue("60");
+  await expect(hourly).toHaveValue("10");
+  await interval.fill("0");
+  await hourly.fill("3");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  await runtime.restart();
+  await page.reload();
+  await expect(interval).toHaveValue("0");
+  await expect(hourly).toHaveValue("3");
+});
