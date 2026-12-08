@@ -5,6 +5,56 @@ test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 import { silentWave } from "./silent-wave";
 
+test("deleting a character removes its saved command aliases", async ({ page, runtime }) => {
+  const configURL = runtime.url + "/api/config";
+  const config = await (await page.request.get(configURL)).json();
+  const otherBinding = { trigger: "host", character_id: "host", enabled: true };
+  const uploaded = await page.request.post(runtime.url + "/api/overlay/assets/upload", { multipart: {
+    kind: "alert_image", file: { name: "portrait.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFO0AAAAASUVORK5CYII=", "base64") },
+  } });
+  expect(uploaded.ok()).toBeTruthy();
+  const asset = (await uploaded.json()).filename;
+  config.ai_messages.characters = ["pilot", "host"].map((id) => ({
+    id, label: id === "pilot" ? "Pilot" : "Host", voice_id: "voice", default_delivery: "neutral",
+    images: [{ id: "portrait", asset, description: "Default portrait" }],
+  }));
+  config.ai_messages.host_id = "host";
+  config.ai_messages.commands = [
+    { trigger: "pilot", character_id: "pilot", enabled: true },
+    { trigger: "old-pilot", character_id: "pilot", enabled: false },
+    otherBinding,
+  ];
+  const saved = await page.request.post(configURL + "/update", { data: config });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+
+  await page.goto(runtime.url + "/#/interactive/characters");
+  await page.reload();
+  const pilot = page.getByRole("button", { name: /^Pilot/ });
+  await expect(pilot).toBeVisible();
+  await pilot.click();
+  const remove = page.getByRole("button", { name: "Remove character" });
+  const dialog = page.getByRole("dialog", { name: "Remove character" });
+  await expect(remove).toBeEnabled();
+  await remove.click();
+  await expect(dialog.getByText("!pilot, !old-pilot", { exact: false })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  expect((await (await page.request.get(configURL)).json()).ai_messages.commands).toHaveLength(3);
+
+  await page.setViewportSize({ width: 390, height: 760 });
+  await remove.click();
+  await expect(dialog.getByText("!pilot, !old-pilot", { exact: false })).toBeInViewport();
+  await dialog.getByRole("button", { name: "Remove character" }).click();
+  await expect(pilot).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Host/ })).toBeVisible();
+
+  await runtime.restart();
+  const persisted = (await (await page.request.get(configURL)).json()).ai_messages;
+  expect(persisted.characters.map((character: { id: string }) => character.id)).toEqual(["host"]);
+  expect(persisted.commands).toEqual([otherBinding]);
+  expect(persisted.host_id).toBe("host");
+});
+
 
 test("character gallery keeps equal insets with visible and hidden scrollbars", async ({ browserName, page, runtime }, info) => {
   const config = await (await page.request.get(runtime.url + "/api/config")).json();

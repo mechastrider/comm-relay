@@ -103,8 +103,25 @@ export function Characters({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
     },"cast");
     setAddressEnabled(null); setChatName(null); setDraft(null); setEditing(false); setFeedback(t("ai.saved"));
   }
+  async function deleteCharacter(id: string) {
+    await runtime.updateConfig((latest) => {
+      const current = latest.ai_messages!;
+      return {
+        ...latest,
+        ai_messages: {
+          ...current,
+          characters: current.characters.filter((ch) => ch.id !== id),
+          commands: (current.commands ?? []).filter((cmd) => cmd.character_id !== id),
+        },
+      };
+    }, "cast");
+    setDeleting(false);
+    setSelectedID(null);
+    setFeedback(t("ai.saved"));
+  }
   if (!config) return <p role="status">{runtime.configError || t("state.loading")}</p>;
   const filtered = characters.filter((ch) => [ch.label, ch.description, ...bindings(ch.id).map((cmd) => "!" + cmd.trigger)].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const linkedCommands = character ? bindings(character.id).map((cmd) => "!" + cmd.trigger) : [];
   return <div className="characters-workspace">
     {loadError && <p className="field-error" role="alert">{t("characters.commandsFailed")} <Button type="button" onClick={() => setLoadAttempt((n) => n + 1)}>{t("characters.retry")}</Button></p>}
     {error && <p className="field-error" role="alert" tabIndex={-1} ref={errorRef}>{error}</p>}
@@ -138,12 +155,28 @@ export function Characters({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
             <details className="character-disclosure"><summary>{t("characters.personaVoice")}<span>{t("ai.delivery." + character.default_delivery)}</span></summary><div className="form"><p>{character.description || t("characters.noRole")}</p><p>{t("ai.voice_id")}: {character.voice_id || t("characters.noVoice")}</p><p>{t("ai.use_when")}: {character.use_when || "—"}</p></div></details>
             <details className="character-disclosure"><summary>{t("characters.images")}<span>{character.images.length}</span></summary><div className="character-image-gallery">{character.images.map((im, i) => { const asset = im.asset || commands.find((cmd) => cmd.id === im.command_id)?.image_asset; return <figure key={im.id}>{asset && <img src={"/overlay/assets/" + encodeURIComponent(asset)} alt={im.description} />}<figcaption>{i === 0 && <strong>{t("ai.defaultImage")} · </strong>}{im.description || "—"}</figcaption></figure>; })}</div></details>
             <details className="character-disclosure"><summary>{t("characters.usage")}<span>{bindings(character.id).map((cmd) => "!" + cmd.trigger).join(", ") || t("characters.noCommands")}</span></summary><div className="form"><p>{t(character.speech_disabled ? "characters.speechOff" : "characters.speechOn")}</p>{bindings(character.id).map((cmd) => <p key={cmd.trigger}>!{cmd.trigger} · {t(cmd.enabled ? "characters.enabled" : "characters.disabled")}</p>)}</div></details>
-            <div className="ai-actions"><Button type="button" variant="danger" disabled={busy || config.host_id===character.id || bindings(character.id).length > 0} onClick={() => setDeleting(true)}>{t("ai.removeCharacter")}</Button>{bindings(character.id).length > 0 && <p className="field-hint">{t("ai.unlinkFirst")}</p>}</div>
+            <div className="ai-actions"><Button type="button" variant="danger" disabled={busy || config.host_id === character.id} onClick={() => { setError(""); setDeleting(true); }}>{t("ai.removeCharacter")}</Button></div>
           </>}
         </div>
       </div>
     </>}
     <Dialog id="character-discard" open={discard !== null} title={t("dialog.discardUnsavedTitle")} onClose={() => setDiscard(null)} actions={<><Button type="button" onClick={() => setDiscard(null)}>{t("dialog.keepEditing")}</Button><Button type="button" variant="danger" onClick={() => { if (discard) finishLeave(discard); }}>{t("dialog.discardChanges")}</Button></>}><p>{t("settings.discardConfirm")}</p></Dialog>
-    <Dialog id="character-delete" open={deleting} title={t("ai.removeCharacter")} onClose={() => { if (!busy) setDeleting(false); }} actions={<><Button type="button" disabled={busy} onClick={() => setDeleting(false)}>{t("characters.cancel")}</Button><Button type="button" variant="danger" disabled={busy} onClick={() => void run(async () => { await persist(characters.filter((ch) => ch.id !== selectedID)); setDeleting(false); setSelectedID(null); })}>{t("ai.removeCharacter")}</Button></>}><p>{t("characters.deleteHint")} {character?.label}</p>{error && <p role="alert" className="field-error">{error}</p>}</Dialog>
+    <Dialog
+      id="character-delete"
+      open={deleting}
+      title={t("ai.removeCharacter")}
+      onClose={() => { if (!busy) setDeleting(false); }}
+      actions={<>
+        <Button type="button" disabled={busy} onClick={() => setDeleting(false)}>{t("characters.cancel")}</Button>
+        <Button type="button" variant="danger" disabled={busy || !character || config.host_id === character.id} onClick={() => {
+          if (character) void run(() => deleteCharacter(character.id));
+        }}>{t("ai.removeCharacter")}</Button>
+      </>}
+    >
+      <p><strong>{character?.label}</strong></p>
+      <p>{t("characters.deleteHint")}</p>
+      {linkedCommands.length > 0 && <p>{t("characters.deleteCommands")} {linkedCommands.join(", ")}</p>}
+      {error && <p role="alert" className="field-error">{error}</p>}
+    </Dialog>
   </div>;
 }
