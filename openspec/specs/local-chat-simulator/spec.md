@@ -35,3 +35,10 @@ The simulator SHALL publish ordinary chat events using platform simulator, a sta
 
 - **WHEN** an unknown actor or empty message is submitted
 - **THEN** the server rejects the request before publishing any chat event
+
+#### Scenario: Operator tests a complex nickname
+
+- **WHEN** the operator enters a nickname of up to 64 Unicode code points for a selected actor and submits a line
+- **THEN** the simulator SHALL use the nickname as both username and display name, preserving internal spaces, punctuation and Unicode characters
+- **AND** the actor retains the same user ID and accumulated rewards across renames
+- **AND** an omitted or blank nickname uses the actor's original username and display name

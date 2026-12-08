@@ -22,8 +22,9 @@ func sendSimulatedMessage(events *bus.Bus) http.HandlerFunc {
 			return
 		}
 		var input struct {
-			Actor   string `json:"actor"`
-			Message string `json:"message"`
+			Nickname string `json:"nickname"`
+			Actor    string `json:"actor"`
+			Message  string `json:"message"`
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
 		decoder.DisallowUnknownFields()
@@ -37,11 +38,19 @@ func sendSimulatedMessage(events *bus.Bus) http.HandlerFunc {
 			writeError(w, http.StatusUnprocessableEntity, "select a viewer and enter 1 to 500 characters")
 			return
 		}
+		username := input.Actor
+		if nickname := strings.TrimSpace(input.Nickname); nickname != "" {
+			if utf8.RuneCountInString(nickname) > 64 {
+				writeError(w, http.StatusUnprocessableEntity, "nickname must be 64 characters or fewer")
+				return
+			}
+			username, name = nickname, nickname
+		}
 		msg := bus.ChatMessage{
 			Platform:    "simulator",
 			ID:          uuid.NewString(),
 			UserID:      input.Actor,
-			Username:    input.Actor,
+			Username:    username,
 			DisplayName: name,
 			Message:     message,
 			Timestamp:   time.Now().UTC(),

@@ -89,7 +89,7 @@ By default CommRelay listens on `127.0.0.1:17877`. The admin panel is available 
 
 ### Manual chat testing
 
-Launch `comm-relay-desktop -simulate-chat` to open the [test chat](http://127.0.0.1:17879/simulator/) in your browser. With `comm-relay-server -simulate-chat`, open the URL manually. Choose Alice, Boris or Sam, type a message or a command configured in the test admin, and press Enter.
+Launch `comm-relay-desktop -simulate-chat` to open the [test chat](http://127.0.0.1:17879/simulator/) in your browser. With `comm-relay-server -simulate-chat`, open the URL manually. Choose Alice, Boris or Sam, type a message or a command configured in the test admin, and press Enter. The optional viewer nickname accepts up to 64 Unicode characters, including spaces and emoji. Renaming a viewer preserves their ID and rewards.
 
 Point an OBS messages dock at `http://127.0.0.1:17879/dock/messages` and a Browser Source at `http://127.0.0.1:17879/overlay`. Submitted lines use the ordinary chat pipeline with platform `simulator`. Session history, viewers and awards persist in the `chat-simulator/` child of the usual data directory. As in a live instance, the dock keeps recent chat lines until restart. Real chat connectors stay off in this mode. The live instance can run alongside it.
 

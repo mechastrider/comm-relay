@@ -4,6 +4,8 @@ export default {
   "sim.admin": "Админка",
   "sim.dock": "Док сообщений",
   "sim.overlay": "Оверлей",
+  "sim.nickname": "Ник зрителя (необязательно)",
+  "sim.nicknameLength": "Введите не более 64 символов.",
   "sim.actor": "Зритель",
   "sim.message": "Сообщение или команда",
   "sim.send": "Отправить",

@@ -35,9 +35,11 @@ func TestSimulatorIsolatesIngestAndPreservesViewer(t *testing.T) {
 		require.NoError(t, r.Body.Close())
 		return r.StatusCode
 	}
-	const line = `{"actor":"alice","message":"!hello"}`
+	const nickname = "Кот 👩🏽‍🚀 <夜> e\u0301"
+	const line = `{"actor":"alice","message":"!hello","nickname":"` + nickname + `"}`
 	require.Equal(t, http.StatusMethodNotAllowed, post(normal, line))
 	require.Equal(t, http.StatusUnprocessableEntity, post(app, `{"actor":"twitch","message":"spoof"}`))
+	require.Equal(t, http.StatusUnprocessableEntity, post(app, `{"actor":"alice","message":"test","nickname":"`+strings.Repeat("🐱", 65)+`"}`))
 	require.Equal(t, http.StatusAccepted, post(app, line))
 	require.Eventually(t, func() bool {
 		_, found := app.viewerStore.ViewerIDForIdentity("simulator", "alice")
@@ -47,7 +49,10 @@ func TestSimulatorIsolatesIngestAndPreservesViewer(t *testing.T) {
 	_, found := normal.viewerStore.ViewerIDForIdentity("simulator", "alice")
 	require.False(t, found)
 	var recent struct {
-		Messages []struct{ Platform, Message, ID string }
+		Messages []struct {
+			Platform, Message, ID, Username string
+			DisplayName                     string `json:"display_name"`
+		}
 	}
 	require.EventuallyWithT(t, func(check *assert.CollectT) {
 		r, err := http.Get(app.AdminURL() + "api/messages/recent")
@@ -58,6 +63,8 @@ func TestSimulatorIsolatesIngestAndPreservesViewer(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond)
 	require.Equal(t, "simulator", recent.Messages[0].Platform)
 	require.Equal(t, "!hello", recent.Messages[0].Message)
+	require.Equal(t, nickname, recent.Messages[0].DisplayName)
+	require.Equal(t, nickname, recent.Messages[0].Username)
 	require.NotEmpty(t, recent.Messages[0].ID)
 	require.NoError(t, app.Stop(context.Background()))
 	app = start(sim)

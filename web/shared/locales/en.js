@@ -4,6 +4,8 @@ export default {
   "sim.admin": "Admin",
   "sim.dock": "Messages dock",
   "sim.overlay": "Overlay",
+  "sim.nickname": "Viewer nickname (optional)",
+  "sim.nicknameLength": "Enter up to 64 characters.",
   "sim.actor": "Viewer",
   "sim.message": "Message or command",
   "sim.send": "Send",
