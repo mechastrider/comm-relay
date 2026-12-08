@@ -123,7 +123,10 @@ test("inspector, progression lists and media previews expose valid accessible se
     page.locator('#awards-list [role="option"]').first(),
   ).toHaveAttribute("tabindex", "0");
   await page.goto(runtime.url + "/#/audience/greetings");
-  await expect(page.getByRole("form",{name:"First-time viewer"})).toBeVisible();
+  const name = "First-time viewer";
+  await page.getByRole("button", { name, exact: true }).click();
+  const editor = page.getByRole("dialog", { name, exact: true });
+  await expect(editor.getByRole("form", { name, exact: true })).toBeVisible();
 });
 
 test("achievement subject uses catalog names and preserves unavailable IDs with retry", async ({

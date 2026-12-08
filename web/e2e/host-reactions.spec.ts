@@ -137,7 +137,8 @@ test("shared keyword limits persist in Interactive Settings", async ({ page, run
   await interval.fill("0");
   await hourly.fill("3");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  const settings = page.getByRole("tabpanel", { name: "Settings", exact: true });
+  await expect(settings.getByText("Settings saved", { exact: true })).toBeVisible();
   await runtime.restart();
   await page.reload();
   await expect(interval).toHaveValue("0");

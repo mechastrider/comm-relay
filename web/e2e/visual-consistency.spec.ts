@@ -130,25 +130,24 @@ for (const locale of ["ru-RU", "en-GB"]) {
 }
 
 for (const width of [390, 1100]) {
-  test(`host reaction fields align with the card heading at ${width}px`, async ({ page, runtime }) => {
+  test(`host reaction fields align with the dialog heading at ${width}px`, async ({ page, runtime }) => {
     await page.setViewportSize({ width, height: 760 });
-    await page.goto(runtime.url + "/#/interactive/settings");
-    const reference = page.locator(".ai-panel").filter({ has: page.locator("textarea") }).first();
-    await expect(reference).toBeVisible();
-    const referenceBox = (await reference.boundingBox())!;
-    const referenceField = (await reference.getByRole("textbox").first().boundingBox())!;
-    const inset = referenceField.x - referenceBox.x;
-    expect(inset).toBeGreaterThan(0);
     await page.goto(runtime.url + "/#/interactive/reactions");
-    const cards = page.getByRole("form");
-    await expect(cards).toHaveCount(5);
-    for (const card of await cards.all()) {
-      const header = await card.getByRole("heading").boundingBox();
-      const input = await card.getByRole("textbox").boundingBox();
-      const panel = await card.boundingBox();
-      expect(input!.x - panel!.x).toBeCloseTo(inset, 0);
-      expect(input!.x).toBeCloseTo(header!.x, 0);
-      expect(panel!.x + panel!.width - input!.x - input!.width).toBeCloseTo(header!.x - panel!.x, 0);
+    const catalog = page.getByRole("region", { name: "Built-in reactions" });
+    for (const name of ["Greeting", "Farewell", "GG reaction", "First-time viewer", "Returning viewer"]) {
+      await catalog.getByRole("button", { name, exact: true }).click();
+      const editor = page.getByRole("dialog", { name, exact: true });
+      const heading = (await editor.getByRole("heading", { name, exact: true }).boundingBox())!;
+      const field = (await editor.getByRole("textbox", { name: "Host instruction" }).boundingBox())!;
+      const body = await editor.locator(".dialog-body").evaluate(el => ({
+        x: el.getBoundingClientRect().left,
+        width: el.clientWidth, // Exclude the reserved scrollbar gutter.
+      }));
+      const inset = heading.x - body.x;
+      expect(inset).toBeGreaterThan(0);
+      expect(field.x).toBeCloseTo(heading.x, 0);
+      expect(body.x + body.width - field.x - field.width).toBeCloseTo(inset, 0);
+      await editor.getByRole("button", { name: "Cancel", exact: true }).click();
     }
   });
 }
