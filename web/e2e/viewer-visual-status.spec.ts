@@ -143,7 +143,10 @@ test("Studio switches live rank artwork with the MW5 theme", async ({ page, runt
   const mw5 = page.locator('.theme-card[data-theme="cockpit_popups"]');
   const winter = page.locator('.theme-card[data-theme="polar_night"]');
   await mw5.click();
+  const rebels = page.locator('.theme-card[data-theme="g_rebels_popups"]');
   await mw5.press("ArrowRight");
+  await expect(rebels).toBeFocused();
+  await rebels.press("ArrowRight");
   await expect(winter).toBeFocused();
   await expect(winter).toHaveAttribute("aria-checked", "true");
   const publish = page.locator("#studio-publish:visible, #studio-compact-publish:visible");
@@ -162,6 +165,7 @@ test("Studio switches live rank artwork with the MW5 theme", async ({ page, runt
     getComputedStyle(node, "::after").animationName)).toBe("none");
   await page.setViewportSize({ width: 390, height: 844 });
   await winter.press("ArrowLeft");
+  await rebels.press("ArrowLeft");
   await expect(mw5).toBeFocused();
   await publish.click();
   await expect(badge.locator(".viewer-level-badge__polar")).toBeHidden();

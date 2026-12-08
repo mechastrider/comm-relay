@@ -1,8 +1,10 @@
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
-import { useRef, useEffect, useState, type ReactNode } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useLocale } from "../../app/locale";
 import type { Surface, Values } from "./model";
+import { ThemePicker } from "./ThemePicker";
+
 export function Inspector({
   values,
   errors,
@@ -11,7 +13,6 @@ export function Inspector({
   change,
   reset,
   upload,
-  themes,
 }: {
   values: Values;
   errors: Record<string, string>;
@@ -20,7 +21,6 @@ export function Inspector({
   change: (id: string, value: string | boolean) => void;
   reset: (group: string) => void;
   upload: (file: File) => void;
-  themes: ReactNode;
 }) {
   const { t } = useLocale();
   const body = useRef<HTMLDivElement>(null);
@@ -87,49 +87,8 @@ export function Inspector({
               >
                 {t("obs.theme")}
               </span>
-              <select
-                id="overlay-theme"
-                name="overlay_theme"
-                className="visually-hidden"
-                tabIndex={-1}
-                aria-hidden="true"
-                value={String(values["overlay-theme"] ?? "")}
-                disabled={busy}
-                onChange={(event) =>
-                  change("overlay-theme", event.target.value)
-                }
-                aria-invalid={!!errors["overlay-theme"]}
-              >
-                <option value="default" data-i18n="obs.themeDefault">
-                  {t("obs.themeDefault")}
-                </option>
-                <option value="dashboard" data-i18n="obs.themeTextOnly">
-                  {t("obs.themeTextOnly")}
-                </option>
-                <option value="cockpit_panel" data-i18n="obs.themeCockpitPanel">
-                  {t("obs.themeCockpitPanel")}
-                </option>
-                <option
-                  value="cockpit_popups"
-                  data-i18n="obs.themeCockpitPopups"
-                >
-                  {t("obs.themeCockpitPopups")}
-                </option>
-                <option value="polar_night" data-i18n="obs.themePolarNight">
-                  {t("obs.themePolarNight")}
-                </option>
-                <option value="g_rebels_popups" data-i18n="obs.themeGRebels">
-                  {t("obs.themeGRebels")}
-                </option>
-              </select>
-              <div
-                id="overlay-theme-picker"
-                className="theme-picker"
-                role="radiogroup"
-                aria-labelledby="overlay-theme-label"
-              >
-                {themes}
-              </div>
+              <ThemePicker theme={String(values["overlay-theme"])} busy={busy}
+                invalid={!!errors["overlay-theme"]} choose={(theme) => change("overlay-theme", theme)} />
               <p className="field-hint" data-i18n="obs.themeHint">
                 {t("obs.themeHint")}
               </p>

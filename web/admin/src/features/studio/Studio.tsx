@@ -50,14 +50,6 @@ function focusField(id: string) {
   });
 }
 const surfaces: Surface[] = ["chat", "leaderboard", "alerts", "recap"];
-const themes = {
-  default: "obs.themeDefault",
-  dashboard: "obs.themeTextOnly",
-  cockpit_panel: "obs.themeCockpitPanel",
-  cockpit_popups: "obs.themeCockpitPopups",
-  polar_night: "obs.themePolarNight",
-  g_rebels_popups: "obs.themeGRebels",
-};
 type Prompt = "" | "create" | "rename" | "duplicate" | "delete";
 export function Studio() {
   const { t } = useLocale(),
@@ -333,7 +325,7 @@ export function Studio() {
           : normalizePreset({
               id: "preset-" + crypto.randomUUID(),
               name: trimmed,
-              theme: selected.theme,
+              theme: selected.theme === "cockpit_panel" ? "default" : selected.theme,
             });
       next = [...presets, created];
       setSelection(created.id);
@@ -489,42 +481,6 @@ export function Studio() {
                 );
               }}
               upload={(file) => void upload(file)}
-              themes={Object.entries(themes).map(([theme, key], index) => (
-                <button
-                  key={theme}
-                  type="button"
-                  className="theme-card"
-                  data-theme={theme}
-                  role="radio"
-                  aria-checked={selected.theme === theme}
-                  tabIndex={selected.theme === theme ? 0 : -1}
-                  disabled={busy}
-                  onClick={() => change("overlay-theme", theme)}
-                  onKeyDown={(event) => {
-                    const offset = ["ArrowRight", "ArrowDown"].includes(
-                      event.key,
-                    )
-                      ? 1
-                      : ["ArrowLeft", "ArrowUp"].includes(event.key)
-                        ? -1
-                        : 0;
-                    if (offset) {
-                      event.preventDefault();
-                      const ids = Object.keys(themes);
-                      const next = ids[(index + offset + ids.length) % ids.length];
-                      change("overlay-theme", next);
-                      document
-                        .querySelector<HTMLButtonElement>(
-                          `.theme-card[data-theme="${next}"]`,
-                        )
-                        ?.focus();
-                    }
-                  }}
-                >
-                  <span className="theme-card__thumb" aria-hidden="true" />
-                  <em className="theme-card__label">{t(key)}</em>
-                </button>
-              ))}
             />
 
           </>

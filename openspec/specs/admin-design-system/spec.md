@@ -108,16 +108,26 @@ On wide desktop viewports Studio SHALL give the preview pane more horizontal spa
 - **AND** the last Advanced field and its hint are reachable without being covered by the footer or Publish
 
 ### Requirement: Theme picking is visual
-The essential theme control SHALL present each supported overlay theme as a labeled visual choice, not as the only appearance of a long unlabeled list of engineering names. Each choice MUST expose the theme's accessible name. Selecting a theme MUST update the draft preview.
+The essential theme control SHALL present each selectable overlay theme as a labeled visual choice, not as the only appearance of a long unlabeled list of engineering names. Each choice MUST expose the theme's accessible name. Selecting a theme MUST update the draft preview.
 
 #### Scenario: Choose cockpit popups
-- **WHEN** the operator activates the Cockpit popups theme choice
+- **WHEN** the operator activates the MW5 Mercs theme choice
 - **THEN** the Studio preview uses theme `cockpit_popups` in the draft
 - **AND** the choice is identifiable by accessible name as well as appearance
 
 #### Scenario: Read theme choices at compact width
 - **WHEN** the Studio inspector is compact or viewed at 200% zoom
 - **THEN** theme cards retain a readable label of at least the interface caption size, a visible selected mark, and a usable touch target
+
+#### Scenario: Preserve an archived theme
+- **WHEN** a preset already uses `cockpit_panel`
+- **THEN** Studio identifies the current choice as archived and retains its rendering
+- **AND** other presets can select Default, Text only, MW5 Mercs, G-Rebels or Polar Night
+
+#### Scenario: Discuss a custom theme
+- **WHEN** the operator opens the separate contact action in the theme grid
+- **THEN** a dismissible dialog offers Telegram and GitHub Issues and describes channel-specific themes and builds
+- **AND** closing it returns focus to the action and preserves the draft and preview
 
 ### Requirement: Progressive disclosure does not hide required names
 Collapsed Advanced, preview overflow, and Add to OBS triggers MUST have visible text or an accessible name plus hover/focus tooltip when icon-only. Opening a disclosure MUST not trap focus or clip the newly revealed fields.
@@ -231,12 +241,14 @@ Ordinary admin action buttons SHALL use shared 38 CSS pixel minimum height, 12px
 #### Scenario: Narrow translated actions
 - **WHEN** the viewport is narrow and labels are Russian or English
 - **THEN** actions provide at least 44px targets and remain reachable without clipped text
+
 ### Requirement: Catalog editors share semantic form sections
 Greetings, awards and commands SHALL group related fields using shared neutral thin-border sections, spacing and heading typography. Commands SHALL show action-specific groups only when applicable. Browser-default fieldset decoration MUST NOT determine the section appearance.
 #### Scenario: Edit related catalog entries
 - **WHEN** an operator switches between greetings, awards and commands
 - **THEN** equivalent content, media and appearance groups use the same visual treatment
 - **AND** field labels, IDs, validation associations, preview, save and dirty-navigation behavior remain intact
+
 ### Requirement: Admin visual primitives share semantic styling
 Admin fields, labels, hints, panel headings, chips, checkbox and range controls SHALL use consistent semantic typography, palette, spacing and states. Workspace layout MAY vary by task. Ordinary action styling MUST remain consistent for upload-label and button elements.
 #### Scenario: Native and template controls
@@ -256,3 +268,11 @@ Admin fields, labels, hints, panel headings, chips, checkbox and range controls 
 - **WHEN** an operator hovers or keyboard-focuses Studio preview options or preset actions
 - **THEN** the complete tooltip remains visible without clipping by the preview or inspector columns
 - **AND** the preview canvas remains clipped to its stage and the long inspector body remains scrollable
+
+### Requirement: About presents channel customization
+About SHALL center its heading and readable panel, place the copy action next to the version, and share localized customization guidance and contact actions with Studio.
+
+#### Scenario: Open contact options
+- **WHEN** the operator views About on a desktop or narrow screen
+- **THEN** they can read the invitation and open the Telegram support chat or the project GitHub Issues page
+- **AND** an opening failure is reported beside the contact controls

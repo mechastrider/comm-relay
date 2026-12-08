@@ -250,7 +250,6 @@
   .settings-nav__link,
   .shell-nav__link,
   .control-grid .btn-physical,
-  .about-link-btn,
   .skip-link {
     min-height: var(--touch-target-narrow);
   }
