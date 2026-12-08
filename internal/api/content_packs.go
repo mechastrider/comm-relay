@@ -2,10 +2,7 @@ package api
 
 import (
 	"encoding/json"
-	"mime"
-	"net"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -46,21 +43,7 @@ func editsPackContent(path string) bool {
 }
 func packHandler(opts Options) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// This endpoint accesses operator-selected local directories. Require a loopback
-		// client and host, JSON, and a same-origin browser request (also prevents DNS rebinding).
-		host := func(s string) string {
-			h, _, e := net.SplitHostPort(s)
-			if e == nil {
-				return h
-			}
-			return s
-		}
-		origin := r.Header.Get("Origin")
-		u, e := url.Parse(origin)
-		mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		localHost := host(r.Host)
-		hostAllowed := net.ParseIP(localHost).IsLoopback() || strings.EqualFold(localHost, "localhost")
-		if !net.ParseIP(host(r.RemoteAddr)).IsLoopback() || !hostAllowed || mt != "application/json" || (origin != "" && (e != nil || u.Host != r.Host || u.Scheme != "http")) {
+		if !localJSONRequest(r) {
 			writeError(w, http.StatusForbidden, "local same-origin JSON request required")
 			return
 		}

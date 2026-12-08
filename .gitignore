@@ -2,6 +2,7 @@ config.json
 logs/
 overlay-assets/
 var/
+/chat-simulator/
 
 # Application binaries (see README)
 /comm-relay

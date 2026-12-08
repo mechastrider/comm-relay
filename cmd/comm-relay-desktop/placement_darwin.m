@@ -16,10 +16,11 @@ static void rememberNormal(void) {
         normal = window.frame;
 }
 
-int restoreDesktopFrame(DesktopFrame f) {
+int restoreDesktopFrame(DesktopFrame f, const char *title) {
     onMain(^{
+        NSString *expectedTitle = [NSString stringWithUTF8String:title];
         for (NSWindow *candidate in NSApp.windows) {
-            if ([candidate.title isEqualToString:@"CommRelay"]) {
+            if ([candidate.title isEqualToString:expectedTitle]) {
                 window = candidate;
                 break;
             }

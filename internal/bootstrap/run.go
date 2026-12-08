@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -17,13 +18,24 @@ import (
 
 // Options configures process startup.
 type Options struct {
-	ConfigPath string
-	Desktop    bool
-	SecretsDir string
-	SecretEnv  []string
-	Addr       string
-	WebRoot    string
-	Debug      bool
+	simulateChat bool
+	ConfigPath   string
+	Desktop      bool
+	SecretsDir   string
+	SecretEnv    []string
+	Addr         string
+	WebRoot      string
+	Debug        bool
+}
+
+// WithChatSimulator selects a persistent child profile and a dedicated loopback listener.
+func (opts Options) WithChatSimulator() Options {
+	opts.simulateChat = true
+	opts.ConfigPath = filepath.Join(filepath.Dir(opts.ConfigPath), "chat-simulator", "config.json")
+	opts.Addr = "127.0.0.1:17879"
+	opts.SecretsDir = ""
+	opts.SecretEnv = nil
+	return opts
 }
 
 // Run wires config, event bus, WebSocket hub, HTTP API, and connectors, then blocks until shutdown.
@@ -62,7 +74,7 @@ func Run(opts Options) error {
 		return errors.Errorf("start app: %w", err)
 	}
 
-	app.LogStartup(ctx, addr, opts.ConfigPath, opts.WebRoot, logSession.FilePath(), cfg)
+	app.LogStartup(ctx, addr, opts.ConfigPath, opts.WebRoot, logSession.FilePath())
 
 	<-ctx.Done()
 

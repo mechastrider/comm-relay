@@ -67,6 +67,9 @@ func openProfile(opts Options) (*store.Store, *config.Store, error) {
 		return nil, nil, statErr
 	}
 	legacy := config.Default()
+	if opts.simulateChat {
+		legacy.ServerPort = 17879
+	}
 	if !initialized && exists {
 		legacy, err = config.ReadReleaseConfig(opts.ConfigPath)
 		if err != nil {

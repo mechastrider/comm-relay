@@ -107,14 +107,20 @@ func (a *desktopApp) tryNavigateAdmin() {
 func (a *desktopApp) startup(ctx context.Context) {
 	a.wailsCtx = ctx
 	logging.SetupStderr(a.debug)
-	a.ensureLinuxDesktopEntry(ctx)
+	if !simulateChatFlag {
+		a.ensureLinuxDesktopEntry(ctx)
+	}
 
 	configPath := a.configPath()
-	app, err := bootstrap.New(bootstrap.Options{
+	opts := bootstrap.Options{
 		ConfigPath: configPath, Desktop: true,
 		WebRoot: a.webRoot(),
 		Debug:   a.debug,
-	})
+	}
+	if simulateChatFlag {
+		opts = opts.WithChatSimulator()
+	}
+	app, err := bootstrap.New(opts)
 	if err != nil {
 		clog.Errorf(ctx, "initialize relay: %w", err)
 		runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
@@ -128,7 +134,7 @@ func (a *desktopApp) startup(ctx context.Context) {
 
 	snapshot := app.Config.Snapshot()
 	cfg := &snapshot
-	logSession, logErr := logging.Setup(cfg.Logging, configPath, a.debug)
+	logSession, logErr := logging.Setup(cfg.Logging, opts.ConfigPath, a.debug)
 	if logErr != nil {
 		clog.Warn(ctx, "session log file unavailable", slog.Any("error", logErr))
 	}
@@ -151,7 +157,12 @@ func (a *desktopApp) startup(ctx context.Context) {
 	a.relay = app
 	a.adminURL = app.AdminURL()
 	a.navMu.Unlock()
-	app.LogStartup(ctx, cfg.ListenAddr(), configPath, a.webRoot(), logSession.FilePath(), cfg)
+	addr := cfg.ListenAddr()
+	if simulateChatFlag {
+		addr = opts.Addr
+		runtime.BrowserOpenURL(ctx, app.AdminURL()+"simulator/")
+	}
+	app.LogStartup(ctx, addr, opts.ConfigPath, a.webRoot(), logSession.FilePath())
 	clog.Info(ctx, "comm-relay desktop ready", slog.String("admin_url", a.adminURL))
 	a.tryNavigateAdmin()
 }
@@ -242,10 +253,25 @@ func (a *desktopApp) ensureLinuxDesktopEntry(ctx context.Context) {
 }
 
 var (
-	configPathFlag string
-	webRootFlag    string
-	debugFlag      bool
+	configPathFlag   string
+	webRootFlag      string
+	debugFlag        bool
+	simulateChatFlag bool
 )
+
+func desktopWindowTitle() string {
+	if simulateChatFlag {
+		return "CommRelay · Simulator"
+	}
+	return "CommRelay"
+}
+
+func desktopWindowClass() string {
+	if simulateChatFlag {
+		return "CommRelaySimulatorWindow"
+	}
+	return "CommRelayMainWindow"
+}
 
 func main() {
 	packcli.Dispatch()
@@ -253,6 +279,7 @@ func main() {
 	flag.StringVar(&webRootFlag, "web", "", "path to web static assets on disk (default: embedded)")
 	flag.BoolVar(&debugFlag, "debug", false, "enable debug logging")
 	dataDir := flag.String("data-dir", "", "profile directory")
+	flag.BoolVar(&simulateChatFlag, "simulate-chat", false, "open a local test chat with its own profile")
 	flag.Parse()
 	if *dataDir != "" {
 		if configPathFlag != "" {
@@ -265,8 +292,12 @@ func main() {
 	app := &desktopApp{debug: debugFlag}
 	desktopAPI := &DesktopAPI{app: app}
 
+	instanceID := "mechastrider.comm-relay.desktop"
+	if simulateChatFlag {
+		instanceID += ".simulator"
+	}
 	err := wails.Run(&options.App{
-		Title:             "CommRelay",
+		Title:             desktopWindowTitle(),
 		Width:             1100,
 		Height:            760,
 		MinWidth:          800,
@@ -288,7 +319,7 @@ func main() {
 		OnDomReady:    app.domReady,
 		OnShutdown:    app.shutdown,
 		OnBeforeClose: app.beforeClose,
-		Windows:       &windows.Options{WindowClassName: "CommRelayMainWindow"},
+		Windows:       &windows.Options{WindowClassName: desktopWindowClass()},
 		Bind: []interface{}{
 			desktopAPI,
 		},
@@ -307,7 +338,7 @@ func main() {
 			},
 		},
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId: "mechastrider.comm-relay.desktop",
+			UniqueId: instanceID,
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
 				if app.wailsCtx == nil {
 					return

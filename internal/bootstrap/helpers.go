@@ -5,15 +5,16 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/muonsoft/clog"
-
-	"github.com/mechastrider/comm-relay/internal/config"
 )
 
-func logStartup(ctx context.Context, addr, configPath, webRoot, logFile string, cfg *config.Config) {
-	connectors := enabledConnectors(cfg)
+func logStartup(ctx context.Context, addr, configPath, webRoot, logFile string, simulateChat bool) {
+	connectors := "twitch, youtube, vk, goodgame"
+	if simulateChat {
+		connectors = "simulator"
+		clog.Info(ctx, "test chat ready", slog.String("url", "http://"+addr+"/simulator/"))
+	}
 
 	webSource := "embedded"
 	if webRoot != "" {
@@ -31,12 +32,6 @@ func logStartup(ctx context.Context, addr, configPath, webRoot, logFile string, 
 	}
 
 	clog.Info(ctx, "starting comm-relay", args...)
-}
-
-func enabledConnectors(cfg *config.Config) string {
-	// Runnables are always registered; connectors watch the config store for changes.
-	_ = cfg
-	return strings.Join([]string{"twitch", "youtube", "vk", "goodgame"}, ", ")
 }
 
 func validateWebRoot(root string) error {

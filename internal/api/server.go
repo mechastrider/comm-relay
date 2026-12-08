@@ -6,6 +6,7 @@ import (
 	"github.com/muonsoft/errors"
 
 	"github.com/mechastrider/comm-relay/internal/aimessage"
+	"github.com/mechastrider/comm-relay/internal/bus"
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/connector/status"
 	"github.com/mechastrider/comm-relay/internal/emote"
@@ -17,7 +18,8 @@ import (
 
 // Options configures the HTTP handler.
 type Options struct {
-	AIMessages *aimessage.Service
+	SimulatorBus *bus.Bus
+	AIMessages   *aimessage.Service
 	// WebRoot overrides embedded static assets with files from disk (for local UI dev).
 	WebRoot               string
 	Hub                   *Hub
@@ -54,6 +56,9 @@ func NewHandler(opts Options) (http.Handler, error) {
 		registry = status.NewRegistry()
 	}
 
+	if opts.SimulatorBus != nil {
+		registry.SetConnection("simulator", status.StateConnected, "")
+	}
 	rt := opts.Runtime
 	if rt == nil {
 		rt = runtime.NewInfo()
@@ -109,6 +114,10 @@ func NewHandler(opts Options) (http.Handler, error) {
 	visibilityHandler := &leaderboardVisibilityHandler{controller: opts.LeaderboardVisibility, hub: opts.Hub}
 
 	mux := http.NewServeMux()
+	if opts.SimulatorBus != nil {
+		mux.Handle("GET /simulator/", http.StripPrefix("/simulator/", http.FileServer(http.FS(static.simulator))))
+		mux.Handle("POST /api/simulator/send", sendSimulatedMessage(opts.SimulatorBus))
+	}
 	mux.HandleFunc("POST /api/packs/import", packHandler(opts))
 	mux.HandleFunc("POST /api/packs/export", packHandler(opts))
 	registerAIRoutes(mux, opts.AIMessages)

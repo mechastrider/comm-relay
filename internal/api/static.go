@@ -13,6 +13,7 @@ import (
 )
 
 type staticRoots struct {
+	simulator   fs.FS
 	admin       fs.FS
 	dock        fs.FS
 	overlay     fs.FS
@@ -56,7 +57,11 @@ func resolveStaticRoots(webRoot string) (staticRoots, error) {
 		return staticRoots{}, errors.Errorf("embedded shared assets: %w", err)
 	}
 
-	return staticRoots{admin: admin, dock: dock, overlay: overlay, leaderboard: leaderboard, alert: alert, recap: recap, shared: shared}, nil
+	simulator, err := fs.Sub(webstatic.FS, "simulator")
+	if err != nil {
+		return staticRoots{}, err
+	}
+	return staticRoots{simulator: simulator, admin: admin, dock: dock, overlay: overlay, leaderboard: leaderboard, alert: alert, recap: recap, shared: shared}, nil
 }
 
 func staticRootsFromDisk(webRoot string) (staticRoots, error) {
@@ -96,6 +101,7 @@ func staticRootsFromDisk(webRoot string) (staticRoots, error) {
 	}
 
 	return staticRoots{
+		simulator:   os.DirFS(filepath.Join(webRoot, "simulator")),
 		admin:       os.DirFS(adminDir),
 		dock:        os.DirFS(dockDir),
 		overlay:     os.DirFS(overlayDir),

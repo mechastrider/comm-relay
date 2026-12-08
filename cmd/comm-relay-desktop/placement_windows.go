@@ -28,7 +28,7 @@ type windowPlacement struct {
 
 func currentPlacement() (uintptr, windowPlacement, error) {
 	var p windowPlacement
-	class, err := windows.UTF16PtrFromString("CommRelayMainWindow")
+	class, err := windows.UTF16PtrFromString(desktopWindowClass())
 	if err != nil {
 		return 0, p, err
 	}
