@@ -276,3 +276,8 @@ About SHALL center its heading and readable panel, place the copy action next to
 - **WHEN** the operator views About on a desktop or narrow screen
 - **THEN** they can read the invitation and open the Telegram support chat or the project GitHub Issues page
 - **AND** an opening failure is reported beside the contact controls
+
+#### Scenario: Support project development
+- **WHEN** the operator opens About
+- **THEN** a separate project support section appears after customization and before the license
+- **AND** its secondary action opens the author's DonationAlerts page in the system browser and reports opening failures locally

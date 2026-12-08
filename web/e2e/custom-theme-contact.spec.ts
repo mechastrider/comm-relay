@@ -49,5 +49,15 @@ test("About centers the panel and keeps its contact actions reachable", async ({
     const telegram = panel.getByRole("button", { name: "Write on Telegram" });
     await telegram.scrollIntoViewIfNeeded();
     await expect(telegram).toBeInViewport();
+    const donate = panel.getByRole("button", { name: "Support on DonationAlerts" });
+    await donate.scrollIntoViewIfNeeded();
+    await expect(donate).toBeInViewport();
+    const fillsRow = await donate.evaluate(button =>
+      Math.abs(button.clientWidth - button.parentElement!.clientWidth) < 4);
+    expect(fillsRow).toBe(width === 390);
   }
+  await page.route("**/api/support/open", route => route.fulfill({ json: { opened: true } }));
+  const request = page.waitForRequest("**/api/support/open");
+  await page.getByRole("button", { name: "Support on DonationAlerts" }).click();
+  expect((await request).postDataJSON().url).toBe("https://www.donationalerts.com/r/mechastrider");
 });

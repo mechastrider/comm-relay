@@ -86,12 +86,12 @@
   color: var(--text);
 }
 
-.customization-contact {
+.about-section-content {
   display: grid;
   gap: var(--primitive-space-4);
 }
 
-.customization-contact p {
+.about-section-content p {
   margin: 0;
   max-width: 68ch;
   line-height: 1.55;

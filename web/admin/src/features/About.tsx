@@ -1,4 +1,5 @@
 import { Button } from "../components/Button";
+import { SupportLinkActions } from "../components/SupportLinkActions";
 import { Wordmark } from "../components/Wordmark";
 import { useState } from "react";
 import { useLocale } from "../app/locale";
@@ -70,6 +71,15 @@ export function About({ version }: { version: string }) {
               {t("about.customizationTitle")}
             </h2>
             <CustomizationContact />
+          </section>
+          <section className="about-section" aria-labelledby="about-donate-heading">
+            <h2 className="about-section-title" id="about-donate-heading">{t("about.donateTitle")}</h2>
+            <div className="about-section-content">
+              <p>{t("about.donateBody")}</p>
+              <SupportLinkActions links={[
+                { label: "about.donateAction", url: "https://www.donationalerts.com/r/mechastrider" },
+              ]} />
+            </div>
           </section>
           <p className="about-license" data-i18n="about.license">
             {t("about.license")}

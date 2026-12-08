@@ -14,7 +14,7 @@ import (
 func TestSupportOpen_WhenAllowlistedURL_ExpectOpened(t *testing.T) {
 	t.Parallel()
 
-	for _, url := range []string{supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues"} {
+	for _, url := range []string{supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues", donationAlertsURL} {
 		t.Run(url, func(t *testing.T) {
 			var openedURL string
 			handler := newSupportOpenHandler()

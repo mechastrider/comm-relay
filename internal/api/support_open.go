@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	donationAlertsURL  = "https://www.donationalerts.com/r/mechastrider"
 	supportTelegramURL = "https://t.me/mechastrider_apps/2"
 	projectGitHubURL   = "https://github.com/mechastrider/comm-relay"
 )
@@ -36,7 +37,7 @@ type supportOpenResponse struct {
 
 func isAllowedSupportURL(url string) bool {
 	switch url {
-	case supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues":
+	case supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues", donationAlertsURL:
 		return true
 	default:
 		return false
