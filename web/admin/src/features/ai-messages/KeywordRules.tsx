@@ -3,12 +3,9 @@ import { Link } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
-import { ApiError, post } from "../../services/api";
-import { AIField, AISection } from "./AIFields";
-import { CharacterPreview } from "./CharacterPreview";
+import { KeywordEditor, type ChangeRules } from "./KeywordEditor";
+import { ReactionRow } from "./ReactionDialog";
 import type { AISettings, KeywordRule } from "./types";
-
-type Match = { rule_id: string; words: string[] | null };
 
 export function KeywordRules({
   config,
@@ -17,285 +14,171 @@ export function KeywordRules({
   config: AISettings;
   onDirty: (value: boolean) => void;
 }) {
-  const { t } = useLocale();
-  const runtime = useRuntime();
-  const [draft, setDraft] = useState<KeywordRule[]>();
-  const rules = draft ?? config.keyword_rules ?? [];
-  const [selected, select] = useState("");
-  const rule = rules.find((r) => r.id === selected) ?? rules[0];
-  const pos = rules.indexOf(rule);
-  const [sample, setSample] = useState("");
-  const [match, setMatch] = useState<Match>();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const { t } = useLocale(),
+    runtime = useRuntime();
+  const rules = config.keyword_rules ?? [];
+  const [editor, setEditor] = useState<{ rule: KeywordRule; isNew: boolean }>();
+  const [moving, setMoving] = useState(false);
   const [error, setError] = useState("");
-  const performer = config.characters.find(
-    (ch) => ch.id === (rule?.character_id || config.host_id),
-  );
-  function edit(next: KeywordRule[]) {
-    setDraft(next);
-    onDirty(true);
-    setMatch(undefined);
+  const [notice, setNotice] = useState("");
+  const update: ChangeRules = async (compose) => {
+    await runtime.updateConfig(
+      (latest) => ({
+        ...latest,
+        ai_messages: {
+          ...latest.ai_messages!,
+          keyword_rules: compose(latest.ai_messages?.keyword_rules ?? []),
+        },
+      }),
+      "keyword-rules",
+    );
+  };
+  function open(rule: KeywordRule, isNew = false) {
     setError("");
     setNotice("");
+    setEditor({ rule, isNew });
   }
-  function patch(fields: Partial<KeywordRule>) {
-    edit(rules.map((r) => (r.id === rule.id ? { ...r, ...fields } : r)));
-  }
-  function move(delta: number) {
-    const next = [...rules];
-    next.splice(pos, 1);
-    next.splice(pos + delta, 0, rule);
-    edit(next);
-  }
-  async function run(test: boolean) {
-    setBusy(true);
+  async function move(id: string, delta: number) {
+    setMoving(true);
     setError("");
     setNotice("");
-    setMatch(undefined);
     try {
-      if (test) {
-        setMatch(
-          await post<Match>("/api/ai-messages/check-keywords", {
-            text: sample,
-            rules: rules.map((r) =>
-              r.id === rule.id ? { ...r, enabled: true } : r,
-            ),
-          }),
-        );
-      } else {
-        await runtime.updateConfig(
-          (latest) => ({
-            ...latest,
-            ai_messages: { ...latest.ai_messages!, keyword_rules: rules },
-          }),
-          "keyword-rules",
-        );
-        setDraft(undefined);
-        onDirty(false);
-        setNotice(t("ai.saved"));
-      }
+      await update((current) => {
+        const i = current.findIndex((r) => r.id === id);
+        if (i < 0 || i + delta < 0 || i + delta >= current.length)
+          return current;
+        const next = [...current];
+        next.splice(i, 1);
+        next.splice(i + delta, 0, current[i]);
+        return next;
+      });
+      setNotice(t("ai.saved"));
     } catch (e) {
-      setError(
-        e instanceof ApiError && e.status === 400
-          ? t("keywords.invalid")
-          : e instanceof Error
-            ? e.message
-            : t("ai.error.operation"),
-      );
+      setError(e instanceof Error ? e.message : t("ai.error.operation"));
     } finally {
-      setBusy(false);
+      setMoving(false);
     }
   }
-  const winner = rules.find((r) => r.id === match?.rule_id);
   return (
-    <AISection title={t("keywords.title")}>
-      <fieldset className="ai-fields" disabled={busy}>
-        <legend className="visually-hidden">{t("keywords.title")}</legend>
-        {rule && (
-          <AIField label={t("keywords.priority")}>
-            <select
-              value={rule.id}
-              onChange={(e) => {
-                select(e.target.value);
-                setMatch(undefined);
-              }}
-            >
-              {rules.map((r, i) => (
-                <option key={r.id} value={r.id}>
-                  {i + 1}. {r.name || t("keywords.new")}
-                </option>
-              ))}
-            </select>
-          </AIField>
-        )}
-        <div className="ai-actions">
-          <Button
-            type="button"
-            disabled={rules.length >= 32}
-            onClick={() => {
-              const id = crypto.randomUUID();
-              select(id);
-              edit([
-                ...rules,
-                {
-                  id,
-                  name: "",
-                  enabled: false,
-                  allow_typo: false,
-                  groups: [[""]],
-                  instruction: "",
-                },
-              ]);
-            }}
-          >
-            {t("keywords.add")}
-          </Button>
-          {rule && (
-            <>
-              <Button
-                type="button"
-                disabled={pos === 0}
-                onClick={() => move(-1)}
-              >
-                {t("keywords.up")}
-              </Button>
-              <Button
-                type="button"
-                disabled={pos === rules.length - 1}
-                onClick={() => move(1)}
-              >
-                {t("keywords.down")}
-              </Button>
-              <Button
-                type="button"
-                onClick={() => edit(rules.filter((r) => r.id !== rule.id))}
-              >
-                {t("keywords.remove")}
-              </Button>
-            </>
-          )}
-        </div>
-        {rule && (
-          <>
-            <AIField label={t("keywords.name")}>
-              <input
-                maxLength={100}
-                value={rule.name}
-                onChange={(e) => patch({ name: e.target.value })}
-              />
-            </AIField>
-            <AIField
-              label={t("keywords.groups")}
-              help={t("keywords.groupHelp")}
-            >
-              <textarea
-                rows={3}
-                value={rule.groups.map((g) => g.join("|")).join("\n")}
-                onChange={(e) =>
-                  patch({
-                    groups: e.target.value
-                      .split("\n")
-                      .map((line) => line.split("|")),
-                  })
-                }
-              />
-            </AIField>
-            <AIField label={t("keywords.performer")}>
-              <select
-                value={rule.character_id || ""}
-                onChange={(e) =>
-                  patch({ character_id: e.target.value, image_ids: [] })
-                }
-              >
-                <option value="">{t("keywords.host")}</option>
-                {config.characters.map((ch) => (
-                  <option value={ch.id} key={ch.id}>
-                    {ch.label}
-                  </option>
-                ))}
-              </select>
-            </AIField>
-            {!!performer?.images.length && (
-              <fieldset>
-                <legend>{t("keywords.emotions")}</legend>
-                {performer.images.map((im) => (
-                  <label key={im.id} className="checkbox">
-                    <input
-                      type="checkbox"
-                      checked={rule.image_ids?.includes(im.id) ?? false}
-                      onChange={(e) =>
-                        patch({
-                          image_ids: e.target.checked
-                            ? [...(rule.image_ids ?? []), im.id]
-                            : rule.image_ids?.filter((id) => id !== im.id),
-                        })
-                      }
-                    />
-                    {im.description || im.id}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            <AIField label={t("keywords.instruction")}>
-              <textarea
-                value={rule.instruction}
-                maxLength={1000}
-                onChange={(e) => patch({ instruction: e.target.value })}
-              />
-            </AIField>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={rule.allow_typo}
-                onChange={(e) => patch({ allow_typo: e.target.checked })}
-              />
-              {t("keywords.typo")}
-            </label>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={rule.enabled}
-                onChange={(e) => patch({ enabled: e.target.checked })}
-              />
-              {t("characters.enabled")}
-            </label>
-            <p className="field-hint"><Link to="/interactive/settings">{t("keywords.limits")}</Link></p>
-          </>
-        )}
-        <Button type="button" disabled={!draft} onClick={() => void run(false)}>
-          {t("ai.save")}
+    <section className="panel" aria-labelledby="keyword-rules-heading">
+      <header className="audience-catalog-list__header">
+        <h3 id="keyword-rules-heading" className="audience-catalog-list__title">
+          {t("keywords.title")}
+        </h3>
+        <Button
+          id="keyword-add"
+          type="button"
+          className="btn-small"
+          disabled={moving || rules.length >= 32}
+          onClick={() =>
+            open(
+              {
+                id: crypto.randomUUID(),
+                name: "",
+                groups: [[""]],
+                enabled: false,
+                allow_typo: false,
+                instruction: "",
+              },
+              true,
+            )
+          }
+        >
+          {t("keywords.add")}
         </Button>
-        {notice && <p role="status">{notice}</p>}
-        {rule && (
-          <>
-            <AIField
-              label={t("keywords.sample")}
-              help={t("keywords.sampleHelp")}
+      </header>
+      <ul className="audience-catalog-items">
+        {rules.map((r, i) => {
+          const name = config.characters.find(
+            (ch) => ch.id === (r.character_id || config.host_id),
+          )?.label;
+          const performer = r.character_id
+            ? name || t("host.unassigned")
+            : [t("keywords.host"), name].filter(Boolean).join(" · ");
+          const trigger = r.groups
+            .map((g) =>
+              g.length > 1 && r.groups.length > 1
+                ? "(" + g.join(" / ") + ")"
+                : g.join(" / "),
+            )
+            .join(" + ");
+          return (
+            <ReactionRow
+              key={r.id}
+              id={"keyword-" + r.id}
+              name={r.name}
+              trigger={trigger}
+              performer={performer}
+              enabled={r.enabled}
+              onEdit={() => open(r)}
             >
-              <textarea
-                value={sample}
-                maxLength={config.limits.input_max_chars}
-                onChange={(e) => {
-                  setSample(e.target.value);
-                  setMatch(undefined);
-                }}
-              />
-            </AIField>
-            <Button
-              type="button"
-              disabled={!sample.trim()}
-              onClick={() => void run(true)}
-            >
-              {t("keywords.check")}
-            </Button>
-            {match && (
-              <p role="status">
-                {winner ? (
-                  <>
-                    {winner.name} · <mark>{match.words?.join(" · ")}</mark>
-                  </>
-                ) : (
-                  t("keywords.none")
-                )}
-              </p>
-            )}
-          </>
-        )}
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-      </fieldset>
-      {winner && (winner.character_id || config.host_id) && (
-        <CharacterPreview
-          keyword={winner}
-          sampleText={sample}
-          characterID={winner.character_id || config.host_id || ""}
-          limit={config.limits.input_max_chars}
+              {rules.length > 1 && (
+                <div className="reaction-order">
+                  {[-1, 1].map((delta) => {
+                    const label = t(
+                      delta < 0 ? "keywords.up" : "keywords.down",
+                    );
+                    return (
+                      <Button
+                        key={delta}
+                        type="button"
+                        className="btn-small"
+                        title={label}
+                        aria-label={label + " · " + r.name}
+                        disabled={
+                          moving || i + delta < 0 || i + delta >= rules.length
+                        }
+                        onClick={() => void move(r.id, delta)}
+                      >
+                        {delta < 0 ? "↑" : "↓"}
+                      </Button>
+                    );
+                  })}
+                </div>
+              )}
+            </ReactionRow>
+          );
+        })}
+      </ul>
+      {!rules.length && (
+        <p className="audience-catalog-editor__empty field-hint">
+          {t("keywords.empty")}
+        </p>
+      )}
+      <Link className="reaction-settings-link" to="/interactive/settings">
+        {t("keywords.limits")}
+      </Link>
+      {notice && (
+        <p className="field-hint" role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      {editor && (
+        <KeywordEditor
+          config={config}
+          initial={editor.rule}
+          isNew={editor.isNew}
+          update={update}
+          onDirty={onDirty}
+          onClose={() => setEditor(undefined)}
+          onSaved={() => {
+            const id = editor.rule.id;
+            setEditor(undefined);
+            setNotice(t("ai.saved"));
+            requestAnimationFrame(() =>
+              (
+                document.getElementById("keyword-" + id) ??
+                document.getElementById("keyword-add")
+              )?.focus(),
+            );
+          }}
         />
       )}
-    </AISection>
+    </section>
   );
 }

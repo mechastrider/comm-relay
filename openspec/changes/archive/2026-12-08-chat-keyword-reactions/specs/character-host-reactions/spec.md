@@ -17,6 +17,12 @@ The system SHALL evaluate enabled ordered groups of words or phrases locally. Ea
 - **THEN** each rule independently uses those limits and counts silent decisions, retaining recent attempts when the limits change
 - **AND** profiles missing the settings default to 60 seconds and 10 attempts per hour
 
+#### Scenario: Scan and edit reactions
+- **WHEN** an operator opens Host reaction
+- **THEN** compact built-in and keyword lists show the trigger, performer and enabled state, with keyword rules in priority order
+- **AND** opening a row edits only that reaction in a dialog, with collapsible emotions and private rehearsal where applicable
+- **AND** reordering operates from the list, cancel discards the draft, a failed save retains it and successful editing restores focus to the row
+
 #### Scenario: Rehearse an operator draft
 - **WHEN** the operator checks a sample
 - **THEN** the free check shows the matching rule and words, and a separately confirmed private rehearsal may return silence or a moderated response using only permitted character emotions

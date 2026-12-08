@@ -151,11 +151,14 @@ test("React greetings and progression persist edits and protect the baseline lev
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(runtime.url + "/#/audience/greetings");
-  const first=page.getByRole("form",{name:"First-time viewer"});
+  const row=page.getByRole("button",{name:"First-time viewer",exact:true});
+  await row.click();
+  const first=page.getByRole("dialog",{name:"First-time viewer"});
   await first.getByLabel("Host instruction").fill("Welcome the pilot.");
   await first.getByRole("button",{name:"Save"}).click();
-  await expect(first.getByRole("status")).toContainText(/saved/i);
+  await expect(row).toBeFocused();
   await page.reload();
+  await row.click();
   await expect(first.getByLabel("Host instruction")).toHaveValue("Welcome the pilot.");
   await page.goto(runtime.url + "/#/audience/progression");
   await expect(page.locator("#progression-level-xp")).toHaveAttribute(

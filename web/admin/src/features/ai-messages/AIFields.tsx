@@ -244,7 +244,7 @@ export function AIFields({
             return (
               <FormSection key={index} title={"!" + cmd.trigger}>
                 <AIField label={t("ai.trigger")}>
-                  <input
+                  <input type="text"
                     value={cmd.trigger}
                     onChange={(e) =>
                       update({ trigger: e.target.value.replace(/^!/, "") })

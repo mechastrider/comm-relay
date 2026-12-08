@@ -74,7 +74,9 @@ test("command sections follow the selected action and retain field state", async
 
 test("greeting field errors retain their border and focus after grouping", async ({ page, runtime }) => {
   await page.goto(runtime.url + "/#/audience/greetings");
-  const first=page.getByRole("form",{name:"First-time viewer"});
+  const row=page.getByRole("button",{name:"First-time viewer",exact:true});
+  await row.click();
+  const first=page.getByRole("dialog",{name:"First-time viewer"});
   const instruction=first.getByLabel("Host instruction");
   await page.route("**/api/config/update?ai_section=reaction-new_viewer", route=>route.fulfill({status:422,json:{error:"Invalid instruction"}}));
   await instruction.fill("Test greeting.");
