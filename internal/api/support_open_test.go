@@ -14,25 +14,29 @@ import (
 func TestSupportOpen_WhenAllowlistedURL_ExpectOpened(t *testing.T) {
 	t.Parallel()
 
-	var openedURL string
-	handler := newSupportOpenHandler()
-	handler.openURL = func(url string) error {
-		openedURL = url
-		return nil
+	for _, url := range []string{supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues"} {
+		t.Run(url, func(t *testing.T) {
+			var openedURL string
+			handler := newSupportOpenHandler()
+			handler.openURL = func(url string) error {
+				openedURL = url
+				return nil
+			}
+
+			body, err := json.Marshal(supportOpenRequest{URL: url})
+			require.NoError(t, err)
+
+			rec := httptest.NewRecorder()
+			handler.handleOpen(rec, httptest.NewRequest(http.MethodPost, "/api/support/open", bytes.NewReader(body)))
+
+			require.Equal(t, http.StatusOK, rec.Code)
+			require.Equal(t, url, openedURL)
+
+			var payload supportOpenResponse
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+			require.True(t, payload.Opened)
+		})
 	}
-
-	body, err := json.Marshal(supportOpenRequest{URL: supportTelegramURL})
-	require.NoError(t, err)
-
-	rec := httptest.NewRecorder()
-	handler.handleOpen(rec, httptest.NewRequest(http.MethodPost, "/api/support/open", bytes.NewReader(body)))
-
-	require.Equal(t, http.StatusOK, rec.Code)
-	require.Equal(t, supportTelegramURL, openedURL)
-
-	var payload supportOpenResponse
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
-	require.True(t, payload.Opened)
 }
 
 func TestSupportOpen_WhenUnknownURL_ExpectBadRequest(t *testing.T) {

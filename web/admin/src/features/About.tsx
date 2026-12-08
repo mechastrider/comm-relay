@@ -2,18 +2,10 @@ import { Button } from "../components/Button";
 import { Wordmark } from "../components/Wordmark";
 import { useState } from "react";
 import { useLocale } from "../app/locale";
-import { post } from "../services/api";
+import { CustomizationContact } from "./CustomizationContact";
 export function About({ version }: { version: string }) {
   const { t } = useLocale();
   const [feedback, setFeedback] = useState("");
-  async function openSupport(url: string) {
-    try {
-      await post("/api/support/open", { url });
-      setFeedback("");
-    } catch {
-      setFeedback(t("banner.couldNotOpenLink"));
-    }
-  }
   async function copyVersion() {
     try {
       await navigator.clipboard.writeText("CommRelay " + version);
@@ -53,12 +45,14 @@ export function About({ version }: { version: string }) {
         >
           <div className="about-identity">
             <div className="about-product"><Wordmark /></div>
-            <div
-              id="about-version"
-              className="about-version"
-              aria-live="polite"
-            >
-              {t("about.version", { version })}
+            <div className="about-workspace__actions">
+              <span id="about-version" className="about-version" aria-live="polite">
+                {t("about.version", { version })}
+              </span>
+              <Button id="about-copy-version" type="button" onClick={() => void copyVersion()}>
+                {t("about.copyVersion")}
+              </Button>
+              <span id="about-feedback" className="about-feedback" role="status">{feedback}</span>
             </div>
             <p className="about-status" data-i18n="about.privacy">
               {t("about.privacy")}
@@ -71,64 +65,16 @@ export function About({ version }: { version: string }) {
             <h2
               className="about-section-title"
               id="about-support-heading"
-              data-i18n="about.support"
+              data-i18n="about.customizationTitle"
             >
-              {t("about.support")}
+              {t("about.customizationTitle")}
             </h2>
-            <p className="about-section-body" data-i18n="about.supportBody">
-              {t("about.supportBody")}
-            </p>
-            <div className="about-actions">
-              <Button variant="primary"
-                id="about-telegram"
-                className="about-link-btn"
-                type="button"
-                onClick={() =>
-                  void openSupport("https://t.me/mechastrider_apps/2")
-                }
-              >
-                <span data-i18n="about.telegram">{t("about.telegram")}</span>
-                <small data-i18n="about.telegramSmall">
-                  {t("about.telegramSmall")}
-                </small>
-              </Button>
-              <Button
-                id="about-github"
-                className="about-link-btn"
-                type="button"
-                onClick={() =>
-                  void openSupport("https://github.com/mechastrider/comm-relay")
-                }
-              >
-                <span data-i18n="about.github">{t("about.github")}</span>
-                <small data-i18n="about.githubSmall">
-                  {t("about.githubSmall")}
-                </small>
-              </Button>
-            </div>
+            <CustomizationContact />
           </section>
           <p className="about-license" data-i18n="about.license">
             {t("about.license")}
           </p>
         </section>
-        <div className="about-workspace__actions">
-          <Button
-            id="about-copy-version"
-            type="button"
-            data-i18n="about.copyVersion"
-            onClick={() => void copyVersion()}
-          >
-            {t("about.copyVersion")}
-          </Button>
-          <span
-            id="about-feedback"
-            className="about-feedback"
-            role="status"
-            hidden={!feedback}
-          >
-            {feedback}
-          </span>
-        </div>
       </div>
     </section>
   );

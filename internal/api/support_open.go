@@ -36,7 +36,7 @@ type supportOpenResponse struct {
 
 func isAllowedSupportURL(url string) bool {
 	switch url {
-	case supportTelegramURL, projectGitHubURL:
+	case supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues":
 		return true
 	default:
 		return false

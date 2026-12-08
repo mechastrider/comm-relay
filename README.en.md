@@ -137,7 +137,7 @@ Open **Studio** in the CommRelay control panel.
 | **Message TTL** | How long a message stays on screen: chips **8 s**, **20 s**, or **Until replaced** (0 — do not remove by time). A custom value is in **Advanced**. |
 | **Font size** | Text size in the overlay, from **12 to 48 px**. |
 | **Spacing** | **Comfortable** — normal padding. **Compact** — denser when many lines are on screen. |
-| **Theme** | **Default** — cards with a semi-transparent background. **Text only** — text only, no background. **Cockpit panel** — shared HUD panel. **Cockpit popups** — separate MW5 HUD pop-up messages. **G-Rebels Cockpit popups** — pop-up messages in a gold aviation HUD style. **MW5 Popups · Polar Night** — blue frosted cards, entry snow and icy rank emblems. The selected theme styles chat, leaderboards, alerts and the stream recap. |
+| **Theme** | **Default** — cards with a semi-transparent background. **Text only** — text only, no background. **MW5 Mercs** — separate MW5 HUD pop-up messages. **G-Rebels** — pop-up messages in a gold aviation HUD style. **Polar Night** — blue frosted cards, entry snow and icy rank emblems. The selected theme styles chat, leaderboards, alerts and the stream recap. |
 | **Presets** | A named look for a scene or game: theme, limit, TTL, density, text edge, platform marker, panel, plus leaderboard automatic/fixed sizing, title, layout (`panel` / `chips`), and rank cap. An older `config.json` without presets becomes the **Default** preset. |
 | **Follow / Pinned URL** | On the selected surface — **Follow active preset** (no `?preset=`). A pinned URL with `?preset=` is in **Add to OBS** or **Preview options** (⋯). Existing sources that already include `preset` keep working. |
 | **Preview** | The surface list on the left switches the preview (**Chat / Leaderboard / Alerts / Recap**); the leaderboard uses a fictitious top-5, and Recap uses an isolated sample that never changes production. Preview backdrop (white, checkerboard, game footage, black) is in **Preview options** (⋯). |
@@ -166,7 +166,7 @@ If published changes do not appear, check the selected preset and URL overrides,
 
 **Tip:** to compare themes, wait for several chat messages — the difference is not visible on an empty screen.
 
-For **Cockpit panel**, **Cockpit popups**, and **G-Rebels Cockpit popups** themes, panel size is set by the Browser Source size in OBS. Place the source over the desired scene area and the theme stretches to that rectangle.
+For **MW5 Mercs**, and **G-Rebels** themes, panel size is set by the Browser Source size in OBS. Place the source over the desired scene area and the theme stretches to that rectangle.
 
 **Chat should look like your stream, not a generic widget.** Need a message theme for your brand, game, or HUD style? I can make OBS styling for you. Write in [Telegram](https://t.me/mechastrider_apps/2).
 
@@ -276,11 +276,11 @@ More on typical overlay and OBS issues on Linux: [`docs/FAQ.en.md`](docs/FAQ.en.
 
 - **Questions, suggestions, and feedback** — [Telegram support chat](https://t.me/mechastrider_apps/2).
 - **Source code and issues** — [GitHub](https://github.com/mechastrider/comm-relay).
-- In the admin panel: **Settings → About** (version and support links).
+- In the admin panel: **About** (version and support links).
 
 ### A message theme for your stream
 
-Built-in themes are only a starting point. If you want chat **in the style of your channel**, game, or scene, I can make an **OBS message theme** for you: colors, fonts, HUD, popups. Write in [Telegram](https://t.me/mechastrider_apps/2) — we can discuss references and what should appear on stream.
+Want your chat and alerts to match your channel or a favorite game? Get in touch on [Telegram](https://t.me/mechastrider_apps/2) or [GitHub](https://github.com/mechastrider/comm-relay/issues) to discuss colors, fonts and message styles for OBS, or a custom version of CommRelay with features for your stream. If you have a scene screenshot or design reference, include it.
 
 ## Support the author
 

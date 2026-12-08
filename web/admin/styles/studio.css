@@ -314,6 +314,31 @@
   margin-top: var(--primitive-space-2);
 }
 
+.theme-picker__choices {
+  display: contents;
+}
+
+@media (min-width: 1280px) {
+  .theme-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.theme-picker .theme-card--contact {
+  border-style: dashed;
+  justify-content: center;
+}
+
+.theme-card__plus {
+  color: var(--amber);
+  font-size: 1.25rem;
+}
+
+.theme-card--contact small {
+  color: var(--muted);
+  line-height: 1.25;
+}
+
 .theme-card {
   position: relative;
   display: flex;
