@@ -42,6 +42,12 @@ The system SHALL retain legacy artwork, bindings and history, retire static chat
 - **WHEN** a profile references legacy alert artwork
 - **THEN** the character retains its portrait independently of command activation
 
+#### Scenario: Operator deletes a character with saved chat commands
+- **WHEN** the operator opens deletion confirmation for a character who is not the selected host
+- **THEN** the dialog lists all of that character's saved chat commands, including disabled legacy aliases
+- **AND** confirmation removes the character and those bindings in the same cast update and retains other characters, their bindings, and uploaded media
+- **AND** cancellation leaves the cast and bindings intact
+
 ### Requirement: Emotion-specific delivery
 The system SHALL select an emotion within the chosen character's catalog and use its voice override when present, otherwise the character's main voice, for every live and private performance.
 
