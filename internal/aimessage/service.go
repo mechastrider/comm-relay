@@ -25,29 +25,30 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
-	captureGeneration uint64
-	capture           bool
-	admissionStatuses map[string]PublicStatus
-	mu                sync.Mutex
-	cfg               *config.Store
-	db                *store.Store
-	provider          *Provider
-	llm               LanguageModel
-	speech            SpeechEngine
-	broadcast         func([]byte)
-	dir               string
-	jobs              map[string]*Job
-	queue             []string
-	cooldowns         map[string]time.Time
-	keywordAttempts   map[string][]time.Time
-	lastAdmission     time.Time
-	revision          string
-	active            string
-	cancel            context.CancelFunc
-	paused            string
-	backoff           time.Time
-	now               func() time.Time
-	workers           sync.WaitGroup
+	captureGeneration   uint64
+	capture             bool
+	admissionStatuses   map[string]PublicStatus
+	mu                  sync.Mutex
+	cfg                 *config.Store
+	db                  *store.Store
+	provider            *Provider
+	llm                 LanguageModel
+	speech              SpeechEngine
+	broadcast           func([]byte)
+	dir                 string
+	jobs                map[string]*Job
+	queue               []string
+	cooldowns           map[string]time.Time
+	keywordAttempts     []time.Time
+	keywordLastDispatch time.Time
+	lastAdmission       time.Time
+	revision            string
+	active              string
+	cancel              context.CancelFunc
+	paused              string
+	backoff             time.Time
+	now                 func() time.Time
+	workers             sync.WaitGroup
 }
 
 // New restores the audit and cancels interrupted jobs without replay.
@@ -281,8 +282,8 @@ func (s *Service) AdmitReaction(ctx context.Context, platform, messageID, viewer
 }
 
 // AdmitKeyword queues a locally matched ordinary viewer message.
-func (s *Service) AdmitKeyword(ctx context.Context, platform, messageID, viewerID, name, text, id, session string) (Job, error) {
-	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "keyword_reaction", id, session, time.Time{}, false)
+func (s *Service) AdmitKeyword(ctx context.Context, platform, messageID, viewerID, name, text, session string) (Job, error) {
+	return s.admit(ctx, platform, messageID, viewerID, name, text, "", "keyword_reaction", "", session, time.Time{}, false)
 }
 
 // AdmitLevelVoice schedules a short-lived greeting for one already published level banner.
@@ -305,19 +306,35 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.syncLocked(ctx)
 	c := s.cfg.Snapshot()
 	now := s.now()
-	var keyword *config.KeywordRule
+	var candidates []KeywordCandidate
 	if kind == "keyword_reaction" {
-		var err error
-		keyword, err = s.keywordAdmission(c.AIMessages, event, text, now)
-		if err != nil {
-			return Job{}, err
+		candidates = MatchKeywords(text, c.AIMessages.KeywordRules, c.AIMessages.HostID)
+		if len(candidates) == 0 {
+			return Job{}, decline(ErrUnavailable, "reaction_disabled", 0)
 		}
-		target = keyword.CharacterID
-		if target == "" {
-			target = c.AIMessages.HostID
+		if reason := s.keywordBlocked(c.AIMessages.Limits, now); reason != "" {
+			observability.Default.RecordAIMessage(reason)
+			return Job{}, decline(ErrConflict, reason, 0)
 		}
+		if len(s.queue) > 0 || s.active != "" {
+			observability.Default.RecordAIMessage("keyword_busy")
+			return Job{}, decline(ErrConflict, "keyword_busy", 0)
+		}
+		// Retain available performers when a different matching character is unavailable.
+		ready := candidates[:0]
+		state := "character_not_configured"
+		for _, candidate := range candidates {
+			state = s.readiness(c, candidate.CharacterID)
+			if state == "ready" {
+				ready = append(ready, candidate)
+			}
+		}
+		candidates = ready
+		if len(candidates) == 0 {
+			return Job{}, decline(ErrUnavailable, state, 0)
+		}
+		target = candidates[0].CharacterID
 		event = "keyword"
-
 	} else if event != "" {
 		r := c.AIMessages.Reactions[event]
 		if (!r.Enabled && event != "level_up") || c.AIMessages.HostID == "" {
@@ -356,7 +373,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		if !ok || status.configRevision != s.revision || status.Kind != kind || (status.State != "viewer_cooldown" && status.State != "global_interval") {
 			return Job{}, decline(ErrConflict, "not_accepted", 0)
 		}
-	} else {
+	} else if kind != "keyword_reaction" {
 		if wait := s.cooldowns[viewerID].Sub(now); wait > 0 {
 			observability.Default.RecordAIMessage("rate_limited")
 			return Job{}, decline(ErrConflict, "viewer_cooldown", wait)
@@ -369,7 +386,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	waiting := len(s.queue)
 	// An opportunistic reaction must never consume the last explicit request slot.
 	if waiting > 0 {
-		if last := s.jobs[s.queue[waiting-1]]; last != nil && last.Keyword != nil {
+		if last := s.jobs[s.queue[waiting-1]]; last != nil && last.Kind == "keyword_reaction" {
 			waiting--
 		}
 	}
@@ -381,7 +398,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if messageID == "" {
 		sourceKey = "ephemeral:" + uuid.NewString()
 	}
-	job := &Job{Keyword: keyword, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
+	job := &Job{Candidates: candidates, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
 	for _, ch := range c.AIMessages.Characters {
 		if ch.ID == target {
 			sessionID, err := s.db.CurrentSessionID()
@@ -395,6 +412,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			job.CharacterName = ch.Label
 			break
 		}
+	}
+	if len(candidates) > 0 {
+		job.TargetID = ""
+		job.CharacterName = ""
 	}
 	if force {
 		job.Revision = 2
@@ -442,15 +463,13 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.trimHistoryLocked(ctx)
 	s.emitStatus(job)
 	if job.State == "queued" {
-		if keyword == nil && waiting < len(s.queue) {
+		if len(candidates) == 0 && waiting < len(s.queue) {
 			s.queue = slices.Insert(s.queue, waiting, job.ID)
 		} else {
 			s.queue = append(s.queue, job.ID)
 		}
 	}
-	if keyword != nil {
-		s.keywordAttempts[keyword.ID] = append(s.keywordAttempts[keyword.ID], now)
-	} else {
+	if len(candidates) == 0 {
 		s.cooldowns[viewerID] = now.Add(time.Duration(c.AIMessages.Limits.ViewerCooldownSeconds) * time.Second)
 		s.lastAdmission = now
 	}
@@ -465,44 +484,18 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	return cloneJob(job), nil
 }
 
-func (s *Service) keywordAdmission(c config.AIMessages, event, text string, now time.Time) (*config.KeywordRule, error) {
-	if !validText(text, c.Limits.InputMaxChars) || MatchKeywords(text, c.KeywordRules).RuleID != event {
-		return nil, decline(ErrUnavailable, "reaction_disabled", 0)
+// keywordBlocked checks the shared rolling budget and the interval since dispatch under s.mu.
+func (s *Service) keywordBlocked(limits config.AILimits, now time.Time) string {
+	for len(s.keywordAttempts) > 0 && !s.keywordAttempts[0].After(now.Add(-time.Hour)) {
+		s.keywordAttempts = s.keywordAttempts[1:]
 	}
-	var keyword *config.KeywordRule
-	for _, r := range c.KeywordRules {
-		if r.ID == event && r.Enabled {
-			keyword = &r
-			break
-		}
+	if len(s.keywordAttempts) >= limits.KeywordRequestsPerHour {
+		return "keyword_budget"
 	}
-	if keyword == nil {
-		return nil, decline(ErrUnavailable, "reaction_disabled", 0)
+	if now.Sub(s.keywordLastDispatch) < time.Duration(limits.KeywordAirPauseSeconds)*time.Second {
+		return "keyword_air_pause"
 	}
-
-	for _, j := range s.jobs {
-		if j.Keyword != nil && j.Keyword.ID == event && !terminal(j.State) {
-			observability.Default.RecordAIMessage("keyword_busy")
-			return nil, decline(ErrConflict, "keyword_busy", 0)
-		}
-	}
-	attempts := s.keywordAttempts[event]
-	for len(attempts) > 0 && !attempts[0].After(now.Add(-time.Hour)) {
-		attempts = attempts[1:]
-	}
-	interval := time.Duration(c.Limits.KeywordIntervalSeconds) * time.Second
-	if len(attempts) >= c.Limits.KeywordAttemptsPerHour || len(attempts) > 0 && now.Sub(attempts[len(attempts)-1]) < interval {
-		observability.Default.RecordAIMessage("keyword_limit")
-		return nil, decline(ErrConflict, "keyword_limit", 0)
-	}
-	if s.keywordAttempts == nil {
-		s.keywordAttempts = map[string][]time.Time{}
-	}
-	s.keywordAttempts[event] = attempts
-	if s.active != "" || len(s.queue) > 0 {
-		return nil, decline(ErrConflict, "queue_full", 0)
-	}
-	return keyword, nil
+	return ""
 }
 
 func (s *Service) syncLocked(ctx context.Context) {

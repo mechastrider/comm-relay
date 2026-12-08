@@ -206,7 +206,7 @@ func TestOrdinaryChatRoutesOnlyEligibleKeywordMatches(t *testing.T) {
 	ingest.handleMessage(t.Context(), msg)
 	jobs := ai.List(t.Context(), "queued", "", 10).Items
 	require.Len(t, jobs, 1)
-	require.Equal(t, "major", jobs[0].Keyword.ID)
+	require.Equal(t, "major", jobs[0].Candidates[0].RuleID)
 	require.Equal(t, msg.Message, jobs[0].OriginalText)
 	_, ok := db.ViewerIDForIdentity(msg.Platform, msg.UserID)
 	require.True(t, ok)

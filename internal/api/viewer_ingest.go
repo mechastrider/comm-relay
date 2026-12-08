@@ -432,12 +432,15 @@ func (v *ViewerIngest) tryKeywordReaction(ctx context.Context, msg bus.ChatMessa
 	if msg.Hidden || msg.IsAIMessage || slices.ContainsFunc(msg.Badges, func(b string) bool { return strings.EqualFold(strings.SplitN(b, "/", 2)[0], "bot") }) || utf8.RuneCountInString(msg.Message) > c.Limits.InputMaxChars {
 		return
 	}
-	match := aimessage.MatchKeywords(msg.Message, c.KeywordRules)
-	if match.RuleID == "" {
+	if len(c.KeywordRules) == 0 {
 		return
 	}
-	_, err := v.ai.AdmitKeyword(ctx, msg.Platform, msg.ID, viewer, command.DisplayName(msg.Username, msg.DisplayName), msg.Message, match.RuleID, session)
+	if len(aimessage.MatchKeywords(msg.Message, c.KeywordRules, c.HostID)) == 0 {
+		observability.Default.RecordAIMessage("keyword_no_match")
+		return
+	}
+	_, err := v.ai.AdmitKeyword(ctx, msg.Platform, msg.ID, viewer, command.DisplayName(msg.Username, msg.DisplayName), msg.Message, session)
 	if err != nil {
-		clog.Debug(ctx, "keyword reaction skipped", "rule", match.RuleID, "reason", err)
+		clog.Debug(ctx, "keyword reaction skipped", "reason", err)
 	}
 }

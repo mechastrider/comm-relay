@@ -42,14 +42,27 @@ func loadCharacterPack(pack *Pack) error {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	var manifest characterPack
-	// Older manifests omit the two keyword limits. Preserve validation of the other required limits.
+	// V1 manifests may include obsolete per-rule limits. Recognize them without
+	// interpreting either value as a profile-wide budget or dispatch pause.
+	var legacy struct {
+		SchemaVersion int `json:"schema_version"`
+		Settings      struct {
+			config.AIMessages
+			Limits struct {
+				config.AILimits
+				PerRuleInterval int `json:"keyword_interval_seconds"`
+				PerRuleAttempts int `json:"keyword_attempts_per_hour"`
+			} `json:"limits"`
+		} `json:"ai_messages"`
+	}
 	defaults := config.DefaultAIMessages().Limits
-	manifest.Settings.Limits.KeywordIntervalSeconds = defaults.KeywordIntervalSeconds
-	manifest.Settings.Limits.KeywordAttemptsPerHour = defaults.KeywordAttemptsPerHour
-	if err := decoder.Decode(&manifest); err != nil {
+	legacy.Settings.Limits.KeywordAirPauseSeconds = defaults.KeywordAirPauseSeconds
+	legacy.Settings.Limits.KeywordRequestsPerHour = defaults.KeywordRequestsPerHour
+	if err := decoder.Decode(&legacy); err != nil {
 		return errors.Errorf("read %s: %w", characterManifest, err)
 	}
+	manifest := characterPack{SchemaVersion: legacy.SchemaVersion, Settings: legacy.Settings.AIMessages}
+	manifest.Settings.Limits = legacy.Settings.Limits.AILimits
 	if decoder.Decode(new(any)) != io.EOF {
 		return errors.Errorf("%s must contain one JSON document", characterManifest)
 	}

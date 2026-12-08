@@ -125,15 +125,15 @@ test("keyword draft matches Cyrillic typos and survives restart", async ({page,r
   await expect(editor.getByRole("status")).toContainText("Джйек");
   await editor.getByLabel("Sample chat message",{exact:true}).fill("Привет, Джейк!");
   await editor.getByRole("button",{name:"Check match"}).click();
-  await expect(editor.getByRole("status")).toContainText("No unambiguous match");
+  await expect(editor.getByRole("status")).toContainText("No matching rules");
 });
 
 test("shared keyword limits persist in Interactive Settings", async ({ page, runtime }) => {
   await page.goto(runtime.url + "/#/interactive/settings");
-  const interval = page.getByLabel("Keyword reaction interval, seconds", { exact: true });
-  const hourly = page.getByLabel("Keyword reaction attempts per hour", { exact: true });
-  await expect(interval).toHaveValue("60");
-  await expect(hourly).toHaveValue("10");
+  const interval = page.getByLabel("Pause after keyword reaction, seconds", { exact: true });
+  const hourly = page.getByLabel("Keyword AI requests per hour", { exact: true });
+  await expect(interval).toHaveValue("30");
+  await expect(hourly).toHaveValue("20");
   await interval.fill("0");
   await hourly.fill("3");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -192,4 +192,34 @@ test("populated keyword editor fits narrow screens and keeps row edits independe
   await page.getByRole("dialog",{name:"Remove rule"}).getByRole("button",{name:"Delete",exact:true}).click();
   await expect(row).toHaveCount(0);
   await expect(section.getByRole("button",{name:"Возраст",exact:true})).toBeVisible();
+});
+
+test("keyword rehearsal shows overlapping candidates and the model's choice", async ({ page, runtime }) => {
+  const config = await (await page.request.get(runtime.url + "/api/config")).json();
+  config.ai_messages.characters = ["Jake", "Fahad"].map(name => ({
+    id: name.toLowerCase(), label: name, voice_id: "voice", default_delivery: "neutral",
+    images: [{ id: "portrait", asset: "asset_test.png", description: "Portrait" }],
+  }));
+  config.ai_messages.keyword_rules = [
+    { id: "jake", name: "Pilot", character_id: "jake", groups: [["джейк"]], allow_typo: true },
+    { id: "arm", name: "Repair", character_id: "fahad", groups: [["руку оторвало"]] },
+  ].map(rule => ({ ...rule, enabled: true, instruction: "Only respond if relevant." }));
+  expect((await page.request.post(runtime.url + "/api/config/update", { data: config })).ok()).toBe(true);
+  await page.goto(runtime.url + "/#/interactive/reactions");
+  await page.reload();
+  await page.getByRole("button", { name: "Pilot", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Pilot" });
+  await editor.getByText("Test rule", { exact: true }).click();
+  await editor.getByLabel("Sample chat message", { exact: true }).fill("Джйек, тебе руку оторвало!");
+  await editor.getByRole("button", { name: "Check match" }).click();
+  const matches = editor.getByRole("status");
+  await expect(matches.getByRole("listitem")).toHaveText([/Pilot.*Jake.*Джйек.*Typo/, /Repair.*Fahad.*руку оторвало.*Exact/]);
+  await page.route("**/api/ai-messages/preview", route => {
+    expect(route.request().postDataJSON().rules.map((r: { id: string }) => r.id)).toEqual(["jake", "arm"]);
+    return route.fulfill({ json: { prepared: { rule_id: "arm", input_decision: "allow", display_text: "Пилот цел?" }, presentation: {} } });
+  });
+  await editor.getByRole("button", { name: "Test reply" }).click();
+  await page.getByRole("button", { name: "Run paid test" }).click();
+  const result = editor.getByRole("status").filter({ hasText: "Пилот цел?" });
+  await expect(result).toContainText("Repair");
 });
