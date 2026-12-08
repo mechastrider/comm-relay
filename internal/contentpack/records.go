@@ -94,6 +94,7 @@ type character struct {
 	Bindings []config.AICommand `json:"bindings,omitempty"`
 }
 type host struct {
+	KeywordRules  []config.KeywordRule         `json:"keyword_rules,omitzero"`
 	HostID        string                       `json:"host_id"`
 	Reactions     map[string]config.AIReaction `json:"reactions,omitempty"`
 	StreamContext string                       `json:"stream_context,omitempty"`
@@ -140,9 +141,19 @@ func recordID(v any) string {
 func dependencies(v any) []key {
 	switch x := v.(type) {
 	case *host:
-		if x.HostID != "" {
-			return []key{{"characters", x.HostID}}
+		var deps []key
+		for _, rule := range x.KeywordRules {
+			if rule.CharacterID != "" {
+				k := key{"characters", rule.CharacterID}
+				if !slices.Contains(deps, k) {
+					deps = append(deps, k)
+				}
+			}
 		}
+		if x.HostID != "" {
+			deps = append(deps, key{"characters", x.HostID})
+		}
+		return deps
 	case *achievement:
 		switch x.Metric {
 		case store.ProgressionMetricAwardCount:
@@ -219,7 +230,11 @@ func readProfile(db *store.Store, cfg config.Config) (records, error) {
 		}
 		rows[key{"characters", c.ID}] = x
 	}
-	rows[key{"host", "host"}] = &host{ai.HostID, ai.Reactions, ai.StreamContext}
+	rules := slices.Clone(ai.KeywordRules)
+	for i := range rules {
+		rules[i].Enabled = false
+	}
+	rows[key{"host", "host"}] = &host{HostID: ai.HostID, Reactions: ai.Reactions, StreamContext: ai.StreamContext, KeywordRules: rules}
 	return rows, nil
 }
 func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
@@ -286,6 +301,12 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 		ai := &c.AIMessages
 		switch x := v.(type) {
 		case *host:
+			if x.KeywordRules != nil {
+				ai.KeywordRules = slices.Clone(x.KeywordRules)
+				for i := range ai.KeywordRules {
+					ai.KeywordRules[i].Enabled = false
+				}
+			}
 			ai.HostID, ai.Reactions, ai.StreamContext = x.HostID, x.Reactions, x.StreamContext
 		case *character:
 			for _, b := range x.Bindings {

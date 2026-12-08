@@ -57,6 +57,16 @@ export default [
     rules: { ...forbidNativeBrowserDialogs, ...forbidAdHocBlobDownload, "react-hooks/rules-of-hooks": "error", "react-hooks/exhaustive-deps": "error" },
   },
   {
+    files: ["web/admin/src/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        ...forbidAdHocBlobDownload["no-restricted-syntax"],
+        { selector: "JSXOpeningElement[name.name='input']:not(:has(JSXAttribute[name.name='type']))", message: "Set an explicit input type so the shared control styles apply." },
+        { selector: "JSXOpeningElement[name.name='fieldset']:not(:has(JSXAttribute[name.name='className']))", message: "Use FormSection for a visible group or an explicitly styled technical fieldset." },
+      ],
+    },
+  },
+  {
     files: ["web/**/*.js", "cmd/comm-relay-desktop/frontend/*.js"],
     languageOptions: {
       ecmaVersion: 2022,

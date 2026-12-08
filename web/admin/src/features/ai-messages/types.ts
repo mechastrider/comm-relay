@@ -25,7 +25,12 @@ export interface AICharacter {
   default_delivery: string;
   images: AIImage[];
 }
+export interface KeywordRule {
+ id:string; name:string; groups:string[][]; enabled:boolean; instruction:string;
+ character_id?:string; image_ids?:string[]; allow_typo:boolean;
+}
 export interface AISettings {
+ keyword_rules?:KeywordRule[];
   host_id?: string;
   reactions?: Record<string, {enabled: boolean; instruction: string; use_history?:boolean}>;
   paused?: boolean;
@@ -38,6 +43,7 @@ export interface AISettings {
   characters: AICharacter[];
 }
 export interface AIJob {
+ keyword?:KeywordRule;
   reaction?: string;
   character_name?: string;
   updated_at?: string;

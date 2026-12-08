@@ -522,7 +522,7 @@ export function Studio() {
             <label htmlFor="overlay-preset-prompt-name">
               {t("obs.presetName")}
             </label>
-            <input
+            <input type="text"
               id="overlay-preset-prompt-name"
               value={name}
               maxLength={64}

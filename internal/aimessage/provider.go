@@ -272,6 +272,9 @@ func generationPolicy(request Utterance) string {
 		base.ViewerContext = nil
 		return generationPolicy(base) + " Let chat familiarity inform tone. Optionally mention one detail. Never infer viewing time, rank or reasons for an absence."
 	}
+	if request.Kind == "keyword_reaction" {
+		return generationPolicy(Utterance{TargetID: request.TargetID, Kind: "character_reply"}) + " Follow the operator instruction to decide whether it is appropriate to interject based on this message alone. If context is missing or this is irrelevant, return input_decision skip, empty text and segments. Otherwise answer briefly."
+	}
 	if request.Kind == "host_reaction" {
 		return generationPolicy(Utterance{TargetID: request.TargetID, Kind: "character_reply"}) + " Generate a short host reaction to the event following the operator instruction."
 	}
@@ -293,7 +296,11 @@ func (p *Provider) Prepare(ctx context.Context, c config.AIMessages, request Utt
 		}
 		catalog = append(catalog, map[string]any{"id": ch.ID, "label": ch.Label, "description": ch.Description, "use_when": ch.UseWhen, "default_delivery": ch.DefaultDelivery, "images": images})
 	}
-	usage, err := p.chat(ctx, c.LLM, generationPolicy(request)+namePolicy, withHistory(map[string]any{"viewer_text": request.Text, "stream_context": c.StreamContext, "catalog": catalog}, request), preparedSchema(), &out, func() error { return validatePrepared(out, c) })
+	schema := preparedSchema()
+	if request.Kind == "keyword_reaction" {
+		schema["properties"].(map[string]any)["input_decision"] = map[string]any{"type": "string", "enum": []string{"allow", "reject", "review", "skip"}}
+	}
+	usage, err := p.chat(ctx, c.LLM, generationPolicy(request)+namePolicy, withHistory(map[string]any{"viewer_text": request.Text, "stream_context": c.StreamContext, "catalog": catalog}, request), schema, &out, func() error { return validateCandidate(out, c, request.Kind) })
 	return out, usage, err
 }
 

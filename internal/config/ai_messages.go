@@ -63,16 +63,18 @@ type AICharacter struct {
 
 // AILimits bounds paid work and on-stream duration.
 type AILimits struct {
-	InputMaxChars         int `json:"input_max_chars"`
-	SpeechMaxChars        int `json:"speech_max_chars"`
-	BannerHoldSeconds     int `json:"banner_hold_seconds"`
-	AudioMaxSeconds       int `json:"audio_max_seconds"`
-	ViewerCooldownSeconds int `json:"viewer_cooldown_seconds"`
-	GlobalIntervalSeconds int `json:"global_interval_seconds"`
-	QueueCapacity         int `json:"queue_capacity"`
-	LifetimeSeconds       int `json:"lifetime_seconds"`
-	ReviewCapacity        int `json:"review_capacity"`
-	ReviewTTLSeconds      int `json:"review_ttl_seconds"`
+	InputMaxChars          int `json:"input_max_chars"`
+	SpeechMaxChars         int `json:"speech_max_chars"`
+	BannerHoldSeconds      int `json:"banner_hold_seconds"`
+	AudioMaxSeconds        int `json:"audio_max_seconds"`
+	ViewerCooldownSeconds  int `json:"viewer_cooldown_seconds"`
+	GlobalIntervalSeconds  int `json:"global_interval_seconds"`
+	KeywordIntervalSeconds int `json:"keyword_interval_seconds"`
+	KeywordAttemptsPerHour int `json:"keyword_attempts_per_hour"`
+	QueueCapacity          int `json:"queue_capacity"`
+	LifetimeSeconds        int `json:"lifetime_seconds"`
+	ReviewCapacity         int `json:"review_capacity"`
+	ReviewTTLSeconds       int `json:"review_ttl_seconds"`
 }
 
 // AICommand routes an exact trigger to a configured character.
@@ -100,10 +102,11 @@ func ValidReaction(kind string) bool {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
-	HostID    string                `json:"host_id,omitempty"`
-	Reactions map[string]AIReaction `json:"reactions,omitempty"`
-	Paused    bool                  `json:"paused"`
-	Commands  []AICommand           `json:"commands,omitempty"`
+	KeywordRules []KeywordRule         `json:"keyword_rules,omitzero"`
+	HostID       string                `json:"host_id,omitempty"`
+	Reactions    map[string]AIReaction `json:"reactions,omitempty"`
+	Paused       bool                  `json:"paused"`
+	Commands     []AICommand           `json:"commands,omitempty"`
 
 	LLM           AIProvider    `json:"llm"`
 	TTS           AIProvider    `json:"tts"`
@@ -118,7 +121,7 @@ func DefaultAIMessages() AIMessages {
 	return AIMessages{
 		LLM:        AIProvider{Preset: "openai", BaseURL: "https://api.openai.com/v1", OutputMode: "json_schema", TimeoutSeconds: 15},
 		TTS:        AIProvider{Preset: "elevenlabs", BaseURL: "https://api.elevenlabs.io/v1", Model: "eleven_v4", OutputFormat: "mp3_44100_128", TimeoutSeconds: 30},
-		Limits:     AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, BannerHoldSeconds: 4, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
+		Limits:     AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, BannerHoldSeconds: 4, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, KeywordIntervalSeconds: 60, KeywordAttemptsPerHour: 10, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
 		Characters: []AICharacter{}, Denylist: []string{},
 	}
 }
@@ -178,6 +181,7 @@ func (c *Config) validateAI(fields FieldErrors) {
 	}{
 		{"input_max_chars", a.Limits.InputMaxChars, 1, 2000}, {"speech_max_chars", a.Limits.SpeechMaxChars, 1, 4000},
 		{"banner_hold_seconds", a.Limits.BannerHoldSeconds, 0, 60}, {"audio_max_seconds", a.Limits.AudioMaxSeconds, 1, 60}, {"viewer_cooldown_seconds", a.Limits.ViewerCooldownSeconds, 0, 3600},
+		{"keyword_interval_seconds", a.Limits.KeywordIntervalSeconds, 0, 3600}, {"keyword_attempts_per_hour", a.Limits.KeywordAttemptsPerHour, 1, 3600},
 		{"global_interval_seconds", a.Limits.GlobalIntervalSeconds, 0, 3600}, {"queue_capacity", a.Limits.QueueCapacity, 1, 20},
 		{"lifetime_seconds", a.Limits.LifetimeSeconds, 1, 600}, {"review_capacity", a.Limits.ReviewCapacity, 1, 50}, {"review_ttl_seconds", a.Limits.ReviewTTLSeconds, 1, 1800},
 	}
@@ -213,6 +217,9 @@ func (c *Config) validateAI(fields FieldErrors) {
 			}
 			images[im.ID] = true
 		}
+	}
+	if !a.ValidKeywordRules(a.KeywordRules) {
+		fields["ai_messages.keyword_rules"] = "Check rule names, groups, instruction, performer and emotions."
 	}
 	if a.HostID != "" && !seen[a.HostID] {
 		fields["ai_messages.host_id"] = "Choose an existing host."
@@ -291,6 +298,7 @@ func ValidAIDelivery(s string) bool {
 
 // Clone returns a settings snapshot with independent slice storage.
 func (a AIMessages) Clone() AIMessages {
+	a.KeywordRules = cloneKeywordRules(a.KeywordRules)
 	a.Reactions = maps.Clone(a.Reactions)
 	a.Denylist = append([]string{}, a.Denylist...)
 	a.Commands = append([]AICommand(nil), a.Commands...)

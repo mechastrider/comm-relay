@@ -45,6 +45,12 @@ func planCharacters(pack *Pack, s *store.Store, existing []store.Command, opts A
 	next := cfg.AIMessages.Clone()
 	plan.sharedSettings = fresh || opts.ReplaceAISettings
 	if plan.sharedSettings {
+		if incoming.KeywordRules != nil {
+			next.KeywordRules = incoming.Clone().KeywordRules
+			for i := range next.KeywordRules {
+				next.KeywordRules[i].Enabled = false
+			}
+		}
 		next.HostID, next.Reactions = incoming.HostID, incoming.Reactions
 		next.LLM, next.TTS = incoming.LLM, incoming.TTS
 		next.StreamContext, next.Denylist, next.Limits = incoming.StreamContext, incoming.Denylist, incoming.Limits

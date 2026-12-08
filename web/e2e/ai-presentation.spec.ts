@@ -64,7 +64,7 @@ test("viewer actions and host reactions fit desktop and narrow screens @visual",
   await expect.poll(()=>page.locator("#workspace-interactive").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:info.outputPath(`viewer-actions-${width}.png`)});
   await page.getByRole("tab",{name:"Host reaction",exact:true}).click();
-  await expect(page.getByRole("form",{name:"GG reaction"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"GG reaction",exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath(`host-reactions-${width}.png`)});
  }
 });

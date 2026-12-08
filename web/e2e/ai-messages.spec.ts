@@ -196,16 +196,17 @@ test("AI settings use shared panels and keyboard tabs at desktop and narrow widt
   }
 });
 
-for (const [path, action] of [["/", "approve"], ["/dock/messages", "reject"]]) {
-  test("operator can " + action + " the displayed speech inline on " + path, async ({ page, runtime }) => {
+for (const [path, action, keyword] of [["/", "approve", false], ["/dock/messages", "reject", false], ["/dock/messages", "approve", true]] as const) {
+  test("operator can " + action + (keyword ? " a keyword reaction inline on " : " the displayed speech inline on ") + path, async ({ page, runtime }) => {
     const message = {
       platform: "twitch", id: "source", user_id: "viewer", username: "Viewer", display_name: "Viewer",
-      timestamp: new Date().toISOString(), message: "!say 24", is_ai_message: true, ai_state: "review_pending",
+      timestamp: new Date().toISOString(), message: keyword ? "Джейк, сколько тебе лет?" : "!say 24", is_ai_message: true, ai_state: "review_pending",
     };
     let socket: WebSocketRoute | undefined;
-    const live = action === "approve";
+    const live = path === "/";
     await page.routeWebSocket("**/ws", route => { socket = route; });
     const job = {
+      ...(keyword ? {keyword:{name:"Возраст Джейка"}, kind:"keyword_reaction", character_name:"Джейк"} : {}),
       platform: message.platform, message_id: message.id, id: "review-id", revision: 7,
       prepared: { display_text: "24", character_id: "mason", image_id: "repair", segments: [{ text: "Двадцать четыре.", delivery: "warm" }] }, reason: "Check context",
     };
@@ -222,7 +223,7 @@ for (const [path, action] of [["/", "approve"], ["/dock/messages", "reject"]]) {
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(runtime.url + path);
-    const row = page.getByRole("listitem").filter({ hasText: "!say 24" });
+    const row = page.getByRole("listitem").filter({ hasText: message.message });
     if (live) {
       await expect(row).toContainText("Queued");
       await expect.poll(() => !!socket).toBeTruthy();
@@ -230,6 +231,10 @@ for (const [path, action] of [["/", "approve"], ["/dock/messages", "reject"]]) {
     }
     await expect(row).toContainText("Двадцать четыре.");
     await expect(row).toContainText(job.reason);
+    if (keyword) {
+      await row.locator("summary").filter({hasText:"Banner text"}).click();
+      await expect(row.getByText(/Возраст Джейка/)).toBeVisible();
+    }
     const approve = row.getByRole("button", { name: "Approve speech" });
     const reject = row.getByRole("button", { name: "Reject", exact: true });
     await expect(approve).toBeInViewport();

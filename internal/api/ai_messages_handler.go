@@ -188,6 +188,7 @@ func registerAIRoutes(mux *http.ServeMux, service *aimessage.Service) {
 		}
 		writeJSON(w, 200, result)
 	})
+	mux.HandleFunc("POST /api/ai-messages/check-keywords", h.checkKeywords)
 	mux.HandleFunc("POST /api/ai-messages/preview", h.preview)
 	for _, action := range []string{"approve", "retry", "reject", "cancel", "stop", "resume", "clear-history", "test"} {
 		mux.HandleFunc("POST /api/ai-messages/"+action, h.action(action))
@@ -201,12 +202,13 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Kind        string                     `json:"kind"`
+		Keyword     *config.KeywordRule        `json:"keyword"`
 		Greeting    *aimessage.GreetingPreview `json:"greeting"`
 		ImageID     string                     `json:"image_id"`
 		CharacterID string                     `json:"character_id"`
 		Text        string                     `json:"text"`
 	}
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
 	d.DisallowUnknownFields()
 	if d.Decode(&body) != nil {
 		writeError(w, 400, "invalid request")
@@ -219,7 +221,9 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	var result aimessage.PreviewResult
 	var err error
-	if body.Greeting != nil {
+	if body.Keyword != nil {
+		result, err = h.service.PreviewKeyword(r.Context(), body.Text, *body.Keyword)
+	} else if body.Greeting != nil {
 		result, err = h.service.PreviewGreeting(r.Context(), *body.Greeting)
 	} else {
 		result, err = h.service.PreviewMode(r.Context(), body.CharacterID, body.Text, body.Kind, body.ImageID)
@@ -229,6 +233,27 @@ func (h aiMessagesHandler) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, result)
+}
+func (h aiMessagesHandler) checkKeywords(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
+	var body struct {
+		Text  string               `json:"text"`
+		Rules []config.KeywordRule `json:"rules"`
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20))
+	d.DisallowUnknownFields()
+	if d.Decode(&body) != nil || d.Decode(new(any)) != io.EOF {
+		writeError(w, 400, "invalid request")
+		return
+	}
+	match, err := h.service.CheckKeywords(body.Text, body.Rules)
+	if err != nil {
+		aiError(w, r, err)
+		return
+	}
+	writeJSON(w, 200, match)
 }
 func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool {
 	if cfg == nil {

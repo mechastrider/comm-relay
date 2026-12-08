@@ -136,7 +136,7 @@ func (s *Store) AIRecords(ctx context.Context) ([]AIRecord, error) {
 
 // DeleteAIRecord removes only terminal job records.
 func (s *Store) DeleteAIRecord(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM ai_message_jobs WHERE id=? AND state IN ('rejected','expired','canceled','failed','dispatched')", id)
+	_, err := s.db.ExecContext(ctx, "DELETE FROM ai_message_jobs WHERE id=? AND state IN ('skipped','rejected','expired','canceled','failed','dispatched')", id)
 	if err != nil {
 		return errors.Errorf("delete AI record: %w", err)
 	}

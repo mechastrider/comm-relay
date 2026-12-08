@@ -16,6 +16,8 @@ import {
   type AISettings,
 } from "./types";
 
+const limitMax: Record<string, number> = { banner_hold_seconds: 60, keyword_interval_seconds: 3600, keyword_attempts_per_hour: 3600 };
+
 export function AISection({
   title,
   children,
@@ -242,7 +244,7 @@ export function AIFields({
             return (
               <FormSection key={index} title={"!" + cmd.trigger}>
                 <AIField label={t("ai.trigger")}>
-                  <input
+                  <input type="text"
                     value={cmd.trigger}
                     onChange={(e) =>
                       update({ trigger: e.target.value.replace(/^!/, "") })
@@ -319,7 +321,7 @@ export function AIFields({
                 min={
                   key === "banner_hold_seconds" || key.includes("cooldown") || key.includes("interval") ? 0 : 1
                 }
-                max={key === "banner_hold_seconds" ? 60 : undefined}
+                max={limitMax[key]}
                 value={n}
                 aria-invalid={!!errors["ai_messages.limits." + key]}
                 onChange={(e) =>

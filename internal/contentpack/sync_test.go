@@ -2,12 +2,15 @@ package contentpack
 
 import (
 	"context"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/packimport"
 	"github.com/mechastrider/comm-relay/internal/packlock"
 	"github.com/mechastrider/comm-relay/internal/store"
@@ -205,4 +208,42 @@ func TestImplicitAwardUsesExistingDefinition(t *testing.T) {
 	require.NotEqual(t, "Other points", local.Name)
 	o.Resolve = []string{"awards/on_point"}
 	require.Equal(t, "update", actions(transfer(t, p, o))["awards/on_point"])
+}
+
+func TestKeywordRulesTravelWithHostContent(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	src, dst := testProfile(t), testProfile(t)
+	dst.Fresh = true
+	require.NoError(t, os.MkdirAll(src.Paths.AssetsDir, 0700))
+	asset := "asset_test.png"
+	f, err := os.Create(filepath.Join(src.Paths.AssetsDir, asset))
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(f, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	require.NoError(t, f.Close())
+	rule := config.KeywordRule{ID: "age", Name: "Age", CharacterID: "jake", ImageIDs: []string{"dry"}, Groups: [][]string{{"джейк"}, {"возраст", "сколько лет"}}, Enabled: true, AllowTypo: true, Instruction: "Answer with irony."}
+	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
+		c.AIMessages.Characters = []config.AICharacter{{ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: asset}}}}
+		c.AIMessages.KeywordRules = []config.KeywordRule{rule}
+		return nil
+	}))
+	o := Options{Action: "export", Dir: filepath.Join(t.TempDir(), "pack"), Sections: []string{"host"}}
+	r := transfer(t, src, o)
+	require.False(t, r.HasSkips(), "%+v", r.Rows)
+	o.Action = "import"
+	r = transfer(t, dst, o)
+	require.False(t, r.HasSkips(), "%+v", r.Rows)
+	rule.Enabled = false
+	require.Equal(t, []config.KeywordRule{rule}, dst.Config.Snapshot().AIMessages.KeywordRules)
+	restoredAsset := dst.Config.Snapshot().AIMessages.Characters[0].Images[0].Asset
+	require.FileExists(t, filepath.Join(dst.Paths.AssetsDir, restoredAsset))
+	original, err := os.ReadFile(filepath.Join(o.Dir, "host", "host.json"))
+	require.NoError(t, err)
+	o.Action = "export"
+	o.Dir = filepath.Join(t.TempDir(), "restored")
+	require.False(t, transfer(t, dst, o).HasSkips())
+	restored, err := os.ReadFile(filepath.Join(o.Dir, "host", "host.json"))
+	require.NoError(t, err)
+	require.JSONEq(t, string(original), string(restored))
+	require.NoError(t, persist(dst.DB, dst.Config, &host{StreamContext: "older pack"}, true))
+	require.Equal(t, []config.KeywordRule{rule}, dst.Config.Snapshot().AIMessages.KeywordRules)
 }
