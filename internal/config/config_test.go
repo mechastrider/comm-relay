@@ -218,6 +218,7 @@ func TestValidate_WhenOverlayThemeKnown_ExpectValid(t *testing.T) {
 		OverlayThemeDashboard,
 		OverlayThemeCockpitPanel,
 		OverlayThemeCockpitPopups,
+		OverlayThemePolarNight,
 		OverlayThemeGRebelsPopups,
 	}
 

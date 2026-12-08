@@ -55,6 +55,7 @@ const themes = {
   dashboard: "obs.themeTextOnly",
   cockpit_panel: "obs.themeCockpitPanel",
   cockpit_popups: "obs.themeCockpitPopups",
+  polar_night: "obs.themePolarNight",
   g_rebels_popups: "obs.themeGRebels",
 };
 type Prompt = "" | "create" | "rename" | "duplicate" | "delete";
@@ -509,8 +510,8 @@ export function Studio() {
                         : 0;
                     if (offset) {
                       event.preventDefault();
-                      const next =
-                        Object.keys(themes)[(index + offset + 5) % 5];
+                      const ids = Object.keys(themes);
+                      const next = ids[(index + offset + ids.length) % ids.length];
                       change("overlay-theme", next);
                       document
                         .querySelector<HTMLButtonElement>(

@@ -4,7 +4,7 @@ test("viewer visual previews cover themes and keep large magazines bounded", asy
   const statusReads: string[] = [];
   page.on("request", request => { if (request.url().endsWith("/api/viewers/status")) statusReads.push(request.url()); });
   await page.setViewportSize({ width: 420, height: 900 });
-  for (const theme of ["default", "dashboard", "cockpit_panel", "cockpit_popups", "g_rebels_popups"]) {
+  for (const theme of ["default", "dashboard", "cockpit_panel", "cockpit_popups", "polar_night", "g_rebels_popups"]) {
     await page.goto(runtime.url + "/overlay?preview=sample&theme=" + theme + "&message_ttl_seconds=0");
     await expect(page.locator(".message")).toHaveCount(4);
     await expect(page.locator(".viewer-level-badge")).toHaveCount(4);
@@ -135,4 +135,37 @@ test("viewer visual Studio switches default on and persist independently", async
   const active = cfg.overlay.presets.find((preset: { id: string }) => preset.id === cfg.overlay.active_preset_id);
   expect(active.surfaces.chat.show_command_ammo).toBe(false);
   expect(active.surfaces.leaderboard.show_level_badges).not.toBe(false);
+});
+
+test("Studio switches live rank artwork with the MW5 theme", async ({ page, runtime }) => {
+  await page.goto(runtime.url + "/#/studio");
+  await page.locator('[data-studio-add-to-obs-action="done"]').click();
+  const mw5 = page.locator('.theme-card[data-theme="cockpit_popups"]');
+  const winter = page.locator('.theme-card[data-theme="polar_night"]');
+  await mw5.click();
+  await mw5.press("ArrowRight");
+  await expect(winter).toBeFocused();
+  await expect(winter).toHaveAttribute("aria-checked", "true");
+  const publish = page.locator("#studio-publish:visible, #studio-compact-publish:visible");
+  await publish.click();
+  const overlay = await page.context().newPage();
+  await overlay.emulateMedia({ reducedMotion: "reduce" });
+  await overlay.route("**/api/messages/recent?*", route => route.fulfill({ json: { messages: [{
+    id: "polar-test", platform: "twitch", user_id: "e2e-viewer-0", username: "Night Owl",
+    message: "Frost check", timestamp: new Date().toISOString(),
+  }] } }));
+  await overlay.goto(runtime.url + "/overlay?message_ttl_seconds=0");
+  const badge = overlay.locator(".viewer-level-badge").first();
+  await expect(badge.locator(".viewer-level-badge__polar")).toBeVisible();
+  const title = await badge.getAttribute("aria-label");
+  expect(await overlay.locator(".message").first().evaluate(node =>
+    getComputedStyle(node, "::after").animationName)).toBe("none");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await winter.press("ArrowLeft");
+  await expect(mw5).toBeFocused();
+  await publish.click();
+  await expect(badge.locator(".viewer-level-badge__polar")).toBeHidden();
+  await expect(badge.locator("svg").first()).toBeVisible();
+  await expect(badge).toHaveAttribute("aria-label", title!);
+  await overlay.close();
 });

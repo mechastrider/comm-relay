@@ -27,7 +27,7 @@ test("recap captures level badges for admin, OBS and history", async ({ page, ru
 
 test("recap sample badges fit themed rankings and legacy rows have no badge", async ({ page, runtime }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  for (const theme of ["default", "dashboard", "cockpit_panel", "cockpit_popups", "g_rebels_popups"]) {
+  for (const theme of ["default", "dashboard", "cockpit_panel", "cockpit_popups", "polar_night", "g_rebels_popups"]) {
     await page.goto(runtime.url + "/overlay/recap?preview=sample&theme=" + theme);
     await expect(page.locator(".recap-ranking .viewer-level-badge")).toHaveCount(2);
     await expect(page.locator(".recap-ranking__row").nth(2).locator(".viewer-level-badge")).toHaveCount(0);

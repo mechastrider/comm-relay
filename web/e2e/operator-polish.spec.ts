@@ -85,7 +85,7 @@ test("command audio monitoring survives navigation and saved disable", { tag: ["
 
 test("leaderboard ranking stays top aligned across themes and rectangles", { tag: ["@browser"] }, async ({ page, runtime }) => {
   test.setTimeout(90000);
-  const themes = ["default", "dashboard", "cockpit_panel", "cockpit_popups", "g_rebels_popups"];
+  const themes = ["default", "dashboard", "cockpit_panel", "cockpit_popups", "polar_night", "g_rebels_popups"];
   for (const theme of themes) {
     for (const layout of ["panel", "chips"]) {
       await page.goto(`${runtime.url}/overlay/leaderboard?preview=sample&theme=${theme}&layout=${layout}&limit=3`);

@@ -384,6 +384,11 @@
   border-color: #35d2d0;
 }
 
+.theme-card[data-theme="polar_night"] .theme-card__thumb {
+  background: repeating-linear-gradient(165deg, #cceeff 0 2px, #285287 3px, #091c37 9px 16px);
+  border-color: #9ad7ff;
+}
+
 .theme-card[data-theme="g_rebels_popups"] .theme-card__thumb {
   background: #1a1608;
   border-color: #f0df58;

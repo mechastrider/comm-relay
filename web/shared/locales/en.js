@@ -976,6 +976,7 @@ export default {
   "obs.themeDefault": "Default",
   "obs.themeTextOnly": "Text only (no background)",
   "obs.themeCockpitPanel": "MW5 Mercs Cockpit panel",
+  "obs.themePolarNight": "MW5 Popups · Polar Night",
   "obs.themeCockpitPopups": "MW5 Mercs Cockpit popups",
   "obs.themeGRebels": "G-Rebels Cockpit popups",
   "obs.themeHint": "Cockpit themes use HUD-style panels for streams over gameplay. The same theme styles chat and the leaderboard.",

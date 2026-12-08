@@ -168,7 +168,7 @@ func (p OverlayPreset) validateFields(prefix string) FieldErrors {
 		fields[key("display_mode")] = "Choose normal or compact layout."
 	}
 	switch p.Theme {
-	case OverlayThemeDefault, OverlayThemeDashboard, OverlayThemeCockpitPanel, OverlayThemeCockpitPopups, OverlayThemeGRebelsPopups:
+	case OverlayThemeDefault, OverlayThemeDashboard, OverlayThemeCockpitPanel, OverlayThemeCockpitPopups, OverlayThemePolarNight, OverlayThemeGRebelsPopups:
 	default:
 		fields[key("theme")] = "Choose a supported overlay theme."
 	}

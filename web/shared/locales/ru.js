@@ -976,6 +976,7 @@ export default {
   "obs.themeDefault": "Стандартная",
   "obs.themeTextOnly": "Только текст (без фона)",
   "obs.themeCockpitPanel": "MW5 Mercs Cockpit panel",
+  "obs.themePolarNight": "MW5 Popups · Полярная ночь",
   "obs.themeCockpitPopups": "MW5 Mercs Cockpit popups",
   "obs.themeGRebels": "G-Rebels Cockpit popups",
   "obs.themeHint": "Cockpit-темы рассчитаны на вывод поверх игрового кадра. Та же тема оформляет чат и лидерборд.",
