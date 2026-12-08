@@ -110,7 +110,16 @@ test("keyword draft matches Cyrillic typos and survives restart", async ({page,r
   await section.getByRole("button",{name:"Age",exact:true}).click();
   await editor.getByText("Test rule",{exact:true}).click();
   await expect(editor.getByLabel("Rule name")).toHaveValue("Age");
-  await page.setViewportSize({width:390,height:700});
+  const disclosure = editor.locator("details").filter({ has: page.getByText("Test rule", { exact: true }) });
+  const sampleField = editor.getByLabel("Sample chat message", { exact: true });
+  for (const width of [1100, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    const panel = await disclosure.boundingBox();
+    const field = await sampleField.boundingBox();
+    const inset = await disclosure.locator("summary").evaluate(el => parseFloat(getComputedStyle(el).paddingInlineStart));
+    expect(field!.x - panel!.x).toBeGreaterThanOrEqual(inset);
+    expect(panel!.x + panel!.width - field!.x - field!.width).toBeGreaterThanOrEqual(inset);
+  }
   await editor.getByLabel("Sample chat message",{exact:true}).fill("Сколько лет, Джйек?");
   await editor.getByRole("button",{name:"Check match"}).click();
   await expect(editor.getByRole("status")).toContainText("Джйек");
