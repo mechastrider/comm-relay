@@ -259,6 +259,13 @@ var (
 	simulateChatFlag bool
 )
 
+func desktopWindowTitle() string {
+	if simulateChatFlag {
+		return "CommRelay · Simulator"
+	}
+	return "CommRelay"
+}
+
 func desktopWindowClass() string {
 	if simulateChatFlag {
 		return "CommRelaySimulatorWindow"
@@ -285,13 +292,12 @@ func main() {
 	app := &desktopApp{debug: debugFlag}
 	desktopAPI := &DesktopAPI{app: app}
 
-	title, instanceID := "CommRelay", "mechastrider.comm-relay.desktop"
+	instanceID := "mechastrider.comm-relay.desktop"
 	if simulateChatFlag {
-		title += " · Simulator"
 		instanceID += ".simulator"
 	}
 	err := wails.Run(&options.App{
-		Title:             title,
+		Title:             desktopWindowTitle(),
 		Width:             1100,
 		Height:            760,
 		MinWidth:          800,

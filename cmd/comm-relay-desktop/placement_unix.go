@@ -5,12 +5,14 @@ package main
 /*
 #cgo linux pkg-config: gtk+-3.0
 #cgo darwin LDFLAGS: -framework Cocoa
+#include <stdlib.h>
 #include "placement.h"
 */
 import "C"
 
 import (
 	"runtime"
+	"unsafe"
 
 	"github.com/muonsoft/errors"
 
@@ -26,7 +28,9 @@ func restoreWindow(saved config.DesktopWindow) error {
 			frame.maximized = 1
 		}
 	}
-	if C.restoreDesktopFrame(frame) == 0 {
+	title := C.CString(desktopWindowTitle())
+	defer C.free(unsafe.Pointer(title))
+	if C.restoreDesktopFrame(frame, title) == 0 {
 		return errors.New("CommRelay main window unavailable")
 	}
 	return nil

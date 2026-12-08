@@ -21,10 +21,10 @@ static gboolean configured(GtkWidget *widget, GdkEventConfigure *event, gpointer
     return FALSE;
 }
 
-static void restore(DesktopFrame f) {
+static void restore(DesktopFrame f, const char *title) {
     GList *windows = gtk_window_list_toplevels();
     for (GList *item = windows; item; item = item->next) {
-        if (g_strcmp0(gtk_window_get_title(item->data), "CommRelay") == 0) {
+        if (g_strcmp0(gtk_window_get_title(item->data), title) == 0) {
             window = GTK_WINDOW(item->data);
             break;
         }
@@ -52,6 +52,7 @@ static void restore(DesktopFrame f) {
 
 typedef struct {
     DesktopFrame frame;
+    const char *title;
     gboolean capture, done;
     GMutex mutex;
     GCond cond;
@@ -61,7 +62,7 @@ static gboolean perform(gpointer data) {
     FrameRequest *r = data;
     g_mutex_lock(&r->mutex);
     if (!r->capture) {
-        restore(r->frame);
+        restore(r->frame, r->title);
     } else if (window) {
         remember_normal();
         r->frame = normal;
@@ -85,8 +86,8 @@ static int run(FrameRequest *r) {
     return window != NULL;
 }
 
-int restoreDesktopFrame(DesktopFrame frame) {
-    FrameRequest request = {.frame = frame};
+int restoreDesktopFrame(DesktopFrame frame, const char *title) {
+    FrameRequest request = {.frame = frame, .title = title};
     return run(&request);
 }
 
