@@ -7,5 +7,5 @@ import "embed"
 
 // FS contains compiled admin/dist/, dock/, overlay/, leaderboard/, alert/, recap/, and shared/ trees (siblings of this file).
 //
-//go:embed admin/dist/* dock overlay leaderboard alert recap shared
+//go:embed admin/dist/* simulator dock overlay leaderboard alert recap shared
 var FS embed.FS

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="sim.title">Тестовый чат</title>
+  <link rel="stylesheet" href="chat.css">
+  <script type="module" src="chat.js"></script>
+</head>
+<body>
+  <main>
+    <h1 data-i18n="sim.title">Тестовый чат</h1>
+    <nav>
+      <a href="/" target="_blank" rel="noopener" data-i18n="sim.admin">Админка</a>
+      <a href="/dock/messages" target="_blank" rel="noopener" data-i18n="sim.dock">Док сообщений</a>
+      <a href="/overlay" target="_blank" rel="noopener" data-i18n="sim.overlay">Оверлей</a>
+    </nav>
+    <form method="post" action="/api/simulator/send">
+      <label for="actor" data-i18n="sim.actor">Зритель</label>
+      <select id="actor" name="actor">
+        <option value="alice">Alice</option>
+        <option value="boris">Boris</option>
+        <option value="sam">Sam</option>
+      </select>
+      <label for="message" data-i18n="sim.message">Сообщение или команда</label>
+      <input id="message" name="message" required maxlength="500" autocomplete="off">
+      <button type="submit" data-i18n="sim.send">Отправить</button>
+    </form>
+    <p role="status"></p>
+  </main>
+</body>
+</html>

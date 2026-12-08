@@ -1,0 +1,37 @@
+# local-chat-simulator Specification
+
+## Purpose
+
+Exercise viewer and operator workflows locally with real chat processing in an isolated profile.
+
+## Requirements
+
+### Requirement: Launch an isolated local chat instance
+
+Both launchers SHALL support an opt-in simulator with a dedicated persistent profile, loopback listener and no real chat connectors. The desktop launcher SHALL open the chat in the system browser after startup; the server SHALL report its URL.
+
+#### Scenario: Operator runs both instances
+
+- **WHEN** the operator launches the simulator while the ordinary instance is running on its default port
+- **THEN** the simulator listens on 127.0.0.1:17879, owns the chat-simulator child profile and exposes its chat page and send action only in that instance
+- **AND** ordinary OBS sources and viewer records remain isolated
+
+### Requirement: Test messages follow the full chat pipeline
+
+The simulator SHALL publish ordinary chat events using platform simulator, a stable actor identity, unique message ID and server timestamp. The submission form SHALL support keyboard operation, acknowledge accepted messages and preserve a draft on failure.
+
+#### Scenario: Operator exercises a reward from the OBS dock
+
+- **WHEN** a selected actor sends a message and the operator opens the simulator's messages dock
+- **THEN** the dock shows the actor and message with its standard actions and confirmation or failure feedback
+- **AND** granting a reward updates the test viewer and produces the usual test-instance overlay event
+
+#### Scenario: Operator returns to the simulator
+
+- **WHEN** the simulator restarts with the same profile
+- **THEN** the fixed actors retain their identities, accumulated points and session history
+
+#### Scenario: Invalid submission
+
+- **WHEN** an unknown actor or empty message is submitted
+- **THEN** the server rejects the request before publishing any chat event

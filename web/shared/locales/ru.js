@@ -1,5 +1,15 @@
 /** Russian UI strings for CommRelay admin and OBS dock. */
 export default {
+  "sim.title": "Тестовый чат",
+  "sim.admin": "Админка",
+  "sim.dock": "Док сообщений",
+  "sim.overlay": "Оверлей",
+  "sim.actor": "Зритель",
+  "sim.message": "Сообщение или команда",
+  "sim.send": "Отправить",
+  "sim.empty": "Введите сообщение.",
+  "sim.sent": "Отправлено · {actor}: {text}",
+  "sim.error": "Ошибка отправки. Проверьте подключение и повторите.",
   "packs.title": "Паки контента",
   "packs.back": "Назад",
   "packs.skipped": "Пропущено: {count}",

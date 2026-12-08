@@ -21,6 +21,7 @@ func main() {
 	secretsDir := flag.String("secrets-dir", "", "service credential directory outside the profile")
 	var bindings []string
 	flag.Func("secret-env", "static credential slot=ENV_VAR (repeatable)", func(value string) error { bindings = append(bindings, value); return nil })
+	simulate := flag.Bool("simulate-chat", false, "start a local chat simulator with its own profile")
 	flag.Parse()
 	if *dataDir != "" && *configPath != "" {
 		fmt.Fprintln(os.Stderr, "choose either -config or -data-dir")
@@ -30,12 +31,20 @@ func main() {
 		*configPath = filepath.Join(*dataDir, "config.json")
 	}
 
-	if err := bootstrap.Run(bootstrap.Options{
+	opts := bootstrap.Options{
 		ConfigPath: *configPath, SecretsDir: *secretsDir, SecretEnv: bindings,
 		Addr:    *addr,
 		WebRoot: *webRoot,
 		Debug:   *debug,
-	}); err != nil {
+	}
+	if *simulate {
+		if opts.SecretsDir != "" || len(bindings) > 0 || opts.Addr != "" {
+			fmt.Fprintln(os.Stderr, "-simulate-chat uses its own address and credentials; omit -addr, -secrets-dir and -secret-env")
+			os.Exit(2)
+		}
+		opts = opts.WithChatSimulator()
+	}
+	if err := bootstrap.Run(opts); err != nil {
 		fmt.Fprintf(os.Stderr, "comm-relay: %v\n", err)
 		os.Exit(1)
 	}

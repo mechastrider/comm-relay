@@ -39,16 +39,17 @@ import (
 
 // App runs CommRelay HTTP services and connectors until stopped.
 type App struct {
-	profileLock *os.File
-	Config      *config.Store
-	eventBus    *bus.Bus
-	runner      runnable.Runnable
-	viewerStore *store.Store
-	cancel      context.CancelFunc
-	done        chan struct{}
-	adminURL    string
-	healthURL   string
-	instanceID  string
+	simulateChat bool
+	profileLock  *os.File
+	Config       *config.Store
+	eventBus     *bus.Bus
+	runner       runnable.Runnable
+	viewerStore  *store.Store
+	cancel       context.CancelFunc
+	done         chan struct{}
+	adminURL     string
+	healthURL    string
+	instanceID   string
 }
 
 // New wires config, event bus, WebSocket hub, HTTP API, and connectors without starting them.
@@ -155,7 +156,12 @@ func New(opts Options) (*App, error) {
 		return nil, errors.Errorf("initialize AI messages: %w", err)
 	}
 	viewerIngest.SetAIMessages(aiMessages)
+	var simulatorBus *bus.Bus
+	if opts.simulateChat {
+		simulatorBus = eventBus
+	}
 	handler, err := api.NewHandler(api.Options{
+		SimulatorBus:          simulatorBus,
 		AIMessages:            aiMessages,
 		WebRoot:               webRoot,
 		Hub:                   hub,
@@ -205,14 +211,6 @@ func New(opts Options) (*App, error) {
 			return nil
 		}).Name("emote-cache-maintenance"),
 		runnable.Func(func(ctx context.Context) error {
-			emoteRefresher.Run(ctx)
-			return nil
-		}).Name("emote-cache-refresh"),
-		runnable.Func(func(ctx context.Context) error {
-			youtubeEmojiRefresher.Run(ctx)
-			return nil
-		}).Name("youtube-emoji-refresh"),
-		runnable.Func(func(ctx context.Context) error {
 			avatarWorker.Run(ctx)
 			return nil
 		}).Name("avatar-cache"),
@@ -225,22 +223,33 @@ func New(opts Options) (*App, error) {
 		runnable.Func(progressionReconciler.Run).Name("progression-reconciliation"),
 	}
 
-	twitchConn := twitchconnector.New(eventBus, cfgStore, statusRegistry, emoteEnricher)
-	processes = append(processes, connectorRunnable("twitch", twitchConn.Run))
+	if !opts.simulateChat {
+		mgr.RegisterService(
+			runnable.Func(func(ctx context.Context) error {
+				emoteRefresher.Run(ctx)
+				return nil
+			}).Name("emote-cache-refresh"),
+			runnable.Func(func(ctx context.Context) error {
+				youtubeEmojiRefresher.Run(ctx)
+				return nil
+			}).Name("youtube-emoji-refresh"),
+		)
+		twitchConn := twitchconnector.New(eventBus, cfgStore, statusRegistry, emoteEnricher)
+		processes = append(processes, connectorRunnable("twitch", twitchConn.Run))
 
-	youtubeConn := youtubeconnector.New(eventBus, cfgStore, statusRegistry, youtubeEmojiCatalog, emoteHTTP, youtubeEmojiRefresher)
-	processes = append(processes, connectorRunnable("youtube", youtubeConn.Run))
+		youtubeConn := youtubeconnector.New(eventBus, cfgStore, statusRegistry, youtubeEmojiCatalog, emoteHTTP, youtubeEmojiRefresher)
+		processes = append(processes, connectorRunnable("youtube", youtubeConn.Run))
 
-	gg := goodgame.New(eventBus, cfgStore, statusRegistry)
-	processes = append(processes, connectorRunnable("goodgame", gg.Run))
-	vkConn := vkconnector.New(eventBus, cfgStore, statusRegistry)
-	processes = append(processes, connectorRunnable("vk", vkConn.Run))
-
+		gg := goodgame.New(eventBus, cfgStore, statusRegistry)
+		processes = append(processes, connectorRunnable("goodgame", gg.Run))
+		vkConn := vkconnector.New(eventBus, cfgStore, statusRegistry)
+		processes = append(processes, connectorRunnable("vk", vkConn.Run))
+	}
 	mgr.Register(processes...)
 
 	closeViewerStore = false
 	owned = true
-	return &App{Config: cfgStore, profileLock: lock,
+	return &App{simulateChat: opts.simulateChat, Config: cfgStore, profileLock: lock,
 		eventBus:    eventBus,
 		runner:      mgr,
 		viewerStore: viewerStore,
@@ -313,6 +322,6 @@ func (a *App) Stop(ctx context.Context) error {
 }
 
 // LogStartup logs listen address and connector list after Start succeeds.
-func (a *App) LogStartup(ctx context.Context, addr, configPath, webRoot, logFile string, cfg *config.Config) {
-	logStartup(ctx, addr, configPath, webRoot, logFile, cfg)
+func (a *App) LogStartup(ctx context.Context, addr, configPath, webRoot, logFile string) {
+	logStartup(ctx, addr, configPath, webRoot, logFile, a.simulateChat)
 }

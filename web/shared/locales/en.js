@@ -1,5 +1,15 @@
 /** English UI strings for CommRelay admin and OBS dock. */
 export default {
+  "sim.title": "Test chat",
+  "sim.admin": "Admin",
+  "sim.dock": "Messages dock",
+  "sim.overlay": "Overlay",
+  "sim.actor": "Viewer",
+  "sim.message": "Message or command",
+  "sim.send": "Send",
+  "sim.empty": "Enter a message.",
+  "sim.sent": "Sent · {actor}: {text}",
+  "sim.error": "Send failed. Check the connection and try again.",
   "packs.title": "Content packs",
   "packs.back": "Back",
   "packs.skipped": "Skipped: {count}",
