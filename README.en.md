@@ -238,6 +238,8 @@ comm-relay-desktop pack import ./packs/my-stream --data-dir ./profile --apply-ho
 
 Edits on both sides produce a per-record conflict. Unrelated records continue. Review both versions before choosing the source with `--resolve awards/clutch`. Removing a file keeps the profile entry. Use `--section achievements --id achievement_on_point` to include one achievement and its subject, or `--external-dependencies` to export the reference alone. Use `pack inspect`, `--json` or `pack --help` for automation. Exit 3 reports skipped conflicts or invalid records. Import v1 directly and export v2 into a separate directory. On macOS invoke the executable under `Contents/MacOS/`. The server executable also supports `pack`.
 
+To take the pack version for all selected records, enable **Import with replacement** before previewing or pass `--replace-existing` to the import command. Profile-only records are kept. `pack validate` checks the pack in a temporary profile and reports fields that need correction.
+
 ## Updating
 
 **Before launching the new version**, close CommRelay and copy the entire user-data directory, including `config.json`, `comm-relay.db`, any companion database files, and `overlay-assets`. The database holds viewers, XP, catalogs, and history; the assets folder holds images, audio, and portraits.

@@ -206,8 +206,53 @@ func TestImplicitAwardUsesExistingDefinition(t *testing.T) {
 	local, err := p.DB.GetAward("on_point")
 	require.NoError(t, err)
 	require.NotEqual(t, "Other points", local.Name)
+	o.ReplaceExisting = true
+	require.Equal(t, "keep", actions(transfer(t, p, o))["awards/on_point"])
 	o.Resolve = []string{"awards/on_point"}
 	require.Equal(t, "update", actions(transfer(t, p, o))["awards/on_point"])
+}
+
+func TestImport_WhenReplacingSelectedAwards_ExpectLocalOnlyAndUnselectedAwardsPreserved(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	o := Options{Action: "export", Dir: dir, Sections: []string{"awards"}}
+	require.False(t, transfer(t, p, o).HasSkips())
+	for _, id := range []string{"clutch", "advice"} {
+		local, err := p.DB.GetAward(id)
+		require.NoError(t, err)
+		local.Name = "Local " + id
+		_, err = p.DB.UpdateAward(store.UpdateAwardInput(*local))
+		require.NoError(t, err)
+	}
+	require.NoError(t, p.DB.DeleteAward("joke"))
+	require.NoError(t, os.Remove(filepath.Join(dir, "awards", "meme.json")))
+	editAward(t, dir, "clutch", "Pack clutch")
+	editAward(t, dir, "advice", "Pack advice")
+
+	o.Action, o.DryRun = "import", true
+	o.IDs = []string{"clutch", "joke", "meme"}
+	normal := transfer(t, p, o)
+	require.Equal(t, "conflict", actions(normal)["awards/clutch"])
+	o.ReplaceExisting, o.DryRun, o.Expected = true, false, normal.Token
+	_, err := Run(context.Background(), p, o)
+	require.ErrorContains(t, err, "changed since preview")
+
+	o.DryRun, o.Expected = true, ""
+	preview := transfer(t, p, o)
+	require.Equal(t, map[string]string{"awards/clutch": "update", "awards/joke": "create", "awards/meme": "keep"}, actions(preview))
+	o.DryRun, o.Expected = false, preview.Token
+	require.Equal(t, actions(preview), actions(transfer(t, p, o)))
+
+	for id, name := range map[string]string{"clutch": "Pack clutch", "advice": "Local advice"} {
+		saved, err := p.DB.GetAward(id)
+		require.NoError(t, err)
+		require.Equal(t, name, saved.Name)
+	}
+	for _, id := range []string{"joke", "meme"} {
+		_, err := p.DB.GetAward(id)
+		require.NoError(t, err)
+	}
 }
 
 func TestKeywordRulesTravelWithHostContent(t *testing.T) {
@@ -246,4 +291,48 @@ func TestKeywordRulesTravelWithHostContent(t *testing.T) {
 	require.JSONEq(t, string(original), string(restored))
 	require.NoError(t, persist(dst.DB, dst.Config, &host{StreamContext: "older pack"}, true))
 	require.Equal(t, []config.KeywordRule{rule}, dst.Config.Snapshot().AIMessages.KeywordRules)
+}
+
+func TestImport_WhenKeywordRuleGroupExceedsLimit_ExpectFieldErrorAndIndependentUpdate(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	o := Options{Action: "export", Dir: dir, Sections: []string{"host", "awards"}}
+	require.False(t, transfer(t, p, o).HasSkips())
+	phrases := make([]string, 33)
+	for i := range phrases {
+		phrases[i] = "example"
+	}
+	incoming := host{StreamContext: "From pack", KeywordRules: []config.KeywordRule{{
+		ID: "test", Name: "Test", Instruction: "Reply briefly.", Groups: [][]string{phrases},
+	}}}
+	require.NoError(t, atomicWrite(filepath.Join(dir, "host", "host.json"), bytesOf(incoming)))
+	editAward(t, dir, "clutch", "Git clutch")
+
+	validated := transfer(t, nil, Options{Action: "validate", Dir: dir, Sections: []string{"host"}})
+	require.Len(t, validated.Rows, 1)
+	require.Equal(t, "invalid", validated.Rows[0].Action)
+	require.Contains(t, validated.Rows[0].ValidationErrors, "ai_messages.keyword_rules.0.groups.0")
+
+	o.Action, o.DryRun = "import", true
+	o.ReplaceExisting = true
+	preview := transfer(t, p, o)
+	o.DryRun, o.Expected = false, preview.Token
+	applied := transfer(t, p, o)
+
+	for _, report := range []Result{preview, applied} {
+		require.Equal(t, "update", actions(report)["awards/clutch"])
+		require.Equal(t, "conflict", actions(report)["host/host"])
+		for _, row := range report.Rows {
+			if row.Section == "host" {
+				require.Equal(t, "Use 1–32 alternatives per phrase group.", row.ValidationErrors["ai_messages.keyword_rules.0.groups.0"])
+				require.NotNil(t, row.Pack)
+			}
+		}
+	}
+	require.Empty(t, p.Config.Snapshot().AIMessages.KeywordRules)
+	require.NotEqual(t, incoming.StreamContext, p.Config.Snapshot().AIMessages.StreamContext)
+	saved, err := p.DB.GetAward("clutch")
+	require.NoError(t, err)
+	require.Equal(t, "Git clutch", saved.Name)
 }

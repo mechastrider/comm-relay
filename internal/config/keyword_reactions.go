@@ -3,6 +3,7 @@ package config
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -37,42 +38,65 @@ func (r *KeywordRule) UnmarshalJSON(data []byte) error {
 
 // ValidKeywordRules checks rule size limits and character catalog references.
 func (a AIMessages) ValidKeywordRules(rules []KeywordRule) bool {
+	return len(a.KeywordRuleErrors(rules)) == 0
+}
+
+// KeywordRuleErrors identifies the first invalid field in the ordered rules.
+func (a AIMessages) KeywordRuleErrors(rules []KeywordRule) FieldErrors {
+	const path = "ai_messages.keyword_rules"
 	if len(rules) > 32 {
-		return false
+		return FieldErrors{path: "Use at most 32 keyword rules."}
 	}
 	ids := map[string]bool{}
-	for _, r := range rules {
-		if ids[r.ID] || !aiIdentifier.MatchString(r.ID) || strings.TrimSpace(r.Name) == "" || utf8.RuneCountInString(r.Name) > 100 || strings.TrimSpace(r.Instruction) == "" || utf8.RuneCountInString(r.Instruction) > 1000 || len(r.Groups) == 0 || len(r.Groups) > 8 || len(r.ImageIDs) > 50 {
-			return false
+	for i, r := range rules {
+		if ids[r.ID] || !aiIdentifier.MatchString(r.ID) {
+			return FieldErrors{fmt.Sprintf("%s.%d.id", path, i): "Use a valid, unique rule ID."}
+		}
+		if field, message := a.keywordRuleError(r); field != "" {
+			return FieldErrors{fmt.Sprintf("%s.%d.%s", path, i, field): message}
 		}
 		ids[r.ID] = true
-		target := r.CharacterID
-		if target == "" {
-			target = a.HostID
+	}
+	return nil
+}
+
+func (a AIMessages) keywordRuleError(r KeywordRule) (field, message string) {
+	switch {
+	case strings.TrimSpace(r.Name) == "" || utf8.RuneCountInString(r.Name) > 100:
+		return "name", "Enter a rule name of 1–100 characters."
+	case strings.TrimSpace(r.Instruction) == "" || utf8.RuneCountInString(r.Instruction) > 2000:
+		return "instruction", "Enter an instruction of 1–2000 characters."
+	case len(r.Groups) == 0 || len(r.Groups) > 8:
+		return "groups", "Use 1–8 phrase groups."
+	case len(r.ImageIDs) > 50:
+		return "image_ids", "Choose at most 50 emotions."
+	}
+	target := r.CharacterID
+	if target == "" {
+		target = a.HostID
+	}
+	if target != "" || r.Enabled || len(r.ImageIDs) > 0 {
+		i := slices.IndexFunc(a.Characters, func(c AICharacter) bool { return c.ID == target })
+		if i < 0 {
+			return "character_id", "Select an existing character or assign a host."
 		}
-		if target != "" || r.Enabled || len(r.ImageIDs) > 0 {
-			i := slices.IndexFunc(a.Characters, func(c AICharacter) bool { return c.ID == target })
-			if i < 0 {
-				return false
-			}
-			for _, id := range r.ImageIDs {
-				if !slices.ContainsFunc(a.Characters[i].Images, func(im AIImage) bool { return im.ID == id }) {
-					return false
-				}
-			}
-		}
-		for _, group := range r.Groups {
-			if len(group) == 0 || len(group) > 16 {
-				return false
-			}
-			for _, phrase := range group {
-				if utf8.RuneCountInString(phrase) > 100 || strings.IndexFunc(phrase, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) < 0 {
-					return false
-				}
+		for j, id := range r.ImageIDs {
+			if !slices.ContainsFunc(a.Characters[i].Images, func(im AIImage) bool { return im.ID == id }) {
+				return fmt.Sprintf("image_ids.%d", j), "Choose an emotion available on the selected character."
 			}
 		}
 	}
-	return true
+	for i, group := range r.Groups {
+		if len(group) == 0 || len(group) > 32 {
+			return fmt.Sprintf("groups.%d", i), "Use 1–32 alternatives per phrase group."
+		}
+		for j, phrase := range group {
+			if utf8.RuneCountInString(phrase) > 100 || strings.IndexFunc(phrase, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) < 0 {
+				return fmt.Sprintf("groups.%d.%d", i, j), "Use a phrase of at most 100 characters containing a letter or digit."
+			}
+		}
+	}
+	return "", ""
 }
 
 func cloneKeywordRules(rules []KeywordRule) []KeywordRule {

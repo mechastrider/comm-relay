@@ -3,6 +3,7 @@ package contentpack
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 
@@ -297,8 +298,9 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 		_, err := db.CreateAchievement(input)
 		return err
 	}
-	return cfg.Mutate(func(c *config.Config) error {
-		ai := &c.AIMessages
+	var ai *config.AIMessages
+	err := cfg.Mutate(func(c *config.Config) error {
+		ai = &c.AIMessages
 		switch x := v.(type) {
 		case *host:
 			if x.KeywordRules != nil {
@@ -344,6 +346,16 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 		}
 		return nil
 	})
+	fields := config.ValidationFields(err)
+	const keywordRules = "ai_messages.keyword_rules"
+	if fields[keywordRules] != "" {
+		details := ai.KeywordRuleErrors(ai.KeywordRules)
+		if len(details) > 0 {
+			delete(fields, keywordRules)
+			maps.Copy(fields, details)
+		}
+	}
+	return err
 }
 func checkTriggers(ai config.AIMessages, c store.Command) error {
 	for _, n := range append([]string{c.Trigger}, c.Aliases...) {

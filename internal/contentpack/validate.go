@@ -9,21 +9,22 @@ import (
 
 // Exercise the actual catalog validators in an isolated profile. Missing external
 // subjects are reported separately and can be resolved on the target profile.
-func validateRecords(b *bundle, scratch string) error {
+func validateRecords(b *bundle, scratch string) (map[key]config.FieldErrors, error) {
 	path := filepath.Join(scratch, "validate.db")
 	db, err := store.Open(path, store.OpenOptions{TimeLocale: b.manifest.Pack.Locale})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = db.Close() }()
 	cfg, err := OfflineConfig(db, path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	current, err := readProfile(db, cfg.Snapshot())
 	if err != nil {
-		return err
+		return nil, err
 	}
+	fields := make(map[key]config.FieldErrors)
 	for _, k := range orderedKeys(selection(b.rows, nil, Options{})) {
 		v := b.rows[k]
 		if v == nil || b.issues[k] != "" {
@@ -54,9 +55,13 @@ func validateRecords(b *bundle, scratch string) error {
 		}
 		if e := persist(db, cfg, v, current[k] != nil); e != nil {
 			b.issues[k] = e.Error()
+			if details := config.ValidationFields(e); len(details) > 0 {
+				fields[k] = details
+				b.issues[k] = "settings validation failed"
+			}
 			continue
 		}
 		current[k] = v
 	}
-	return nil
+	return fields, nil
 }
