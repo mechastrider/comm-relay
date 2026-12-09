@@ -263,9 +263,9 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     if (model.reply) {
       const question = documentRef.createElement("div");
       question.className = "alert-ai-question";
-      appendTextElement(documentRef, question, "p", "alert-ai-label", translate("ai.banner.viewer") + " · " + model.name + " → " + model.characterName);
+      appendTextElement(documentRef, question, "p", "alert-ai-label", "↳ " + model.name);
       appendTextElement(documentRef, question, "blockquote", "alert-ai-quote", model.viewerText);
-      splash.append(question);
+      content.append(question);
       appendTextElement(documentRef, content, "p", "alert-ai-label", model.characterName);
     } else {
       appendTextElement(documentRef, content, "p", "alert-ai-label", model.name + " · " + translate("ai.banner.voicedBy") + " " + model.characterName);

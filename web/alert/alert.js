@@ -63,6 +63,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matc
 
 const SAMPLE_ALERT = {
   source: "progression",
+  layout: "banner",
   viewer_id: "sample-viewer",
   name: "Spotter",
   avatar_url: "",
