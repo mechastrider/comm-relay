@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocale } from "../../app/locale";
 import { request } from "../../services/api";
 
+type ChatLine = { author: string; text: string };
+
 interface JobAuditDetail {
   dialogue?: {
     history: { question: string; answer: string }[];
@@ -9,6 +11,7 @@ interface JobAuditDetail {
     omitted: number;
     role: string;
     stream: string;
+    chat?: { quote?: ChatLine; recent?: ChatLine[] };
   };
   calls?: {
     stage: string;
@@ -85,6 +88,22 @@ export function JobAudit({
             <p>
               {t("ai.omitted")} {d.omitted}
             </p>
+          )}
+          {d.chat?.quote && (
+            <section>
+              <strong>{t("ai.chatContext.quote")}</strong>
+              <p>{d.chat.quote.author} · {d.chat.quote.text}</p>
+            </section>
+          )}
+          {!!d.chat?.recent?.length && (
+            <section>
+              <strong>{t("ai.chatContext.recent")}</strong>
+              <ol>
+                {d.chat.recent.map((line, index) => (
+                  <li key={index}>{line.author} · {line.text}</li>
+                ))}
+              </ol>
+            </section>
           )}
           <details>
             <summary>{t("ai.contextSnapshot")}</summary>

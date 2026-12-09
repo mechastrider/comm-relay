@@ -103,6 +103,7 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 				incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
 				incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
 				incoming.AIMessages.Limits = submitted.AIMessages.Limits
+				incoming.AIMessages.ChatContext = submitted.AIMessages.ChatContext
 			case "stop":
 				incoming.AIMessages.Paused = true
 			default:

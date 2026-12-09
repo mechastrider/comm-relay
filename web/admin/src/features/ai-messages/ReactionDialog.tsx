@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale } from "../../app/locale";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { ApiError } from "../../services/api";
+import { firstAIErrorTarget, focusAIError } from "./error-focus";
 
 type Props = {
   title: string;
@@ -30,6 +31,7 @@ export function ReactionDialog({
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<"discard" | "delete">();
   const form = useRef<HTMLFormElement>(null);
+  const errorSummary = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     onDirtyChange(dirty || busy);
     const guard = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -39,6 +41,11 @@ export function ReactionDialog({
       onDirtyChange(false);
     };
   }, [busy, dirty, onDirtyChange]);
+  useLayoutEffect(() => {
+    if (!busy && error) {
+      focusAIError(firstAIErrorTarget(form.current, errorSummary.current));
+    }
+  }, [busy, error]);
   async function submit(action: () => Promise<void>) {
     setConfirm(undefined);
     setBusy(true);
@@ -53,11 +60,6 @@ export function ReactionDialog({
           : e instanceof Error
             ? e.message
             : t("ai.error.operation"),
-      );
-      requestAnimationFrame(() =>
-        form.current
-          ?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')
-          ?.focus(),
       );
     } finally {
       setBusy(false);
@@ -115,7 +117,7 @@ export function ReactionDialog({
           <fieldset className="ai-fields" disabled={busy}>
             {children(error)}
             {error && (
-              <p role="alert" tabIndex={-1} className="field-error">
+              <p ref={errorSummary} role="alert" tabIndex={-1} className="field-error">
                 {error}
               </p>
             )}

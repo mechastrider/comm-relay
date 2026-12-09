@@ -180,6 +180,7 @@ func mapMessage(raw json.RawMessage, channel, owner string) (bus.ChatMessage, bo
 		Username:    m.Name,
 		DisplayName: m.Name,
 		Message:     html.UnescapeString(m.Text),
+		Room:        channel,
 		Timestamp:   time.Unix(m.Timestamp, 0).UTC(),
 	}
 	if m.User.String() == owner {

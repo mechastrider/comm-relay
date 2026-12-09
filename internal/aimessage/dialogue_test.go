@@ -1,6 +1,7 @@
 package aimessage
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -37,10 +38,17 @@ func TestDialogueWindow(t *testing.T) {
 		}
 		s.jobs[id] = &prior
 	}
-	d := s.dialogueLocked(&j, config.AIMessages{})
+	cfg := config.DefaultAIMessages()
+	d := s.dialogueLocked(&j, cfg)
 	require.Equal(t, []Exchange{{"second", "reply"}, {"third", "reply"}, {"latest", "reply"}}, d.History)
+	cfg.ChatContext.DialoguePairs = 4
+	require.Len(t, s.dialogueLocked(&j, cfg).History, 4)
 	s.jobs["third"].Prepared.DisplayText = strings.Repeat("я", 2000)
-	require.Equal(t, []Exchange{{"latest", "reply"}}, s.dialogueLocked(&j, config.AIMessages{}).History)
+	require.Equal(t, []Exchange{{"latest", "reply"}}, s.dialogueLocked(&j, cfg).History)
+	cfg.ChatContext.DialogueBytes = 5000
+	require.Len(t, s.dialogueLocked(&j, cfg).History, 4)
+	cfg.ChatContext.DialoguePairs = 0
+	require.Empty(t, s.dialogueLocked(&j, cfg).History)
 }
 
 func TestCharacterCallsUseAuditedConversation(t *testing.T) {
@@ -56,7 +64,19 @@ func TestCharacterCallsUseAuditedConversation(t *testing.T) {
 		return j
 	}
 	first := send(s, "Where?")
-	restored, err := New(cfg, s.db, nil)
+	quote := ChatLine{Author: "Other viewer", Text: "Meeting at the north gate."}
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		c.AIMessages.ChatContext.TwitchQuote = true
+		return nil
+	}))
+	restored, err := New(cfg, s.db, nil, Adapters{
+		ChatContext: func(_ context.Context, _, _, _ string, settings config.AIChatContext) ChatContext {
+			if settings.TwitchQuote {
+				return ChatContext{Quote: &quote}
+			}
+			return ChatContext{}
+		},
+	})
 	require.NoError(t, err)
 	beforeCapture, err := restored.Detail(ctx, first.ID, true)
 	require.NoError(t, err)
@@ -67,6 +87,7 @@ func TestCharacterCallsUseAuditedConversation(t *testing.T) {
 	require.NoError(t, err)
 	history := d.Dialogue.History
 	require.Equal(t, []Exchange{{first.OriginalText, prepared("allow").DisplayText}}, history)
+	require.Equal(t, &quote, d.Dialogue.Chat.Quote)
 	traces := d.Traces
 	require.Len(t, traces, 3)
 	for _, trace := range traces[:2] {
@@ -74,9 +95,13 @@ func TestCharacterCallsUseAuditedConversation(t *testing.T) {
 			Request struct{ Messages []struct{ Content string } }
 		}
 		require.NoError(t, json.Unmarshal(trace, &recorded))
-		var input struct{ History []Exchange }
+		var input struct {
+			History []Exchange
+			Quote   *ChatLine `json:"quoted_chat_message"`
+		}
 		require.NoError(t, json.Unmarshal([]byte(recorded.Request.Messages[1].Content), &input))
 		require.Equal(t, history, input.History)
+		require.Equal(t, &quote, input.Quote)
 	}
 	require.Len(t, d.Calls, 3)
 	for _, trace := range traces {

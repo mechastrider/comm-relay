@@ -151,6 +151,7 @@ export function AIMessages({
                       characters: value.characters,
                       stream_context: value.stream_context,
                       limits: value.limits,
+                      chat_context: value.chat_context,
                       denylist: value.denylist
                         .map((x) => x.trim())
                         .filter(Boolean),

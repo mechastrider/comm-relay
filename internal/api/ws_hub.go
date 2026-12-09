@@ -149,7 +149,7 @@ func (h *Hub) handleChatMessage(ctx context.Context, msg bus.ChatMessage) {
 
 	isCommand := matchedCmd != nil
 	if h.cfgStore != nil {
-		_, _, msg.IsAIMessage = parseAIInteraction(msg.Message, h.cfgStore.Snapshot(), h.viewerStore)
+		_, _, msg.IsAIMessage = parseChatAIInteraction(msg, h.cfgStore.Snapshot(), h.viewerStore)
 		isCommand = isCommand || msg.IsAIMessage
 	}
 	payload, err := chatMessageWirePayload(msg, isCommand)

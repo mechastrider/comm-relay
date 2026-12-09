@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"slices"
 	"sync"
 	"time"
@@ -48,27 +47,10 @@ func (h *MessageHistory) SetConfigStore(cfgStore *config.Store) {
 	h.cfgStore = cfgStore
 }
 
-// Run subscribes to chat events until the context is cancelled.
-func (h *MessageHistory) Run(ctx context.Context, b *bus.Bus) {
-	events, unsub := b.Subscribe("message-history")
-	defer unsub()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case ev, ok := <-events:
-			if !ok {
-				return
-			}
-			if ev.Type != bus.EventChatMessageReceived {
-				continue
-			}
-			h.append(ev.Message)
-			if ev.Message.Hidden && h.OnHidden != nil {
-				h.OnHidden()
-			}
-		}
+func (h *MessageHistory) record(msg bus.ChatMessage) {
+	h.append(msg)
+	if msg.Hidden && h.OnHidden != nil {
+		h.OnHidden()
 	}
 }
 
@@ -83,7 +65,7 @@ func (h *MessageHistory) append(msg bus.ChatMessage) {
 		return
 	}
 	if h.cfgStore != nil {
-		_, _, msg.IsAIMessage = parseAIInteraction(msg.Message, h.cfgStore.Snapshot(), h.viewerStore)
+		_, _, msg.IsAIMessage = parseChatAIInteraction(msg, h.cfgStore.Snapshot(), h.viewerStore)
 	}
 	msg = fillChatMessageAvatar(h.viewerStore, h.cfgStore, msg)
 
@@ -94,6 +76,19 @@ func (h *MessageHistory) append(msg bus.ChatMessage) {
 	if len(h.messages) > h.capacity {
 		h.messages = h.messages[len(h.messages)-h.capacity:]
 	}
+}
+
+// chatBefore returns the retained trigger and its preceding visible messages.
+func (h *MessageHistory) chatBefore(platform, id string) (bus.ChatMessage, []bus.ChatMessage, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for i := len(h.messages) - 1; i >= 0; i-- {
+		msg := h.messages[i]
+		if msg.Platform == platform && msg.ID == id {
+			return msg, slices.Clone(h.messages[:i]), true
+		}
+	}
+	return bus.ChatMessage{}, nil, false
 }
 
 // Delete removes a message identified by its platform and source message ID.

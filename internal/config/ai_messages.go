@@ -77,6 +77,15 @@ type AILimits struct {
 	ReviewTTLSeconds       int `json:"review_ttl_seconds"`
 }
 
+// AIChatContext controls the context sent for an addressed character reply.
+type AIChatContext struct {
+	DialoguePairs       int  `json:"dialogue_pairs"`
+	DialogueBytes       int  `json:"dialogue_bytes"`
+	TwitchQuote         bool `json:"twitch_quote"`
+	RecentMessages      int  `json:"recent_messages"`
+	RecentWindowSeconds int  `json:"recent_window_seconds"`
+}
+
 // AICommand routes an exact trigger to a configured character.
 type AICommand struct {
 	Trigger     string `json:"trigger"`
@@ -113,16 +122,18 @@ type AIMessages struct {
 	StreamContext string        `json:"stream_context"`
 	Denylist      []string      `json:"denylist"`
 	Limits        AILimits      `json:"limits"`
+	ChatContext   AIChatContext `json:"chat_context"`
 	Characters    []AICharacter `json:"characters"`
 }
 
 // DefaultAIMessages returns conservative experiment defaults.
 func DefaultAIMessages() AIMessages {
 	return AIMessages{
-		LLM:        AIProvider{Preset: "openai", BaseURL: "https://api.openai.com/v1", OutputMode: "json_schema", TimeoutSeconds: 15},
-		TTS:        AIProvider{Preset: "elevenlabs", BaseURL: "https://api.elevenlabs.io/v1", Model: "eleven_v4", OutputFormat: "mp3_44100_128", TimeoutSeconds: 30},
-		Limits:     AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, BannerHoldSeconds: 4, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, KeywordAirPauseSeconds: 30, KeywordRequestsPerHour: 20, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
-		Characters: []AICharacter{}, Denylist: []string{},
+		LLM:         AIProvider{Preset: "openai", BaseURL: "https://api.openai.com/v1", OutputMode: "json_schema", TimeoutSeconds: 15},
+		TTS:         AIProvider{Preset: "elevenlabs", BaseURL: "https://api.elevenlabs.io/v1", Model: "eleven_v4", OutputFormat: "mp3_44100_128", TimeoutSeconds: 30},
+		Limits:      AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, BannerHoldSeconds: 4, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, KeywordAirPauseSeconds: 30, KeywordRequestsPerHour: 20, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
+		ChatContext: AIChatContext{DialoguePairs: 3, DialogueBytes: 3000, RecentWindowSeconds: 60},
+		Characters:  []AICharacter{}, Denylist: []string{},
 	}
 }
 
@@ -188,6 +199,20 @@ func (c *Config) validateAI(fields FieldErrors) {
 	for _, v := range limits {
 		if v.value < v.min || v.value > v.max {
 			fields["ai_messages.limits."+v.name] = "Value is outside the supported range."
+		}
+	}
+	contextLimits := []struct {
+		name            string
+		value, min, max int
+	}{
+		{"dialogue_pairs", a.ChatContext.DialoguePairs, 0, 20},
+		{"dialogue_bytes", a.ChatContext.DialogueBytes, 1, 24000},
+		{"recent_messages", a.ChatContext.RecentMessages, 0, 20},
+		{"recent_window_seconds", a.ChatContext.RecentWindowSeconds, 1, 3600},
+	}
+	for _, v := range contextLimits {
+		if v.value < v.min || v.value > v.max {
+			fields["ai_messages.chat_context."+v.name] = "Value is outside the supported range."
 		}
 	}
 	if utf8.RuneCountInString(a.StreamContext) > 4000 || len(a.Denylist) > 200 || len(a.Characters) > 32 {

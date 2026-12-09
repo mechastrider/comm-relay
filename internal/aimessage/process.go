@@ -52,8 +52,13 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 		if _, ok := j.StageTimings["queue"]; !ok {
 			j.StageTimings["queue"] = s.now().Sub(j.UpdatedAt).Milliseconds()
 		}
-		if j.Kind == "character_reply" && j.Dialogue == nil {
-			j.Dialogue = s.dialogueLocked(j, c.AIMessages)
+		if j.Kind == "character_reply" {
+			if j.Dialogue == nil {
+				j.Dialogue = s.dialogueLocked(j, c.AIMessages)
+			}
+			if s.chatContext != nil {
+				j.Dialogue.Chat = s.chatContext(ctx, j.Platform, j.MessageID, j.SessionID, c.AIMessages.ChatContext)
+			}
 		}
 	}
 	j.State = state

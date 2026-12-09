@@ -29,6 +29,13 @@ export interface KeywordRule {
  id:string; name:string; groups:string[][]; enabled:boolean; instruction:string;
  character_id?:string; image_ids?:string[]; allow_typo:boolean;
 }
+export interface AIChatContextSettings {
+  dialogue_pairs: number;
+  dialogue_bytes: number;
+  twitch_quote: boolean;
+  recent_messages: number;
+  recent_window_seconds: number;
+}
 export interface AISettings {
  keyword_rules?:KeywordRule[];
   host_id?: string;
@@ -40,6 +47,7 @@ export interface AISettings {
   stream_context: string;
   denylist: string[];
   limits: Record<string, number>;
+  chat_context?: AIChatContextSettings;
   characters: AICharacter[];
 }
 export interface AIJob {

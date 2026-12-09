@@ -26,6 +26,15 @@ type sessionCursor struct {
 	ID        string `json:"id"`
 }
 
+// SessionStartedAt returns the time boundary for the selected stream.
+func (s *Store) SessionStartedAt(ctx context.Context, id string) (time.Time, error) {
+	var raw string
+	if err := s.db.QueryRowContext(ctx, "SELECT started_at FROM stream_sessions WHERE id = ?", id).Scan(&raw); err != nil {
+		return time.Time{}, errors.Errorf("read stream session start: %w", err)
+	}
+	return parseTime(raw)
+}
+
 // ListSessions returns a bounded newest-first page of stream session summaries.
 func (s *Store) ListSessions(query SessionsQuery) (SessionsPage, error) {
 	limit, err := sessionListLimit(query.Limit)
