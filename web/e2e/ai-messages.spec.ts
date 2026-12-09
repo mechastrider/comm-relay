@@ -54,6 +54,7 @@ test("banner hold can be disabled and survives reload", async ({ page, runtime }
 test("character context controls save independently and fit Speech settings", async ({ page, runtime }, info) => {
   await page.goto(runtime.url + "/#/interactive/speech");
   const fieldset = page.getByRole("region", { name: "Context for character replies" });
+  const saved = page.getByRole("tabpanel", { name: "Settings" }).getByText("Settings saved", { exact: true });
   const pairs = fieldset.getByLabel("Maximum previous exchanges", { exact: true });
   const budget = fieldset.getByLabel("Dialogue history budget, UTF-8 bytes", { exact: true });
   const recent = fieldset.getByLabel("Maximum recent chat messages", { exact: true });
@@ -69,7 +70,7 @@ test("character context controls save independently and fit Speech settings", as
   await recent.fill("5");
   await lookback.fill("180");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  await expect(saved).toBeVisible();
   await page.reload();
   await expect(pairs).toHaveValue("0");
   await expect(budget).toHaveValue("9000");
@@ -78,7 +79,7 @@ test("character context controls save independently and fit Speech settings", as
   await expect(quote).not.toBeChecked();
   await quote.check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  await expect(saved).toBeVisible();
   await page.reload();
   await expect(quote).toBeChecked();
   await expect(recent).toHaveValue("5");
