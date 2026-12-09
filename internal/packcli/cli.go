@@ -7,8 +7,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/muonsoft/errors"
 
@@ -23,6 +25,7 @@ const usage = `Usage: pack {inspect|validate|import|export} DIRECTORY [options]
   --section NAME       repeatable, or comma-separated
   --id ID              restrict a single section (repeatable)
   --apply-host         switch the active host and reactions
+  --replace-existing   import selected pack records over local edits
   --resolve SECTION/ID explicitly take the source version for this record
   --keep-profile SECTION/ID accept the local version for this import conflict
   --external-dependencies export references without bundling their targets
@@ -64,6 +67,7 @@ func Run(args []string, out, diagnostics io.Writer) int {
 	flags.BoolVar(&o.External, "external-dependencies", false, "export references only")
 	flags.BoolVar(&o.DryRun, "dry-run", false, "preview")
 	flags.BoolVar(&o.Host, "apply-host", false, "apply host")
+	flags.BoolVar(&o.ReplaceExisting, "replace-existing", false, "import selected pack records over local edits")
 	flags.BoolVar(&asJSON, "json", false, "JSON report")
 	for name, target := range map[string]*[]string{"section": &o.Sections, "id": &o.IDs, "resolve": &o.Resolve, "keep-profile": &o.KeepProfile} {
 		flags.Func(name, name, func(s string) error { *target = append(*target, contentpack.Sections(s)...); return nil })
@@ -80,6 +84,10 @@ func Run(args []string, out, diagnostics io.Writer) int {
 	}
 	if flags.NArg() != 0 || o.Dir == "" {
 		_, _ = fmt.Fprint(diagnostics, usage)
+		return 2
+	}
+	if o.ReplaceExisting && (o.Action != "import" || o.DurationsOnly) {
+		_, _ = fmt.Fprintln(diagnostics, "--replace-existing requires a full-record import")
 		return 2
 	}
 	if o.Action == "export-characters" {
@@ -105,6 +113,11 @@ func Run(args []string, out, diagnostics io.Writer) int {
 		for _, x := range r.Rows {
 			if _, err := fmt.Fprintf(out, "%-9s %s/%s %s\n", x.Action, x.Section, x.ID, x.Reason); err != nil {
 				return 1
+			}
+			for _, field := range slices.Sorted(maps.Keys(x.ValidationErrors)) {
+				if _, err := fmt.Fprintf(out, "  %s: %s\n", field, x.ValidationErrors[field]); err != nil {
+					return 1
+				}
 			}
 			if x.Action == "conflict" {
 				if _, err := fmt.Fprintf(out, "  profile: %s\n  pack: %s\n", compact(x.Profile), compact(x.Pack)); err != nil {

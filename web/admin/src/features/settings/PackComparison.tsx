@@ -27,7 +27,17 @@ const labels = new Map([
   ["description", "progression.description"], ["target", "progression.target"],
   ["name", "progression.name"], ["cooldown_seconds", "commands.cooldownLabel"],
   ["splash_template", "catalog.splashTemplate"], ["display_name", "viewers.displayName"],
+  ["keyword_rules", "keywords.title"], ["groups", "keywords.groups"], ["instruction", "keywords.instruction"],
+  ["character_id", "keywords.performer"], ["image_ids", "keywords.emotionSummary"], ["allow_typo", "keywords.typo"],
 ]);
+
+export function packFieldLabel(path: string[], t: Translate): string {
+  return path.map(key => {
+    const label = labels.get(key);
+    if (label) return t(label);
+    return /^\d+$/.test(key) ? "#" + (Number(key) + 1) : key;
+  }).join(" › ");
+}
 
 function display(value: unknown, t: Translate): string {
   if (value === undefined) return t("packs.absent");
@@ -69,7 +79,7 @@ export function PackComparison({ local, incoming }: { local: unknown; incoming: 
           {["field", "profile", "repository"].map(key => <th scope="col" key={key}>{t("packs." + key)}</th>)}
         </tr></thead><tbody>{changes(local, incoming).map(({ path, local: a, incoming: b }) => {
           const longText = typeof a === "string" && typeof b === "string" && (a.length + b.length > 240 || /\n/.test(a + b));
-          return <tr key={JSON.stringify(path)}><th scope="row">{path.map(key => labels.has(key) ? t(labels.get(key)!) : key).join(" › ")}</th>
+          return <tr key={JSON.stringify(path)}><th scope="row">{packFieldLabel(path, t)}</th>
             {longText ? <td colSpan={2}><LongText local={a} incoming={b} /></td>
               : <><td>{display(a, t)}</td><td>{display(b, t)}</td></>}
           </tr>;

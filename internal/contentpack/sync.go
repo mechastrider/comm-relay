@@ -19,19 +19,20 @@ import (
 
 // Options selects repository operations and explicit conflict resolutions.
 type Options struct {
-	DurationsOnly bool     `json:"-"`
-	LegacyAI      bool     `json:"-"`
-	External      bool     `json:"external_dependencies,omitempty"`
-	Snapshot      string   `json:"snapshot,omitempty"`
-	KeepProfile   []string `json:"keep_profile,omitempty"`
-	Expected      string   `json:"expected,omitempty"`
-	Action        string   `json:"action"`
-	Dir           string   `json:"directory"`
-	Sections      []string `json:"sections,omitempty"`
-	IDs           []string `json:"ids,omitempty"`
-	Resolve       []string `json:"resolve,omitempty"`
-	Host          bool     `json:"apply_host,omitempty"`
-	DryRun        bool     `json:"dry_run,omitempty"`
+	ReplaceExisting bool     `json:"replace_existing,omitempty"`
+	DurationsOnly   bool     `json:"-"`
+	LegacyAI        bool     `json:"-"`
+	External        bool     `json:"external_dependencies,omitempty"`
+	Snapshot        string   `json:"snapshot,omitempty"`
+	KeepProfile     []string `json:"keep_profile,omitempty"`
+	Expected        string   `json:"expected,omitempty"`
+	Action          string   `json:"action"`
+	Dir             string   `json:"directory"`
+	Sections        []string `json:"sections,omitempty"`
+	IDs             []string `json:"ids,omitempty"`
+	Resolve         []string `json:"resolve,omitempty"`
+	Host            bool     `json:"apply_host,omitempty"`
+	DryRun          bool     `json:"dry_run,omitempty"`
 }
 
 // Profile connects the shared engine to an open desktop or offline profile.
@@ -56,13 +57,14 @@ func OfflineConfig(db *store.Store, path string) (*config.Store, error) {
 
 // Row describes one item in a preview or a completed operation.
 type Row struct {
-	Selectable bool   `json:"selectable,omitempty"`
-	Section    string `json:"section"`
-	ID         string `json:"id"`
-	Action     string `json:"action"`
-	Reason     string `json:"reason,omitempty"`
-	Profile    any    `json:"profile,omitempty"`
-	Pack       any    `json:"pack,omitempty"`
+	ValidationErrors config.FieldErrors `json:"validation_errors,omitempty"`
+	Selectable       bool               `json:"selectable,omitempty"`
+	Section          string             `json:"section"`
+	ID               string             `json:"id"`
+	Action           string             `json:"action"`
+	Reason           string             `json:"reason,omitempty"`
+	Profile          any                `json:"profile,omitempty"`
+	Pack             any                `json:"pack,omitempty"`
 }
 
 // Result contains all selected records, including independent skips.
@@ -156,6 +158,9 @@ func orderedKeys(wanted map[key]bool) []key {
 // Run previews or applies one pack, updating the common ancestor only after a successful transfer.
 func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 	var result Result
+	if o.ReplaceExisting && (o.Action != "import" || o.DurationsOnly) {
+		return result, errors.Errorf("replace_existing requires a full-record import")
+	}
 	for _, id := range o.KeepProfile {
 		if o.Action != "import" || o.DurationsOnly || slices.Contains(o.Resolve, id) {
 			return result, errors.Errorf("keep_profile requires an import and one choice per record")
@@ -313,14 +318,16 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		takeSource := slices.Contains(o.Resolve, k.String())
 		bootstrapImport := !export && (p.Fresh || k.Section == "host" && common.Pack == "" && (o.Host || slices.Contains(o.Sections, "host")))
 		action, reason := decide(srcHash, dstHash, sourceBase, destBase, bootstrapImport)
+		var validationErrors config.FieldErrors
 		// Included dependencies use the existing definition unless explicitly replaced.
 		if !export && !p.Fresh && !o.selects(k) && src != nil && dst != nil && action != "same" {
 			action, reason = "keep", "using existing dependency by ID"
 		}
-		selectable := !export && !o.DurationsOnly && src != nil && (action == "conflict" || action == "keep")
+		replace := o.ReplaceExisting && src != nil && o.selects(k)
+		selectable := !export && !o.DurationsOnly && !replace && src != nil && (action == "conflict" || action == "keep")
 		// Remember only the reviewed pair. Export still uses its actual sync ancestor.
 		pair := dstHash + "/" + srcHash
-		acknowledged := !export && !o.DurationsOnly && !takeSource && common.AcceptedImport == pair
+		acknowledged := !export && !o.DurationsOnly && !takeSource && !replace && common.AcceptedImport == pair
 		switch {
 		case takeSource:
 			action, reason = decide(srcHash, dstHash, sourceBase, destBase, true)
@@ -328,6 +335,8 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 			action, reason, selectable = "same", "", false
 		case src != nil && action != "same" && slices.Contains(o.KeepProfile, k.String()):
 			action, reason = "accepted", ""
+		case replace && (action == "conflict" || action == "keep"):
+			action, reason = decide(srcHash, dstHash, sourceBase, destBase, true)
 		}
 		if o.DurationsOnly {
 			if src == nil || dst == nil {
@@ -374,11 +383,18 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 			}
 			if writeErr != nil {
 				action, reason = "conflict", writeErr.Error()
+				validationErrors = config.ValidationFields(writeErr)
+				if len(validationErrors) > 0 {
+					reason = "settings validation failed"
+				}
 			}
 		}
-		r := Row{Section: k.Section, ID: k.ID, Action: action, Reason: reason}
+		r := Row{Section: k.Section, ID: k.ID, Action: action, Reason: reason, ValidationErrors: validationErrors}
 		if selectable && action != "invalid" {
 			r.Selectable = true
+			r.Profile, r.Pack = local.rows[k], pack.rows[k]
+		}
+		if replace && action == "update" {
 			r.Profile, r.Pack = local.rows[k], pack.rows[k]
 		}
 		switch action {
@@ -472,10 +488,10 @@ func checkLocation(dir, profile string) error {
 }
 
 func inspectBundle(pack *bundle, scratch string, o Options, result Result) (Result, error) {
-	var err error
-
+	var validationErrors map[key]config.FieldErrors
 	if o.Action == "validate" && pack.manifest.Version == 2 {
-		if err = validateRecords(pack, scratch); err != nil {
+		var err error
+		if validationErrors, err = validateRecords(pack, scratch); err != nil {
 			return result, err
 		}
 	}
@@ -487,6 +503,7 @@ func inspectBundle(pack *bundle, scratch string, o Options, result Result) (Resu
 		if msg := pack.issues[k]; msg != "" {
 			r.Action = "invalid"
 			r.Reason = msg
+			r.ValidationErrors = validationErrors[k]
 		}
 		result.Rows = append(result.Rows, r)
 	}

@@ -90,6 +90,25 @@ test("Settings previews and applies Git pack edits", {tag: "@browser"}, async ({
     await unchanged.locator("summary").click();
     await expect(unchanged.getByRole("listitem").filter({ hasText: "Award types · clutch" })).toContainText("Unchanged");
     await expect(panel.getByRole("group", { name: "Decision for clutch" })).toHaveCount(0);
+    await panel.getByRole("button", { name: "Back" }).click();
+    const replacement = panel.getByRole("checkbox", { name: "Import with replacement" });
+    await expect(replacement).not.toBeChecked();
+    await replacement.focus();
+    await page.keyboard.press("Space");
+    await expect(replacement).toBeChecked();
+    await panel.getByRole("button", { name: "Preview" }).click();
+    const replaced = panel.getByRole("listitem").filter({ hasText: "Award types · clutch" });
+    await replaced.getByText("Compare versions").click();
+    await expect(replaced.getByRole("cell", { name: "Local edit" })).toBeVisible();
+    await expect(replaced.getByRole("cell", { name: "Conflicting Git edit" })).toBeVisible();
+    for (const width of [1100, 390]) {
+      await page.setViewportSize({ width, height: 760 });
+      await expect(panel.getByRole("button", { name: "Import with replacement (1)", exact: true })).toBeInViewport();
+    }
+    await panel.getByRole("button", { name: "Import with replacement (1)", exact: true }).click();
+    await expect(panel.getByRole("status")).toContainText("Finished");
+    const replacedCatalog = await (await page.request.get(runtime.url + "/api/awards")).json();
+    expect(replacedCatalog.awards.find((a: {id: string}) => a.id === "clutch").name).toBe("Conflicting Git edit");
     await rm(file);
     const locale = await page.request.post(runtime.url + "/api/config/update?partial=1", {
       data: { admin: { time_locale: "ru-RU" } },
@@ -97,8 +116,64 @@ test("Settings previews and applies Git pack edits", {tag: "@browser"}, async ({
     expect(locale.ok()).toBeTruthy();
     await page.reload();
     await page.getByRole("button", { name: "Импорт…" }).click();
+    await expect(panel.getByRole("checkbox", { name: "Импорт с заменой" })).not.toBeChecked();
     await panel.getByRole("button", { name: "Предпросмотр" }).click();
     const missingAward = panel.getByRole("listitem").filter({ hasText: "clutch" });
     await expect(missingAward).toContainText("Сохранение текущей версии (запись отсутствует в источнике)");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("Settings explains a rejected keyword group and imports the corrected pack", async ({ page, runtime }) => {
+  const dir = await mkdtemp(join(tmpdir(), "relay-pack-keywords-"));
+  try {
+    const options = { directory: dir, sections: ["host"] };
+    const preview = await page.request.post(runtime.url + "/api/packs/export", {
+      data: { ...options, dry_run: true },
+    });
+    expect(preview.ok()).toBeTruthy();
+    const exported = await page.request.post(runtime.url + "/api/packs/export", {
+      data: { ...options, expected: (await preview.json()).token },
+    });
+    expect(exported.ok()).toBeTruthy();
+    const locale = await page.request.post(runtime.url + "/api/config/update?partial=1", {
+      data: { admin: { time_locale: "ru-RU" } },
+    });
+    expect(locale.ok()).toBeTruthy();
+    const file = join(dir, "host", "host.json");
+    const host = JSON.parse(await readFile(file, "utf8"));
+    const phrases = Array.from({length: 33}, (_, i) => "фраза " + (i + 1));
+    host.keyword_rules = [{ id: "test", name: "Проверка", enabled: true, instruction: "Ответь коротко.", groups: [phrases], allow_typo: false }];
+    await writeFile(file, JSON.stringify(host));
+
+    await page.goto(runtime.url + "/#/settings/data");
+    await page.reload();
+    await page.getByRole("button", { name: "Импорт…" }).click();
+    const panel = page.getByRole("dialog");
+    for (const section of await panel.getByRole("checkbox").all()) {
+      await section.uncheck();
+    }
+    await panel.getByRole("checkbox", { name: "Ведущий и реакции" }).check();
+    await panel.getByLabel("Полный путь к каталогу пака").fill(dir);
+    await panel.getByRole("button", { name: "Предпросмотр" }).click();
+    const row = panel.getByText("Ведущий и реакции · host", { exact: true }).locator("..");
+    await expect(row).toContainText("Ошибка проверки");
+    const diagnostic = row.getByText("В одной группе должно быть от 1 до 32 вариантов.", { exact: false });
+    await expect(diagnostic).toContainText("На слова в чате › #1 › Слова и фразы › #1");
+    await row.getByText("Сравнить версии").click();
+    for (const width of [1100, 390]) {
+      await page.setViewportSize({ width, height: 760 });
+      await expect(diagnostic).toBeInViewport();
+      await expect(panel.getByRole("button", { name: "Применить план" })).toBeInViewport();
+    }
+
+    phrases.pop();
+    await writeFile(file, JSON.stringify(host));
+    await panel.getByRole("button", { name: "Назад" }).click();
+    await panel.getByRole("button", { name: "Предпросмотр" }).click();
+    await expect(row).not.toContainText("Ошибка проверки");
+    await panel.getByRole("button", { name: "Применить план" }).click();
+    await expect(panel.getByRole("status")).toContainText("Готово");
+    const config = await (await page.request.get(runtime.url + "/api/config")).json();
+    expect(config.ai_messages.keyword_rules[0]).toMatchObject({ enabled: false, groups: [phrases] });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

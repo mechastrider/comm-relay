@@ -6,12 +6,12 @@ import { Dialog } from "../../components/Dialog";
 import { Field, FormSection } from "../../components/Field";
 import { post } from "../../services/api";
 
-import { PackComparison } from "./PackComparison";
-import { packReason } from "./packReason";
+import { PackComparison, packFieldLabel } from "./PackComparison";
+import { packReason, packValidationMessage } from "./packReason";
 
 const sections = ["commands", "greetings", "characters", "host", "awards", "levels", "achievements"];
 type Action = "import" | "export";
-type Row = { section: string; id: string; action: string; reason?: string; selectable?: boolean; profile?: unknown; pack?: unknown };
+type Row = { section: string; id: string; action: string; reason?: string; selectable?: boolean; profile?: unknown; pack?: unknown; validation_errors?: Record<string, string> };
 type Report = { slug: string; snapshot: string; token: string; rows: Row[] };
 
 const preferenceKey = "commRelay.contentPacks.";
@@ -57,6 +57,7 @@ export function ContentPacks() {
   const [open, setOpen] = useState(false);
   const selected = selections[action];
   const [ids, setIDs] = useState("");
+  const [replaceExisting, setReplaceExisting] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const [kept, setKept] = useState<string[]>([]);
   const [resolved, setResolved] = useState<string[]>([]);
@@ -78,6 +79,7 @@ export function ContentPacks() {
     try {
       const result = await post<Report>("/api/packs/" + action, {
         directory: directory.trim(), sections: selected, ids: selected.length === 1 ? ids.split(",").map(x => x.trim()).filter(Boolean) : [],
+        replace_existing: action === "import" && replaceExisting,
         resolve, keep_profile: keep, snapshot: report?.snapshot, dry_run: preview, expected: preview ? "" : report?.token,
       });
       setReport(result); setApplied(!preview);
@@ -94,7 +96,7 @@ export function ContentPacks() {
     finally { setBusy(false); }
   }
   function start(next: Action) {
-    reset(); setIDs(""); setAction(next); setOpen(true);
+    reset(); setIDs(""); setReplaceExisting(false); setAction(next); setOpen(true);
     writePreference(preferenceKey + "action", next);
   }
   const rows = report?.rows ?? [];
@@ -104,9 +106,15 @@ export function ContentPacks() {
   const accepted = visible.filter(row => row.action === "accepted").length;
   function record(r: Row) {
     const key = r.section + "/" + r.id;
-    return <li key={key}><strong>{t("packs." + r.section)} · {r.id}</strong> — {t("packs." + r.action)}
-      {r.reason && <span> ({packReason(r.reason, t)})</span>}
-      {(r.selectable || r.action === "conflict" || (r.action === "keep" && r.pack !== undefined)) && <>
+    const validation = Object.entries(r.validation_errors ?? {});
+    return <li key={key}><strong>{t("packs." + r.section)} · {r.id}</strong> — {t("packs." + (validation.length ? "invalid" : r.action))}
+      {validation.length ? <ul>{validation.map(([field, message]) => {
+        const path = field.replace(/^ai_messages\./, "").split(".");
+        return <li key={field} className="field-error">
+          {packFieldLabel(path, t)} — {packValidationMessage(message, t)}
+        </li>;
+      })}</ul> : r.reason && <span> ({packReason(r.reason, t)})</span>}
+      {(r.selectable || r.action === "conflict" || ((r.action === "keep" || r.action === "update") && r.pack !== undefined)) && <>
         <PackComparison local={r.profile} incoming={r.pack} />
         {action === "import" && r.selectable && !applied && <fieldset className="pack-choices" disabled={busy}>
           <legend>{t("packs.choice", { id: r.id })}</legend>
@@ -142,7 +150,9 @@ export function ContentPacks() {
         <Button disabled={busy} onClick={() => setOpen(false)}>{t("dialog.close")}</Button>
         {report && !applied && <Button disabled={busy} onClick={reset}>{t("packs.back")}</Button>}
         {!report && <Button variant="primary" type="submit" form="pack-options" disabled={busy || !directory.trim() || !selected.length}>{t("packs.preview")}</Button>}
-        {report && !applied && <Button variant="primary" disabled={busy} onClick={() => void transfer(false)}>{t("packs.apply", { count: changes + accepted })}</Button>}
+        {report && !applied && <Button variant="primary" disabled={busy} onClick={() => void transfer(false)}>
+          {t(replaceExisting ? "packs.applyReplacement" : "packs.apply", { count: changes + accepted })}
+        </Button>}
       </>}>
       {!report && <form id="pack-options" className="form" aria-busy={busy} onSubmit={e => {
         e.preventDefault(); if (!busy && directory.trim() && selected.length) void transfer(true);
@@ -158,6 +168,14 @@ export function ContentPacks() {
         }} /><span>{t("packs." + s)}</span></label>)}</FormSection>
       {selected.length === 1 && <Field><label htmlFor="pack-ids">{t("packs.ids")}</label>
         <input type="text" id="pack-ids" value={ids} disabled={busy} onChange={e => { reset(); setIDs(e.target.value); }} /></Field>}
+      {action === "import" && <Field>
+        <label className="checkbox">
+          <input type="checkbox" checked={replaceExisting} disabled={busy} aria-describedby="pack-replacement-hint"
+            onChange={e => { reset(); setReplaceExisting(e.target.checked); }} />
+          <span>{t("packs.replaceExisting")}</span>
+        </label>
+        <p id="pack-replacement-hint" className="field-hint">{t("packs.replaceExistingHint")}</p>
+      </Field>}
       </form>}
       {error && <p className="field-error" role="alert">{error}</p>}
       {report && <>

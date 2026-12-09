@@ -178,7 +178,7 @@ export function KeywordEditor({
             <textarea
               required
               value={rule.instruction}
-              maxLength={1000}
+              maxLength={2000}
               onChange={(e) => patch({ instruction: e.target.value })}
             />
           </AIField>

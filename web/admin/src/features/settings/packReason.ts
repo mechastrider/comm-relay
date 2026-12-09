@@ -32,6 +32,24 @@ const reasonsWithDetail = new Map([
   ["symbolic link in managed path: ", "symlink"],
 ]);
 
+const validationMessages = new Map([
+  ["Use at most 32 keyword rules.", "ruleCount"],
+  ["Use a valid, unique rule ID.", "ruleID"],
+  ["Enter a rule name of 1–100 characters.", "ruleName"],
+  ["Enter an instruction of 1–2000 characters.", "instruction"],
+  ["Use 1–8 phrase groups.", "groupCount"],
+  ["Choose at most 50 emotions.", "emotionCount"],
+  ["Select an existing character or assign a host.", "performer"],
+  ["Choose an emotion available on the selected character.", "emotion"],
+  ["Use 1–32 alternatives per phrase group.", "phraseCount"],
+  ["Use a phrase of at most 100 characters containing a letter or digit.", "phrase"],
+]);
+
+export function packValidationMessage(message: string, t: Translate): string {
+  const key = validationMessages.get(message);
+  return key ? t("packs.validation." + key) : message;
+}
+
 export function packReason(reason: string, t: Translate): string {
   const key = reasons.get(reason);
   if (key) return t("packs.reason." + key);
