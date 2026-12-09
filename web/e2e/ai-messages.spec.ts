@@ -465,7 +465,8 @@ test("saved desktop API key stays visible until an explicit replacement", async 
     await route.fulfill({ json: { source: "desktop", state } });
   });
   await page.goto(runtime.url + "/#/settings/providers");
-  const saved = page.getByRole("group", { name: "API key", exact: true })
+  const llm = page.getByRole("region", { name: "Text processing (LLM)", exact: true });
+  const saved = llm.getByRole("group", { name: "API key", exact: true })
     .filter({ has: page.getByRole("button", { name: "Replace", exact: true }) });
   const replace = saved.getByRole("button", { name: "Replace", exact: true });
   const remove = saved.getByRole("button", { name: "Delete", exact: true });
@@ -493,7 +494,7 @@ test("saved desktop API key stays visible until an explicit replacement", async 
     await keyHelp.click();
     await expect(saved.locator(".credential-help-text")).toBeHidden();
     await replace.click();
-    const editor = page.getByRole("group", { name: "New API key", exact: true });
+    const editor = llm.getByRole("group", { name: "New API key", exact: true });
     const draft = editor.getByLabel("New API key", { exact: true });
     await expect(draft).toBeFocused();
     await expect(draft).toHaveValue("");
@@ -506,7 +507,7 @@ test("saved desktop API key stays visible until an explicit replacement", async 
   }
   expect(mutations).toEqual([]);
   await replace.click();
-  const editor = page.getByRole("group", { name: "New API key", exact: true });
+  const editor = llm.getByRole("group", { name: "New API key", exact: true });
   const draft = editor.getByLabel("New API key", { exact: true });
   const save = editor.getByRole("button", { name: "Save", exact: true });
   await draft.fill("rejected-value");
@@ -518,20 +519,20 @@ test("saved desktop API key stays visible until an explicit replacement", async 
   await expect(replace).toBeFocused();
   await expect(saved.getByRole("status")).toContainText("Saved");
   await remove.click();
-  const empty = page.getByRole("group", { name: "API key", exact: true }).first();
+  const empty = llm.getByRole("group", { name: "API key", exact: true });
   const input = empty.getByLabel("API key", { exact: true });
   await expect(input).toBeFocused();
   await input.fill("new-test-value");
   await empty.getByRole("button", { name: "Save key", exact: true }).click();
   await expect(saved.getByRole("status")).toContainText("Saved");
-  await page.getByLabel("API base URL", { exact: true }).first().fill("https://example.com/v1");
-  await expect(page.getByText("Save the endpoint before updating the key.", { exact: true })).toBeVisible();
+  await llm.getByLabel("API base URL", { exact: true }).fill("https://example.com/v1");
+  await expect(llm.getByText("Save the endpoint before updating the key.", { exact: true })).toBeVisible();
   await expect(replace).toHaveCount(0);
   await expect(page.locator('input[type="password"]')).toHaveCount(1); // TTS only.
   state = "missing";
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Save the endpoint before updating the key.", { exact: true })).toHaveCount(0);
-  await empty.getByLabel("API key", { exact: true }).fill("new-test-value");
+  await expect(llm.getByText("Save the endpoint before updating the key.", { exact: true })).toHaveCount(0);
+  await input.fill("new-test-value");
   await empty.getByRole("button", { name: "Save key", exact: true }).click();
   await expect(saved.getByRole("status")).toContainText("Saved");
   expect(mutations).toEqual(["replace", "replace", "delete", "replace", "replace"]);
