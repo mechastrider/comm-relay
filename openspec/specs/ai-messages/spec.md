@@ -162,6 +162,12 @@ Interactive Settings SHALL show speech readiness. Paid admission requires config
 ### Requirement: Attributed banners and public request lifecycle
 AI banners SHALL identify the viewer and speaker, showing the quote alongside the named response for replies. Public chat SHALL show one lifecycle row independent of command hiding. Pending and rejected rows SHALL hide unchecked text. Approved viewer text SHALL survive TTS failure and history restoration. Rejections and errors SHALL have distinct text and styling. Operators retain original text and recovery actions.
 
+#### Scenario: A long viewer message receives a character reply
+
+- **WHEN** a reply banner presents the dialogue
+- **THEN** the portrait occupies the left column beside both messages, with the viewer name and quote above the named answer on the right
+- **AND** the quote shows up to two visual lines with an ellipsis on overflow while the answer uses the existing text fitting behavior
+
 #### Scenario: Moderation then synthesis failure
 - **WHEN** a request passes moderation but synthesis fails
 - **THEN** public chat shows the approved viewer text and a synthesis failure indicator

@@ -113,6 +113,10 @@ The alert client SHALL apply `layout` `card` as compact content, `banner` as a w
 - **WHEN** a `!gg` alert arrives with `layout` `banner`
 - **THEN** the visible splash uses a wide banner composition rather than the compact card
 
+#### Scenario: Compare Studio alert samples
+- **WHEN** the operator switches between the built-in achievement and character reply samples
+- **THEN** both samples use the banner layout in the selected Browser Source rectangle
+
 ### Requirement: Alert portrait scale expands the layout column
 The alert client SHALL resolve a combined portrait scale from the active preset `surfaces.alerts.image_size_pct` (25–300; missing or zero SHALL use 100) multiplied by the alert frame `image_size_pct` (25–300; missing or zero SHALL use 100) for either a built-in or custom primary graphic. The portrait column SHALL grow with that scale and MUST push the accent bar and text area rather than overlapping them. In cockpit and popup themes the portrait grid track MUST NOT remain a fixed pixel width when scale is above 100 percent.
 

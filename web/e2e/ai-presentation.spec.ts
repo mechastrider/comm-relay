@@ -39,13 +39,15 @@ test("attributed AI banner fits long dialogue across OBS rectangles @visual",asy
  await page.request.post(runtime.url+"/api/config/update",{data:cfg});
  await page.goto(runtime.url+"/overlay/alert");
  await expect.poll(()=>!!socket).toBeTruthy();
+ await page.route("**/portrait.png", route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="45" fill="cyan"/></svg>' }));
  for (const [width,height] of [[1100,360],[390,600],[600,600],[1000,200]]) {
   await page.setViewportSize({width,height});
-  socket!.send(JSON.stringify({type:"alert",source:"ai_message",points:0,kind:"character_reply",job_id:`${width}-${height}`,name:"Alice",character_name:"Jake Mason",viewer_text:"Report the situation! ".repeat(12),response_text:"Holding the channel open. ".repeat(20),text:"Fallback",layout:"banner",duration_ms:30000,expires_at:new Date(Date.now()+60000).toISOString()}));
+  socket!.send(JSON.stringify({type:"alert",source:"ai_message",points:0,kind:"character_reply",job_id:`${width}-${height}`,name:"Alice",character_name:"Jake Mason",image_asset:"portrait.png",viewer_text:"Report the situation! ".repeat(12),response_text:"Holding the channel open. ".repeat(20),text:"Fallback",layout:"banner",duration_ms:30000,expires_at:new Date(Date.now()+60000).toISOString()}));
   const banner=page.locator(".alert-splash--dialogue");
   await expect(banner).toBeVisible();
-  await expect(banner.locator(".alert-ai-question")).toContainText("Alice → Jake Mason");
-  await expect(banner.locator(".alert-content .alert-ai-label")).toHaveText("Jake Mason");
+  await expect(banner.locator(".alert-ai-question")).toContainText("↳ Alice");
+  await expect(banner.locator(".alert-content > .alert-ai-label")).toHaveText("Jake Mason");
+  await expect(banner.locator(".alert-ai-quote")).toHaveCSS("-webkit-line-clamp", "2");
   await expect.poll(async()=>banner.evaluate(el=>{
    const bounds=el.getBoundingClientRect();
    return [...el.querySelectorAll(".alert-ai-question,.alert-content")].every(node=>node.getBoundingClientRect().bottom<=bounds.bottom+1 && node.scrollHeight<=node.clientHeight+1);
@@ -89,8 +91,11 @@ test("Studio rehearses a sample and replays a saved reply without another paid r
   await page.goto(runtime.url + "/#/studio");
   await page.locator('[data-studio-add-to-obs-action="done"]').click();
   await page.locator("#studio-surface-alerts").click();
+  const preview = page.frameLocator("#overlay-preview-frame");
+  await expect(preview.locator(".alert-splash--progression.alert-splash--layout-banner")).toBeVisible();
   await page.getByLabel("Alert scenario").selectOption("reply");
-  const banner = page.frameLocator("#overlay-preview-frame").locator(".alert-splash--dialogue");
+  const banner = preview.locator(".alert-splash--dialogue");
+  await expect(banner).toHaveClass(/alert-splash--layout-banner/);
   await expect(banner).toContainText("Watching the left flank.");
   expect(requests).toBe(0);
   await page.route("**/api/config", async route => {
