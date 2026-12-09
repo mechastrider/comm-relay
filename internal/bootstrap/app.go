@@ -151,11 +151,12 @@ func New(opts Options) (*App, error) {
 	progressionReconciler := store.NewProgressionReconciler(viewerStore)
 	viewerIngest := api.NewViewerIngest(viewerStore, cfgStore, leaderboardPublisher, commandMatcher, hub, avatarWorker, visibilityController)
 
-	aiMessages, err := aimessage.New(cfgStore, viewerStore, hub.Broadcast)
+	aiMessages, err := aimessage.New(cfgStore, viewerStore, hub.Broadcast, aimessage.Adapters{ChatContext: history.CharacterChatContext})
 	if err != nil {
 		return nil, errors.Errorf("initialize AI messages: %w", err)
 	}
 	viewerIngest.SetAIMessages(aiMessages)
+	viewerIngest.SetMessageHistory(history)
 	var simulatorBus *bus.Bus
 	if opts.simulateChat {
 		simulatorBus = eventBus
@@ -193,10 +194,6 @@ func New(opts Options) (*App, error) {
 			hub.Run(ctx)
 			return nil
 		}).Name("websocket-hub"),
-		runnable.Func(func(ctx context.Context) error {
-			history.Run(ctx, eventBus)
-			return nil
-		}).Name("message-history"),
 		runnable.Func(func(ctx context.Context) error {
 			defer leaderboardPublisher.Stop()
 			viewerIngest.Run(ctx, eventBus)

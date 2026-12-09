@@ -34,6 +34,7 @@ type Service struct {
 	provider            *Provider
 	llm                 LanguageModel
 	speech              SpeechEngine
+	chatContext         func(context.Context, string, string, string, config.AIChatContext) ChatContext
 	broadcast           func([]byte)
 	dir                 string
 	jobs                map[string]*Job
@@ -67,6 +68,7 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 	}
 	s.llm, s.speech = s.provider, s.provider
 	if len(adapters) > 0 {
+		s.chatContext = adapters[0].ChatContext
 		if adapters[0].LLM != nil {
 			s.llm = adapters[0].LLM
 		}

@@ -13,10 +13,24 @@ import { Button } from "../../components/Button";
 import { Field, FormSection } from "../../components/Field";
 import {
   presets,
+  type AIChatContextSettings,
   type AISettings,
 } from "./types";
 
 const limitMax: Record<string, number> = { banner_hold_seconds: 60, keyword_air_pause_seconds: 3600, keyword_requests_per_hour: 3600 };
+const chatContextDefaults: AIChatContextSettings = {
+  dialogue_pairs: 3,
+  dialogue_bytes: 3000,
+  twitch_quote: false,
+  recent_messages: 0,
+  recent_window_seconds: 60,
+};
+const chatContextFields = [
+  { key: "dialogue_pairs", min: 0, max: 20 },
+  { key: "dialogue_bytes", min: 1, max: 24000 },
+  { key: "recent_messages", min: 0, max: 20 },
+  { key: "recent_window_seconds", min: 1, max: 3600 },
+] as const;
 
 export function AISection({
   title,
@@ -103,6 +117,7 @@ export function AIFields({
 }) {
   const { t } = useLocale();
   const id = useId();
+  const chatContext = value.chat_context ?? chatContextDefaults;
   return (
     <>
       {errors["ai_messages"] && (
@@ -304,6 +319,42 @@ export function AIFields({
           >
             {t("ai.addBinding")}
           </Button>
+        </AISection>
+      )}
+      {surface === "speech" && (
+        <AISection title={t("ai.chatContext.title")}>
+          <p className="field-hint">{t("ai.chatContext.hint")}</p>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              name="twitch_quote"
+              checked={chatContext.twitch_quote}
+              onChange={(e) =>
+                change({ ...value, chat_context: { ...chatContext, twitch_quote: e.target.checked } })
+              }
+            />
+            <span>{t("ai.chatContext.twitchQuote")}</span>
+          </label>
+          {chatContextFields.map(({ key, min, max }) => (
+            <AIField
+              key={key}
+              label={t("ai.chatContext." + key)}
+              help={t("ai.chatContext.help." + key)}
+              error={errors["ai_messages.chat_context." + key]}
+            >
+              <input
+                type="number"
+                name={key}
+                min={min}
+                max={max}
+                required
+                value={chatContext[key]}
+                onChange={(e) =>
+                  change({ ...value, chat_context: { ...chatContext, [key]: Number(e.target.value) } })
+                }
+              />
+            </AIField>
+          ))}
         </AISection>
       )}
       {surface === "speech" && (

@@ -13,13 +13,26 @@ type Exchange struct {
 	Answer   string `json:"answer"`
 }
 
+// ChatLine contains the public chat fields needed to understand one message.
+type ChatLine struct {
+	Author string `json:"author"`
+	Text   string `json:"text"`
+}
+
+// ChatContext contains an exact quote or an excerpt from the live chat.
+type ChatContext struct {
+	Quote  *ChatLine  `json:"quote,omitempty"`
+	Recent []ChatLine `json:"recent,omitempty"`
+}
+
 // Dialogue records context selected for one addressed reply.
 type Dialogue struct {
-	History         []Exchange `json:"history"`
-	Role            string     `json:"role"`
-	Stream          string     `json:"stream"`
-	EstimatedTokens int        `json:"estimated_tokens"`
-	Omitted         int        `json:"omitted"`
+	History         []Exchange  `json:"history"`
+	Role            string      `json:"role"`
+	Stream          string      `json:"stream"`
+	EstimatedTokens int         `json:"estimated_tokens"`
+	Omitted         int         `json:"omitted"`
+	Chat            ChatContext `json:"chat,omitzero"`
 }
 
 func (s *Service) dialogueLocked(job *Job, c config.AIMessages) *Dialogue {
@@ -43,17 +56,17 @@ func (s *Service) dialogueLocked(job *Job, c config.AIMessages) *Dialogue {
 		return prior[i].UpdatedAt.After(prior[j].UpdatedAt)
 	})
 	// Approximate multilingual token usage with two UTF-8 bytes per token.
-	remaining := 3000
+	remaining := c.ChatContext.DialogueBytes
 	for _, j := range prior {
 		size := len(j.OriginalText) + len(j.Prepared.DisplayText) + 32
-		if len(d.History) == 3 || size > remaining {
+		if len(d.History) >= c.ChatContext.DialoguePairs || size > remaining {
 			break
 		}
 		remaining -= size
 		d.History = append(d.History, Exchange{j.OriginalText, j.Prepared.DisplayText})
 	}
 	slices.Reverse(d.History)
-	d.EstimatedTokens = (3000 - remaining + 1) / 2
+	d.EstimatedTokens = (c.ChatContext.DialogueBytes - remaining + 1) / 2
 	d.Omitted = len(prior) - len(d.History)
 	return d
 }

@@ -51,6 +51,54 @@ test("banner hold can be disabled and survives reload", async ({ page, runtime }
   await expect(delay).toHaveValue("0");
 });
 
+test("character context controls save independently and fit Speech settings", async ({ page, runtime }, info) => {
+  await page.goto(runtime.url + "/#/interactive/speech");
+  const fieldset = page.getByRole("region", { name: "Context for character replies" });
+  const pairs = fieldset.getByLabel("Maximum previous exchanges", { exact: true });
+  const budget = fieldset.getByLabel("Dialogue history budget, UTF-8 bytes", { exact: true });
+  const recent = fieldset.getByLabel("Maximum recent chat messages", { exact: true });
+  const lookback = fieldset.getByLabel("Recent chat window, seconds", { exact: true });
+  const quote = fieldset.getByRole("checkbox");
+  await expect(pairs).toHaveValue("3");
+  await expect(budget).toHaveValue("3000");
+  await expect(recent).toHaveValue("0");
+  await expect(lookback).toHaveValue("60");
+  await expect(quote).not.toBeChecked();
+  await pairs.fill("0");
+  await budget.fill("9000");
+  await recent.fill("5");
+  await lookback.fill("180");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(pairs).toHaveValue("0");
+  await expect(budget).toHaveValue("9000");
+  await expect(recent).toHaveValue("5");
+  await expect(lookback).toHaveValue("180");
+  await expect(quote).not.toBeChecked();
+  await quote.check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(quote).toBeChecked();
+  await expect(recent).toHaveValue("5");
+  const sibling = page.getByLabel("Keep banner after speech, seconds");
+  for (const width of [1100, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await lookback.focus();
+    await expect(lookback).toBeFocused();
+    const style = (el: HTMLElement) => {
+      const { backgroundColor, borderRadius, borderWidth, height } = getComputedStyle(el);
+      return { backgroundColor, borderRadius, borderWidth, height };
+    };
+    expect(await lookback.evaluate(style)).toEqual(await sibling.evaluate(style));
+    const bounds = await fieldset.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    await fieldset.screenshot({ path: info.outputPath("character-context-" + width + ".png") });
+  }
+});
+
 test("AI settings save incomplete setup and protect unsaved changes", async ({
   page,
   runtime,
@@ -125,7 +173,8 @@ test("AI review keeps exact content visible after stale approval and allows retr
     }),
   );
   await page.route("**/api/ai-messages/detail?*", route => route.fulfill({ json: {
-    dialogue: { history: [{question:"Which gate?",answer:"North gate."}], role:"Scout", stream:"Campaign", omitted:0 }
+    dialogue: { history: [{question:"Which gate?",answer:"North gate."}], role:"Scout", stream:"Campaign", omitted:0,
+      chat: { recent: [{ author: "Another viewer", text: "I'm at the gate." }] } }
   } }));
   let attempts = 0;
   await page.route("**/api/ai-messages/approve", async (route) => {
@@ -151,6 +200,7 @@ test("AI review keeps exact content visible after stale approval and allows retr
   const dialog = page.locator("#ai-review");
   await expect(dialog).toContainText("Саша, опять руку оторвало?");
   await expect(dialog).toContainText("North gate.");
+  await expect(dialog).toContainText("Another viewer · I'm at the gate.");
   await expect(dialog).toContainText("The target might be a real person.");
   await expect(dialog.getByRole("button", { name: "Approve speech" })).toBeInViewport();
   await dialog.getByRole("button", { name: "Approve speech" }).click();
@@ -301,7 +351,8 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   });
   await page.route("**/api/ai-messages/detail?*", route => {
     expect(new URL(route.request().url()).searchParams.has("traces")).toBe(false);
-    return route.fulfill({json:{dialogue:{history:[{question:"Heading?",answer:"North gate."}], omitted:0,role:"Scout",stream:"Campaign"}}});
+    return route.fulfill({json:{dialogue:{history:[{question:"Heading?",answer:"North gate."}], omitted:0,role:"Scout",stream:"Campaign",
+      chat:{quote:{author:"Other viewer",text:"Contact on the left."}}}}});
   });
   await page.setViewportSize({width:340,height:440});
   await page.goto(runtime.url+"/dock/messages");
@@ -311,6 +362,7 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   await frame.getByRole("button",{name:/Viewer/}).click();
   const detail=frame.locator("#ai-review");
   await expect(detail).toContainText("North gate.");
+  await expect(detail).toContainText("Other viewer · Contact on the left.");
   await expect(detail).toContainText("Contact left!");
   await expect(detail).toContainText("Thanks!");
   await detail.getByRole("button",{name:"Approve speech"}).press("Enter");

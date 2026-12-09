@@ -22,6 +22,7 @@ import (
 // ViewerIngest applies chat messages to the viewer store and schedules leaderboard updates.
 type ViewerIngest struct {
 	ai           *aimessage.Service
+	history      *MessageHistory
 	viewerStore  *store.Store
 	cfgStore     *config.Store
 	publisher    *LeaderboardPublisher
@@ -74,10 +75,15 @@ func (v *ViewerIngest) Run(ctx context.Context, b *bus.Bus) {
 			if !ok {
 				return
 			}
-			if ev.Type != bus.EventChatMessageReceived || ev.Message.Hidden {
+			if ev.Type != bus.EventChatMessageReceived {
 				continue
 			}
-			v.handleMessage(ctx, ev.Message)
+			if v.history != nil {
+				v.history.record(ev.Message)
+			}
+			if !ev.Message.Hidden {
+				v.handleMessage(ctx, ev.Message)
+			}
 		}
 	}
 }
@@ -86,7 +92,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 	cfg := v.cfgStore.Snapshot()
 	event := hostCommand(msg.Message, cfg)
 	if v.ai != nil && event == "" {
-		if text, target, ok := parseAIInteraction(msg.Message, cfg, v.viewerStore); ok {
+		if text, target, ok := parseChatAIInteraction(msg, cfg, v.viewerStore); ok {
 			viewerID := ""
 			if msg.Platform != "" && msg.UserID != "" {
 				viewerID = msg.Platform + ":" + msg.UserID
@@ -426,6 +432,9 @@ func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.Prog
 
 // SetAIMessages connects experimental command admission before ordinary chat effects.
 func (v *ViewerIngest) SetAIMessages(service *aimessage.Service) { v.ai = service }
+
+// SetMessageHistory records chat before it can trigger AI work.
+func (v *ViewerIngest) SetMessageHistory(history *MessageHistory) { v.history = history }
 
 // tryKeywordReaction leaves ordinary chat and activity intact when the background job is skipped.
 func (v *ViewerIngest) tryKeywordReaction(ctx context.Context, msg bus.ChatMessage, c config.AIMessages, viewer, session string) {

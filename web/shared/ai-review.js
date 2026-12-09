@@ -83,6 +83,18 @@ export function createAIReview(platform, messageID, t, state = "review_pending")
               content.append(question, answer);
             }
             if (dialogue.omitted) content.append(t("ai.omitted") + " " + dialogue.omitted);
+            const quote = dialogue.chat?.quote;
+            const recent = dialogue.chat?.recent;
+            if (quote || recent?.length) {
+              const label = document.createElement("strong");
+              label.textContent = t(quote ? "ai.chatContext.quote" : "ai.chatContext.recent");
+              content.append(label);
+              for (const line of quote ? [quote] : recent) {
+                const text = document.createElement("p");
+                text.textContent = line.author + " · " + line.text;
+                content.append(text);
+              }
+            }
           } catch {
             content.textContent = t("ai.auditError");
             loaded = false;

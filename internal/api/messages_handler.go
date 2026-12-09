@@ -172,35 +172,33 @@ func (h *messagesHandler) handleForce(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "unavailable")
 		return
 	}
-	for _, msg := range h.history.Recent(h.history.capacity) {
-		if msg.ID != req.ID || msg.Platform != req.Platform {
-			continue
-		}
-		hidden, err := h.viewerStore.ChatHidden(msg.Platform, msg.UserID)
-		if err != nil || hidden {
-			writeError(w, 409, "account unavailable")
-			return
-		}
-		text, target, ok := parseAIInteraction(msg.Message, h.history.cfgStore.Snapshot(), h.viewerStore)
-		if !ok {
-			writeError(w, 409, "message no longer eligible")
-			return
-		}
-		viewer := msg.Platform + ":" + msg.UserID
-		if id, found := h.viewerStore.ViewerIDForIdentity(msg.Platform, msg.UserID); found {
-			viewer = id
-		}
-		job, err := h.ai.ForceInteraction(r.Context(), msg.Platform, msg.ID, viewer, command.DisplayName(msg.Username, msg.DisplayName), text, target)
-		if err != nil {
-			if reason := aimessage.AdmissionReason(err); reason != "" {
-				writeJSON(w, http.StatusConflict, map[string]string{"code": reason, "error": err.Error()})
-				return
-			}
-			aiError(w, r, err)
-			return
-		}
-		writeJSON(w, 200, map[string]string{"state": job.State})
+	msg, _, found := h.history.chatBefore(req.Platform, req.ID)
+	if !found {
+		writeError(w, 404, "message expired")
 		return
 	}
-	writeError(w, 404, "message expired")
+	hidden, err := h.viewerStore.ChatHidden(msg.Platform, msg.UserID)
+	if err != nil || hidden {
+		writeError(w, 409, "account unavailable")
+		return
+	}
+	text, target, ok := parseChatAIInteraction(msg, h.history.cfgStore.Snapshot(), h.viewerStore)
+	if !ok {
+		writeError(w, 409, "message no longer eligible")
+		return
+	}
+	viewer := msg.Platform + ":" + msg.UserID
+	if id, found := h.viewerStore.ViewerIDForIdentity(msg.Platform, msg.UserID); found {
+		viewer = id
+	}
+	job, err := h.ai.ForceInteraction(r.Context(), msg.Platform, msg.ID, viewer, command.DisplayName(msg.Username, msg.DisplayName), text, target)
+	if err != nil {
+		if reason := aimessage.AdmissionReason(err); reason != "" {
+			writeJSON(w, http.StatusConflict, map[string]string{"code": reason, "error": err.Error()})
+			return
+		}
+		aiError(w, r, err)
+		return
+	}
+	writeJSON(w, 200, map[string]string{"state": job.State})
 }

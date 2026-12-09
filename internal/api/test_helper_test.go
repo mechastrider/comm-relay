@@ -73,9 +73,10 @@ func newTestEnv(t *testing.T, b *bus.Bus) testEnv {
 	})
 	require.NoError(t, err)
 	ingest := NewViewerIngest(viewerStore, cfgStore, publisher, matcher, hub, nil, visibility)
+	ingest.SetMessageHistory(history)
 
 	var wg sync.WaitGroup
-	wg.Add(4)
+	wg.Add(3)
 	go func() {
 		defer wg.Done()
 		if runErr := visibility.Run(ctx); runErr != nil {
@@ -88,15 +89,11 @@ func newTestEnv(t *testing.T, b *bus.Bus) testEnv {
 	}()
 	go func() {
 		defer wg.Done()
-		history.Run(ctx, b)
-	}()
-	go func() {
-		defer wg.Done()
 		ingest.Run(ctx, b)
 	}()
 
 	require.Eventually(t, func() bool {
-		return b.SubscriberCount() >= 3
+		return b.SubscriberCount() >= 2
 	}, time.Second, 5*time.Millisecond)
 	require.Eventually(t, func() bool {
 		_, snapshotErr := visibility.Snapshot(context.Background())

@@ -48,6 +48,7 @@ func sendSimulatedMessage(events *bus.Bus) http.HandlerFunc {
 		}
 		msg := bus.ChatMessage{
 			Platform:    "simulator",
+			Room:        "simulator",
 			ID:          uuid.NewString(),
 			UserID:      input.Actor,
 			Username:    username,
