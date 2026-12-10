@@ -5,6 +5,7 @@ test("history compares the selected portrait and texts and discloses the saved p
     id: "history-reply", revision: 3, kind: "character_reply", state: "dispatched",
     name: "Lena", character_name: "Mechanic", created_at: "2026-12-10T19:42:00Z",
     original_text: "Next race?", presentation: { image_asset: "mechanic.png" },
+    stage_timings: { queue: 53 }, usage: [{ prompt_tokens: 120 }],
     prepared: { character_id: "mechanic", image_id: "smile", display_text: "At 20:00.",
       segments: [{ text: "At eight this evening." }] },
   };
@@ -16,6 +17,7 @@ test("history compares the selected portrait and texts and discloses the saved p
     contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO6pWQAAAABJRU5ErkJggg==", "base64"),
   }));
   await page.route("**/api/ai-messages/detail?*", route => route.fulfill({ json: {
+    dialogue: { role: "Mechanic", stream: "Race", omitted: 0, history: [{ question: "Ready?", answer: "Ready." }] },
     calls: ["prepare", "verify"].map(stage => ({ stage, provider: "local", model: "example", elapsed_ms: 820, outcome: "ok" })),
     traces: [{ stage: "prepare", request: { messages: [
       { role: "system", content: "Answer in character.\nUse the supplied context." },
@@ -36,6 +38,17 @@ test("history compares the selected portrait and texts and discloses the saved p
     await expect(dialog.getByRole("button", { name: "Close" })).toBeInViewport();
     const body = dialog.locator(".dialog-body");
     expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    const blocks = [
+      dialog.getByText("What the character remembered", { exact: true }).locator(".."),
+      dialog.getByText(/53 ms/),
+      dialog.locator("details").filter({ has: page.locator("pre", { hasText: "prompt_tokens" }) }),
+    ];
+    const call = dialog.locator(".ai-call").first();
+    for (const block of blocks) {
+      await block.scrollIntoViewIfNeeded();
+      await expect(block).toHaveCSS("border-top-style", "solid");
+      await expect(block).toHaveCSS("background-color", await call.evaluate(el => getComputedStyle(el).backgroundColor));
+    }
     await dialog.screenshot({path: info.outputPath("history-" + width + ".png")});
   }
   await dialog.getByText("Show JSON").click();

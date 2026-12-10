@@ -196,6 +196,7 @@
 }
 
 .ai-history__texts > section,
+.ai-history-detail > :is(details, small, p),
 .ai-call {
   min-width: 0;
   padding: var(--primitive-space-3);
@@ -207,8 +208,12 @@
 .ai-call__body section > * + * { margin-top: var(--primitive-space-2); }
 .ai-history__texts small { display: block; }
 
+.ai-history-detail > details > summary { font-weight: bold; }
+.ai-history-detail > details[open] > summary { margin-bottom: var(--primitive-space-3); }
+
 .ai-history-detail summary { cursor: pointer; }
 .ai-history-detail summary:focus-visible { outline: 2px solid var(--focus); }
+.ai-history-detail > details[open],
 .ai-call[open] { border-color: var(--amber-dim); }
 .ai-call__body { margin-top: var(--primitive-space-3); }
 .ai-call__body section {
