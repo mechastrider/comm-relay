@@ -34,3 +34,23 @@ func TestDictionarySelection(t *testing.T) {
 	c.Dictionaries[0].Enabled = false
 	require.Empty(t, selectReferences("MAD", c, refs))
 }
+
+func TestSharedDictionaryAlias(t *testing.T) {
+	cfg := config.AIMessages{
+		Dictionaries: []config.Dictionary{{ID: "mechs", Name: "Mechs", Enabled: true}},
+		Articles: []config.DictionaryArticle{
+			{ID: "crab", DictionaryID: "mechs", Title: "Crab", Aliases: []string{"краб", "Краб"}, Text: "First mech"},
+			{ID: "king", DictionaryID: "mechs", Title: "King Crab", Aliases: []string{"краб"}, Text: "Second mech"},
+		},
+	}
+	refs := selectReferences("Что за краб?", cfg, nil)
+	require.Len(t, refs, 2)
+	require.Equal(t, "crab", refs[0].ID)
+	require.Equal(t, "king", refs[1].ID)
+	for _, ref := range refs {
+		require.Equal(t, "краб", ref.Match)
+	}
+	refs = selectReferences("King Crab", cfg, nil)
+	require.Len(t, refs, 1)
+	require.Equal(t, "king", refs[0].ID)
+}

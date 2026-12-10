@@ -18,10 +18,14 @@ type Reference struct {
 	Match      string `json:"match,omitempty"`
 }
 
-type loreMatch struct {
-	Reference
+type matchSpan struct {
 	start, end int
 	cost       int
+}
+
+type loreMatch struct {
+	Reference
+	matchSpan
 }
 
 func aliasCost(alias, word string) int {
@@ -97,14 +101,14 @@ func selectReferences(text string, c config.AIMessages, previous []Reference) []
 				if cost <= 1 {
 					last := i + len(tokens) - 1
 					ref.Match = text[positions[i][0]:positions[last][1]]
-					candidates = append(candidates, loreMatch{ref, i, last, cost})
+					candidates = append(candidates, loreMatch{ref, matchSpan{i, last, cost}})
 				}
 			}
 		}
 		for _, p := range previous {
 			if p.ID == a.ID {
 				ref.Match = ""
-				candidates = append(candidates, loreMatch{ref, -1, -1, 2})
+				candidates = append(candidates, loreMatch{ref, matchSpan{-1, -1, 2}})
 				break
 			}
 		}
@@ -115,12 +119,14 @@ func selectReferences(text string, c config.AIMessages, previous []Reference) []
 	var refs []Reference
 	seen := map[string]bool{}
 	covered := make([]bool, len(words))
+	accepted := make(map[matchSpan]bool)
 	remaining := 4096
 	for _, m := range candidates {
-		if m.start >= 0 && slices.Contains(covered[m.start:m.end+1], true) {
-			continue
-		}
-		if m.start >= 0 {
+		if m.start >= 0 && !accepted[m.matchSpan] {
+			if slices.Contains(covered[m.start:m.end+1], true) {
+				continue
+			}
+			accepted[m.matchSpan] = true
 			for i := m.start; i <= m.end; i++ {
 				covered[i] = true
 			}
