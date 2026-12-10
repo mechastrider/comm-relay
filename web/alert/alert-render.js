@@ -278,6 +278,10 @@ export function createAlertSplash(documentRef, alert, options = {}) {
       appendTextElement(documentRef, content, "p", "alert-progression-level", model.levelTitle);
     }
     if (model.achievements.length > 0) {
+      const frame = documentRef.createElement("span");
+      frame.className = "alert-achievement-frame";
+      frame.setAttribute("aria-hidden", "true");
+      splash.append(frame);
       const list = appendTextElement(documentRef, content, "div", "alert-progression-achievements", "");
       for (const item of model.achievements) {
         const entry = documentRef.createElement("span");
