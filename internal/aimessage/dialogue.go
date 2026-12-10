@@ -27,6 +27,7 @@ type ChatContext struct {
 
 // Dialogue records context selected for one addressed reply.
 type Dialogue struct {
+	References      []Reference `json:"references,omitempty"`
 	History         []Exchange  `json:"history"`
 	Role            string      `json:"role"`
 	Stream          string      `json:"stream"`
@@ -55,6 +56,11 @@ func (s *Service) dialogueLocked(job *Job, c config.AIMessages) *Dialogue {
 		}
 		return prior[i].UpdatedAt.After(prior[j].UpdatedAt)
 	})
+	var previous []Reference
+	if job.ViewerID != "" && c.ChatContext.DialoguePairs > 0 && len(prior) > 0 && prior[0].Dialogue != nil && followsTopic(job.OriginalText) {
+		previous = prior[0].Dialogue.References
+	}
+	d.References = selectReferences(job.OriginalText, c, previous)
 	// Approximate multilingual token usage with two UTF-8 bytes per token.
 	remaining := c.ChatContext.DialogueBytes
 	for _, j := range prior {

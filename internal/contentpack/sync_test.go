@@ -336,3 +336,60 @@ func TestImport_WhenKeywordRuleGroupExceedsLimit_ExpectFieldErrorAndIndependentU
 	require.NoError(t, err)
 	require.Equal(t, "Git clutch", saved.Name)
 }
+
+func TestDictionaryPackRoundTrip(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	source := testProfile(t)
+	require.NoError(t, source.Config.Mutate(func(c *config.Config) error {
+		c.AIMessages.Dictionaries = []config.Dictionary{{ID: "mechs", Name: "Mechs", Enabled: true}, {ID: "other", Name: "Other"}}
+		c.AIMessages.Articles = []config.DictionaryArticle{{ID: "mad", DictionaryID: "mechs", Title: "Marauder", Text: "Reference", Aliases: []string{"MAD", "мародёр"}}}
+		return nil
+	}))
+	dir := filepath.Join(t.TempDir(), "lore")
+	o := Options{Action: "export", Sections: []string{"dictionaries"}, IDs: []string{"mechs"}, Dir: dir}
+	require.False(t, transfer(t, source, o).HasSkips())
+	fresh := testProfile(t)
+	o.Action = "import"
+	require.False(t, transfer(t, fresh, o).HasSkips())
+	got := fresh.Config.Snapshot().AIMessages
+	require.Equal(t, source.Config.Snapshot().AIMessages.Articles, got.Articles)
+	require.Equal(t, source.Config.Snapshot().AIMessages.Dictionaries[:1], got.Dictionaries)
+	o.Action = "export"
+	require.Equal(t, map[string]string{"dictionaries/mechs": "same", "articles/mad": "same"}, actions(transfer(t, fresh, o)))
+}
+
+func TestDictionaryPackPreservesIndependentArticles(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	defs := []config.DictionaryArticle{
+		{ID: "a", DictionaryID: "mechs", Title: "Alpha", Text: "Initial A"},
+		{ID: "b", DictionaryID: "mechs", Title: "Bravo", Text: "Initial B"},
+	}
+	require.NoError(t, p.Config.Mutate(func(c *config.Config) error {
+		c.AIMessages.Dictionaries = []config.Dictionary{{ID: "mechs", Name: "Mechs", Enabled: true}}
+		c.AIMessages.Articles = defs
+		return nil
+	}))
+	dir := filepath.Join(t.TempDir(), "lore")
+	o := Options{Action: "export", Sections: []string{"dictionaries"}, Dir: dir}
+	require.False(t, transfer(t, p, o).HasSkips())
+	require.NoError(t, p.Config.Mutate(func(c *config.Config) error { c.AIMessages.Articles[0].Text = "Local A"; return nil }))
+	for _, a := range defs {
+		a.Text = "Incoming " + a.Title
+		require.NoError(t, atomicWrite(filepath.Join(dir, "articles", a.ID+".json"), bytesOf(a)))
+	}
+	o.Action = "import"
+	result := actions(transfer(t, p, o))
+	require.Equal(t, "conflict", result["articles/a"])
+	require.Equal(t, "update", result["articles/b"])
+	saved := p.Config.Snapshot().AIMessages.Articles
+	require.Equal(t, "Local A", saved[0].Text)
+	require.Equal(t, "Incoming Bravo", saved[1].Text)
+	// An older pack without either section must preserve the catalog.
+	empty := filepath.Join(t.TempDir(), "old")
+	require.NoError(t, os.MkdirAll(empty, 0700))
+	require.NoError(t, atomicWrite(filepath.Join(empty, "pack.yaml"), []byte("schema_version: 2\npack:\n  slug: old\n")))
+	o.Dir = empty
+	transfer(t, p, o)
+	require.Equal(t, saved, p.Config.Snapshot().AIMessages.Articles)
+}

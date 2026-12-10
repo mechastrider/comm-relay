@@ -83,6 +83,11 @@ export function createAIReview(platform, messageID, t, state = "review_pending")
               content.append(question, answer);
             }
             if (dialogue.omitted) content.append(t("ai.omitted") + " " + dialogue.omitted);
+            for (const ref of dialogue.references || []) {
+              const line = document.createElement("p");
+              line.textContent = ref.dictionary + " · " + ref.title + " (" + (ref.match || t("dict.previous")) + ") — " + ref.text;
+              content.append(line);
+            }
             const quote = dialogue.chat?.quote;
             const recent = dialogue.chat?.recent;
             if (quote || recent?.length) {

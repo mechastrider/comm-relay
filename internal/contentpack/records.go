@@ -15,7 +15,7 @@ import (
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
-var sections = []string{"awards", "commands", "greetings", "characters", "host", "levels", "achievements"}
+var sections = []string{"awards", "commands", "greetings", "characters", "host", "levels", "achievements", "dictionaries", "articles"}
 
 type key struct{ Section, ID string }
 
@@ -103,6 +103,10 @@ type host struct {
 
 func blank(section string) any {
 	switch section {
+	case "dictionaries":
+		return new(config.Dictionary)
+	case "articles":
+		return new(config.DictionaryArticle)
 	case "awards":
 		return new(award)
 	case "commands":
@@ -122,6 +126,10 @@ func blank(section string) any {
 }
 func recordID(v any) string {
 	switch x := v.(type) {
+	case *config.Dictionary:
+		return x.ID
+	case *config.DictionaryArticle:
+		return x.ID
 	case *command:
 		return x.ID
 	case *greeting:
@@ -141,6 +149,8 @@ func recordID(v any) string {
 }
 func dependencies(v any) []key {
 	switch x := v.(type) {
+	case *config.DictionaryArticle:
+		return []key{{"dictionaries", x.DictionaryID}}
 	case *host:
 		var deps []key
 		for _, rule := range x.KeywordRules {
@@ -171,6 +181,12 @@ func dependencies(v any) []key {
 }
 func readProfile(db *store.Store, cfg config.Config) (records, error) {
 	rows := records{}
+	for _, d := range cfg.AIMessages.Dictionaries {
+		rows[key{"dictionaries", d.ID}] = &d
+	}
+	for _, a := range cfg.AIMessages.Articles {
+		rows[key{"articles", a.ID}] = &a
+	}
 	awards, err := db.ListAwards()
 	if err != nil {
 		return nil, err
@@ -302,6 +318,20 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 	err := cfg.Mutate(func(c *config.Config) error {
 		ai = &c.AIMessages
 		switch x := v.(type) {
+		case *config.Dictionary:
+			i := slices.IndexFunc(ai.Dictionaries, func(d config.Dictionary) bool { return d.ID == x.ID })
+			if i < 0 {
+				ai.Dictionaries = append(ai.Dictionaries, *x)
+			} else {
+				ai.Dictionaries[i] = *x
+			}
+		case *config.DictionaryArticle:
+			i := slices.IndexFunc(ai.Articles, func(a config.DictionaryArticle) bool { return a.ID == x.ID })
+			if i < 0 {
+				ai.Articles = append(ai.Articles, *x)
+			} else {
+				ai.Articles[i] = *x
+			}
 		case *host:
 			if x.KeywordRules != nil {
 				ai.KeywordRules = slices.Clone(x.KeywordRules)

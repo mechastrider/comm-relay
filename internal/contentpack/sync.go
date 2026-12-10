@@ -106,7 +106,10 @@ func decide(src, dst, sourceBase, destBase string, explicit bool) (string, strin
 		return "conflict", "both sides changed"
 	}
 }
-func (o Options) selects(k key) bool {
+func (o Options) selects(k key, record any) bool {
+	if a, ok := record.(*config.DictionaryArticle); ok && (len(o.Sections) == 0 || slices.Contains(o.Sections, "dictionaries")) && (len(o.IDs) == 0 || slices.Contains(o.IDs, a.DictionaryID)) {
+		return true
+	}
 	if len(o.Sections) > 0 && !slices.Contains(o.Sections, k.Section) {
 		return false
 	}
@@ -132,7 +135,7 @@ func selection(src, dst records, o Options) map[key]bool {
 	}
 	for _, rows := range []records{src, dst} {
 		for k := range rows {
-			if !o.selects(k) {
+			if !o.selects(k, rows[k]) {
 				continue
 			}
 			add(k)
@@ -320,10 +323,10 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		action, reason := decide(srcHash, dstHash, sourceBase, destBase, bootstrapImport)
 		var validationErrors config.FieldErrors
 		// Included dependencies use the existing definition unless explicitly replaced.
-		if !export && !p.Fresh && !o.selects(k) && src != nil && dst != nil && action != "same" {
+		if !export && !p.Fresh && !o.selects(k, src) && src != nil && dst != nil && action != "same" {
 			action, reason = "keep", "using existing dependency by ID"
 		}
-		replace := o.ReplaceExisting && src != nil && o.selects(k)
+		replace := o.ReplaceExisting && src != nil && o.selects(k, src)
 		selectable := !export && !o.DurationsOnly && !replace && src != nil && (action == "conflict" || action == "keep")
 		// Remember only the reviewed pair. Export still uses its actual sync ancestor.
 		pair := dstHash + "/" + srcHash

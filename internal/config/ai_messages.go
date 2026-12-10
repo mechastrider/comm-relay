@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -111,6 +112,8 @@ func ValidReaction(kind string) bool {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
+	Dictionaries []Dictionary          `json:"dictionaries,omitempty"`
+	Articles     []DictionaryArticle   `json:"articles,omitempty"`
 	KeywordRules []KeywordRule         `json:"keyword_rules,omitzero"`
 	HostID       string                `json:"host_id,omitempty"`
 	Reactions    map[string]AIReaction `json:"reactions,omitempty"`
@@ -160,6 +163,7 @@ func (c Config) AIEnabled() bool {
 
 func (c *Config) validateAI(fields FieldErrors) {
 	a := c.AIMessages
+	a.validateDictionaries(fields)
 	// Zero-value configs used by legacy callers do not configure the experiment.
 	if !c.AIEnabled() && len(a.Commands) == 0 && a.LLM.BaseURL == "" && a.TTS.BaseURL == "" {
 		return
@@ -323,6 +327,11 @@ func ValidAIDelivery(s string) bool {
 
 // Clone returns a settings snapshot with independent slice storage.
 func (a AIMessages) Clone() AIMessages {
+	a.Dictionaries = append([]Dictionary(nil), a.Dictionaries...)
+	a.Articles = append([]DictionaryArticle(nil), a.Articles...)
+	for i := range a.Articles {
+		a.Articles[i].Aliases = slices.Clone(a.Articles[i].Aliases)
+	}
 	a.KeywordRules = cloneKeywordRules(a.KeywordRules)
 	a.Reactions = maps.Clone(a.Reactions)
 	a.Denylist = append([]string{}, a.Denylist...)

@@ -41,14 +41,26 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	defer aiConfigurationMu.Unlock()
 	ctx := r.Context()
 
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	prev := h.store.Snapshot()
+	// Existing settings may contain a large imported dictionary. Clients can
+	// submit the whole public snapshot even when changing a single setting.
+	current, err := json.Marshal(prev.Public())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "cannot encode current settings")
+		return
+	}
+	limit := int64(len(current)) + 1<<20
+	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if int64(len(body)) > limit {
+		writeError(w, http.StatusRequestEntityTooLarge, "configuration update too large")
+		return
+	}
 	if err != nil {
 		clog.Errorf(ctx, "read config body: %w", err)
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
-	prev := h.store.Snapshot()
 	incoming := config.Config{
 		GoodGame:   prev.GoodGame,
 		Features:   prev.Features,
@@ -83,6 +95,9 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 			incoming.AIMessages.Reactions[kind] = submitted.AIMessages.Reactions[kind]
 		} else {
 			switch section {
+			case "dictionaries":
+				incoming.AIMessages.Dictionaries = submitted.AIMessages.Dictionaries
+				incoming.AIMessages.Articles = submitted.AIMessages.Articles
 			case "keyword-rules":
 				incoming.AIMessages.KeywordRules = submitted.AIMessages.KeywordRules
 			case "providers":

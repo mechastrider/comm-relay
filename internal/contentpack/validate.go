@@ -37,6 +37,8 @@ func validateRecords(b *bundle, scratch string) (map[key]config.FieldErrors, err
 			}
 			var subject any
 			switch dep.Section {
+			case "dictionaries":
+				subject = &config.Dictionary{ID: dep.ID, Name: dep.ID}
 			case "awards":
 				subject = &award{ID: dep.ID, Name: dep.ID, Points: 1, Layout: "card", ImageFit: "contain"}
 			case "commands":

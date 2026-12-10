@@ -353,6 +353,7 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   await page.route("**/api/ai-messages/detail?*", route => {
     expect(new URL(route.request().url()).searchParams.has("traces")).toBe(false);
     return route.fulfill({json:{dialogue:{history:[{question:"Heading?",answer:"North gate."}], omitted:0,role:"Scout",stream:"Campaign",
+      references:[{id:"mad",title:"Marauder",dictionary:"Mechs",match:"MAD",text:"Field reference"}],
       chat:{quote:{author:"Other viewer",text:"Contact on the left."}}}}});
   });
   await page.setViewportSize({width:340,height:440});
@@ -363,6 +364,8 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   await frame.getByRole("button",{name:/Viewer/}).click();
   const detail=frame.locator("#ai-review");
   await expect(detail).toContainText("North gate.");
+  await expect(detail).toContainText("Field reference");
+  await expect(detail).toContainText("MAD");
   await expect(detail).toContainText("Other viewer · Contact on the left.");
   await expect(detail).toContainText("Contact left!");
   await expect(detail).toContainText("Thanks!");
