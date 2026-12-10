@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocale } from "../../app/locale";
 import { request } from "../../services/api";
 
+import { ProviderCalls, type ProviderCall } from "./ProviderCalls";
+
 type ChatLine = { author: string; text: string };
 
 interface JobAuditDetail {
@@ -14,18 +16,7 @@ interface JobAuditDetail {
     stream: string;
     chat?: { quote?: ChatLine; recent?: ChatLine[] };
   };
-  calls?: {
-    stage: string;
-    model: string;
-    provider: string;
-    elapsed_ms: number;
-    outcome: string;
-    usage?: {
-      prompt_tokens?: number;
-      completion_tokens?: number;
-      cost?: number;
-    };
-  }[];
+  calls?: ProviderCall[];
   traces?: unknown[];
 }
 
@@ -34,11 +25,13 @@ export function JobAudit({
   revision,
   dock,
   addressed,
+  history = false,
 }: {
   id: string;
   revision: number;
   dock: boolean;
   addressed: boolean;
+  history?: boolean;
 }) {
   const { t } = useLocale();
   const [detail, setDetail] = useState<JobAuditDetail>();
@@ -67,9 +60,10 @@ export function JobAudit({
   const d = detail.dialogue;
   return (
     <>
+      {history && <ProviderCalls calls={detail.calls ?? []} traces={dock ? [] : detail.traces ?? []} />}
       {addressed && !d && <p>{t("ai.auditUnavailable")}</p>}
       {d && (
-        <details open>
+        <details open={!history}>
           <summary>{t("ai.memory")}</summary>
           {!d.history.length && !d.omitted && <p>{t("ai.noMemory")}</p>}
           <ol>
@@ -114,7 +108,7 @@ export function JobAudit({
           </details>
         </details>
       )}
-      {detail.calls?.map((call, i) => (
+      {!history && detail.calls?.map((call, i) => (
         <section key={i}>
           <strong>{t("ai.call." + call.stage)}</strong>
           <p>
@@ -132,7 +126,7 @@ export function JobAudit({
           </p>
         </section>
       ))}
-      {!dock && !!detail.traces?.length && (
+      {!history && !dock && !!detail.traces?.length && (
         <details>
           <summary>{t("ai.traces")}</summary>
           <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>

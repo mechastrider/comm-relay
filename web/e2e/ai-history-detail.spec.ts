@@ -1,0 +1,58 @@
+import { test, expect } from "./fixtures";
+
+test("history compares the selected portrait and texts and discloses the saved provider exchange", async ({ page, runtime }, info) => {
+  const job = {
+    id: "history-reply", revision: 3, kind: "character_reply", state: "dispatched",
+    name: "Lena", character_name: "Mechanic", created_at: "2026-12-10T19:42:00Z",
+    original_text: "Next race?", presentation: { image_asset: "mechanic.png" },
+    stage_timings: { queue: 53 }, usage: [{ prompt_tokens: 120 }],
+    prepared: { character_id: "mechanic", image_id: "smile", display_text: "At 20:00.",
+      segments: [{ text: "At eight this evening." }] },
+  };
+  await page.route("**/api/ai-messages?*", route => route.fulfill({ json: {
+    items: new URL(route.request().url()).searchParams.has("state") ? [] : [job],
+    service_state: "ready", credentials: {},
+  } }));
+  await page.route("**/overlay/assets/mechanic.png", route => route.fulfill({
+    contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO6pWQAAAABJRU5ErkJggg==", "base64"),
+  }));
+  await page.route("**/api/ai-messages/detail?*", route => route.fulfill({ json: {
+    dialogue: { role: "Mechanic", stream: "Race", omitted: 0, history: [{ question: "Ready?", answer: "Ready." }] },
+    calls: ["prepare", "verify"].map(stage => ({ stage, provider: "local", model: "example", elapsed_ms: 820, outcome: "ok" })),
+    traces: [{ stage: "prepare", request: { messages: [
+      { role: "system", content: "Answer in character.\nUse the supplied context." },
+      { role: "user", content: JSON.stringify({ viewer_text: "Next race?", catalog: [{ label: "Mechanic" }] }) },
+    ] }, result: { display_text: "At 20:00." } }],
+  } }));
+  await page.goto(runtime.url + "/#/interactive/queue");
+  await page.getByRole("tab", { name: "Recent" }).click();
+  await page.getByRole("button", { name: /Mechanic · Lena/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Message details" });
+  await expect(dialog.locator("img")).toBeVisible();
+  await expect(dialog.getByText("At eight this evening.")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Model response" })).toBeVisible();
+  await dialog.getByText("System instruction", { exact: true }).press("Enter");
+  await expect(dialog.getByText("Answer in character. Use the supplied context.", { exact: true })).toBeVisible();
+  for (const width of [1100, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await expect(dialog.getByRole("button", { name: "Close" })).toBeInViewport();
+    const body = dialog.locator(".dialog-body");
+    expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    const blocks = [
+      dialog.getByText("What the character remembered", { exact: true }).locator(".."),
+      dialog.getByText(/53 ms/),
+      dialog.locator("details").filter({ has: page.locator("pre", { hasText: "prompt_tokens" }) }),
+    ];
+    const call = dialog.locator(".ai-call").first();
+    for (const block of blocks) {
+      await block.scrollIntoViewIfNeeded();
+      await expect(block).toHaveCSS("border-top-style", "solid");
+      await expect(block).toHaveCSS("background-color", await call.evaluate(el => getComputedStyle(el).backgroundColor));
+    }
+    await dialog.screenshot({path: info.outputPath("history-" + width + ".png")});
+  }
+  await dialog.getByText("Show JSON").click();
+  await expect(dialog.locator("pre").filter({hasText: '"messages"'})).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+});
