@@ -298,3 +298,10 @@ An approved character reply SHALL use the existing expiring AI alert path. The p
 #### Scenario: Deliver a reply
 - **WHEN** a character reply completes both moderation stages and synthesis before expiry
 - **THEN** one alert shows the exchange with the selected image and plays the reply once
+
+### Requirement: Show individual achievement artwork
+Live and isolated preview progression cards SHALL display an icon next to each visible achievement name. A missing icon SHALL use the shared progression emblem.
+
+#### Scenario: Combined unlocks
+- **WHEN** two accomplishments with different artwork share one progression alert
+- **THEN** each name is accompanied by its own artwork in that card

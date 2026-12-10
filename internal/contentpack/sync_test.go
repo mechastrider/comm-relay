@@ -393,3 +393,52 @@ func TestDictionaryPackPreservesIndependentArticles(t *testing.T) {
 	transfer(t, p, o)
 	require.Equal(t, saved, p.Config.Snapshot().AIMessages.Articles)
 }
+
+func TestCharacterAchievementPackRoundTrip(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	src, dst := testProfile(t), testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	require.NoError(t, os.MkdirAll(src.Paths.AssetsDir, 0700))
+	portrait, err := os.Create(filepath.Join(src.Paths.AssetsDir, "portrait.png"))
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(portrait, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	require.NoError(t, portrait.Close())
+	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
+		c.AIMessages.Characters = []config.AICharacter{{ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}}}
+		return nil
+	}))
+	icon := "familiar.svg"
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>`)
+	require.NoError(t, os.WriteFile(filepath.Join(src.Paths.AssetsDir, icon), svg, 0600))
+	_, err = src.DB.CreateAchievement(store.CreateAchievementInput{ID: "familiar", Name: "Familiar", IconAsset: &icon, Enabled: true, Metric: store.ProgressionMetricCharacterReplyCount, SubjectID: "jake", Target: 10})
+	require.NoError(t, err)
+	o := Options{Action: "export", Dir: dir, Sections: []string{"achievements"}, IDs: []string{"familiar"}}
+	require.False(t, transfer(t, src, o).HasSkips())
+	require.FileExists(t, filepath.Join(dir, "characters", "jake.json"))
+	o.Action = "import"
+	require.False(t, transfer(t, dst, o).HasSkips())
+	restored, err := dst.DB.GetAchievement("familiar")
+	require.NoError(t, err)
+	require.Equal(t, "jake", restored.Revision.SubjectID)
+	require.Equal(t, 10, restored.Revision.Target)
+	iconBytes, err := os.ReadFile(filepath.Join(dst.Paths.AssetsDir, restored.IconAsset))
+	require.NoError(t, err)
+	require.Equal(t, svg, iconBytes)
+	o.Action = "export"
+	require.Equal(t, map[string]string{"achievements/familiar": "same", "characters/jake": "same"}, actions(transfer(t, dst, o)))
+	path := filepath.Join(dir, "achievements", "familiar.json")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var old achievement
+	require.NoError(t, decode(data, &old))
+	old.Name = "Renamed"
+	old.IconAsset = nil
+	require.NoError(t, atomicWrite(path, bytesOf(old)))
+	o.Action = "import"
+	require.False(t, transfer(t, dst, o).HasSkips())
+	updated, err := dst.DB.GetAchievement("familiar")
+	require.NoError(t, err)
+	require.Equal(t, "Renamed", updated.Name)
+	require.Equal(t, restored.IconAsset, updated.IconAsset)
+	require.Equal(t, restored.ActiveRevision, updated.ActiveRevision)
+}

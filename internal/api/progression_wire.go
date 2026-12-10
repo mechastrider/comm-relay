@@ -33,6 +33,7 @@ type wireViewerProgression struct {
 }
 
 type wireAchievementUnlock struct {
+	IconAsset     string `json:"icon_asset,omitempty"`
 	ID            string `json:"id"`
 	AchievementID string `json:"achievement_id"`
 	Revision      int    `json:"revision"`
@@ -47,7 +48,7 @@ type wireAchievementUnlock struct {
 func wireUnlocks(items []store.AchievementUnlock) []wireAchievementUnlock {
 	result := make([]wireAchievementUnlock, 0, len(items))
 	for _, item := range items {
-		result = append(result, wireAchievementUnlock{ID: item.ID, AchievementID: item.AchievementID, Revision: item.Revision, Occurrence: item.Occurrence, ProgressValue: item.ProgressValue, Name: item.Name, Description: item.Description, Backfilled: item.Backfilled, UnlockedAt: item.UnlockedAt.UTC().Format(time.RFC3339Nano)})
+		result = append(result, wireAchievementUnlock{IconAsset: item.IconAsset, ID: item.ID, AchievementID: item.AchievementID, Revision: item.Revision, Occurrence: item.Occurrence, ProgressValue: item.ProgressValue, Name: item.Name, Description: item.Description, Backfilled: item.Backfilled, UnlockedAt: item.UnlockedAt.UTC().Format(time.RFC3339Nano)})
 	}
 	return result
 }
@@ -103,6 +104,7 @@ func publishLiveProgression(ctx context.Context, hub *Hub, ai *aimessage.Service
 				return errors.Errorf("read unlocked achievement alert eligibility: %w", lookupErr)
 			}
 			if definition.Announce {
+				unlock.IconAsset = definition.IconAsset
 				announcedUnlocks = append(announcedUnlocks, unlock)
 			}
 		}

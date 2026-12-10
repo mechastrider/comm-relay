@@ -240,6 +240,17 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 	if err != nil {
 		return result, err
 	}
+	// Preserve the representation of older achievements with no icon field.
+	for k, v := range local.rows {
+		a, ok := v.(*achievement)
+		if !ok || a.IconAsset == nil || *a.IconAsset != "" {
+			continue
+		}
+		previous, _ := pack.rows[k].(*achievement)
+		if previous == nil || previous.IconAsset == nil {
+			a.IconAsset = nil
+		}
+	}
 	local.normalizeMedia(p.Paths.AssetsDir)
 	source, dest := pack, local
 	if export {
@@ -434,6 +445,9 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		}
 		for _, k := range imported {
 			common := baseline[k.String()]
+			if a, ok := stored[k].(*achievement); ok && a.IconAsset != nil && *a.IconAsset == "" && pack.rows[k].(*achievement).IconAsset == nil {
+				a.IconAsset = nil
+			}
 			common.Profile = hashRecord(stored[k])
 			baseline[k.String()] = common
 		}

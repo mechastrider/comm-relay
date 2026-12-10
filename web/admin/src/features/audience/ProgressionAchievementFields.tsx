@@ -1,5 +1,6 @@
 import { useLocale } from "../../app/locale";
 import type { ProgressionFieldProps } from "./progression-fields";
+import { AchievementIcon } from "./AchievementIcon";
 import { Button } from "../../components/Button";
 export function ProgressionAchievementFields({
   values,
@@ -11,18 +12,25 @@ export function ProgressionAchievementFields({
   subjectLoading,
   subjectError,
   retrySubjects,
+  uploadIcon,
 }: ProgressionFieldProps & {
   condition: string;
+  uploadIcon: (file: File) => Promise<void>;
   subjectOptions: { id: string; label: string }[];
   subjectLoading: boolean;
   subjectError: boolean;
   retrySubjects: () => void;
 }) {
   const { t } = useLocale();
+  const isReply =
+    values["progression-achievement-metric"] === "character_reply_count";
+  const icon = String(values["progression-achievement-icon"] ?? "");
   const subject = String(values["progression-achievement-subject"] ?? "");
-  const needsSubject = ["award_count", "command_count"].includes(
-    String(values["progression-achievement-metric"]),
-  );
+  const needsSubject = [
+    "award_count",
+    "command_count",
+    "character_reply_count",
+  ].includes(String(values["progression-achievement-metric"]));
   const missingSubject =
     !!subject && !subjectOptions.some((item) => item.id === subject);
   return (
@@ -66,6 +74,41 @@ export function ProgressionAchievementFields({
         >
           {errors["progression-achievement-name"]}
         </p>
+        <label htmlFor="progression-achievement-icon">
+          {t("progression.icon")}
+        </label>
+        <input
+          type="file"
+          id="progression-achievement-icon"
+          accept="image/svg+xml,image/jpeg,image/png"
+          disabled={busy}
+          aria-describedby="achievement-icon-formats"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void uploadIcon(file);
+          }}
+        />
+        <p id="achievement-icon-formats" className="field-hint">
+          {t("progression.iconFormats")}
+        </p>
+        <div className="achievement-icon-previews">
+          <div className="achievement-icon-light">
+            <AchievementIcon asset={icon} />
+          </div>
+          <div className="achievement-icon-dark">
+            <AchievementIcon asset={icon} />
+          </div>
+          {icon && (
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => change("progression-achievement-icon", "")}
+            >
+              {t("progression.iconRemove")}
+            </Button>
+          )}
+        </div>
         <label
           htmlFor="progression-achievement-description"
           data-i18n="progression.description"
@@ -123,6 +166,9 @@ export function ProgressionAchievementFields({
           <option value="command_count" data-i18n="progression.metricCommands">
             {t("progression.metricCommands")}
           </option>
+          <option value="character_reply_count">
+            {t("progression.replies")}
+          </option>
           <option value="session_count" data-i18n="progression.metricSessions">
             {t("progression.metricSessions")}
           </option>
@@ -144,7 +190,7 @@ export function ProgressionAchievementFields({
         <div
           id="progression-subject-field"
           hidden={
-            !["award_count", "command_count"].includes(
+            !["award_count", "command_count", "character_reply_count"].includes(
               String(values["progression-achievement-metric"]),
             )
           }
@@ -153,7 +199,7 @@ export function ProgressionAchievementFields({
             htmlFor="progression-achievement-subject"
             data-i18n="progression.subject"
           >
-            {t("progression.subject")}
+            {t(isReply ? "progression.character" : "progression.subject")}
           </label>
           <select
             id="progression-achievement-subject"
@@ -162,13 +208,17 @@ export function ProgressionAchievementFields({
               change("progression-achievement-subject", event.target.value)
             }
             disabled={busy || subjectLoading || !needsSubject}
-            required={needsSubject}
+            required={needsSubject && !isReply}
             aria-invalid={!!errors["progression-achievement-subject"]}
             aria-describedby="progression-achievement-subject-error progression-subject-hint"
           >
             <option value="">
               {t(
-                subjectLoading ? "state.loading" : "progression.subjectChoose",
+                subjectLoading
+                  ? "state.loading"
+                  : isReply
+                    ? "progression.anyCharacter"
+                    : "progression.subjectChoose",
               )}
             </option>
             {missingSubject && (
@@ -187,13 +237,23 @@ export function ProgressionAchievementFields({
           <p id="progression-subject-hint" className="field-hint">
             {t(
               missingSubject && !subjectLoading && !subjectError
-                ? "progression.subjectMissingHint"
-                : "progression.subjectHint",
+                ? isReply
+                  ? "progression.characterMissing"
+                  : "progression.subjectMissingHint"
+                : isReply
+                  ? "progression.replyHint"
+                  : "progression.subjectHint",
             )}
           </p>
           {subjectError && (
             <div role="alert" className="notice notice--error">
-              <p>{t("progression.subjectLoadFailed")}</p>
+              <p>
+                {t(
+                  isReply
+                    ? "progression.characterLoadFailed"
+                    : "progression.subjectLoadFailed",
+                )}
+              </p>
               <Button
                 type="button"
                 className="btn-small"

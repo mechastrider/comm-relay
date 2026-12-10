@@ -1,3 +1,4 @@
+import { AchievementIcon } from "./AchievementIcon";
 import { visibilityIconPaths } from "../../../../shared/reward-picker";
 import { setChatHidden } from "../../../../shared/chat-visibility";
 import { Field } from "../../components/Field";
@@ -282,6 +283,7 @@ export function ViewerDetail({
                 <ul className="audience-detail__identities">
                   {viewer.progression.achievements.map((item) => (
                     <li key={item.achievement.id}>
+                      <AchievementIcon asset={item.achievement.icon_asset} />
                       {item.achievement.name +
                         " · " +
                         (item.value || 0) +

@@ -97,9 +97,9 @@ export function alertRenderModel(alert) {
   if (alert && alert.source === "progression") {
     const level = alert.level && typeof alert.level === "object" ? alert.level : null;
     const achievements = Array.isArray(alert.achievements) ? alert.achievements : [];
-    const names = achievements
-      .map(function (item) { return text(item && item.name); })
-      .filter(Boolean)
+    const items = achievements
+      .map(item => ({ name: text(item?.name), icon: safeStoredFilename(item?.icon_asset, /^[a-z0-9][a-z0-9._-]{0,127}\.(svg|png|jpe?g)$/i) }))
+      .filter(item => item.name)
       .slice(0, 3);
     return Object.assign(base, {
       kind: "progression",
@@ -108,7 +108,7 @@ export function alertRenderModel(alert) {
       emblemLabel: "progression",
       name,
       levelTitle: level ? text(level.title) : "",
-      achievementNames: names,
+      achievements: items,
       avatarURL: safeImageURL(alert.avatar_url),
     });
   }
@@ -277,8 +277,24 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     if (model.levelTitle) {
       appendTextElement(documentRef, content, "p", "alert-progression-level", model.levelTitle);
     }
-    if (model.achievementNames.length > 0) {
-      appendTextElement(documentRef, content, "p", "alert-progression-achievements", model.achievementNames.join(" · "));
+    if (model.achievements.length > 0) {
+      const list = appendTextElement(documentRef, content, "div", "alert-progression-achievements", "");
+      for (const item of model.achievements) {
+        const entry = documentRef.createElement("span");
+        entry.className = "alert-progression-achievement";
+        const iconURL = item.icon && options.overlayAssetURL?.(item.icon);
+        if (iconURL) {
+          const image = documentRef.createElement("img");
+          image.src = iconURL;
+          image.alt = "";
+          image.addEventListener("error", () => image.replaceWith(renderBuiltInGraphic(documentRef, model, options.createEmblem)), {once: true});
+          entry.append(image);
+        } else {
+          entry.append(renderBuiltInGraphic(documentRef, model, options.createEmblem));
+        }
+        appendTextElement(documentRef, entry, "span", "alert-achievement-name", item.name);
+        list.append(entry);
+      }
     }
   } else if (model.kind === "award") {
     appendTextElement(documentRef, content, "p", "alert-award-name", model.awardName);

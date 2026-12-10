@@ -10,10 +10,13 @@ import (
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
+	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/overlayassets"
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 type progressionHandler struct {
+	cfg         *config.Store
 	viewerStore *store.Store
 	hub         *Hub
 }
@@ -101,6 +104,7 @@ type achievementRevisionResponse struct {
 }
 
 type achievementResponse struct {
+	IconAsset      string                      `json:"icon_asset,omitempty"`
 	ID             string                      `json:"id"`
 	Name           string                      `json:"name"`
 	Description    string                      `json:"description"`
@@ -112,7 +116,7 @@ type achievementResponse struct {
 }
 
 func achievementFromStore(item store.AchievementDefinition) achievementResponse {
-	return achievementResponse{ID: item.ID, Name: item.Name, Description: item.Description, Enabled: item.Enabled, Secret: item.Secret, Announce: item.Announce, ActiveRevision: item.ActiveRevision, Revision: achievementRevisionResponse{Metric: string(item.Revision.Metric), SubjectID: item.Revision.SubjectID, SubjectLabel: item.Revision.SubjectLabel, Target: item.Revision.Target, Repeatable: item.Revision.Repeatable}}
+	return achievementResponse{IconAsset: item.IconAsset, ID: item.ID, Name: item.Name, Description: item.Description, Enabled: item.Enabled, Secret: item.Secret, Announce: item.Announce, ActiveRevision: item.ActiveRevision, Revision: achievementRevisionResponse{Metric: string(item.Revision.Metric), SubjectID: item.Revision.SubjectID, SubjectLabel: item.Revision.SubjectLabel, Target: item.Revision.Target, Repeatable: item.Revision.Repeatable}}
 }
 
 func (h *progressionHandler) available(w http.ResponseWriter) bool {
@@ -189,17 +193,18 @@ type progressionLevelRequest struct {
 	Announce  bool   `json:"announce"`
 }
 type progressionAchievementRequest struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Description  string `json:"description"`
-	Enabled      bool   `json:"enabled"`
-	Secret       bool   `json:"secret"`
-	Announce     bool   `json:"announce"`
-	Metric       string `json:"metric"`
-	SubjectID    string `json:"subject_id"`
-	SubjectLabel string `json:"subject_label"`
-	Target       int    `json:"target"`
-	Repeatable   bool   `json:"repeatable"`
+	IconAsset    *string `json:"icon_asset"`
+	ID           string  `json:"id"`
+	Name         string  `json:"name"`
+	Description  string  `json:"description"`
+	Enabled      bool    `json:"enabled"`
+	Secret       bool    `json:"secret"`
+	Announce     bool    `json:"announce"`
+	Metric       string  `json:"metric"`
+	SubjectID    string  `json:"subject_id"`
+	SubjectLabel string  `json:"subject_label"`
+	Target       int     `json:"target"`
+	Repeatable   bool    `json:"repeatable"`
 }
 type progressionSettingsRequest struct {
 	AchievementEnabled bool   `json:"achievement_enabled"`
@@ -292,7 +297,7 @@ func (h *progressionHandler) handleLevelDelete(w http.ResponseWriter, r *http.Re
 }
 
 func achievementInput(request progressionAchievementRequest) store.CreateAchievementInput {
-	return store.CreateAchievementInput{ID: request.ID, Name: request.Name, Description: request.Description, Enabled: request.Enabled, Secret: request.Secret, Announce: request.Announce, Metric: store.ProgressionMetric(strings.TrimSpace(request.Metric)), SubjectID: request.SubjectID, SubjectLabel: request.SubjectLabel, Target: request.Target, Repeatable: request.Repeatable, Now: time.Now()}
+	return store.CreateAchievementInput{IconAsset: request.IconAsset, ID: request.ID, Name: request.Name, Description: request.Description, Enabled: request.Enabled, Secret: request.Secret, Announce: request.Announce, Metric: store.ProgressionMetric(strings.TrimSpace(request.Metric)), SubjectID: request.SubjectID, SubjectLabel: request.SubjectLabel, Target: request.Target, Repeatable: request.Repeatable, Now: time.Now()}
 }
 
 func (h *progressionHandler) handleAchievementCreate(w http.ResponseWriter, r *http.Request) {
@@ -301,6 +306,9 @@ func (h *progressionHandler) handleAchievementCreate(w http.ResponseWriter, r *h
 	}
 	request, ok := decodeProgressionRequest[progressionAchievementRequest](w, r)
 	if !ok {
+		return
+	}
+	if !h.validateAchievementMediaAndCharacter(w, &request) {
 		return
 	}
 	item, err := h.viewerStore.CreateAchievement(achievementInput(request))
@@ -317,6 +325,9 @@ func (h *progressionHandler) handleAchievementUpdate(w http.ResponseWriter, r *h
 	}
 	request, ok := decodeProgressionRequest[progressionAchievementRequest](w, r)
 	if !ok {
+		return
+	}
+	if !h.validateAchievementMediaAndCharacter(w, &request) {
 		return
 	}
 	item, err := h.viewerStore.UpdateAchievement(achievementInput(request))
@@ -371,6 +382,7 @@ func (h *progressionHandler) handleReconcile(w http.ResponseWriter, r *http.Requ
 }
 
 type progressionPreviewRequest struct {
+	IconAsset   string `json:"icon_asset"`
 	Kind        string `json:"kind"`
 	DisplayName string `json:"display_name"`
 	AvatarURL   string `json:"avatar_url"`
@@ -426,7 +438,11 @@ func (h *progressionHandler) handlePreview(w http.ResponseWriter, r *http.Reques
 			bundle.CurrentLevel.Title = "Veteran"
 		}
 	} else {
-		unlocks = []store.AchievementUnlock{{ID: "preview_achievement", AchievementID: "preview_achievement", Revision: 1, Occurrence: 1, ProgressValue: 1, Name: strings.TrimSpace(request.Name), Description: strings.TrimSpace(request.Description), UnlockedAt: time.Now()}}
+		if request.IconAsset != "" && !overlayassets.ValidStoredAchievementIcon(overlayassets.DirForConfig(h.cfg.Path()), request.IconAsset) {
+			writeError(w, http.StatusUnprocessableEntity, "invalid achievement icon")
+			return
+		}
+		unlocks = []store.AchievementUnlock{{IconAsset: request.IconAsset, ID: "preview_achievement", AchievementID: "preview_achievement", Revision: 1, Occurrence: 1, ProgressValue: 1, Name: strings.TrimSpace(request.Name), Description: strings.TrimSpace(request.Description), UnlockedAt: time.Now()}}
 		if unlocks[0].Name == "" {
 			unlocks[0].Name = "First contact"
 		}
@@ -504,4 +520,32 @@ func (h *progressionHandler) handleViewer(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, http.StatusOK, viewerProgressionFromStore(progress))
+}
+
+func (h *progressionHandler) validateAchievementMediaAndCharacter(w http.ResponseWriter, r *progressionAchievementRequest) bool {
+	if r.IconAsset != nil && *r.IconAsset != "" {
+		if !overlayassets.ValidStoredAchievementIcon(overlayassets.DirForConfig(h.cfg.Path()), *r.IconAsset) {
+			writeError(w, http.StatusUnprocessableEntity, "invalid achievement icon")
+			return false
+		}
+	}
+	r.Metric = strings.TrimSpace(r.Metric)
+	r.SubjectID = strings.TrimSpace(r.SubjectID)
+	if r.Metric == string(store.ProgressionMetricCharacterReplyCount) && r.SubjectID != "" {
+		for _, ch := range h.cfg.Snapshot().AIMessages.Characters {
+			if ch.ID == r.SubjectID {
+				r.SubjectLabel = ch.Label
+				return true
+			}
+		}
+		if r.ID != "" {
+			if existing, err := h.viewerStore.GetAchievement(r.ID); err == nil && existing.Revision.Metric == store.ProgressionMetricCharacterReplyCount && existing.Revision.SubjectID == r.SubjectID && existing.Revision.Target == r.Target && existing.Revision.Repeatable == r.Repeatable {
+				r.SubjectLabel = existing.Revision.SubjectLabel
+				return true
+			}
+		}
+		writeError(w, http.StatusUnprocessableEntity, "unknown character")
+		return false
+	}
+	return true
 }

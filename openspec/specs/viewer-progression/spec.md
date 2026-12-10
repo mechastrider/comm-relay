@@ -69,7 +69,16 @@ On first on-point catalog initialization of a database that does not already con
 - **THEN** a process restart MUST NOT recreate it
 
 ### Requirement: Achievement rules use bounded durable metrics
-Each achievement SHALL have a stable id, localized name and description, `enabled`, `secret`, `announce`, and repeat mode. Its active rule revision SHALL select exactly one metric from all-time messages, all-time XP, count of one award id, successful count of one command id, stream participation count, or contract-win count, plus a positive target. Award and command subjects MUST reference a currently existing catalog item when saved. Achievements MUST NOT grant XP or recursively contribute to any metric. Successful like and buff fires SHALL count toward the command-id metric. Rejected and cooldown social matches MUST NOT. Received `viewer_like` grants SHALL count toward the award-id metric. Buff XP MUST NOT count as an extra grant of the original operator award id.
+Each achievement SHALL have a stable ID, localized name and description, flags for enabled, secret and announce, and a repeat mode. Its rule SHALL select one metric and a positive target. Metrics are all-time messages, XP, grants of one award, successful uses of one command, stream participation, contract wins, or dispatched replies from any character or a selected character ID. Unlocks MUST NOT grant XP or recursively contribute to a metric.
+
+#### Scenario: Save an award or command rule
+- **WHEN** a new condition refers to an award or command
+- **THEN** its subject must exist in the current catalog
+
+#### Scenario: Social command accounting
+- **WHEN** a like or buff command succeeds
+- **THEN** it counts toward its command metric, and a received viewer_like grant counts toward its award metric
+- **AND** rejected or cooldown matches do not count
 
 #### Scenario: Award-specific progress
 - **WHEN** an enabled achievement targets 10 grants of award `spotter` and a viewer receives the tenth successful grant
@@ -97,6 +106,11 @@ Each achievement SHALL have a stable id, localized name and description, `enable
 #### Scenario: Buff does not inflate Spotter
 - **WHEN** an achievement targets 10 grants of award `spotter` and Alice's Spotter is buffed five times
 - **THEN** the spotter grant count remains 1
+
+#### Scenario: Count a dispatched reply
+- **WHEN** a production addressed reply is dispatched to an identified viewer
+- **THEN** the viewer earns one count for its character and one towards any-character conditions
+- **AND** replay, audit cleanup, rejected requests, previews and unsolicited keyword reactions produce no extra count
 
 ### Requirement: Achievements support one-time and repeatable unlocks
 A one-time achievement SHALL unlock at most once per canonical viewer and rule revision. A repeatable achievement with target `N` SHALL unlock occurrences at `N`, `2N`, `3N`, and subsequent integer multiples, while preserving every occurrence. One committed cause MAY unlock multiple achievements and a level together.
@@ -217,3 +231,15 @@ The operator SHALL be able to enable a moderated host congratulation for an elig
 #### Scenario: Late or ineligible congratulations
 - **WHEN** the clip misses its deadline, the banner is excluded, or the progression change is historical
 - **THEN** no congratulation is played
+
+### Requirement: Achievement artwork and catalog copies
+The operator SHALL be able to create an unsaved copy with its own identity, change its threshold, upload or remove a static SVG, JPEG or PNG icon up to 512 KiB, and preview the icon against light and dark backgrounds. Icons SHALL be presentation metadata. A locked secret achievement MUST conceal its icon in viewer detail.
+
+#### Scenario: Customize an existing achievement
+- **WHEN** the operator changes only its icon
+- **THEN** its revision and previously earned occurrences remain intact
+- **AND** clearing the icon restores the standard emblem
+
+#### Scenario: Copy a condition
+- **WHEN** the operator saves a copy with a different target
+- **THEN** both independent definitions retain their respective targets

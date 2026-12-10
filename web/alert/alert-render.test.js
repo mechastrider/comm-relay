@@ -111,7 +111,7 @@ test("renders one combined progression splash without parsing untrusted titles a
   assert.match(splash.className, /alert-splash--progression/);
   assert.equal(byClass(splash, "alert-progression-name").textContent, "Nova");
   assert.equal(byClass(splash, "alert-progression-level").textContent, title);
-  assert.equal(byClass(splash, "alert-progression-achievements").textContent, "Spotter · Meme Lord");
+  assert.deepEqual(byClass(splash, "alert-progression-achievements").children.map(entry => byClass(entry,"alert-achievement-name").textContent), ["Spotter", "Meme Lord"]);
   assert.equal(Object.hasOwn(byClass(splash, "alert-progression-level"), "innerHTML"), false);
 });
 

@@ -1,6 +1,9 @@
+import { useRuntime } from "../../app/runtime";
+import { AchievementIcon } from "./AchievementIcon";
+import { deleteAsset, uploadAsset } from "../../services/assets";
 import { Button } from "../../components/Button";
 import { useReportSaveStatus } from "../../app/save-status";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { useLocale } from "../../app/locale";
 import { Dialog } from "../../components/Dialog";
@@ -28,6 +31,8 @@ interface Draft {
 }
 export function Progression() {
   const { t } = useLocale();
+  const runtime = useRuntime();
+  const characters = runtime.config?.ai_messages?.characters ?? [];
   const awards = useResource<{ awards: CatalogRecord[] }>("/api/awards");
   const commands = useResource<{ commands: CatalogRecord[] }>("/api/commands");
   const levels = useResource<{ levels: Level[] }>("/api/progression/levels");
@@ -50,6 +55,21 @@ export function Progression() {
     [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const draftIcon = useRef("");
+  const mounted = useRef(false);
+  const releaseDraftIcon = () => {
+    if (draftIcon.current) void deleteAsset(draftIcon.current);
+    draftIcon.current = "";
+  };
+  useEffect(() => {
+    mounted.current = true;
+    window.addEventListener("pagehide", releaseDraftIcon);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener("pagehide", releaseDraftIcon);
+      releaseDraftIcon();
+    };
+  }, []);
   const [catalog, setCatalog] = useState<"level" | "achievement">("level");
   const [editorOpen, setEditorOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -101,6 +121,7 @@ export function Progression() {
   useReportSaveStatus(dirty, busy);
   const blocker = useBlocker(dirty || busy);
   const clearDraft = (group: Group) => {
+    if (group === "achievement") releaseDraftIcon();
     setDrafts((previous) => {
       const next = { ...previous };
       delete next[group];
@@ -110,6 +131,8 @@ export function Progression() {
     setError("");
   };
   const change = (id: string, value: string | boolean) => {
+    if (id === "progression-achievement-icon" && value !== draftIcon.current)
+      releaseDraftIcon();
     if (id === "progression-achievement-search") {
       setQuery(String(value));
       return;
@@ -231,6 +254,27 @@ export function Progression() {
       );
     }
   };
+  const uploadIcon = async (file: File) => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setStatusGroup("achievement");
+    try {
+      const filename = await uploadAsset(file, "achievement_icon", t);
+      if (!mounted.current) {
+        void deleteAsset(filename);
+        return;
+      }
+      releaseDraftIcon();
+      draftIcon.current = filename;
+      change("progression-achievement-icon", filename);
+    } catch (cause) {
+      report(cause, "achievement");
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
   const save = async (group: Group) => {
     if (pending.current) return;
     pending.current = true;
@@ -287,6 +331,12 @@ export function Progression() {
               )
             : [...allAchievements, saved],
         });
+        if (saved.icon_asset === draftIcon.current) draftIcon.current = "";
+        if (
+          achievement.icon_asset &&
+          achievement.icon_asset !== saved.icon_asset
+        )
+          void deleteAsset(achievement.icon_asset);
         setAchievementID(saved.id);
       }
       clearDraft(group);
@@ -322,6 +372,7 @@ export function Progression() {
         achievements.receive({
           achievements: allAchievements.filter((item) => item.id !== id),
         });
+        if (achievement.icon_asset) void deleteAsset(achievement.icon_asset);
         setAchievementID(null);
       }
       clearDraft(group);
@@ -349,7 +400,11 @@ export function Progression() {
           kind: group,
           ...(group === "level"
             ? { title: payload.title }
-            : { name: payload.name, description: payload.description }),
+            : {
+                name: payload.name,
+                description: payload.description,
+                icon_asset: payload.icon_asset,
+              }),
           layout: appearance.layout,
           sound: appearance.sound,
           sound_volume: appearance.sound_volume,
@@ -390,7 +445,27 @@ export function Progression() {
   const action = (id: string) => {
     if (id === "progression-level-new") choose("level", "");
     else if (id === "progression-achievement-new") choose("achievement", "");
-    else if (id === "progression-level-form") void save("level");
+    else if (id === "progression-achievement-copy") {
+      guard("achievement", () => {
+        clearDraft("achievement");
+        const baseline = valuesFor("achievement", {
+          ...emptyAchievement,
+          ...emptyAchievement.revision,
+        });
+        setAchievementID("");
+        setDrafts((previous) => ({
+          ...previous,
+          achievement: {
+            baseline,
+            values: { ...source.achievement, "progression-achievement-id": "" },
+          },
+        }));
+        setStatus("");
+        requestAnimationFrame(() =>
+          document.getElementById("progression-achievement-name")?.focus(),
+        );
+      });
+    } else if (id === "progression-level-form") void save("level");
     else if (id === "progression-settings-form") void save("settings");
     else if (id === "progression-achievement-form") {
       const payload = payloadFor("achievement", values),
@@ -429,6 +504,19 @@ export function Progression() {
     }
   };
   const condition = (revision: Revision) => {
+    if (revision.metric === "character_reply_count") {
+      const character =
+        characters.find((ch) => ch.id === revision.subject_id)?.label ||
+        revision.subject_label ||
+        revision.subject_id ||
+        t("progression.anyCharacter");
+      return t(
+        revision.repeatable
+          ? "progression.replyEvery"
+          : "progression.replyOnce",
+        { character, target: revision.target || 1 },
+      );
+    }
     const labels: Record<string, string> = {
       message_count: "progression.metricMessages",
       xp: "progression.metricXP",
@@ -447,11 +535,16 @@ export function Progression() {
           ? item.name
           : `!${item.trigger || item.id}`) || item.id
       : revision.subject_label || revision.subject_id || "";
-    return t("progression.condition", {
-      target: revision.target || 1,
-      subject: subject ? subject + " " : "",
-      metric: t(labels[revision.metric] || revision.metric),
-    });
+    return t(
+      revision.repeatable
+        ? "progression.conditionRepeat"
+        : "progression.condition",
+      {
+        target: revision.target || 1,
+        subject: subject ? subject + " " : "",
+        metric: t(labels[revision.metric] || revision.metric),
+      },
+    );
   };
   const filtered = allAchievements.filter(
     (item) =>
@@ -477,6 +570,7 @@ export function Progression() {
     selected: boolean,
     summary: string,
     state?: string,
+    icon?: string,
   ) => (
     <li
       key={id}
@@ -524,6 +618,7 @@ export function Progression() {
         }
       }}
     >
+      {group === "achievement" && <AchievementIcon asset={icon} />}
       <span className="audience-catalog-items__label">
         <span className="audience-catalog-items__primary">{label}</span>
         <span className="audience-catalog-items__meta">{summary}</span>
@@ -550,6 +645,7 @@ export function Progression() {
   return (
     <>
       <ProgressionView
+        uploadIcon={uploadIcon}
         catalog={catalog}
         editorOpen={editorOpen}
         settingsOpen={settingsOpen}
@@ -591,6 +687,7 @@ export function Progression() {
                 ? "progression.filterEnabled"
                 : "progression.filterDisabled",
             ),
+            item.icon_asset,
           ),
         )}
         achievementsEmpty={!filtered.length}
@@ -612,26 +709,41 @@ export function Progression() {
         }
         failed={failed}
         subjectOptions={
-          (String(values["progression-achievement-metric"]) === "award_count"
-            ? awards.data?.awards
-            : commands.data?.commands
-          )?.map((item) => ({
-            id: item.id,
-            label:
-              (String(values["progression-achievement-metric"]) ===
+          values["progression-achievement-metric"] === "character_reply_count"
+            ? characters.map(({ id, label }) => ({ id, label }))
+            : ((String(values["progression-achievement-metric"]) ===
               "award_count"
-                ? item.name
-                : `!${item.trigger || item.id}`) || item.id,
-          })) ?? []
+                ? awards.data?.awards
+                : commands.data?.commands
+              )?.map((item) => ({
+                id: item.id,
+                label:
+                  (String(values["progression-achievement-metric"]) ===
+                  "award_count"
+                    ? item.name
+                    : `!${item.trigger || item.id}`) || item.id,
+              })) ?? [])
         }
         subjectLoading={
-          awards.loading ||
-          commands.loading ||
-          (!awards.data && !awards.error) ||
-          (!commands.data && !commands.error)
+          values["progression-achievement-metric"] === "character_reply_count"
+            ? !runtime.config && !runtime.configError
+            : awards.loading ||
+              commands.loading ||
+              (!awards.data && !awards.error) ||
+              (!commands.data && !commands.error)
         }
-        subjectError={!!(awards.error || commands.error)}
+        subjectError={
+          values["progression-achievement-metric"] === "character_reply_count"
+            ? !!runtime.configError
+            : !!(awards.error || commands.error)
+        }
         retrySubjects={() => {
+          if (
+            values["progression-achievement-metric"] === "character_reply_count"
+          ) {
+            void runtime.refreshConfig().catch(() => undefined);
+            return;
+          }
           void awards.refresh();
           void commands.refresh();
         }}

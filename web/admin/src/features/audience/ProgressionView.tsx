@@ -11,6 +11,7 @@ import type { Group } from "./progression-model";
 export function ProgressionView(
   props: ProgressionFieldProps & {
     baseline: boolean;
+    uploadIcon: (file: File) => Promise<void>;
     action: (id: string) => void;
     catalog: "level" | "achievement";
     editorOpen: boolean;
@@ -258,6 +259,14 @@ export function ProgressionView(
               >
                 {t("catalog.test")}
               </Button>
+              {!isLevel && !!values["progression-achievement-id"] && (
+                <Button
+                  disabled={busy}
+                  onClick={() => action("progression-achievement-copy")}
+                >
+                  {t("progression.copy")}
+                </Button>
+              )}
               <Button
                 variant="danger"
                 id={`progression-${catalog}-delete`}

@@ -93,7 +93,7 @@ func (s *Store) EvaluateProgression(input ProgressionEvaluationInput) (Progressi
 func validProgressionMetric(metric ProgressionMetric) bool {
 	switch metric {
 	case ProgressionMetricMessageCount, ProgressionMetricXP, ProgressionMetricAwardCount,
-		ProgressionMetricCommandCount, ProgressionMetricSessionCount, ProgressionMetricContractWinCount:
+		ProgressionMetricCommandCount, ProgressionMetricSessionCount, ProgressionMetricCharacterReplyCount, ProgressionMetricContractWinCount:
 		return true
 	default:
 		return false

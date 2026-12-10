@@ -79,6 +79,7 @@ type level struct {
 }
 
 type achievement struct {
+	IconAsset   *string                 `json:"icon_asset,omitempty"`
 	ID          string                  `json:"id"`
 	Name        string                  `json:"name"`
 	Description string                  `json:"description"`
@@ -167,6 +168,10 @@ func dependencies(v any) []key {
 		return deps
 	case *achievement:
 		switch x.Metric {
+		case store.ProgressionMetricCharacterReplyCount:
+			if x.SubjectID != "" {
+				return []key{{"characters", x.SubjectID}}
+			}
 		case store.ProgressionMetricAwardCount:
 			return []key{{"awards", x.SubjectID}}
 		case store.ProgressionMetricCommandCount:
@@ -224,7 +229,7 @@ func readProfile(db *store.Store, cfg config.Config) (records, error) {
 	}
 	for _, a := range achievements {
 		r := a.Revision
-		rows[key{"achievements", a.ID}] = &achievement{a.ID, a.Name, a.Description, a.Enabled, a.Secret, a.Announce, r.Repeatable, r.Metric, r.SubjectID, r.Target}
+		rows[key{"achievements", a.ID}] = &achievement{&a.IconAsset, a.ID, a.Name, a.Description, a.Enabled, a.Secret, a.Announce, r.Repeatable, r.Metric, r.SubjectID, r.Target}
 	}
 	ai := cfg.AIMessages
 	for _, c := range ai.Characters {
@@ -290,9 +295,16 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 		_, err := db.CreateProgressionLevel(input)
 		return err
 	case *achievement:
-		input := store.CreateAchievementInput{ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectID: x.SubjectID, Target: x.Target}
+		input := store.CreateAchievementInput{IconAsset: x.IconAsset, ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectID: x.SubjectID, Target: x.Target}
 		if x.SubjectID != "" {
 			switch x.Metric {
+			case store.ProgressionMetricCharacterReplyCount:
+				for _, ch := range cfg.Snapshot().AIMessages.Characters {
+					if ch.ID == x.SubjectID {
+						input.SubjectLabel = ch.Label
+						break
+					}
+				}
 			case store.ProgressionMetricAwardCount:
 				a, err := db.GetAward(x.SubjectID)
 				if err != nil {

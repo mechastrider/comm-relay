@@ -151,7 +151,7 @@ func New(opts Options) (*App, error) {
 	progressionReconciler := store.NewProgressionReconciler(viewerStore)
 	viewerIngest := api.NewViewerIngest(viewerStore, cfgStore, leaderboardPublisher, commandMatcher, hub, avatarWorker, visibilityController)
 
-	aiMessages, err := aimessage.New(cfgStore, viewerStore, hub.Broadcast, aimessage.Adapters{ChatContext: history.CharacterChatContext})
+	aiMessages, err := aimessage.New(cfgStore, viewerStore, hub.Broadcast, aimessage.Adapters{ReplyProgression: viewerIngest.PublishReplyProgression, ChatContext: history.CharacterChatContext})
 	if err != nil {
 		return nil, errors.Errorf("initialize AI messages: %w", err)
 	}

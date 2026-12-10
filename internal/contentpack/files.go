@@ -199,32 +199,37 @@ func loadBundle(dir string, create bool, scratch string) (*bundle, error) {
 }
 
 type assetRef struct {
-	name  *string
-	sound bool
+	name *string
+	kind overlayassets.AssetKind
 }
 
 func assets(v any) []assetRef {
 	switch x := v.(type) {
+	case *achievement:
+		if x.IconAsset != nil {
+			return []assetRef{{x.IconAsset, overlayassets.KindAchievementIcon}}
+		}
 	case *award:
-		return []assetRef{{&x.ImageAsset, false}, {&x.SoundFile, true}}
+		return []assetRef{{&x.ImageAsset, overlayassets.KindAlertImage}, {&x.SoundFile, overlayassets.KindAlertSound}}
 	case *command:
-		return []assetRef{{&x.ImageAsset, false}, {&x.SoundFile, true}}
+		return []assetRef{{&x.ImageAsset, overlayassets.KindAlertImage}, {&x.SoundFile, overlayassets.KindAlertSound}}
 	case *greeting:
-		return []assetRef{{&x.ImageAsset, false}, {&x.SoundFile, true}}
+		return []assetRef{{&x.ImageAsset, overlayassets.KindAlertImage}, {&x.SoundFile, overlayassets.KindAlertSound}}
 	case *character:
 		r := make([]assetRef, 0, len(x.Images))
 		for i := range x.Images {
-			r = append(r, assetRef{&x.Images[i].Asset, false})
+			r = append(r, assetRef{&x.Images[i].Asset, overlayassets.KindAlertImage})
 		}
 		return r
 	}
 	return nil
 }
-func mediaData(path string, sound bool) ([]byte, string, error) {
-	kind := overlayassets.KindAlertImage
+func mediaData(path string, kind overlayassets.AssetKind) ([]byte, string, error) {
 	limit := overlayassets.MaxAlertImageBytes
-	if sound {
-		kind = overlayassets.KindAlertSound
+	if kind == overlayassets.KindAchievementIcon {
+		limit = overlayassets.MaxPanelBytes
+	}
+	if kind == overlayassets.KindAlertSound {
 		limit = overlayassets.MaxAlertSoundBytes
 	}
 	data, err := readLimited(path, limit)
@@ -265,7 +270,7 @@ func (b *bundle) normalizeMedia(dir string) {
 				b.issues[k] = "invalid media name"
 				break
 			}
-			cacheKey := fmt.Sprintf("%t/%s", ref.sound, n)
+			cacheKey := fmt.Sprintf("%s/%s", ref.kind, n)
 			if name, ok := cache[cacheKey]; ok {
 				*ref.name = name
 				continue
@@ -273,7 +278,7 @@ func (b *bundle) normalizeMedia(dir string) {
 			path, err := safePath(dir, n)
 			if err == nil {
 				var name string
-				_, name, err = mediaData(path, ref.sound)
+				_, name, err = mediaData(path, ref.kind)
 				if err == nil {
 					cache[cacheKey] = name
 					b.media[name] = path
@@ -298,7 +303,7 @@ func (b *bundle) copyMedia(v any, dir string) error {
 			return err
 		}
 		if _, err = os.Stat(path); err == nil {
-			_, hash, e := mediaData(path, r.sound)
+			_, hash, e := mediaData(path, r.kind)
 			if e != nil {
 				return e
 			}
@@ -309,7 +314,7 @@ func (b *bundle) copyMedia(v any, dir string) error {
 		} else if !os.IsNotExist(err) {
 			return err
 		}
-		data, hash, err := mediaData(b.media[name], r.sound)
+		data, hash, err := mediaData(b.media[name], r.kind)
 		if err != nil {
 			return err
 		}

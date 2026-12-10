@@ -39,7 +39,8 @@ var _ SpeechEngine = (*Provider)(nil)
 
 // Adapters optionally replaces either provider contract at bootstrap.
 type Adapters struct {
-	LLM         LanguageModel
-	TTS         SpeechEngine
-	ChatContext func(ctx context.Context, platform, messageID, sessionID string, settings config.AIChatContext) ChatContext
+	ReplyProgression func(context.Context, store.ReplyProgression)
+	LLM              LanguageModel
+	TTS              SpeechEngine
+	ChatContext      func(ctx context.Context, platform, messageID, sessionID string, settings config.AIChatContext) ChatContext
 }

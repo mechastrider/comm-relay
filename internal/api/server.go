@@ -90,6 +90,7 @@ func NewHandler(opts Options) (http.Handler, error) {
 	overlayAssets.ai = opts.AIMessages
 	greetingsHandler := newGreetingsHandler(opts.ViewerStore, opts.Store, opts.Hub)
 	progressionHandler := newProgressionHandler(opts.ViewerStore, opts.Hub)
+	progressionHandler.cfg = opts.Store
 	awardsHandler := newAwardsHandler(opts.ViewerStore, opts.Hub, leaderboardPublisher, opts.Store, opts.LeaderboardVisibility)
 	contractPresentation, err := newViewerContractPresentation(opts.ViewerStore)
 	if err != nil {

@@ -662,7 +662,13 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	require.Equal(t, 70, cfg.AIMessages.Characters[0].Images[0].Style.SoundVolume)
 	calls := mockProvider(t, s, "allow")
 	ctx := context.Background()
-	job, err := s.AdmitInteraction(ctx, "twitch", "m1", "viewer", "Viewer", text, id)
+	for _, subject := range []string{"", "jake", "another"} {
+		_, err := s.db.CreateAchievement(store.CreateAchievementInput{Name: "Character " + subject, Enabled: true, Metric: store.ProgressionMetricCharacterReplyCount, SubjectID: subject, Target: 1})
+		require.NoError(t, err)
+	}
+	var published *store.ReplyProgression
+	s.replyProgression = func(_ context.Context, r store.ReplyProgression) { published = &r }
+	job, err := s.AdmitInteraction(ctx, "twitch", "m1", "twitch:viewer", "Viewer", text, id)
 	require.NoError(t, err)
 	s.process(ctx, job.ID)
 	require.Equal(t, 3, *calls)
@@ -671,4 +677,14 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	require.Equal(t, "character_reply", (*frames)[0]["kind"])
 	require.Equal(t, float64(9000), (*frames)[0]["duration_ms"])
 	require.NotContains(t, s.List(ctx, "", "", 50).Items[0].Prepared.SpokenText(), text)
+	require.NotNil(t, published)
+	require.Len(t, published.Bundle.Unlocks, 2)
+	viewerID, ok := s.db.ViewerIDForIdentity("twitch", "viewer")
+	require.True(t, ok)
+	require.Equal(t, viewerID, published.ViewerID)
+	require.Equal(t, viewerID, s.List(ctx, "", "", 50).Items[0].ViewerID)
+	received, err := s.db.ProgressionMetricValue(viewerID, store.ProgressionMetricMessageCount, "")
+	require.NoError(t, err)
+	require.Zero(t, received)
+
 }
