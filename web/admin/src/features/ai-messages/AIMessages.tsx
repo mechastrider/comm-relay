@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { HistorySummary } from "./HistorySummary";
 import { JobAudit } from "./JobAudit";
 import { describeFailure, describeProviderTestError, translateAIError } from "./errors";
 import {
@@ -194,6 +195,7 @@ export function AIMessages({
       (!target || target === (job.target_id || job.prepared?.character_id)),
   );
   const current = allJobs.find((job) => job.id === selected);
+  const historyDetail = tab === "recent" && current?.state !== "review_pending";
   const nextCursor = cursor ?? page?.next_cursor;
   if (!value)
     return <p role="status">{runtime.configError || t("state.loading")}</p>;
@@ -511,7 +513,7 @@ export function AIMessages({
         id="ai-review"
         open={!!current}
         onClose={() => setSelected(null)}
-        title={t("ai.review")}
+        title={t(historyDetail ? "ai.historyDetail" : "ai.review")}
         actions={
           current && (
             <>
@@ -563,7 +565,13 @@ export function AIMessages({
             {translateAIError(error, t)}
           </p>
         )}
-        {current && (
+        {current && historyDetail && <div className="ai-history-detail">
+          <HistorySummary job={current} />
+          <JobAudit key={current.id} id={current.id} revision={current.revision} dock={dock} addressed={current.kind === "character_reply"} history />
+          {current.stage_timings?.queue != null && <small>{t("ai.queueTime")} {current.stage_timings.queue} ms</small>}
+          {!!current.usage?.length && <details><summary>{t("ai.usage")}</summary><pre>{JSON.stringify(current.usage, null, 2)}</pre></details>}
+        </div>}
+        {current && !historyDetail && (
           <>
             <p>
               {current.keyword && current.keyword.name + " · "}{current.character_name && current.character_name + " · "}{current.name} · {t("ai.state." + current.state)}
