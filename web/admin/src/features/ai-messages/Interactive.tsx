@@ -13,11 +13,12 @@ const Catalog = lazy(() =>
   import("../catalog/Catalog").then((module) => ({ default: module.Catalog })),
 );
 import { AIMessages } from "./AIMessages";
+import { Dictionaries } from "./Dictionaries";
 import { Characters } from "./Characters";
 
 import { Reactions } from "./Reactions";
 
-const sections = ["characters", "reactions", "queue", "settings"] as const;
+const sections = ["characters", "dictionaries", "reactions", "queue", "settings"] as const;
 type Section = (typeof sections)[number];
 
 function InteractiveEditor({
@@ -30,7 +31,7 @@ function InteractiveEditor({
   const blocker = useBlocker(dirty);
   return (
     <>
-      {surface === "characters" ? (
+      {surface === "dictionaries" ? <Dictionaries onDirtyChange={setDirty}/> : surface === "characters" ? (
         <Characters onDirtyChange={setDirty} />
       ) : surface === "reactions" ? (
         <Reactions onDirtyChange={setDirty} />

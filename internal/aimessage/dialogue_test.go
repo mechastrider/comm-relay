@@ -63,7 +63,12 @@ func TestCharacterCallsUseAuditedConversation(t *testing.T) {
 		require.Equal(t, "dispatched", s.jobs[j.ID].State)
 		return j
 	}
-	first := send(s, "Where?")
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		c.AIMessages.Dictionaries = []config.Dictionary{{ID: "mechs", Name: "Mechs", Enabled: true}}
+		c.AIMessages.Articles = []config.DictionaryArticle{{ID: "mad", DictionaryID: "mechs", Title: "Marauder", Text: "Field reference"}}
+		return nil
+	}))
+	first := send(s, "Marauder?")
 	quote := ChatLine{Author: "Other viewer", Text: "Meeting at the north gate."}
 	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
 		c.AIMessages.ChatContext.TwitchQuote = true
@@ -85,6 +90,8 @@ func TestCharacterCallsUseAuditedConversation(t *testing.T) {
 	next := send(restored, "Why?")
 	d, err := restored.Detail(ctx, next.ID, true)
 	require.NoError(t, err)
+	require.Len(t, d.Dialogue.References, 1)
+	require.Equal(t, "", d.Dialogue.References[0].Match)
 	history := d.Dialogue.History
 	require.Equal(t, []Exchange{{first.OriginalText, prepared("allow").DisplayText}}, history)
 	require.Equal(t, &quote, d.Dialogue.Chat.Quote)
@@ -96,11 +103,13 @@ func TestCharacterCallsUseAuditedConversation(t *testing.T) {
 		}
 		require.NoError(t, json.Unmarshal(trace, &recorded))
 		var input struct {
-			History []Exchange
-			Quote   *ChatLine `json:"quoted_chat_message"`
+			History    []Exchange
+			References []Reference `json:"lore_references"`
+			Quote      *ChatLine   `json:"quoted_chat_message"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(recorded.Request.Messages[1].Content), &input))
 		require.Equal(t, history, input.History)
+		require.Equal(t, d.Dialogue.References, input.References)
 		require.Equal(t, &quote, input.Quote)
 	}
 	require.Len(t, d.Calls, 3)
@@ -118,6 +127,7 @@ func TestCharacterCallsUseAuditedConversation(t *testing.T) {
 	detail, err := restored.Detail(ctx, restarted.ID, true)
 	require.NoError(t, err)
 	require.Empty(t, detail.Dialogue.History)
+	require.Empty(t, detail.Dialogue.References)
 	restored.ClearHistory(ctx)
 	_, err = restored.Detail(ctx, next.ID, true)
 	require.ErrorIs(t, err, ErrNotFound)

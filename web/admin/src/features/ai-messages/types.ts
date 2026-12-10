@@ -36,7 +36,10 @@ export interface AIChatContextSettings {
   recent_messages: number;
   recent_window_seconds: number;
 }
+export interface DictionaryArticle { id:string; dictionary_id:string; title:string; aliases:string[]; text:string }
 export interface AISettings {
+ dictionaries?:{ id:string; name:string; enabled:boolean }[];
+ articles?:DictionaryArticle[];
  keyword_rules?:KeywordRule[];
   host_id?: string;
   reactions?: Record<string, {enabled: boolean; instruction: string; use_history?:boolean}>;

@@ -6,6 +6,7 @@ type ChatLine = { author: string; text: string };
 
 interface JobAuditDetail {
   dialogue?: {
+    references?: {id:string;dictionary:string;title:string;text:string;match?:string}[];
     history: { question: string; answer: string }[];
     estimated_tokens?: number;
     omitted: number;
@@ -89,6 +90,7 @@ export function JobAudit({
               {t("ai.omitted")} {d.omitted}
             </p>
           )}
+          {d.references?.map(ref=><p key={ref.id}><strong>{ref.dictionary} · {ref.title}</strong> ({ref.match || t("dict.previous")})<br/>{ref.text}</p>)}
           {d.chat?.quote && (
             <section>
               <strong>{t("ai.chatContext.quote")}</strong>

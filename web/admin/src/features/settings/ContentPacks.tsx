@@ -9,7 +9,7 @@ import { post } from "../../services/api";
 import { PackComparison, packFieldLabel } from "./PackComparison";
 import { packReason, packValidationMessage } from "./packReason";
 
-const sections = ["commands", "greetings", "characters", "host", "awards", "levels", "achievements"];
+const sections = ["commands", "greetings", "characters", "host", "awards", "levels", "achievements", "dictionaries"];
 type Action = "import" | "export";
 type Row = { section: string; id: string; action: string; reason?: string; selectable?: boolean; profile?: unknown; pack?: unknown; validation_errors?: Record<string, string> };
 type Report = { slug: string; snapshot: string; token: string; rows: Row[] };
