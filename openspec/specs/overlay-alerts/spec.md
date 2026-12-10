@@ -305,3 +305,9 @@ Live and isolated preview progression cards SHALL display an icon next to each v
 #### Scenario: Combined unlocks
 - **WHEN** two accomplishments with different artwork share one progression alert
 - **THEN** each name is accompanied by its own artwork in that card
+
+#### Scenario: Achievement frame in live alerts and previews
+- **WHEN** a progression splash includes one or more visible achievements
+- **THEN** a single gold frame surrounds the splash and briefly shimmers
+- **AND** under reduced motion the frame glows steadily
+- **AND** a level-only splash has no achievement frame

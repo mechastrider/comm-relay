@@ -984,3 +984,36 @@ body .alert-splash--dialogue .alert-avatar--custom {
 .alert-progression-achievements { display: flex; flex-wrap: wrap; justify-content: inherit; gap: .5em; }
 .alert-progression-achievement { display: inline-flex; align-items: center; gap: .25em; }
 .alert-progression-achievement > :first-child { width: 1.4em; height: 1.4em; object-fit: contain; flex: none; }
+
+.alert-achievement-frame {
+  position: absolute;
+  inset: 2px;
+  z-index: 2;
+  pointer-events: none;
+  border: 1px solid #ffd47c;
+  border-radius: inherit;
+  box-shadow: inset 0 0 7px #ffae4090, 0 0 4px #ffb84ecc;
+}
+
+.alert-achievement-frame::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 42px 9px at top left, #fff5cd, transparent),
+    radial-gradient(ellipse 9px 36px at top left, #ffdb88, transparent),
+    radial-gradient(ellipse 54px 9px at bottom right, #fff5cd, transparent),
+    radial-gradient(ellipse 9px 36px at bottom right, #ffdb88, transparent);
+  box-shadow: inset 0 0 9px #ffb23f99;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .alert-splash--visible:not(.alert-splash--reduced) .alert-achievement-frame::after {
+    animation: alert-achievement-shimmer 2.2s ease-in-out 2;
+  }
+}
+
+@keyframes alert-achievement-shimmer {
+  50% { opacity: 0.32; }
+}
