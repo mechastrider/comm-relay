@@ -1528,3 +1528,13 @@ table.data-table.audience-viewers-table > tbody > tr > th {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+.achievement-icon { display: inline-flex; vertical-align: middle; width: 2rem; height: 2rem; flex: none; align-items: center; justify-content: center; }
+.achievement-icon > img, .achievement-icon > .alert-emblem { width: 100%; height: 100%; object-fit: contain; }
+.achievement-icon-previews { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.achievement-icon-light, .achievement-icon-dark { display: grid; padding: .5rem; border-radius: .25rem; }
+.achievement-icon-light { background: #fff; color: #151515; }
+.achievement-icon-dark { background: #17191c; color: #fff; }
+#progression-achievement-list .audience-catalog-items__label { flex: 1; }
+#progression-achievement-list .audience-catalog-items__item > .audience-catalog-items__meta { flex: none; white-space: nowrap; }
+#progression-subject-field:not([hidden]) { display: grid; gap: var(--primitive-space-2); }

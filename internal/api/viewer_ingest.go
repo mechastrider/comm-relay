@@ -430,6 +430,15 @@ func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.Prog
 	}
 }
 
+// PublishReplyProgression announces committed reply unlocks. A reply cannot
+// cause a level transition, so this path never calls back into the AI worker.
+func (v *ViewerIngest) PublishReplyProgression(ctx context.Context, result store.ReplyProgression) {
+	cfg := v.cfgStore.Snapshot()
+	if err := publishLiveProgression(ctx, v.hub, nil, v.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Bundle); err != nil {
+		clog.Errorf(ctx, "publish character reply progression: %w", err)
+	}
+}
+
 // SetAIMessages connects experimental command admission before ordinary chat effects.
 func (v *ViewerIngest) SetAIMessages(service *aimessage.Service) { v.ai = service }
 

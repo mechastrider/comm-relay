@@ -10,6 +10,8 @@ import (
 type AssetKind string
 
 const (
+	// KindAchievementIcon accepts a static SVG, JPEG or PNG.
+	KindAchievementIcon AssetKind = "achievement_icon"
 	// KindPanel is the Studio panel image upload (512 KiB, SVG allowed).
 	KindPanel AssetKind = "panel"
 	// KindAlertImage is a static alert portrait (PNG/JPEG/WebP up to 4 MiB).
@@ -39,6 +41,8 @@ var ErrInvalidKind = errors.New("invalid asset kind")
 // ParseKind normalizes an upload kind query/form value.
 func ParseKind(raw string) (AssetKind, error) {
 	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case string(KindAchievementIcon):
+		return KindAchievementIcon, nil
 	case "", string(KindPanel):
 		return KindPanel, nil
 	case string(KindAlertImage):

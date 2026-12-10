@@ -51,6 +51,8 @@ func validateProgressionMetric(metric ProgressionMetric, subjectID string, targe
 		if subjectID != "" {
 			return ErrProgressionValidation
 		}
+	case ProgressionMetricCharacterReplyCount:
+		// An empty subject includes every character.
 	case ProgressionMetricAwardCount, ProgressionMetricCommandCount:
 		if subjectID == "" {
 			return ErrProgressionValidation
@@ -101,6 +103,11 @@ func progressionMetricQuery(viewerID string, metric ProgressionMetric, subjectID
 		return `SELECT COUNT(*) FROM interaction_events WHERE viewer_id = ? AND kind = 'command' AND command_id = ?`, []any{viewerID, subjectID}
 	case ProgressionMetricSessionCount:
 		return participatingSessionCountMetricQuery(viewerID)
+	case ProgressionMetricCharacterReplyCount:
+		if subjectID == "" {
+			return `SELECT COUNT(*) FROM character_reply_facts WHERE viewer_id=?`, []any{viewerID}
+		}
+		return `SELECT COUNT(*) FROM character_reply_facts WHERE viewer_id=? AND character_id=?`, []any{viewerID, subjectID}
 	case ProgressionMetricContractWinCount:
 		return `SELECT COUNT(*) FROM viewer_contracts WHERE winner_viewer_id = ? AND status = 'awarded'`, []any{viewerID}
 	default:
@@ -364,6 +371,7 @@ func scanProgressionLevel(scanner interface{ Scan(...any) error }) (ProgressionL
 
 // CreateAchievementInput includes both presentation and the first immutable revision.
 type CreateAchievementInput struct {
+	IconAsset                             *string
 	ID, Name, Description                 string
 	Enabled, Secret, Announce, Repeatable bool
 	Metric                                ProgressionMetric
@@ -401,7 +409,7 @@ func (s *Store) listAchievementsLocked(includeDeleted bool) ([]AchievementDefini
 	if includeDeleted {
 		where = ""
 	}
-	rows, err := s.db.Query(`SELECT d.id, d.name, d.description, d.enabled, d.secret, d.announce, d.active_revision, d.deleted_at, d.created_at, d.updated_at, r.metric, r.subject_id, r.subject_label, r.target, r.repeatable, r.created_at FROM achievement_definitions d JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision ` + where + ` ORDER BY d.name, d.id`)
+	rows, err := s.db.Query(`SELECT d.id, d.name, d.icon_asset, d.description, d.enabled, d.secret, d.announce, d.active_revision, d.deleted_at, d.created_at, d.updated_at, r.metric, r.subject_id, r.subject_label, r.target, r.repeatable, r.created_at FROM achievement_definitions d JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision ` + where + ` ORDER BY d.name, d.id`)
 	if err != nil {
 		return nil, errors.Errorf("list achievements: %w", err)
 	}
@@ -502,6 +510,11 @@ func (s *Store) saveAchievement(input CreateAchievementInput, create bool) (*Ach
 			return nil, errors.Errorf("update achievement: %w", err)
 		}
 	}
+	if input.IconAsset != nil {
+		if _, err := tx.Exec("UPDATE achievement_definitions SET icon_asset=? WHERE id=?", *input.IconAsset, input.ID); err != nil {
+			return nil, errors.Errorf("save achievement icon: %w", err)
+		}
+	}
 	if err := requestProgressionReconciliationLocked(tx, now); err != nil {
 		return nil, err
 	}
@@ -561,7 +574,7 @@ func (s *Store) getAchievementLocked(id string) (*AchievementDefinition, error) 
 }
 
 func getAchievement(q rowQuerier, id string) (*AchievementDefinition, error) {
-	item, err := scanAchievement(q.QueryRow(`SELECT d.id, d.name, d.description, d.enabled, d.secret, d.announce, d.active_revision, d.deleted_at, d.created_at, d.updated_at, r.metric, r.subject_id, r.subject_label, r.target, r.repeatable, r.created_at FROM achievement_definitions d JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision WHERE d.id = ?`, id))
+	item, err := scanAchievement(q.QueryRow(`SELECT d.id, d.name, d.icon_asset, d.description, d.enabled, d.secret, d.announce, d.active_revision, d.deleted_at, d.created_at, d.updated_at, r.metric, r.subject_id, r.subject_label, r.target, r.repeatable, r.created_at FROM achievement_definitions d JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision WHERE d.id = ?`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -574,7 +587,7 @@ func scanAchievement(scanner interface{ Scan(...any) error }) (AchievementDefini
 	var deleted sql.NullString
 	var created, updated, revisionCreated string
 	var subject sql.NullString
-	err := scanner.Scan(&item.ID, &item.Name, &item.Description, &enabled, &secret, &announce, &item.ActiveRevision, &deleted, &created, &updated, &item.Revision.Metric, &subject, &item.Revision.SubjectLabel, &item.Revision.Target, &repeatable, &revisionCreated)
+	err := scanner.Scan(&item.ID, &item.Name, &item.IconAsset, &item.Description, &enabled, &secret, &announce, &item.ActiveRevision, &deleted, &created, &updated, &item.Revision.Metric, &subject, &item.Revision.SubjectLabel, &item.Revision.Target, &repeatable, &revisionCreated)
 	if err != nil {
 		return AchievementDefinition{}, err
 	}

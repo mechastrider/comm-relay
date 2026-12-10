@@ -15,6 +15,7 @@ export interface Revision {
   repeatable: boolean;
 }
 export interface Achievement {
+  icon_asset?: string;
   id: string;
   name: string;
   description: string;
@@ -45,6 +46,7 @@ export const fieldMap: Record<Group, Record<string, string>> = {
     "buff-quota": "buff_quota",
   },
   achievement: {
+    icon: "icon_asset",
     id: "id",
     name: "name",
     description: "description",

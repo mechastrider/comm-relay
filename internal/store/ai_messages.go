@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/muonsoft/clog"
@@ -76,14 +77,26 @@ func (s *Store) CreateAIRecord(ctx context.Context, r AIRecord, sourceKey string
 	return nil
 }
 
+// ReplyProgression identifies the recipient of a committed reply.
+type ReplyProgression struct {
+	ViewerID string
+	Bundle   ProgressionResultBundle
+}
+
 // UpdateAIRecord commits a compare-and-swap state transition.
 func (s *Store) UpdateAIRecord(ctx context.Context, r AIRecord, expected int) error {
+	return updateAIRecord(ctx, s.db, r, expected)
+}
+
+func updateAIRecord(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, r AIRecord, expected int) error {
 	query := "UPDATE ai_message_jobs SET revision=?,state=?,updated_at=?,payload=? WHERE id=? AND revision=?"
 	greetingDispatch := r.Greeting && r.State == "dispatched"
 	if greetingDispatch {
 		query += " AND EXISTS (SELECT 1 FROM host_greetings g JOIN stream_sessions s ON s.id=g.session_id WHERE g.job_id=ai_message_jobs.id AND g.dispatched=0 AND s.ended_at IS NULL)"
 	}
-	res, err := s.db.ExecContext(ctx, query, r.Revision, r.State, r.UpdatedAt.UTC().Format(time.RFC3339Nano), string(r.Payload), r.ID, expected)
+	res, err := db.ExecContext(ctx, query, r.Revision, r.State, r.UpdatedAt.UTC().Format(time.RFC3339Nano), string(r.Payload), r.ID, expected)
 	if err != nil {
 		return errors.Errorf("update AI record: %w", err)
 	}
@@ -190,4 +203,69 @@ func (s *Store) AITraces(ctx context.Context, id string, now int64) ([]json.RawM
 func (s *Store) TrimAITraces(ctx context.Context, now int64, all bool) error {
 	_, err := s.db.ExecContext(ctx, "DELETE FROM ai_call_traces WHERE expires<=? OR ?", now, all)
 	return err
+}
+
+// DispatchCharacterReply stores the final job transition, deduplicated reply
+// fact and any resulting unlocks in one transaction, independent of audit TTL.
+func (s *Store) DispatchCharacterReply(ctx context.Context, r AIRecord, previous int, platform, messageID, name, characterID string) (*ReplyProgression, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.ensureOpenSessionLocked(r.UpdatedAt); err != nil {
+		return nil, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, errors.Errorf("begin character reply: %w", err)
+	}
+	defer rollbackUnlessDone(tx)
+	if err = updateAIRecord(ctx, tx, r, previous); err != nil {
+		return nil, err
+	}
+	id := r.ViewerID
+	if user, ok := strings.CutPrefix(id, platform+":"); ok && user != "" {
+		err = tx.QueryRow("SELECT viewer_id FROM viewer_identities WHERE platform=? AND user_id=?", platform, user).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			id, _, err = s.upsertIdentityLocked(tx, ChatIdentity{Platform: platform, UserID: user, Username: name, DisplayName: name}, formatTime(r.UpdatedAt), r.UpdatedAt)
+		}
+		if err != nil {
+			return nil, errors.Errorf("resolve reply identity: %w", err)
+		}
+	}
+	// A viewer may have been merged while this reply awaited approval.
+	err = tx.QueryRow(`WITH RECURSIVE linked(id) AS (SELECT ? UNION SELECT into_id FROM viewer_merges JOIN linked ON from_id=linked.id) SELECT viewers.id FROM linked JOIN viewers USING(id) WHERE hidden=0 LIMIT 1`, id).Scan(&id)
+	var result *ReplyProgression
+	if err == nil {
+		if id != r.ViewerID {
+			if _, err = tx.Exec("UPDATE ai_message_jobs SET payload=json_set(payload,'$.viewer_id',?) WHERE id=?", id, r.ID); err != nil {
+				return nil, errors.Errorf("bind dispatched reply to viewer: %w", err)
+			}
+		}
+		// Connectors without a message ID still have an immutable local job ID.
+		if messageID == "" {
+			platform = ""
+			messageID = r.ID
+		}
+		result = &ReplyProgression{ViewerID: id}
+		inserted, e := tx.Exec("INSERT INTO character_reply_facts(platform,message_id,viewer_id,character_id) VALUES(?,?,?,?) ON CONFLICT(platform,message_id) DO NOTHING", platform, messageID, id, characterID)
+		if e != nil {
+			return nil, errors.Errorf("record character reply: %w", e)
+		}
+		count, e := inserted.RowsAffected()
+		if e != nil {
+			return nil, errors.Errorf("count character reply: %w", e)
+		}
+		if count > 0 {
+			evaluation, e := s.evaluateProgressionLocked(tx, ProgressionEvaluationInput{ViewerID: id, CauseMetric: ProgressionMetricCharacterReplyCount, Now: r.UpdatedAt})
+			if e != nil {
+				return nil, e
+			}
+			result.Bundle = newProgressionResultBundle(evaluation)
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, errors.Errorf("resolve merged reply viewer: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, errors.Errorf("commit character reply: %w", err)
+	}
+	return result, nil
 }

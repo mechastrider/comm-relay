@@ -201,6 +201,8 @@ const (
 	ProgressionMetricCommandCount ProgressionMetric = "command_count"
 	// ProgressionMetricSessionCount counts distinct participating sessions.
 	ProgressionMetricSessionCount ProgressionMetric = "session_count"
+	// ProgressionMetricCharacterReplyCount counts dispatched addressed replies.
+	ProgressionMetricCharacterReplyCount ProgressionMetric = "character_reply_count"
 	// ProgressionMetricContractWinCount counts awarded viewer contracts.
 	ProgressionMetricContractWinCount ProgressionMetric = "contract_win_count"
 )
@@ -232,6 +234,7 @@ type AchievementRevision struct {
 
 // AchievementDefinition is an operator-authored achievement and its active condition.
 type AchievementDefinition struct {
+	IconAsset      string
 	ID             string
 	Name           string
 	Description    string
@@ -247,6 +250,7 @@ type AchievementDefinition struct {
 
 // AchievementUnlock preserves the condition and display text observed at an unlock.
 type AchievementUnlock struct {
+	IconAsset     string
 	ID            string
 	ViewerID      string
 	SessionID     string

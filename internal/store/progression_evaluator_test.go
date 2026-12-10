@@ -115,3 +115,33 @@ func TestAppendInteractionEventResult_WhenCommandUnlocks_ExpectOnePostCommitBund
 	assert.Equal(t, "bundle_command", bundle.Unlocks[0].AchievementID)
 	assert.NotEmpty(t, bundle.Unlocks[0].ID)
 }
+
+func TestCharacterReplyReplayAfterAuditDeletionAndViewerMerge(t *testing.T) {
+	s, _ := openTestStore(t)
+	ctx := t.Context()
+	now := time.Now()
+	dispatch := func(jobID, viewerID string) *store.ReplyProgression {
+		record := store.AIRecord{ID: jobID, ViewerID: viewerID, Revision: 1, State: "ready", CreatedAt: now, UpdatedAt: now, Payload: []byte("{}")}
+		require.NoError(t, s.CreateAIRecord(ctx, record, "ephemeral:"+jobID))
+		record.State = "dispatched"
+		record.Revision++
+		result, err := s.DispatchCharacterReply(ctx, record, 1, "twitch", "same-message", "Alice", "jake")
+		require.NoError(t, err)
+		require.NotNil(t, result)
+		return result
+	}
+	original := dispatch("job", "twitch:alice")
+	require.NoError(t, s.DeleteAIRecord(ctx, "job"))
+	require.NoError(t, s.ApplyChat(store.ChatIdentity{Platform: "youtube", UserID: "alice", DisplayName: "Alice"}, store.ActivitySettings{}, testDayResetHour, now))
+	target, ok := s.ViewerIDForIdentity("youtube", "alice")
+	require.True(t, ok)
+	require.NoError(t, s.Merge(original.ViewerID, target, testDayResetHour, now))
+	replay := dispatch("replay", original.ViewerID)
+	require.Equal(t, target, replay.ViewerID)
+	require.Empty(t, replay.Bundle.Unlocks)
+	for _, subject := range []string{"", "jake"} {
+		count, err := s.ProgressionMetricValue(target, store.ProgressionMetricCharacterReplyCount, subject)
+		require.NoError(t, err)
+		require.Equal(t, 1, count)
+	}
+}

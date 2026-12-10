@@ -1,7 +1,9 @@
 import { ApiError, upload, request } from "./api";
 import type { Translate } from "../app/locale";
-export type AssetKind = "panel" | "alert_image" | "alert_sound";
+export type AssetKind =
+  "achievement_icon" | "panel" | "alert_image" | "alert_sound";
 const limits = {
+  achievement_icon: [512, "obs.assetTooLarge"],
   panel: [512, "obs.assetTooLarge"],
   alert_image: [4096, "catalog.assetImageTooLarge"],
   alert_sound: [5120, "catalog.assetSoundTooLarge"],
@@ -40,11 +42,13 @@ export async function uploadAsset(
     const message = cause.message.toLowerCase();
     const key =
       message === "file type is not allowed"
-        ? kind === "alert_image"
-          ? "catalog.assetImageTypeNotAllowed"
-          : kind === "alert_sound"
-            ? "catalog.assetSoundTypeNotAllowed"
-            : "obs.assetTypeNotAllowed"
+        ? kind === "achievement_icon"
+          ? "progression.iconFormats"
+          : kind === "alert_image"
+            ? "catalog.assetImageTypeNotAllowed"
+            : kind === "alert_sound"
+              ? "catalog.assetSoundTypeNotAllowed"
+              : "obs.assetTypeNotAllowed"
         : errors[message];
     throw new Error(key ? t(key, { max_kb: maxKb }) : cause.message, { cause });
   }

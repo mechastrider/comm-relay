@@ -66,6 +66,9 @@ func (s *Store) Merge(fromID, intoID string, dayResetHour int, now time.Time) er
 	if _, err := tx.Exec(`UPDATE viewer_level_events SET viewer_id = ? WHERE viewer_id = ?`, intoID, fromID); err != nil {
 		return errors.Errorf("merge level events: %w", err)
 	}
+	if _, err := tx.Exec("UPDATE character_reply_facts SET viewer_id=? WHERE viewer_id=?", intoID, fromID); err != nil {
+		return errors.Errorf("merge character reply facts: %w", err)
+	}
 	if s.mergeHook != nil {
 		if err := s.mergeHook(); err != nil {
 			return errors.Errorf("run merge test hook: %w", err)
@@ -102,7 +105,7 @@ func (s *Store) Merge(fromID, intoID string, dayResetHour int, now time.Time) er
 		ProgressionMetricAwardCount,
 		ProgressionMetricCommandCount,
 		ProgressionMetricSessionCount,
-		ProgressionMetricContractWinCount,
+		ProgressionMetricCharacterReplyCount, ProgressionMetricContractWinCount,
 	} {
 		if _, err := s.evaluateProgressionLocked(tx, ProgressionEvaluationInput{ViewerID: intoID, CauseMetric: metric, Backfilled: true, Now: now}); err != nil {
 			return errors.Errorf("reconcile merged viewer progression: %w", err)

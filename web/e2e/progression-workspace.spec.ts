@@ -240,3 +240,61 @@ test("progression long catalog scrolls independently and load failure can be ret
   await expect(page.locator("#progression-maintenance-status")).not.toBeEmpty();
   await expect(page.locator("#progression-status")).toHaveCount(0);
 });
+
+test("streamer copies a character achievement and retains its vector icon @browser", async ({
+  page,
+  runtime,
+}) => {
+  await open(page, runtime.url);
+  await page.locator("#progression-achievement-tab").click();
+  await page.locator("#progression-achievement-new").click();
+  const name = page.locator("#progression-achievement-name");
+  await name.fill("Frequent visitor");
+  await page
+    .locator("#progression-achievement-metric")
+    .selectOption("character_reply_count");
+  await expect(
+    page.locator("#progression-achievement-condition"),
+  ).toContainText("Any character");
+  await page.locator("#progression-achievement-icon").setInputFiles({
+    name: "badge.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="gold"/></svg>',
+    ),
+  });
+  await expect(page.locator(".achievement-icon-previews img")).toHaveCount(2);
+  await page.locator("#progression-submit-5").click();
+  await expect(page.locator("#progression-achievement-list")).toContainText(
+    "Frequent visitor",
+  );
+  await page.getByRole("button", { name: "Create a copy" }).click();
+  await name.fill("Frequent visitor II");
+  await page.locator("#progression-achievement-target").fill("10");
+  await page.locator("#progression-submit-5").click();
+  await expect(page.locator("#progression-achievement-list")).toContainText(
+    "Frequent visitor II",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator("#progression-achievement-tab").click();
+  await page.getByRole("option", { name: /Frequent visitor II/ }).click();
+  await expect(
+    page.locator(".achievement-icon-previews img").first(),
+  ).toBeVisible();
+  await expect(name).toHaveValue("Frequent visitor II");
+  await page.getByRole("button", { name: "Remove icon" }).click();
+  await page.locator("#progression-submit-5").click();
+  const response = await page.request.get(
+    runtime.url + "/api/progression/achievements",
+  );
+  const { achievements } = await response.json();
+  expect(
+    achievements.find((a: { name: string }) => a.name === "Frequent visitor")
+      .icon_asset,
+  ).toMatch(/\.svg$/);
+  expect(
+    achievements.find((a: { name: string }) => a.name === "Frequent visitor II")
+      .icon_asset,
+  ).toBeFalsy();
+});

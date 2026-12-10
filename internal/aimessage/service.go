@@ -25,6 +25,7 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
+	replyProgression    func(context.Context, store.ReplyProgression)
 	captureGeneration   uint64
 	capture             bool
 	admissionStatuses   map[string]PublicStatus
@@ -69,6 +70,7 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 	s.llm, s.speech = s.provider, s.provider
 	if len(adapters) > 0 {
 		s.chatContext = adapters[0].ChatContext
+		s.replyProgression = adapters[0].ReplyProgression
 		if adapters[0].LLM != nil {
 			s.llm = adapters[0].LLM
 		}
@@ -161,11 +163,18 @@ func record(j *Job) (store.AIRecord, error) {
 	return store.AIRecord{Greeting: j.isGreeting(), ViewerID: j.ViewerID, SessionID: j.SessionID, ID: j.ID, Revision: j.Revision, State: j.State, CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, Payload: data}, nil
 }
 func (s *Service) saveLocked(ctx context.Context, j *Job) error {
+	_, err := s.persistJobLocked(ctx, j)
+	return err
+}
+func (s *Service) persistJobLocked(ctx context.Context, j *Job) (*store.ReplyProgression, error) {
+	var result *store.ReplyProgression
 	previous := j.Revision
 	j.Revision++
 	j.UpdatedAt = s.now()
 	r, err := record(j)
-	if err == nil {
+	if err == nil && j.State == "dispatched" && j.Kind == "character_reply" && j.TargetID != "" && j.ViewerID != "" {
+		result, err = s.db.DispatchCharacterReply(ctx, r, previous, j.Platform, j.MessageID, j.Name, j.TargetID)
+	} else if err == nil {
 		err = s.db.UpdateAIRecord(ctx, r, previous)
 	}
 	if err != nil {
@@ -174,9 +183,9 @@ func (s *Service) saveLocked(ctx context.Context, j *Job) error {
 			j.State = "canceled"
 			j.ErrorCode = "already_greeted"
 			if cancelErr := s.saveLocked(ctx, j); cancelErr != nil {
-				return cancelErr
+				return nil, cancelErr
 			}
-			return err
+			return nil, err
 		}
 		s.paused = "storage_error"
 		if j.State != "failed" {
@@ -185,13 +194,19 @@ func (s *Service) saveLocked(ctx context.Context, j *Job) error {
 			j.Failure.Queue = "paused"
 			j.Failure.WaitSeconds = 0
 		}
-		return errors.Errorf("persist AI job: %w", err)
+		return nil, errors.Errorf("persist AI job: %w", err)
+	}
+	if result != nil {
+		if expiry := s.cooldowns[j.ViewerID]; expiry.After(s.cooldowns[result.ViewerID]) {
+			s.cooldowns[result.ViewerID] = expiry
+		}
+		j.ViewerID = result.ViewerID
 	}
 	s.trimHistoryLocked(ctx)
 	s.emitStatus(j)
 	observability.Default.RecordAIMessage(j.State)
 	clog.Debug(ctx, "AI message transitioned", slog.String("job_id", j.ID), slog.String("state", j.State), slog.String("error_code", j.ErrorCode))
-	return nil
+	return result, nil
 }
 
 // ValidateConfig performs runtime checks without contacting any paid provider.

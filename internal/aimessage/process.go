@@ -3,6 +3,9 @@ package aimessage
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/mechastrider/comm-relay/internal/store"
+
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -309,6 +312,13 @@ func (s *Service) process(ctx context.Context, id string) {
 		s.finish(ctx, id, "failed", "audio_storage")
 		return
 	}
+	var progression *store.ReplyProgression
+	// Publish outside the AI lock, after the character alert has been emitted.
+	defer func() {
+		if progression != nil && s.replyProgression != nil {
+			s.replyProgression(ctx, *progression)
+		}
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.syncLocked(ctx)
@@ -338,7 +348,8 @@ func (s *Service) process(ctx context.Context, id string) {
 		return
 	}
 	current.State = "dispatched"
-	if err = s.saveLocked(ctx, current); err != nil {
+	progression, err = s.persistJobLocked(ctx, current)
+	if err != nil {
 		clog.Errorf(ctx, "record AI dispatch: %w", err)
 		return
 	}
@@ -359,6 +370,7 @@ func (s *Service) process(ctx context.Context, id string) {
 		}
 	}
 	s.emit(map[string]any{"kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "viewer_text": current.PublicText, "character_name": current.CharacterName, "response_text": current.Prepared.DisplayText, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + c.Limits.BannerHoldSeconds*1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
+
 }
 func (s *Service) review(ctx context.Context, id string, c config.AIMessages) {
 	s.mu.Lock()
