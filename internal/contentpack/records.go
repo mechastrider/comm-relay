@@ -79,6 +79,7 @@ type level struct {
 }
 
 type achievement struct {
+	config.ReactionFilter
 	IconAsset   *string                 `json:"icon_asset,omitempty"`
 	ID          string                  `json:"id"`
 	Name        string                  `json:"name"`
@@ -169,6 +170,15 @@ func dependencies(v any) []key {
 		return deps
 	case *achievement:
 		switch x.Metric {
+		case store.ProgressionMetricAIResponseCount:
+			var deps []key
+			if x.CharacterID != "" {
+				deps = append(deps, key{"characters", x.CharacterID})
+			}
+			if x.RuleID != "" {
+				deps = append(deps, key{"host", "host"})
+			}
+			return deps
 		case store.ProgressionMetricCharacterReplyCount:
 			if x.SubjectIDs != nil {
 				deps := make([]key, 0, len(x.SubjectIDs))
@@ -237,7 +247,7 @@ func readProfile(db *store.Store, cfg config.Config) (records, error) {
 	}
 	for _, a := range achievements {
 		r := a.Revision
-		rows[key{"achievements", a.ID}] = &achievement{&a.IconAsset, a.ID, a.Name, a.Description, a.Enabled, a.Secret, a.Announce, r.Repeatable, r.Metric, r.SubjectIDs, r.SubjectID, r.Target}
+		rows[key{"achievements", a.ID}] = &achievement{r.ReactionFilter, &a.IconAsset, a.ID, a.Name, a.Description, a.Enabled, a.Secret, a.Announce, r.Repeatable, r.Metric, r.SubjectIDs, r.SubjectID, r.Target}
 	}
 	ai := cfg.AIMessages
 	for _, c := range ai.Characters {
@@ -299,36 +309,7 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 		_, err := db.CreateProgressionLevel(input)
 		return err
 	case *achievement:
-		input := store.CreateAchievementInput{IconAsset: x.IconAsset, ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectIDs: x.SubjectIDs, SubjectID: x.SubjectID, Target: x.Target}
-		if x.SubjectID != "" {
-			switch x.Metric {
-			case store.ProgressionMetricCharacterReplyCount:
-				for _, ch := range cfg.Snapshot().AIMessages.Characters {
-					if ch.ID == x.SubjectID {
-						input.SubjectLabel = ch.Label
-						break
-					}
-				}
-			case store.ProgressionMetricAwardCount:
-				a, err := db.GetAward(x.SubjectID)
-				if err != nil {
-					return err
-				}
-				input.SubjectLabel = a.Name
-			case store.ProgressionMetricCommandCount:
-				c, err := db.GetCommand(x.SubjectID)
-				if err != nil {
-					return err
-				}
-				input.SubjectLabel = c.Trigger
-			}
-		}
-		if exists {
-			_, err := db.UpdateAchievement(input)
-			return err
-		}
-		_, err := db.CreateAchievement(input)
-		return err
+		return persistAchievement(db, cfg.Snapshot().AIMessages, x, exists)
 	}
 	var ai *config.AIMessages
 	err := cfg.Mutate(func(c *config.Config) error {
@@ -414,3 +395,39 @@ func checkTriggers(ai config.AIMessages, c store.Command) error {
 	return nil
 }
 func bytesOf(v any) []byte { b, _ := json.MarshalIndent(v, "", "  "); return append(b, '\n') }
+
+func persistAchievement(db *store.Store, ai config.AIMessages, x *achievement, exists bool) error {
+	if err := x.ValidateCatalog(ai); err != nil {
+		return err
+	}
+	input := store.CreateAchievementInput{ReactionFilter: x.ReactionFilter, IconAsset: x.IconAsset, ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectIDs: x.SubjectIDs, SubjectID: x.SubjectID, Target: x.Target}
+	if x.SubjectID != "" {
+		switch x.Metric {
+		case store.ProgressionMetricCharacterReplyCount:
+			for _, ch := range ai.Characters {
+				if ch.ID == x.SubjectID {
+					input.SubjectLabel = ch.Label
+					break
+				}
+			}
+		case store.ProgressionMetricAwardCount:
+			a, err := db.GetAward(x.SubjectID)
+			if err != nil {
+				return err
+			}
+			input.SubjectLabel = a.Name
+		case store.ProgressionMetricCommandCount:
+			c, err := db.GetCommand(x.SubjectID)
+			if err != nil {
+				return err
+			}
+			input.SubjectLabel = c.Trigger
+		}
+	}
+	if exists {
+		_, err := db.UpdateAchievement(input)
+		return err
+	}
+	_, err := db.CreateAchievement(input)
+	return err
+}

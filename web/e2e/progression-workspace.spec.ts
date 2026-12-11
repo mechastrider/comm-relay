@@ -356,3 +356,59 @@ test("operator saves a fixed cast and sees current character names @browser", as
     "6",
   );
 });
+
+test("operator saves an AI response condition with a character-scoped image @browser", async ({
+  page,
+  runtime,
+}) => {
+  const cfg = await (
+    await page.request.get(runtime.url + "/api/config")
+  ).json();
+  cfg.ai_messages.characters = ["pilot", "engineer"].map((id) => ({
+    id,
+    label: id.toUpperCase(),
+    voice_id: "voice",
+    default_delivery: "neutral",
+    images: [
+      {
+        id: id + "-image",
+        description: id + " portrait",
+        asset: "asset_test.png",
+      },
+    ],
+  }));
+  const saved = await page.request.post(
+    runtime.url + "/api/config/update?ai_section=characters",
+    { data: cfg },
+  );
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await page.reload();
+  await open(page, runtime.url);
+  await page.locator("#progression-achievement-tab").click();
+  await page.locator("#progression-achievement-new").click();
+  await page.locator("#progression-achievement-name").fill("Repair invoice");
+  await page
+    .locator("#progression-achievement-metric")
+    .selectOption("ai_response_count");
+  const character = page.getByLabel("Character", { exact: true });
+  const image = page.getByLabel("Character image", { exact: true });
+  await character.selectOption("pilot");
+  await image.selectOption("pilot-image");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await character.selectOption("engineer");
+  await expect(image).toHaveValue("");
+  await expect(image.locator("option")).toHaveText([
+    "Any",
+    "engineer portrait",
+  ]);
+  await image.selectOption("engineer-image");
+  const created = page.waitForResponse(response => response.url().endsWith("/api/progression/achievements/create"));
+  await page.locator("#progression-submit-5").click();
+  expect((await created).ok()).toBeTruthy();
+  const rule = page.getByRole("option", { name: /Repair invoice/ });
+  await page.reload();
+  await page.locator("#progression-achievement-tab").click();
+  await expect(rule).toContainText("engineer portrait");
+  await rule.click();
+  await expect(image).toHaveValue("engineer-image");
+});

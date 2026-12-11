@@ -9,6 +9,8 @@ import (
 
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
+
+	"github.com/mechastrider/comm-relay/internal/config"
 )
 
 // ErrAIConflict indicates a stale revision, duplicate source or full dedupe table.
@@ -205,9 +207,9 @@ func (s *Store) TrimAITraces(ctx context.Context, now int64, all bool) error {
 	return err
 }
 
-// DispatchCharacterReply stores the final job transition, deduplicated reply
+// DispatchAIResponse stores the final job transition, deduplicated reply
 // fact and any resulting unlocks in one transaction, independent of audit TTL.
-func (s *Store) DispatchCharacterReply(ctx context.Context, r AIRecord, previous int, platform, messageID, name, characterID string) (*ReplyProgression, error) {
+func (s *Store) DispatchAIResponse(ctx context.Context, r AIRecord, previous int, platform, messageID, name string, response config.ReactionFilter) (*ReplyProgression, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.ensureOpenSessionLocked(r.UpdatedAt); err != nil {
@@ -246,20 +248,31 @@ func (s *Store) DispatchCharacterReply(ctx context.Context, r AIRecord, previous
 			messageID = r.ID
 		}
 		result = &ReplyProgression{ViewerID: id}
-		inserted, e := tx.Exec("INSERT INTO character_reply_facts(platform,message_id,viewer_id,character_id) VALUES(?,?,?,?) ON CONFLICT(platform,message_id) DO NOTHING", platform, messageID, id, characterID)
+		inserted, e := tx.Exec(`INSERT INTO ai_response_facts(platform,message_id,viewer_id,response_type,character_id,image_id,rule_id) VALUES(?,?,?,?,?,?,?) ON CONFLICT(platform,message_id) DO NOTHING`, platform, messageID, id, response.ResponseType, response.CharacterID, response.ImageID, response.RuleID)
 		if e != nil {
-			return nil, errors.Errorf("record character reply: %w", e)
+			return nil, errors.Errorf("record AI response: %w", e)
 		}
 		count, e := inserted.RowsAffected()
 		if e != nil {
-			return nil, errors.Errorf("count character reply: %w", e)
+			return nil, errors.Errorf("count AI response: %w", e)
 		}
 		if count > 0 {
-			evaluation, e := s.evaluateProgressionLocked(tx, ProgressionEvaluationInput{ViewerID: id, CauseMetric: ProgressionMetricCharacterReplyCount, Now: r.UpdatedAt})
-			if e != nil {
-				return nil, e
+			metrics := []ProgressionMetric{ProgressionMetricAIResponseCount}
+			if response.ResponseType == "character_reply" {
+				if _, e := tx.Exec("INSERT INTO character_reply_facts(platform,message_id,viewer_id,character_id) VALUES(?,?,?,?)", platform, messageID, id, response.CharacterID); e != nil {
+					return nil, errors.Errorf("record addressed reply: %w", e)
+				}
+				metrics = append(metrics, ProgressionMetricCharacterReplyCount)
 			}
-			result.Bundle = newProgressionResultBundle(evaluation)
+			var evaluations []ProgressionEvaluationResult
+			for _, metric := range metrics {
+				evaluation, e := s.evaluateProgressionLocked(tx, ProgressionEvaluationInput{ViewerID: id, CauseMetric: metric, Response: &response, Now: r.UpdatedAt})
+				if e != nil {
+					return nil, e
+				}
+				evaluations = append(evaluations, evaluation)
+			}
+			result.Bundle = newProgressionResultBundle(evaluations...)
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return nil, errors.Errorf("resolve merged reply viewer: %w", err)

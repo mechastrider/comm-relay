@@ -1,3 +1,4 @@
+import { useRuntime } from "../../app/runtime";
 import { useLocale } from "../../app/locale";
 import type { ProgressionFieldProps } from "./progression-fields";
 import { AchievementIcon } from "./AchievementIcon";
@@ -22,6 +23,44 @@ export function ProgressionAchievementFields({
   retrySubjects: () => void;
 }) {
   const { t } = useLocale();
+  const runtime = useRuntime();
+  const ai = runtime.config?.ai_messages;
+  const character = ai?.characters.find(
+    (ch) => ch.id === values["progression-achievement-character_id"],
+  );
+  const filters = [
+    {
+      key: "response_type",
+      options: ["character_reply", "keyword_reaction"].map((id) => ({
+        id,
+        label: t("progression." + id),
+      })),
+    },
+    {
+      key: "character_id",
+      options: (ai?.characters ?? []).map((ch) => ({
+        id: ch.id,
+        label: ch.label,
+      })),
+    },
+    {
+      key: "image_id",
+      options: (character?.images ?? []).map((im) => ({
+        id: im.id,
+        label: im.description || im.id,
+      })),
+      disabled: !character,
+    },
+    {
+      key: "rule_id",
+      options: (ai?.keyword_rules ?? []).map((r) => ({
+        id: r.id,
+        label: r.name,
+      })),
+      disabled:
+        values["progression-achievement-response_type"] === "character_reply",
+    },
+  ];
   const isReply =
     values["progression-achievement-metric"] === "character_reply_count";
   const fixedList =
@@ -172,6 +211,9 @@ export function ProgressionAchievementFields({
           <option value="character_reply_count">
             {t("progression.replies")}
           </option>
+          <option value="ai_response_count">
+            {t("progression.aiResponses")}
+          </option>
           <option value="character_reply_list">
             {t("progression.replyList")}
           </option>
@@ -193,6 +235,40 @@ export function ProgressionAchievementFields({
         >
           {errors["progression-achievement-metric"]}
         </p>
+        {values["progression-achievement-metric"] === "ai_response_count" &&
+          filters.map((field) => {
+            const id = "progression-achievement-" + field.key;
+            const value = String(values[id] || "");
+            return (
+              <div key={id}>
+                <label htmlFor={id}>{t("progression." + field.key)}</label>
+                <select
+                  id={id}
+                  value={value}
+                  disabled={busy || field.disabled}
+                  onChange={(event) => change(id, event.target.value)}
+                  aria-invalid={!!errors[id]}
+                  aria-describedby={errors[id] ? id + "-error" : undefined}
+                >
+                  <option value="">{t("progression.anyFilter")}</option>
+                  {value &&
+                    !field.options.some((option) => option.id === value) && (
+                      <option value={value}>{value}</option>
+                    )}
+                  {field.options.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {errors[id] && (
+                  <p id={id + "-error"} className="field-error" role="alert">
+                    {errors[id]}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         <div
           id="progression-subject-field"
           hidden={

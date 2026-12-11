@@ -503,3 +503,40 @@ func TestFixedCharacterListPackRoundTrip(t *testing.T) {
 	_, err = fresh.DB.GetAchievement("frequencies")
 	require.ErrorIs(t, err, store.ErrAchievementNotFound)
 }
+
+func TestResponseAchievementResolvesImageAgainstEffectiveCharacter(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	profile := testProfile(t)
+	require.NoError(t, os.MkdirAll(profile.Paths.AssetsDir, 0700))
+	f, err := os.Create(filepath.Join(profile.Paths.AssetsDir, "asset_test.png"))
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(f, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	require.NoError(t, f.Close())
+	ai := config.AICharacter{ID: "first", Label: "First", DefaultDelivery: "neutral", VoiceID: "voice", Images: []config.AIImage{{ID: "portrait", Asset: "asset_test.png"}}}
+	second := ai
+	second.ID = "second"
+	second.Images = []config.AIImage{{ID: "invoice", Asset: "asset_test.png"}}
+	require.NoError(t, profile.Config.Mutate(func(c *config.Config) error { c.AIMessages.Characters = []config.AICharacter{ai, second}; return nil }))
+	dir := filepath.Join(t.TempDir(), "pack")
+	o := Options{Action: "export", Dir: dir, Sections: []string{"achievements"}, External: true}
+	require.False(t, transfer(t, profile, o).HasSkips())
+	a := achievement{ID: "receipt", Name: "Receipt", Enabled: true, Secret: true, Metric: store.ProgressionMetricAIResponseCount, Target: 3, ReactionFilter: config.ReactionFilter{CharacterID: "first", ImageID: "invoice"}}
+	path := filepath.Join(dir, "achievements", "receipt.json")
+	require.NoError(t, atomicWrite(path, bytesOf(a)))
+	o = Options{Action: "import", Dir: dir, Sections: []string{"achievements"}, IDs: []string{"receipt"}}
+	report := transfer(t, profile, o)
+	for _, r := range report.Rows {
+		if r.Section == "achievements" {
+			require.Contains(t, r.ValidationErrors, "image_id", "%+v", report.Rows)
+		}
+	}
+	require.Equal(t, "conflict", actions(report)["achievements/receipt"])
+	a.CharacterID = "second"
+	require.NoError(t, atomicWrite(path, bytesOf(a)))
+	require.Equal(t, "create", actions(transfer(t, profile, o))["achievements/receipt"])
+	got, err := profile.DB.GetAchievement("receipt")
+	require.NoError(t, err)
+	require.Equal(t, a.ReactionFilter, got.Revision.ReactionFilter)
+	require.True(t, got.Secret)
+	require.Equal(t, 3, got.Revision.Target)
+}
