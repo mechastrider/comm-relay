@@ -29,11 +29,7 @@ func MatchKeywords(text string, rules []config.KeywordRule, host string) []Keywo
 	if strings.HasPrefix(strings.TrimSpace(text), "!") {
 		return []KeywordCandidate{}
 	}
-	words := keywordToken.FindAllString(text, -1)
-	tokens := make([]string, len(words))
-	for i, w := range words {
-		tokens[i] = normalized(w)
-	}
+	message := ParsePhraseMessage(text)
 	matches := []KeywordCandidate{}
 	for _, rule := range rules {
 		if !rule.Enabled {
@@ -43,23 +39,54 @@ func MatchKeywords(text string, rules []config.KeywordRule, host string) []Keywo
 		if match.CharacterID == "" {
 			match.CharacterID = host
 		}
-		approximate := false
-		for _, group := range rule.Groups {
-			start, end, cost := matchGroup(tokens, group, rule.AllowTypo)
-			if cost > 1 {
-				match.RuleID = ""
-				break
-			}
-			approximate = approximate || cost == 1
-			match.Words = append(match.Words, strings.Join(words[start:end], " "))
-		}
-		if match.RuleID == "" {
+		result := message.Match(rule.Groups, rule.AllowTypo)
+		if result == nil {
 			continue
 		}
-		match.Approximate = approximate
+		match.Words = result.Words
+		match.Approximate = result.Approximate
 		matches = append(matches, match)
 	}
 	return matches
+}
+
+// PhraseMessage tokenizes ordinary chat once for all candidate rules.
+type PhraseMessage struct{ words, tokens []string }
+
+// PhraseMatch preserves the matched viewer spelling and marks approximate matches.
+type PhraseMatch struct {
+	Words       []string `json:"words"`
+	Approximate bool     `json:"approximate"`
+}
+
+// ParsePhraseMessage prepares ordinary chat for local matching.
+func ParsePhraseMessage(text string) PhraseMessage {
+	if strings.HasPrefix(strings.TrimSpace(text), "!") {
+		return PhraseMessage{}
+	}
+	words := keywordToken.FindAllString(text, -1)
+	tokens := make([]string, len(words))
+	for i, w := range words {
+		tokens[i] = normalized(w)
+	}
+	return PhraseMessage{words, tokens}
+}
+
+// Match requires an alternative from every group.
+func (m PhraseMessage) Match(groups [][]string, allowTypo bool) *PhraseMatch {
+	if len(m.tokens) == 0 || len(groups) == 0 {
+		return nil
+	}
+	var result PhraseMatch
+	for _, group := range groups {
+		start, end, cost := matchGroup(m.tokens, group, allowTypo)
+		if cost > 1 {
+			return nil
+		}
+		result.Approximate = result.Approximate || cost == 1
+		result.Words = append(result.Words, strings.Join(m.words[start:end], " "))
+	}
+	return &result
 }
 
 func matchGroup(words, phrases []string, fuzzy bool) (start, end, best int) {

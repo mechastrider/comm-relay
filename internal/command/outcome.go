@@ -87,6 +87,11 @@ func (m *Matcher) RecordMessageOutcome(
 	return m.recordMessageOutcome(messagePlatform, messageID, viewerPlatform, userID, cmd, status, "", "")
 }
 
+// RecordPhraseEffect attaches a fired effect to its ordinary source message.
+func (m *Matcher) RecordPhraseEffect(platform, id string, cmd *store.Command) MessageOutcome {
+	return m.recordMessageOutcome(platform, id, "", "", cmd, OutcomeStatusFired, "phrase_effect", cmd.Action)
+}
+
 // RecordRejectedOutcome stores a rejected social command outcome.
 func (m *Matcher) RecordRejectedOutcome(
 	messagePlatform, messageID,

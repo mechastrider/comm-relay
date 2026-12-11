@@ -23,24 +23,25 @@ func (k key) String() string { return k.Section + "/" + k.ID }
 
 type records map[key]any
 type command struct {
-	ID              string   `json:"id"`
-	Action          string   `json:"action"`
-	Trigger         string   `json:"trigger"`
-	Aliases         []string `json:"aliases"`
-	Enabled         bool     `json:"enabled"`
-	CooldownSeconds int      `json:"cooldown_seconds"`
-	Points          *int     `json:"points"`
-	AwardID         string   `json:"award_id"`
-	SplashTemplate  string   `json:"splash_template"`
-	Sound           string   `json:"sound"`
-	DurationMs      int      `json:"duration_ms"`
-	DensityPct      *int     `json:"effect_density_pct,omitempty"`
-	ImageAsset      string   `json:"image_asset"`
-	SoundFile       string   `json:"sound_file"`
-	SoundVolume     int      `json:"sound_volume"`
-	Layout          string   `json:"layout"`
-	ImageFit        string   `json:"image_fit"`
-	ImageSizePct    int      `json:"image_size_pct"`
+	ID              string            `json:"id"`
+	Action          string            `json:"action"`
+	Trigger         string            `json:"trigger"`
+	Aliases         []string          `json:"aliases"`
+	Enabled         bool              `json:"enabled"`
+	CooldownSeconds int               `json:"cooldown_seconds"`
+	Points          *int              `json:"points"`
+	AwardID         string            `json:"award_id"`
+	SplashTemplate  string            `json:"splash_template"`
+	Sound           string            `json:"sound"`
+	DurationMs      int               `json:"duration_ms"`
+	DensityPct      *int              `json:"effect_density_pct,omitempty"`
+	PhraseRule      *store.PhraseRule `json:"phrase_rule,omitempty"`
+	ImageAsset      string            `json:"image_asset"`
+	SoundFile       string            `json:"sound_file"`
+	SoundVolume     int               `json:"sound_volume"`
+	Layout          string            `json:"layout"`
+	ImageFit        string            `json:"image_fit"`
+	ImageSizePct    int               `json:"image_size_pct"`
 }
 type award struct {
 	ID             string `json:"id"`

@@ -181,3 +181,10 @@ Achievement packs SHALL preserve dispatch filters, threshold and secrecy and res
 - **THEN** normal export includes the appropriate character or host dependencies unless external references are requested
 - **AND** import uses the effective destination definitions and honors the host import selection
 - **AND** personal response facts remain local to the profile
+
+### Requirement: Portable effect phrase rules
+The commands section SHALL transfer authored phrase groups, enabled state, typo allowance and automatic pause. Runtime deadlines SHALL stay local.
+
+#### Scenario: Import an older effect record
+- **WHEN** an existing effect is updated from a pack omitting its phrase rule
+- **THEN** its local phrase configuration is preserved

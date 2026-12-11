@@ -23,6 +23,7 @@ import (
 
 // ViewerIngest applies chat messages to the viewer store and schedules leaderboard updates.
 type ViewerIngest struct {
+	phraseUntil  map[string]time.Time // Shared across viewers, keyed by effect kind.
 	effectsUntil map[string]time.Time // Owned by the serial ingest loop.
 	recap        *recap.Controller
 	ai           *aimessage.Service
@@ -252,6 +253,9 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 	}
 	v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour)
 
+	if matchedCmd == nil && v.matcher != nil && eligibleStreamActivity(msg) && !strings.HasPrefix(strings.TrimSpace(msg.Message), "!") {
+		v.tryPhraseEffect(ctx, msg)
+	}
 	if matchedCmd == nil || v.matcher == nil {
 		return
 	}
@@ -326,23 +330,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		clog.Errorf(ctx, "append command interaction event: %w", err)
 	}
 	if store.IsScreenEffect(matchedCmd.Action) {
-		if v.effectsUntil == nil {
-			v.effectsUntil = make(map[string]time.Time)
-		}
-		v.effectsUntil[matchedCmd.Action] = time.Now().Add(time.Duration(matchedCmd.DurationMs) * time.Millisecond)
-		if v.hub != nil {
-			payload, err := json.Marshal(struct {
-				Type       string `json:"type"`
-				Effect     string `json:"effect"`
-				DurationMs int    `json:"duration_ms"`
-				DensityPct *int   `json:"effect_density_pct,omitempty"`
-			}{"screen_effect", matchedCmd.Action, matchedCmd.DurationMs, matchedCmd.DensityPct})
-			if err != nil {
-				clog.Errorf(ctx, "encode screen effect: %w", err)
-			} else {
-				v.hub.Broadcast(payload)
-			}
-		}
+		v.playEffect(ctx, matchedCmd)
 		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour)
 		return
 	}
@@ -537,5 +525,57 @@ func (v *ViewerIngest) tryKeywordReaction(ctx context.Context, msg bus.ChatMessa
 	_, err := v.ai.AdmitKeyword(ctx, msg.Platform, msg.ID, viewer, command.DisplayName(msg.Username, msg.DisplayName), msg.Message, session)
 	if err != nil {
 		clog.Debug(ctx, "keyword reaction skipped", "reason", err)
+	}
+}
+
+func (v *ViewerIngest) playEffect(ctx context.Context, cmd *store.Command) {
+	if v.effectsUntil == nil {
+		v.effectsUntil = make(map[string]time.Time)
+	}
+	v.effectsUntil[cmd.Action] = time.Now().Add(time.Duration(cmd.DurationMs) * time.Millisecond)
+	if v.hub != nil {
+		payload, err := json.Marshal(struct {
+			Type       string `json:"type"`
+			Effect     string `json:"effect"`
+			DurationMs int    `json:"duration_ms"`
+			DensityPct *int   `json:"effect_density_pct,omitempty"`
+		}{"screen_effect", cmd.Action, cmd.DurationMs, cmd.DensityPct})
+		if err != nil {
+			clog.Errorf(ctx, "encode screen effect: %w", err)
+		} else {
+			v.hub.Broadcast(payload)
+		}
+	}
+}
+
+func (v *ViewerIngest) tryPhraseEffect(ctx context.Context, msg bus.ChatMessage) {
+	commands, err := v.viewerStore.ListPhraseEffects()
+	if err != nil {
+		clog.Errorf(ctx, "list phrase effects: %w", err)
+		return
+	}
+	if len(commands) == 0 {
+		return
+	}
+	message := aimessage.ParsePhraseMessage(msg.Message)
+	now := time.Now()
+	for _, cmd := range commands {
+		rule := cmd.PhraseRule
+		if message.Match(rule.Groups, rule.AllowTypo) == nil {
+			continue
+		}
+		if now.Before(v.effectsUntil[cmd.Action]) || now.Before(v.phraseUntil[cmd.Action]) {
+			observability.Default.RecordCommandSuppressed("phrase_effect_busy")
+			continue
+		}
+		v.playEffect(ctx, &cmd)
+		if v.phraseUntil == nil {
+			v.phraseUntil = make(map[string]time.Time)
+		}
+		v.phraseUntil[cmd.Action] = now.Add(time.Duration(rule.Pause()) * time.Second)
+		v.broadcastCommandOutcome(ctx, msg, v.matcher.RecordPhraseEffect(msg.Platform, msg.ID, &cmd))
+		observability.Default.RecordCommandFired()
+		clog.Info(ctx, "phrase effect fired", "action", cmd.Action, "trigger", cmd.Trigger, "message_id", msg.ID, "platform", msg.Platform)
+		return
 	}
 }

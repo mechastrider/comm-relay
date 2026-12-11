@@ -2,6 +2,8 @@
 export default {
   "effects.effect_snow": "Снег",
   "effects.effect_frost": "Иней",
+  "effects.phraseEnabled": "Запускать по словам в чате",
+  "effects.phrasePause": "Пауза между автозапусками (секунды)",
   "effects.effect_fireworks": "Новогодний фейерверк",
   "obs.surfaceEffects": "Эффекты",
   "effects.previewNote": "Пробный запуск виден только в Студии.",

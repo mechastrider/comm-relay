@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"regexp"
 	"sort"
 	"strings"
@@ -253,6 +254,7 @@ func scanCommand(scanner interface {
 	var enabled int
 	var imageAsset sql.NullString
 	var soundFile sql.NullString
+	var phraseJSON sql.NullString
 	var pointsRaw sql.NullInt64
 	var awardIDRaw sql.NullString
 
@@ -268,6 +270,7 @@ func scanCommand(scanner interface {
 		&cmd.Sound,
 		&cmd.DurationMs,
 		&cmd.DensityPct,
+		&phraseJSON,
 		&imageAsset,
 		&soundFile,
 		&cmd.SoundVolume,
@@ -279,6 +282,11 @@ func scanCommand(scanner interface {
 		return Command{}, err
 	}
 
+	if phraseJSON.Valid {
+		if err := json.Unmarshal([]byte(phraseJSON.String), &cmd.PhraseRule); err != nil {
+			return Command{}, errors.Errorf("decode phrase rule: %w", err)
+		}
+	}
 	cmd.Enabled = enabled != 0
 	cmd.Action = readStoredCommandAction(cmd.Action)
 	cmd.Points = scanCommandPoints(pointsRaw)
@@ -299,13 +307,36 @@ func scanCommand(scanner interface {
 	return cmd, nil
 }
 
+const commandSelect = `SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct, phrase_rule, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct`
+
+// ListPhraseEffects reads the enabled phrase rules in deterministic trigger order.
+func (s *Store) ListPhraseEffects() ([]Command, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows, err := s.db.Query(commandSelect + ` FROM commands WHERE enabled=1 AND phrase_rule IS NOT NULL ORDER BY trigger`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var commands []Command
+	for rows.Next() {
+		cmd, err := scanCommand(rows)
+		if err != nil {
+			return nil, err
+		}
+		if cmd.PhraseRule.Enabled {
+			commands = append(commands, cmd)
+		}
+	}
+	return commands, rows.Err()
+}
+
 // ListCommands returns all commands ordered by trigger.
 func (s *Store) ListCommands() ([]Command, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	rows, err := s.db.Query(`
-		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
+	rows, err := s.db.Query(commandSelect + `
 		FROM commands
 		ORDER BY trigger`)
 	if err != nil {
@@ -345,8 +376,7 @@ func (s *Store) GetCommand(id string) (*Command, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	row := s.db.QueryRow(`
-		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
+	row := s.db.QueryRow(commandSelect+`
 		FROM commands
 		WHERE id = ?`, id)
 
@@ -381,6 +411,7 @@ type CreateCommandInput struct {
 	Sound           string
 	DurationMs      int
 	DensityPct      *int
+	PhraseRule      *PhraseRule
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int
@@ -394,6 +425,9 @@ func (s *Store) CreateCommand(input CreateCommandInput) (*Command, error) {
 	action, err := normalizeCommandAction(input.Action)
 	if err != nil {
 		return nil, err
+	}
+	if validationErr := input.PhraseRule.Validate(action); validationErr != nil {
+		return nil, validationErr
 	}
 	if validationErr := validateEffectSettings(action, input.DurationMs, input.DensityPct); validationErr != nil {
 		return nil, validationErr
@@ -468,10 +502,10 @@ func (s *Store) CreateCommand(input CreateCommandInput) (*Command, error) {
 
 	_, err = tx.Exec(`
 		INSERT INTO commands (
-			id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct,
+			id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct, phrase_rule,
 			image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id,
 		action,
 		trigger,
@@ -483,6 +517,7 @@ func (s *Store) CreateCommand(input CreateCommandInput) (*Command, error) {
 		input.Sound,
 		durationMs,
 		input.DensityPct,
+		input.PhraseRule,
 		nullString(imageAsset),
 		nullString(soundFile),
 		soundVolume,
@@ -524,6 +559,7 @@ type UpdateCommandInput struct {
 	Sound           string
 	DurationMs      int
 	DensityPct      *int
+	PhraseRule      *PhraseRule
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int
@@ -541,6 +577,9 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 	action, err := normalizeCommandAction(input.Action)
 	if err != nil {
 		return nil, err
+	}
+	if validationErr := input.PhraseRule.Validate(action); validationErr != nil {
+		return nil, validationErr
 	}
 	if validationErr := validateEffectSettings(action, input.DurationMs, input.DensityPct); validationErr != nil {
 		return nil, validationErr
@@ -600,6 +639,9 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 	if err != nil {
 		return nil, err
 	}
+	if IsScreenEffect(action) && input.PhraseRule == nil {
+		input.PhraseRule = existing.PhraseRule
+	}
 	if IsScreenEffect(action) && input.DensityPct == nil {
 		input.DensityPct = existing.DensityPct
 	}
@@ -640,7 +682,7 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 	result, err := tx.Exec(`
 		UPDATE commands
 		SET action = ?, trigger = ?, enabled = ?, cooldown_seconds = ?, points = ?, award_id = ?,
-		    splash_template = ?, sound = ?, duration_ms = ?, effect_density_pct = ?,
+		    splash_template = ?, sound = ?, duration_ms = ?, effect_density_pct = ?, phrase_rule = ?,
 		    image_asset = ?, sound_file = ?, sound_volume = ?, layout = ?, image_fit = ?, image_size_pct = ?
 		WHERE id = ?`,
 		action,
@@ -653,6 +695,7 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 		input.Sound,
 		durationMs,
 		input.DensityPct,
+		input.PhraseRule,
 		nullString(imageAsset),
 		nullString(soundFile),
 		soundVolume,
@@ -713,8 +756,7 @@ func (s *Store) DeleteCommand(id string) error {
 }
 
 func (s *Store) getCommandLocked(id string) (*Command, error) {
-	row := s.db.QueryRow(`
-		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
+	row := s.db.QueryRow(commandSelect+`
 		FROM commands
 		WHERE id = ?`, id)
 

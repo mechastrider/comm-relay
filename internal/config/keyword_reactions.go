@@ -66,8 +66,6 @@ func (a AIMessages) keywordRuleError(r KeywordRule) (field, message string) {
 		return "name", "Enter a rule name of 1–100 characters."
 	case strings.TrimSpace(r.Instruction) == "" || utf8.RuneCountInString(r.Instruction) > 2000:
 		return "instruction", "Enter an instruction of 1–2000 characters."
-	case len(r.Groups) == 0 || len(r.Groups) > 8:
-		return "groups", "Use 1–8 phrase groups."
 	case len(r.ImageIDs) > 50:
 		return "image_ids", "Choose at most 50 emotions."
 	}
@@ -86,7 +84,15 @@ func (a AIMessages) keywordRuleError(r KeywordRule) (field, message string) {
 			}
 		}
 	}
-	for i, group := range r.Groups {
+	return ValidatePhraseGroups(r.Groups)
+}
+
+// ValidatePhraseGroups checks the shared chat phrase syntax and limits.
+func ValidatePhraseGroups(groups [][]string) (field, message string) {
+	if len(groups) < 1 || len(groups) > 8 {
+		return "groups", "Use 1–8 phrase groups."
+	}
+	for i, group := range groups {
 		if len(group) == 0 || len(group) > 32 {
 			return fmt.Sprintf("groups.%d", i), "Use 1–32 alternatives per phrase group."
 		}

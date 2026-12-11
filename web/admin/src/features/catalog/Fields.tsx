@@ -1,3 +1,4 @@
+import { PhraseFields } from "./PhraseFields";
 import { EffectDensity, EffectPlayer } from "../studio/EffectPreview";
 import { screenEffects } from "./command-model";
 import { Field, FormSection } from "../../components/Field";
@@ -195,6 +196,7 @@ export function CommandFields({
           </Field>
           <EffectDensity id="command-effect-density" value={Number(draft.effect_density_pct)}
             change={value => change("effect_density_pct", String(value))} disabled={busy} />
+          <PhraseFields draft={draft} change={change} busy={busy} error={errors.phrase_rule} />
           <EffectPlayer density={Number(draft.effect_density_pct)} effect={draft.action} duration={Number(draft.duration_ms)} />
         </>}
         <Field

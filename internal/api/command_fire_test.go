@@ -658,3 +658,40 @@ func TestScreenEffectCommandsOverlapAndSuppressActiveRepeats(t *testing.T) {
 		}
 	}
 }
+
+func TestPhraseEffectUsesOrdinaryChatAndSharedPause(t *testing.T) {
+	db := testViewerStore(t)
+	cfg := testConfigStore(t)
+	matcher := command.NewMatcher(db)
+	v := NewViewerIngest(db, cfg, nil, matcher, nil, nil, nil)
+	_, err := db.CreateCommand(store.CreateCommandInput{Trigger: "ny", Action: store.CommandActionFireworks, Enabled: true, DurationMs: 5000,
+		PhraseRule: &store.PhraseRule{Enabled: true, AllowTypo: true, Groups: [][]string{{"с новым годом", "с наступающим"}, {"друзья"}}}})
+	require.NoError(t, err)
+	msg := bus.ChatMessage{Platform: "twitch", UserID: "alice", Username: "Alice", ID: "1", Message: "Друзья, с новым гоодм!"}
+	for _, excluded := range []bus.ChatMessage{
+		{Hidden: true}, {IsAIMessage: true}, {ServiceMessage: true}, {Badges: []string{"bot/1"}},
+	} {
+		excluded.Platform, excluded.UserID, excluded.Message, excluded.ID = msg.Platform, msg.UserID, msg.Message, msg.ID
+		v.handleMessage(t.Context(), excluded)
+		require.Empty(t, v.effectsUntil)
+	}
+	for _, text := range []string{"С новым годом!", "!x друзья с новым годом"} {
+		other := msg
+		other.Message = text
+		v.handleMessage(t.Context(), other)
+		require.Empty(t, v.effectsUntil)
+	}
+	v.handleMessage(t.Context(), msg)
+	outcome, ok := matcher.MessageOutcome("twitch", "1")
+	require.True(t, ok)
+	require.Equal(t, "phrase_effect", outcome.Reason)
+	require.Equal(t, store.CommandActionFireworks, outcome.ReasonLabel)
+	require.False(t, v.effectsUntil[store.CommandActionFireworks].IsZero())
+	delete(v.effectsUntil, store.CommandActionFireworks)
+	msg.ID, msg.UserID = "2", "bob"
+	v.handleMessage(t.Context(), msg)
+	require.Empty(t, v.effectsUntil)
+	msg.ID, msg.Message = "3", "!ny"
+	v.handleMessage(t.Context(), msg)
+	require.False(t, v.effectsUntil[store.CommandActionFireworks].IsZero())
+}
