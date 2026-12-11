@@ -311,3 +311,17 @@ Live and isolated preview progression cards SHALL display an icon next to each v
 - **THEN** a single gold frame surrounds the splash and briefly shimmers
 - **AND** under reduced motion the frame glows steadily
 - **AND** a level-only splash has no achievement frame
+
+### Requirement: Contract completion identifies the objective
+The protected award card SHALL show the contract title, winner, original objective and XP once for either payout mode.
+
+#### Scenario: Publish after settlement
+- **WHEN** the operator confirms the winner for a contract
+- **THEN** the award frame carries the contract id, title and objective alongside the captured media and points
+
+### Requirement: Studio rehearses a catalog achievement
+Studio SHALL present the selected achievement with its real name, icon and progression sound in the isolated alert preview.
+
+#### Scenario: Replay a catalog entry
+- **WHEN** the operator selects an achievement and replays the sample
+- **THEN** the preview renders the selected entry without publishing a live alert or recording an unlock

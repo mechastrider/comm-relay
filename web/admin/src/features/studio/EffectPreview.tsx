@@ -8,8 +8,8 @@ const source = "/overlay/effects/";
 
 export function useEffectSample() {
   const [sample, setSample] = useState({ url: source + "?preview=1", revision: 0 });
-  function play(effect: string, duration: number, density: number) {
-    const query = new URLSearchParams({ preview: "1", effect, duration_ms: String(duration), effect_density_pct: String(density) });
+  function play(effect: string, duration: number, density: number, volume = 70) {
+    const query = new URLSearchParams({ preview: "1", effect, [effect + "_volume"]: String(volume), duration_ms: String(duration), effect_density_pct: String(density) });
     setSample(previous => ({ url: source + "?" + query, revision: previous.revision + 1 }));
   }
   function clear() {
@@ -52,8 +52,9 @@ export function EffectPlayer({ effect, duration, density }: { effect: string; du
   </>;
 }
 
-export function EffectInspector({ effect, seconds, density, setDensity, setEffect, setSeconds, play, canPlay }: {
+export function EffectInspector({ volume, setVolume, effect, seconds, density, setDensity, setEffect, setSeconds, play, canPlay }: {
   effect: string;
+  volume: number; setVolume: (value: number) => void;
   seconds: string;
   density: number;
   setDensity: (value: number) => void;
@@ -80,6 +81,11 @@ export function EffectInspector({ effect, seconds, density, setDensity, setEffec
                 onChange={(event) => setSeconds(event.target.value)} />
             </Field>
             <EffectDensity id="studio-effect-density" value={density} change={setDensity} />
+            {effect !== "effect_snow" && <Field>
+              <label htmlFor="studio-effect-volume">{t("effects.volume")} · {volume}%</label>
+              <input id="studio-effect-volume" type="range" min="0" max="100" value={volume}
+                onChange={event => setVolume(event.target.valueAsNumber)} />
+            </Field>}
             <Button type="button" disabled={!canPlay} onClick={play}>{t("effects.play")}</Button>
           </div>
         </div>

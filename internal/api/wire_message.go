@@ -248,6 +248,7 @@ func alertWirePayload(cmd *store.Command, msg bus.ChatMessage, text string, poin
 }
 
 type awardAlertContext struct {
+	Contract        *store.ViewerContract
 	MessagePlatform string
 	MessageID       string
 	MessageText     string
@@ -274,6 +275,11 @@ func awardAlertWirePayload(
 		MessagePlatform: context.MessagePlatform,
 		MessageID:       context.MessageID,
 		MessageText:     context.MessageText,
+	}
+	if contract := context.Contract; contract != nil {
+		alert.ContractID = contract.ID
+		alert.ContractTitle = contract.Title
+		alert.ContractObjective = contract.Objective
 	}
 	applyCatalogAlertMedia(
 		&alert, award.ImageAsset, award.SoundFile, award.Sound, award.SoundVolume, award.Layout, award.ImageFit, award.ImageSizePct,

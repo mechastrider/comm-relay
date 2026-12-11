@@ -418,7 +418,16 @@ if (responsiveSizingAvailable && root) {
 } else {
   window.addEventListener("resize", scheduleLayoutAlerts);
 }
-if (samplePreviewEnabled && params.get("scenario") === "character_reply") {
+if (samplePreviewEnabled && params.get("scenario") === "achievement") {
+  const configured = loadServerConfig();
+  window.addEventListener("message", async event => {
+    if (event.origin !== location.origin || event.source !== window.parent || window.parent === window ||
+      event.data?.type !== "studio_achievement_preview") return;
+    await configured;
+    const alert = progressionAlertFromFrame(event.data.frame);
+    if (alert) showSplash(alert);
+  });
+} else if (samplePreviewEnabled && params.get("scenario") === "character_reply") {
   const configured = loadServerConfig();
   window.addEventListener("message", async function (event) {
     if (event.origin !== location.origin || event.source !== window.parent || window.parent === window) return;

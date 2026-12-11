@@ -1,0 +1,1 @@
+Check direct XP settlement, stale retries and unlock history. Exercise the embedded contract form in a narrow dock and Studio at narrow and desktop sizes. Verify catalog selection, volume/mute and replay. Run Go, TypeScript, frontend tests, lint, and the browser CI jobs. Native OBS audio monitoring requires OBS and its audio device.

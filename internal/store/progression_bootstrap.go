@@ -144,7 +144,7 @@ func (s *Store) ensureProgressionBootstrapLocked(locale string) error {
 			return rollbackStarterCatalogTransaction(tx, errors.Errorf("insert starter achievement revision %q: %w", achievement.ID, err))
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO progression_alert_settings (id, achievement_enabled, level_enabled, layout, sound, sound_volume, duration_ms, created_at, updated_at) VALUES (1, 0, 0, 'card', '', 70, 5000, ?, ?) ON CONFLICT(id) DO NOTHING`, formatTime(now), formatTime(now)); err != nil {
+	if _, err := tx.Exec(`INSERT INTO progression_alert_settings (id, achievement_enabled, level_enabled, layout, sound, sound_volume, duration_ms, created_at, updated_at) VALUES (1, 0, 0, 'card', 'achievement', 70, 5000, ?, ?) ON CONFLICT(id) DO NOTHING`, formatTime(now), formatTime(now)); err != nil {
 		return rollbackStarterCatalogTransaction(tx, errors.Errorf("insert progression alert settings: %w", err))
 	}
 	if _, err := tx.Exec(`INSERT INTO progression_reconciliation (id, bootstrap_state, requested_generation, completed_generation, status, last_viewer_id, created_at, updated_at) VALUES (1, 'complete', 1, 0, 'pending', NULL, ?, ?) ON CONFLICT(id) DO NOTHING`, formatTime(now), formatTime(now)); err != nil {

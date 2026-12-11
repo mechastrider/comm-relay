@@ -7,6 +7,7 @@ import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { CharacterPreview, type CharacterPreviewResult } from "../ai-messages/CharacterPreview";
+import { useResource } from "../../services/resource";
 const prefix = "commRelay.overlayPreview.";
 export function Preview({
   effectPreview,
@@ -30,7 +31,13 @@ export function Preview({
   const [characterID, setCharacterID] = useState("");
   const character = ai?.characters?.find(ch => ch.id === characterID) ?? ai?.characters?.[0];
   const [generated, setGenerated] = useState<{ result: CharacterPreviewResult; address: string; name: string } | null>(null);
-  const dialogue = surface === "alerts" && scenario !== "alert";
+  const catalog = useResource<{achievements: {id: string; name: string; icon_asset?: string}[]}>(
+    surface === "alerts" ? "/api/progression/achievements" : null);
+  const items = catalog.data?.achievements ?? [];
+  const achievement = items.find(item => scenario === "achievement/" + item.id);
+  const settings = useResource<{layout: string; sound: string; sound_volume: number; duration_ms: number}>(
+    achievement ? "/api/progression/settings" : null);
+  const dialogue = surface === "alerts" && (scenario === "reply" || scenario === "custom");
   const [options, setOptions] = useState(() => ({
     mode: readPreference(prefix + "mode", "sample"),
     width: readPreference(prefix + "width", "640"),
@@ -53,14 +60,14 @@ export function Preview({
       options.background,
       locale,
       period,
-    ) + (dialogue ? "&scenario=character_reply" : "");
+    ) + (dialogue ? "&scenario=character_reply" : achievement ? "&scenario=achievement" : "");
   const [presetURL, setURL] = useState(desired);
   const url = effectPreview ? effectPreview.url + "&preview_background=" + encodeURIComponent(options.background) : presetURL;
   useEffect(() => {
     const timer = setTimeout(() => setURL(desired), 120);
     return () => clearTimeout(timer);
   }, [desired]);
-  const identity = url + ":" + (effectPreview?.revision ?? replay);
+  const identity = (achievement?.id ?? "") + (settings.data ? ":configured" : "") + url + ":" + (effectPreview?.revision ?? replay);
   useEffect(() => {
     const timer = setTimeout(() => setFailedURL(identity), 8000);
     return () => clearTimeout(timer);
@@ -141,6 +148,10 @@ export function Preview({
       frameKey={identity}
       loaded={(event) => {
         setReadyURL(identity);
+        if (achievement && settings.data && url.includes("scenario=achievement")) {
+          event.currentTarget.contentWindow?.postMessage({type: "studio_achievement_preview",
+            frame: {...settings.data, type: "viewer_progression", display_name: t("studio.sampleViewer"), achievements: [achievement]}}, location.origin);
+        }
         if (!dialogue || !url.includes("scenario=character_reply")) return;
         const custom = scenario === "custom" ? generated : null;
         const result = custom?.result;
@@ -184,9 +195,13 @@ export function Preview({
           setReplay(value => value + 1);
         }}>
           <option value="alert">{t("studio.sampleAlert")}</option>
+          <optgroup label={t("studio.achievement")}>
+            {items.map(item => <option key={item.id} value={"achievement/" + item.id}>{item.name}</option>)}
+          </optgroup>
           <option value="reply">{t("studio.characterReply")}</option>
           {generated && <option value="custom">{generated.name}</option>}
         </select></label>
+        {(catalog.error || settings.error) && <p role="alert">{(catalog.error || settings.error)?.message}</p>}
         <Button type="button" onClick={() => setEditing(true)}>{t("studio.tryCharacter")}</Button>
         {editing && <Dialog open id="studio-character-preview" title={t("studio.tryCharacter")} onClose={() => setEditing(false)}
           actions={<Button type="button" onClick={() => setEditing(false)}>{t("characters.cancel")}</Button>}>

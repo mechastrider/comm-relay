@@ -278,3 +278,10 @@ The system SHALL count each dispatched addressed reply or keyword reaction once 
 - **WHEN** a profile upgrades or new definitions are reconciled
 - **THEN** the durable addressed history supplies response type and character, and retained dispatched audits can additionally supply image and selected rule for a resolved viewer
 - **AND** missing evidence never satisfies a specific filter, historical unlocks are silent, and a live response only announces a threshold crossed by that response
+
+### Requirement: Progression recognition has a selectable rising motif
+New progression settings SHALL use the achievement motif and preserve the existing opt-in for announcements. Existing sound preferences SHALL survive upgrade.
+
+#### Scenario: Several simultaneous achievements
+- **WHEN** a single award unlocks two announced achievements
+- **THEN** the queued progression card plays its selected sound once after the award card

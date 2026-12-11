@@ -61,3 +61,37 @@ form.addEventListener("submit", async (event) => {
     message.focus();
   }
 });
+
+const unlockForm = document.getElementById("unlock-form");
+const achievement = document.getElementById("achievement");
+const unlockButton = unlockForm.querySelector("button");
+async function loadAchievements() {
+  try {
+    const response = await fetch("/api/progression/achievements");
+    if (!response.ok) throw new Error(String(response.status));
+    const { achievements } = await response.json();
+    const selected = achievement.value;
+    achievement.replaceChildren(...achievements.map(item => new Option(item.name, item.id, false, item.id === selected)));
+  } catch {
+    status.textContent = t("sim.error");
+  }
+}
+void loadAchievements();
+window.addEventListener("focus", loadAchievements);
+unlockForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (unlockButton.disabled || !achievement.value) return;
+  unlockButton.disabled = true;
+  try {
+    const response = await fetch("/api/simulator/unlock", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({actor: actor.value, nickname: nickname.value.trim(), achievement_id: achievement.value}),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    status.textContent = t("sim.unlocked");
+  } catch {
+    status.textContent = t("sim.error");
+  } finally {
+    unlockButton.disabled = false;
+  }
+});

@@ -74,7 +74,14 @@ export function Studio() {
   const [densities, setDensities] = useState<Record<string, number>>({});
   const density = densities[effect] ?? 100;
   const setDensity = (value: number) => setDensities(previous => ({ ...previous, [effect]: value }));
-  const playEffect = () => rehearsal.play(effect, duration, density);
+  const [volumes, setVolumes] = useState<Record<string, number>>(() => Object.fromEntries(
+    ["effect_fireworks", "effect_frost"].map(key => [key, Number(readPreference("commRelay.volume." + key, "70"))])));
+  const volume = volumes[effect] ?? 70;
+  const setVolume = (value: number) => {
+    writePreference("commRelay.volume." + effect, String(value));
+    setVolumes(previous => ({...previous, [effect]: value}));
+  };
+  const playEffect = () => rehearsal.play(effect, duration, density, volume);
   const [mode, setMode] = useState(() =>
       readStudioModePreference(preferenceStorage()),
     ),
@@ -348,6 +355,9 @@ export function Studio() {
     setPrompt("");
   };
   const followURL = new URL(source === "effects" ? "/overlay/effects/" : paths[surface], location.origin);
+  if (source === "effects") for (const [key, value] of Object.entries(volumes)) {
+    if (value !== 70) followURL.searchParams.set(key + "_volume", String(value));
+  }
   if (surface === "leaderboard") followURL.searchParams.set("period", period);
   const pinnedURL = new URL(followURL);
   pinnedURL.searchParams.set("preset", selected.id);
@@ -449,7 +459,7 @@ export function Studio() {
             period={period}
           />
         }
-        inspector={source === "effects" ? <EffectInspector density={density} setDensity={setDensity} effect={effect} seconds={seconds} setEffect={setEffect} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
+        inspector={source === "effects" ? <EffectInspector volume={volume} setVolume={setVolume} density={density} setDensity={setDensity} effect={effect} seconds={seconds} setEffect={setEffect} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
           <>
             <Presets
               presets={presets}

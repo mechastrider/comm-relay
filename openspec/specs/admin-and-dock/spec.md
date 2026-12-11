@@ -773,7 +773,7 @@ The Journal tab and viewer-detail history SHALL appear only in the admin console
 - **THEN** the dock remains a messages-only log without reward history
 
 ### Requirement: Live provides a viewer contracts workspace
-Live SHALL include a localized Viewer rewards view. With no active contract it SHALL show labeled title and objective fields, an existing-reward selector that exposes reward name and XP, and an Announce action. With an active contract it SHALL show the snapshotted title, objective, reward, and announcement time plus actions to announce again, award a winner, or close without result. Loading, empty-catalog, validation, conflict, persistence-error, and retry states MUST be explicit and MUST NOT discard entered draft text after a failed open.
+Live SHALL offer a localized contract workspace with labeled title, objective, direct XP and optional catalog reward fields. An active contract SHALL show its frozen terms and announcement time with repeat, award and close actions. The form SHALL explain loading, validation and request failures, preserve failed drafts and permit retry.
 
 #### Scenario: Draft and announce
 - **WHEN** the operator enters valid contract text, selects an award, and activates Announce
@@ -781,11 +781,15 @@ Live SHALL include a localized Viewer rewards view. With no active contract it S
 
 #### Scenario: Reward catalog is empty
 - **WHEN** no award types exist
-- **THEN** Announce is unavailable and the UI explains that an award must first be created in Audience
+- **THEN** the operator can still announce a direct XP contract
 
 #### Scenario: Another client opened a contract
 - **WHEN** opening the draft returns HTTP 409
 - **THEN** the view reloads current state, preserves the draft locally, and explains the conflict
+
+#### Scenario: Confirm a winner inside the OBS messages dock
+- **WHEN** the operator opens Contracts from the messages dock and selects a viewer
+- **THEN** the embedded workspace shows the viewer, contract title, objective and payout before confirmation and reports success or a recoverable failure
 
 ### Requirement: Winner selection is deliberate and accessible
 Award winner SHALL open a labeled searchable canonical-viewer picker using current Audience data and distinguish duplicate display names with platform context. Activating a result SHALL visibly mark that option and name the selected viewer; continuing SHALL stay unavailable until a viewer is selected. The final award action and close-without-result action MUST each require confirmation naming the contract and consequence. Focus SHALL move into the confirmation surface and return to the invoking control on cancellation. Success SHALL clear the active view; failure SHALL keep it and allow retry.
@@ -836,7 +840,6 @@ The admin SHALL use its shared, styled `<dialog>` confirmation rather than a nat
 #### Scenario: Discard Settings section draft
 - **WHEN** the operator edits a Settings section and changes section or chooses Reset, then confirms discard
 - **THEN** the application dialog closes and the selected section or baseline reset proceeds without a native browser dialog
-
 
 ### Requirement: Viewer detail can suppress automatic greetings
 The Audience viewer inspector SHALL expose `Exclude from automatic greetings` beside the existing leaderboard visibility preference, with persistent helper text explaining that it affects both greeting types. Saving the control MUST update that canonical viewer and MUST NOT trigger a greeting immediately when exclusion is removed.
@@ -1142,7 +1145,6 @@ Russian diagnostics and hints SHALL use translated headings and actual localized
 #### Scenario: Russian settings copy
 - **WHEN** the operator reads diagnostics, proxy or activity settings in Russian
 - **THEN** no raw runtime translation key, English Network tab name or unexplained eligible term appears
-
 
 ### Requirement: Live Events navigation
 Live SHALL provide an Events tab beside Messages using the existing keyboard-accessible tab navigation. Events SHALL follow the live-events capability, including current-session filtering, durable reads and stable history browsing. The existing OBS dock MUST retain its messages view without a new mode or route.

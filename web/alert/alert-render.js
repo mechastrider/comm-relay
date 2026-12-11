@@ -131,6 +131,8 @@ export function alertRenderModel(alert) {
       identifier: text(alert.award_id),
       emblemLabel: text(alert.award_name),
       awardName: text(alert.award_name) || "Award",
+      contractTitle: text(alert.contract_title),
+      objective: text(alert.contract_objective),
       name,
       points: Number.isFinite(points) && points > 0 ? "+" + String(points) : "",
       quote: text(alert.message_text),
@@ -301,11 +303,12 @@ export function createAlertSplash(documentRef, alert, options = {}) {
       }
     }
   } else if (model.kind === "award") {
-    appendTextElement(documentRef, content, "p", "alert-award-name", model.awardName);
+    appendTextElement(documentRef, content, "p", "alert-award-name", model.contractTitle ? (options.t?.("contracts.completed") || "Contract completed") + " — " + model.contractTitle : model.awardName);
     const viewer = appendTextElement(documentRef, content, "p", "alert-award-viewer", model.name);
     if (model.points) {
-      appendTextElement(documentRef, viewer, "span", "alert-points", model.points);
+      appendTextElement(documentRef, viewer, "span", "alert-points", model.points + (model.contractTitle ? " XP" : ""));
     }
+    if (model.objective) appendTextElement(documentRef, content, "p", "alert-contract-objective", model.objective);
     if (model.quote) {
       appendTextElement(documentRef, content, "blockquote", "alert-quote", model.quote);
     }

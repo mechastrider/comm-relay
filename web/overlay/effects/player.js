@@ -1,3 +1,5 @@
+import { playEffectAudio } from "./sound.js";
+
 const canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
 const active = new Map();
@@ -68,7 +70,8 @@ function frostCorner(density) {
   return { layers, radius: between(100, 210) };
 }
 
-function frost(density) {
+function frost(density, durationMs, volume) {
+  playEffectAudio("frost", volume, Math.min(1.3, durationMs / 2500));
   const corners = Array.from({ length: 4 }, () => frostCorner(density));
   return (p, _seconds, height) => {
     ctx.strokeStyle = "#cef6ff";
@@ -99,7 +102,7 @@ function frost(density) {
   };
 }
 
-function fireworks(density, durationMs) {
+function fireworks(density, durationMs, volume) {
   const seconds = durationMs / 1000;
   const count = Math.max(1, Math.round(Math.max(2, seconds) * density));
   const typicalSpan = Math.min(0.55, 2.2 / seconds);
@@ -123,6 +126,7 @@ function fireworks(density, durationMs) {
     return { start, span, rings, x: between(80, 920), y: between(0.15, 0.53),
       launchOffset: between(-105, 105), gravity: between(28, 82), width: between(1.25, 2.45) };
   });
+  playEffectAudio("fireworks", volume, seconds * bursts[0].span * 0.24);
   return (p, _seconds, height) => {
     for (const b of bursts) {
       const phase = (p - b.start) / b.span;
@@ -181,7 +185,8 @@ function play(key, duration, densityPct) {
   // final frame delayed locally by rendering or WebSocket delivery.
   if (!active.size) requestAnimationFrame(frame);
   const density = Number.isInteger(densityPct) && densityPct >= 10 && densityPct <= 300 ? densityPct / 100 : 1;
-  active.set(key, { start: now, duration, draw: create(density, duration) });
+  const volume = Number(query.get(key + "_volume") ?? 70);
+  active.set(key, { start: now, duration, draw: create(density, duration, volume) });
 }
 
 let retry = 500;

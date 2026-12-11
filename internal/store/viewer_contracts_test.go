@@ -235,3 +235,21 @@ func TestViewerContract_WhenClosedWithoutResult_ExpectNoXPOrHistory(t *testing.T
 	_, err = s.CloseViewerContract(contract.ID, now.Add(2*time.Minute))
 	require.ErrorIs(t, err, store.ErrViewerContractConflict)
 }
+
+func TestViewerContractDirectXP(t *testing.T) {
+	s, _ := openTestStore(t)
+	now := time.Now().UTC()
+	first, err := s.SimulateAchievement("alice", "Alice", "achievement_contractor", now)
+	require.NoError(t, err)
+	contract, err := s.OpenViewerContract(store.OpenViewerContractInput{Title: "Cache", Objective: "Find the cache", Points: 30, Now: now})
+	require.NoError(t, err)
+	result, err := s.AwardViewerContract(store.AwardViewerContractInput{ID: contract.ID, ViewerID: first.ViewerID, Now: now})
+	require.NoError(t, err)
+	require.Empty(t, result.Contract.RewardID)
+	viewer, err := s.Get(first.ViewerID, 0, now)
+	require.NoError(t, err)
+	require.Equal(t, 30, viewer.XP)
+	require.Equal(t, 30, viewer.SessionXP)
+	_, err = s.AwardViewerContract(store.AwardViewerContractInput{ID: contract.ID, ViewerID: first.ViewerID, Now: now})
+	require.ErrorIs(t, err, store.ErrViewerContractConflict)
+}

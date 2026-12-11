@@ -247,7 +247,7 @@ func (s *Store) appendInteractionEventLocked(q execQuerier, input AppendInteract
 		points = 0
 	case InteractionEventAward:
 		awardID = strings.TrimSpace(input.AwardID)
-		if awardID == "" {
+		if awardID == "" && contractID == nil {
 			return errors.New("award id is required for award events")
 		}
 		awardName = strings.TrimSpace(input.AwardName)

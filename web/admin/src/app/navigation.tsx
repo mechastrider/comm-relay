@@ -12,6 +12,7 @@ interface ContractDraft {
   title: string;
   objective: string;
   rewardID: string;
+  points: string;
 }
 interface Navigation {
   contractDraft: ContractDraft;
@@ -27,6 +28,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     title: "",
     objective: "",
     rewardID: "",
+    points: "30",
   });
   const [period, setPeriod] = useState<Period>("session");
   const [liveTab, setLiveTab] = useState<LiveTab>("messages");

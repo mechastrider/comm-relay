@@ -71,7 +71,7 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
   const dialog = page.locator("#progression-alerts-dialog");
   const sound = page.locator("#progression-alert-sound");
   const original = await sound.inputValue();
-  await sound.fill("chime");
+  await sound.selectOption("chime");
   await page.keyboard.press("Escape");
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
@@ -123,7 +123,7 @@ test("progression errors stay local and retry preserves the settings draft", asy
     route.fulfill({ status: 503, json: { error: "Settings unavailable" } }),
   );
   await page.locator("#progression-alerts-open").click();
-  await page.locator("#progression-alert-sound").fill("chime");
+  await page.locator("#progression-alert-sound").selectOption("chime");
   await page.locator("#progression-submit-8").click();
   await expect(page.locator("#progression-settings-status")).toContainText(
     "Settings unavailable",

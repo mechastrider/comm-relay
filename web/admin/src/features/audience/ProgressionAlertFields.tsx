@@ -98,10 +98,8 @@ export function ProgressionAlertFields({
       <label htmlFor="progression-alert-sound" data-i18n="catalog.soundLabel">
         {t("catalog.soundLabel")}
       </label>
-      <input
+      <select
         id="progression-alert-sound"
-        type="text"
-        maxLength={128}
         value={String(values["progression-alert-sound"] ?? "")}
         onChange={(event) =>
           change("progression-alert-sound", event.target.value)
@@ -109,7 +107,10 @@ export function ProgressionAlertFields({
         disabled={busy}
         aria-invalid={!!errors["progression-alert-sound"]}
         aria-describedby={"progression-alert-sound-error"}
-      />
+      >
+        {["", "achievement", "ping", "soft", "chime", "alert"].map(sound =>
+          <option value={sound} key={sound}>{t("sound." + (sound || "silence"))}</option>)}
+      </select>
       <p
         id="progression-alert-sound-error"
         className="field-error"
