@@ -346,14 +346,18 @@ func commandMatchesPack(current store.Command, cmd ResolvedCommand) bool {
 		return false
 	}
 
-	return current.Trigger == cmd.Trigger &&
+	common := current.Trigger == cmd.Trigger &&
 		aliasesMatchPack(current.Aliases, cmd.Aliases) &&
 		current.Enabled == cmd.Enabled &&
 		current.Action == action &&
 		current.CooldownSeconds == cmd.CooldownSeconds &&
+		current.DurationMs == normalizeDurationMs(cmd.DurationMs)
+	if store.IsScreenEffect(action) {
+		return common
+	}
+	return common &&
 		current.SplashTemplate == cmd.SplashTemplate &&
 		current.Sound == cmd.Sound &&
-		current.DurationMs == normalizeDurationMs(cmd.DurationMs) &&
 		soundMatchesPack(current.SoundFile, cmd) &&
 		current.SoundVolume == store.NormalizeCatalogSoundVolume(cmd.SoundVolume) &&
 		current.Layout == store.NormalizeCatalogLayout(cmd.Layout) &&

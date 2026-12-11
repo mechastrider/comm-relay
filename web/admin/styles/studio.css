@@ -1387,3 +1387,12 @@
     animation: none;
   }
 }
+
+.screen-effect-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #314959, #152839 58%, #352640);
+}

@@ -210,7 +210,7 @@ func (h *commandsHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, store.ErrInvalidCommandAction) {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", map[string]string{
-			"action": "choose alert, show leaderboard, like, or buff",
+			"action": "choose a supported command action",
 		})
 		return
 	}
@@ -339,7 +339,7 @@ func (h *commandsHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, store.ErrInvalidCommandAction) {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", map[string]string{
-			"action": "choose alert, show leaderboard, like, or buff",
+			"action": "choose a supported command action",
 		})
 		return
 	}

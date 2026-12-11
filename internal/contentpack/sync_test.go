@@ -442,3 +442,23 @@ func TestCharacterAchievementPackRoundTrip(t *testing.T) {
 	require.Equal(t, restored.IconAsset, updated.IconAsset)
 	require.Equal(t, restored.ActiveRevision, updated.ActiveRevision)
 }
+
+func TestScreenEffectCommandRoundTrip(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	source, target := testProfile(t), testProfile(t)
+	original, err := source.DB.CreateCommand(store.CreateCommandInput{
+		Trigger: "blizzard", Action: store.CommandActionSnow, Enabled: true, DurationMs: 7250,
+		CooldownSeconds: 60, Aliases: []string{"snow"},
+	})
+	require.NoError(t, err)
+	opts := Options{Action: "export", Dir: t.TempDir(), Sections: []string{"commands"}}
+	transfer(t, source, opts)
+	opts.Action = "import"
+	transfer(t, target, opts)
+	got, err := target.DB.GetCommand(original.ID)
+	require.NoError(t, err)
+	require.Equal(t, original, got)
+	opts.Action = "export"
+	require.Equal(t, "same", actions(transfer(t, target, opts))["commands/"+original.ID])
+}

@@ -14,7 +14,7 @@ import {
   validateAwardPoints,
   formatCommandAliasesForEditor,
 } from "../audience/viewer-model";
-import { buildCommandPayload, normalizeCommandAction } from "./command-model";
+import { buildCommandPayload, normalizeCommandAction, screenEffects } from "./command-model";
 import { readCatalogMediaFromRecord } from "./media-model";
 import { CommandFields, AwardFields } from "./Fields";
 import { useMedia } from "./useMedia";
@@ -225,7 +225,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                       )}
                     </div>
                     <span className="audience-catalog-items__meta">
-                      {t(
+                      {item.action && screenEffects.includes(item.action) ? t("effects." + item.action) : t(
                         "commands.action" +
                           ({
                             show_leaderboard: "Leaderboard",

@@ -1,3 +1,4 @@
+import { StudioEffectPreview } from "./EffectPreview";
 import { Button, IconButton } from "../../components/Button";
 import type { ReactNode, KeyboardEvent } from "react";
 import { useLocale } from "../../app/locale";
@@ -79,6 +80,7 @@ export function StudioFrame({
             </button>
           </div>
         </div>
+        <StudioEffectPreview />
         <div className="studio-toolbar__actions">
           <span
             id="studio-dirty-status"

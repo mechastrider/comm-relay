@@ -199,7 +199,7 @@ func normalizeAction(action string) (string, error) {
 		return store.CommandActionAlert, nil
 	}
 	switch action {
-	case store.CommandActionAlert, store.CommandActionShowLeaderboard:
+	case store.CommandActionSnow, store.CommandActionFrost, store.CommandActionFireworks, store.CommandActionAlert, store.CommandActionShowLeaderboard:
 		return action, nil
 	default:
 		return "", fmt.Errorf("invalid action %q", action)

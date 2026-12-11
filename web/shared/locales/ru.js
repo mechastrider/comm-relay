@@ -1,5 +1,14 @@
 /** Russian UI strings for CommRelay admin and OBS dock. */
 export default {
+  "effects.effect_snow": "Снег",
+  "effects.effect_frost": "Иней",
+  "effects.effect_fireworks": "Новогодний фейерверк",
+  "effects.preview": "Превью эффектов",
+  "effects.play": "Воспроизвести",
+  "effects.kind": "Эффект",
+  "effects.seconds": "Длительность, с (1–120)",
+  "effects.source": "URL верхнего источника OBS",
+  "effects.hint": "Запускает анимацию в полноэкранном источнике эффектов.",
   "sim.title": "Тестовый чат",
   "sim.admin": "Админка",
   "sim.dock": "Док сообщений",

@@ -28,9 +28,24 @@ const maxCommandAliases = 16
 const (
 	CommandActionAlert           = "alert"
 	CommandActionShowLeaderboard = "show_leaderboard"
+	CommandActionSnow            = "effect_snow"
+	CommandActionFrost           = "effect_frost"
+	CommandActionFireworks       = "effect_fireworks"
 	CommandActionLike            = "like"
 	CommandActionBuff            = "buff"
 )
+
+// IsScreenEffect reports whether an action draws on the effects Browser Source.
+func IsScreenEffect(action string) bool {
+	return action == CommandActionSnow || action == CommandActionFrost || action == CommandActionFireworks
+}
+
+func validateEffectDuration(action string, ms int) error {
+	if IsScreenEffect(action) && (ms < 1000 || ms > 120000) {
+		return commandCatalogValidationError(map[string]string{"duration_ms": "duration must be between 1 and 120 seconds"})
+	}
+	return nil
+}
 
 func normalizeCommandAction(action string) (string, error) {
 	return normalizeCommandActionForSave(action)
@@ -375,6 +390,9 @@ func (s *Store) CreateCommand(input CreateCommandInput) (*Command, error) {
 	if err != nil {
 		return nil, err
 	}
+	if validationErr := validateEffectDuration(action, input.DurationMs); validationErr != nil {
+		return nil, validationErr
+	}
 	trigger := normalizeCommandTrigger(input.Trigger)
 	if validationErr := validateCommandTrigger(trigger); validationErr != nil {
 		return nil, validationErr
@@ -516,6 +534,9 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 	action, err := normalizeCommandAction(input.Action)
 	if err != nil {
 		return nil, err
+	}
+	if validationErr := validateEffectDuration(action, input.DurationMs); validationErr != nil {
+		return nil, validationErr
 	}
 	trigger := normalizeCommandTrigger(input.Trigger)
 	if validationErr := validateCommandTrigger(trigger); validationErr != nil {
