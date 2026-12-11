@@ -266,9 +266,12 @@ func TestKeywordRulesTravelWithHostContent(t *testing.T) {
 	require.NoError(t, png.Encode(f, image.NewRGBA(image.Rect(0, 0, 2, 2))))
 	require.NoError(t, f.Close())
 	rule := config.KeywordRule{ID: "age", Name: "Age", CharacterID: "jake", ImageIDs: []string{"dry"}, Groups: [][]string{{"джейк"}, {"возраст", "сколько лет"}}, Enabled: true, AllowTypo: true, Instruction: "Answer with irony."}
+	paused := rule
+	paused.ID, paused.Enabled = "paused", false
+	rules := []config.KeywordRule{rule, paused}
 	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
 		c.AIMessages.Characters = []config.AICharacter{{ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: asset}}}}
-		c.AIMessages.KeywordRules = []config.KeywordRule{rule}
+		c.AIMessages.KeywordRules = rules
 		return nil
 	}))
 	o := Options{Action: "export", Dir: filepath.Join(t.TempDir(), "pack"), Sections: []string{"host"}}
@@ -277,8 +280,7 @@ func TestKeywordRulesTravelWithHostContent(t *testing.T) {
 	o.Action = "import"
 	r = transfer(t, dst, o)
 	require.False(t, r.HasSkips(), "%+v", r.Rows)
-	rule.Enabled = false
-	require.Equal(t, []config.KeywordRule{rule}, dst.Config.Snapshot().AIMessages.KeywordRules)
+	require.Equal(t, rules, dst.Config.Snapshot().AIMessages.KeywordRules)
 	restoredAsset := dst.Config.Snapshot().AIMessages.Characters[0].Images[0].Asset
 	require.FileExists(t, filepath.Join(dst.Paths.AssetsDir, restoredAsset))
 	original, err := os.ReadFile(filepath.Join(o.Dir, "host", "host.json"))
@@ -290,7 +292,7 @@ func TestKeywordRulesTravelWithHostContent(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, string(original), string(restored))
 	require.NoError(t, persist(dst.DB, dst.Config, &host{StreamContext: "older pack"}, true))
-	require.Equal(t, []config.KeywordRule{rule}, dst.Config.Snapshot().AIMessages.KeywordRules)
+	require.Equal(t, rules, dst.Config.Snapshot().AIMessages.KeywordRules)
 }
 
 func TestImport_WhenKeywordRuleGroupExceedsLimit_ExpectFieldErrorAndIndependentUpdate(t *testing.T) {

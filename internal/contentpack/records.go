@@ -252,11 +252,7 @@ func readProfile(db *store.Store, cfg config.Config) (records, error) {
 		}
 		rows[key{"characters", c.ID}] = x
 	}
-	rules := slices.Clone(ai.KeywordRules)
-	for i := range rules {
-		rules[i].Enabled = false
-	}
-	rows[key{"host", "host"}] = &host{HostID: ai.HostID, Reactions: ai.Reactions, StreamContext: ai.StreamContext, KeywordRules: rules}
+	rows[key{"host", "host"}] = &host{HostID: ai.HostID, Reactions: ai.Reactions, StreamContext: ai.StreamContext, KeywordRules: slices.Clone(ai.KeywordRules)}
 	return rows, nil
 }
 func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
@@ -347,9 +343,6 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 		case *host:
 			if x.KeywordRules != nil {
 				ai.KeywordRules = slices.Clone(x.KeywordRules)
-				for i := range ai.KeywordRules {
-					ai.KeywordRules[i].Enabled = false
-				}
 			}
 			ai.HostID, ai.Reactions, ai.StreamContext = x.HostID, x.Reactions, x.StreamContext
 		case *character:
