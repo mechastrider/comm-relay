@@ -8,8 +8,8 @@ const source = "/overlay/effects/";
 
 export function useEffectSample() {
   const [sample, setSample] = useState({ url: source + "?preview=1", revision: 0 });
-  function play(effect: string, duration: number) {
-    const query = new URLSearchParams({ preview: "1", effect, duration_ms: String(duration) });
+  function play(effect: string, duration: number, density: number) {
+    const query = new URLSearchParams({ preview: "1", effect, duration_ms: String(duration), effect_density_pct: String(density) });
     setSample(previous => ({ url: source + "?" + query, revision: previous.revision + 1 }));
   }
   function clear() {
@@ -24,19 +24,33 @@ export function SampleFrame({ sample }: { sample: ReturnType<typeof useEffectSam
     key={sample.revision} src={sample.url} />;
 }
 
-export function EffectPlayer({ effect, duration }: { effect: string; duration: number }) {
+export function EffectDensity({ id, value, change, disabled }: {
+  id: string; value: number; change: (value: number) => void; disabled?: boolean;
+}) {
+  const { t } = useLocale();
+  return <Field>
+    <label htmlFor={id}>{t("effects.density")} · {value}%</label>
+    <input id={id} type="range" min="10" max="300" step="1" value={value}
+      aria-valuetext={value + "%"} disabled={disabled}
+      onChange={event => change(event.target.valueAsNumber)} />
+  </Field>;
+}
+
+export function EffectPlayer({ effect, duration, density }: { effect: string; duration: number; density: number }) {
   const { t } = useLocale();
   const { sample, play } = useEffectSample();
   return <>
     <SampleFrame sample={sample} />
     <Button type="button" disabled={duration < 1000 || duration > 120000}
-      onClick={() => play(effect, duration)}>{t("effects.play")}</Button>
+      onClick={() => play(effect, duration, density)}>{t("effects.play")}</Button>
   </>;
 }
 
-export function EffectInspector({ effect, seconds, setEffect, setSeconds, play, canPlay }: {
+export function EffectInspector({ effect, seconds, density, setDensity, setEffect, setSeconds, play, canPlay }: {
   effect: string;
   seconds: string;
+  density: number;
+  setDensity: (value: number) => void;
   setEffect: (value: string) => void;
   setSeconds: (value: string) => void;
   play: () => void;
@@ -59,6 +73,7 @@ export function EffectInspector({ effect, seconds, setEffect, setSeconds, play, 
               <input id="studio-effect-seconds" type="number" min="1" max="120" step="0.001" value={seconds}
                 onChange={(event) => setSeconds(event.target.value)} />
             </Field>
+            <EffectDensity id="studio-effect-density" value={density} change={setDensity} />
             <Button type="button" disabled={!canPlay} onClick={play}>{t("effects.play")}</Button>
           </div>
         </div>

@@ -42,6 +42,7 @@ type Command struct {
 	SplashTemplate  string
 	Sound           string
 	DurationMs      int
+	DensityPct      *int
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int

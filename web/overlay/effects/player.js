@@ -10,17 +10,26 @@ function line(x, y, endX, endY) {
   ctx.stroke();
 }
 
-function snow() {
-  const flakes = Array.from({ length: 155 }, () => ({
-    x: Math.random(), y: Math.random(), size: 0.9 + Math.random() ** 2 * 4,
-    phase: Math.random() * tau,
+function between(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+function snow(density) {
+  const wind = between(-32, 32);
+  const gust = between(10, 36);
+  const frequency = between(0.35, 0.9);
+  const flakes = Array.from({ length: Math.round(155 * density) }, () => ({
+    x: between(0, 1000), y: Math.random(), size: 0.9 + Math.random() ** 2 * 4,
+    phase: Math.random() * tau, speed: between(0.7, 1.4), spin: between(-0.75, 0.75),
   }));
   return (p, seconds, height) => {
     ctx.fillStyle = "#effaff";
     ctx.strokeStyle = "#e3f7ff";
     for (const f of flakes) {
-      const x = f.x * 1000 + Math.sin(f.phase + seconds * 0.7) * 18;
-      const y = ((f.y * height + seconds * (26 + f.size * 11)) % (height + 12)) - 6;
+      const drift = seconds * wind + gust * Math.sin(seconds * frequency + f.y * 3);
+      const offset = f.x + drift * f.speed + 14 * Math.sin(f.phase + seconds * f.speed);
+      const x = ((offset % 1020 + 1020) % 1020) - 10;
+      const y = ((f.y * height + seconds * f.speed * (26 + f.size * 11)) % (height + 12)) - 6;
       ctx.globalAlpha = Math.min(1, p * 12, (1 - p) * 7) * (0.45 + f.size * 0.1);
       if (f.size < 3) {
         ctx.beginPath();
@@ -29,7 +38,7 @@ function snow() {
       } else {
         ctx.lineWidth = 1.15;
         for (let arm = 0; arm < 3; arm++) {
-          const angle = f.phase + arm * Math.PI / 3 + seconds * 0.24;
+          const angle = f.phase + arm * Math.PI / 3 + seconds * f.spin;
           const dx = Math.cos(angle) * f.size, dy = Math.sin(angle) * f.size;
           line(x - dx, y - dy, x + dx, y + dy);
         }
@@ -38,75 +47,107 @@ function snow() {
   };
 }
 
-function frost() {
-  const branches = [];
-  function grow(x, y, angle, length, depth, birth) {
-    const dx = Math.cos(angle) * length, dy = Math.sin(angle) * length;
-    branches.push({ x, y, dx, dy, depth, birth });
-    if (depth === 0) return;
+function frostCorner(density) {
+  const layers = [[], [], []];
+  function grow(x, y, direction, length, depth, birth) {
+    const dx = Math.cos(direction) * length, dy = Math.sin(direction) * length;
+    layers[depth].push({ x, y, dx, dy, birth });
+    if (!depth) return;
     for (const side of [-1, 1]) {
-      for (const fraction of [0.35, 0.72]) {
-        grow(x + dx * fraction, y + dy * fraction, angle + side * 0.86,
-          length * (0.34 + Math.random() * 0.12), depth - 1, birth + fraction * 0.09);
+      for (let index = 0; index < 3; index++) {
+        const at = (index + between(0.25, 0.95)) / 3;
+        grow(x + dx * at, y + dy * at, direction + side * between(0.55, 1.05),
+          length * between(0.22, 0.52), depth - 1, birth + at * 0.13);
       }
     }
   }
-  for (let root = 0; root < 5; root++) {
-    grow(root * 22, 0, 0.23 + root * 0.25, 82 + Math.random() * 72, 3, root * 0.014);
+  const roots = Math.max(1, Math.round(density * between(4, 8)));
+  for (let i = 0; i < roots; i++) {
+    grow(between(0, 115), between(-12, 0), between(0.25, 1.95), between(64, 158), 2, between(0, 0.14));
   }
+  return { layers, radius: between(100, 210) };
+}
+
+function frost(density) {
+  const corners = Array.from({ length: 4 }, () => frostCorner(density));
   return (p, _seconds, height) => {
-    ctx.globalAlpha = 1;
     ctx.strokeStyle = "#cef6ff";
-    for (const [x, y] of [[0, 0], [1000, 0], [0, height], [1000, height]]) {
+    corners.forEach(({ layers, radius }, i) => {
       ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(x ? -1 : 1, y ? -1 : 1);
-      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 195);
+      const right = i % 2, bottom = i >= 2;
+      ctx.translate(right ? 1000 : 0, bottom ? height : 0);
+      ctx.scale(right ? -1 : 1, bottom ? -1 : 1);
+      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
       glow.addColorStop(0, "rgba(204,244,255,0.82)");
       glow.addColorStop(1, "rgba(108,192,226,0)");
       ctx.globalAlpha = Math.min(1, p * 4, (1 - p) * 4);
       ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, 195, 195);
-      for (const b of branches) {
-        const growth = Math.min(1, (p - b.birth) * 5);
-        if (growth <= 0) continue;
-        ctx.lineWidth = 0.55 + b.depth * 0.65;
-        line(b.x, b.y, b.x + b.dx * growth, b.y + b.dy * growth);
-      }
+      ctx.fillRect(0, 0, radius, radius);
+      layers.forEach((branches, depth) => {
+        ctx.lineWidth = 0.65 + depth * 0.78;
+        ctx.beginPath();
+        for (const b of branches) {
+          const growth = Math.min(1, (p - b.birth) * 6);
+          if (growth <= 0) continue;
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(b.x + b.dx * growth, b.y + b.dy * growth);
+        }
+        ctx.stroke();
+      });
       ctx.restore();
-    }
+    });
   };
 }
 
-function fireworks() {
-  const colors = ["#ffd681", "#89dbff", "#ff96c1", "#abffd2"];
-  const bursts = colors.map((color, i) => ({
-    color, x: (i + 0.4 + Math.random() * 0.22) * 255,
-    y: 0.19 + Math.random() * 0.29, start: i * 0.19,
-    sparks: Array.from({ length: 58 }, (_, k) => ({
-      angle: tau * (k + Math.random()) / 58, speed: 48 + Math.random() * 84,
-    })),
-  }));
+function fireworks(density, durationMs) {
+  const seconds = durationMs / 1000;
+  const count = Math.max(1, Math.round(Math.max(2, seconds) * density));
+  const typicalSpan = Math.min(0.55, 2.2 / seconds);
+  const bursts = Array.from({ length: count }, (_, i) => {
+    const slot = i === 0 || i === count - 1 ? i : i + between(-0.44, 0.44);
+    const start = slot / Math.max(1, count - 1) * (1 - typicalSpan);
+    const span = i === count - 1 ? 1 - start : Math.min(1 - start, typicalSpan * between(0.72, 1.22));
+    const radius = between(54, 138);
+    const hue = between(0, 360);
+    const rings = [0.46, 1].map((scale, ring) => {
+      const size = Math.round(between(19, 38) * Math.sqrt(density));
+      const phase = Math.random() * tau;
+      const color = `hsl(${(hue + ring * between(28, 85)) % 360} 96% ${ring ? 72 : 87}%)`;
+      const sparks = Array.from({ length: size }, (_, j) => {
+        const angle = phase + tau * (j + between(-0.34, 0.34)) / size;
+        const speed = radius * scale * between(0.68, 1.18);
+        return { dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed };
+      });
+      return { sparks, color };
+    });
+    return { start, span, rings, x: between(80, 920), y: between(0.15, 0.53),
+      launchOffset: between(-105, 105), gravity: between(28, 82), width: between(1.25, 2.45) };
+  });
   return (p, _seconds, height) => {
-    ctx.lineWidth = 1.9;
     for (const b of bursts) {
-      const phase = (p - b.start) / 0.43;
+      const phase = (p - b.start) / b.span;
       if (phase <= 0 || phase >= 1) continue;
-      ctx.strokeStyle = b.color;
       const y = height * b.y;
-      if (phase < 0.26) {
-        const t = phase / 0.26;
-        const top = height + (y - height) * t;
-        ctx.globalAlpha = 0.86;
-        line(b.x, top, b.x, top + 11);
+      ctx.lineWidth = b.width;
+      if (phase < 0.24) {
+        const remaining = (1 - phase / 0.24) ** 1.6;
+        const x = b.x + b.launchOffset * remaining, top = y + (height - y) * remaining;
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = "#fff2c4";
+        line(x, top, x + b.launchOffset * 0.015, top + 12);
         continue;
       }
-      const t = (phase - 0.26) / 0.74;
-      ctx.globalAlpha = (1 - t) ** 0.8;
-      for (const spark of b.sparks) {
-        const distance = spark.speed * (1 - (1 - t) ** 2);
-        const dx = Math.cos(spark.angle) * distance, dy = Math.sin(spark.angle) * distance;
-        line(b.x + dx * 0.88, y + dy * 0.88 + 48 * t * t, b.x + dx, y + dy + 48 * t * t);
+      const t = (phase - 0.24) / 0.76;
+      ctx.globalAlpha = (1 - t) ** 0.75;
+      const travel = 1 - (1 - t) ** 2, drop = b.gravity * t * t;
+      for (const { sparks, color } of b.rings) {
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        for (const { dx, dy } of sparks) {
+          ctx.moveTo(b.x + dx * travel * 0.85, y + dy * travel * 0.85 + drop * 0.85);
+          ctx.lineTo(b.x + dx * travel, y + dy * travel + drop);
+        }
+        ctx.stroke();
       }
     }
   };
@@ -132,14 +173,15 @@ function frame(now) {
   if (active.size) requestAnimationFrame(frame);
 }
 
-function play(key, duration) {
+function play(key, duration, densityPct) {
   const create = renderers.get(key);
   if (!create || !Number.isInteger(duration) || duration < 1000 || duration > 120000) return;
   const now = performance.now();
   // Admission happens on the server. A new accepted frame supersedes any
   // final frame delayed locally by rendering or WebSocket delivery.
   if (!active.size) requestAnimationFrame(frame);
-  active.set(key, { start: now, duration, draw: create() });
+  const density = Number.isInteger(densityPct) && densityPct >= 10 && densityPct <= 300 ? densityPct / 100 : 1;
+  active.set(key, { start: now, duration, draw: create(density, duration) });
 }
 
 let retry = 500;
@@ -155,7 +197,7 @@ function connect() {
   socket.onmessage = ({ data }) => {
     let event;
     try { event = JSON.parse(data); } catch { return; }
-    if (event?.type === "screen_effect") play(event.effect, event.duration_ms);
+    if (event?.type === "screen_effect") play(event.effect, event.duration_ms, event.effect_density_pct);
   };
 }
 
@@ -165,5 +207,5 @@ if (query.has("preview")) {
   if (["white", "dark", "checker", "scene"].includes(background)) {
     document.documentElement.classList.add("overlay-preview--" + background);
   }
-  play(query.get("effect"), Number(query.get("duration_ms")));
+  play(query.get("effect"), Number(query.get("duration_ms")), Number(query.get("effect_density_pct")));
 } else connect();

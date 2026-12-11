@@ -617,8 +617,9 @@ func TestRecentMessages_WhenHideCommandMessages_ExpectIsCommandOnRecent(t *testi
 func TestScreenEffectCommandsOverlapAndSuppressActiveRepeats(t *testing.T) {
 	b := bus.New(0)
 	env := newTestEnv(t, b)
+	density := 215
 	for _, item := range []struct{ trigger, action string }{{"snow", store.CommandActionSnow}, {"frost", store.CommandActionFrost}} {
-		_, err := env.ViewerStore.CreateCommand(store.CreateCommandInput{Trigger: item.trigger, Action: item.action, Enabled: true, DurationMs: 5000})
+		_, err := env.ViewerStore.CreateCommand(store.CreateCommandInput{Trigger: item.trigger, Action: item.action, Enabled: true, DurationMs: 5000, DensityPct: &density})
 		require.NoError(t, err)
 	}
 	client := &wsClient{hub: env.Hub, send: make(chan []byte, ClientSendBuffer)}
@@ -636,6 +637,7 @@ func TestScreenEffectCommandsOverlapAndSuppressActiveRepeats(t *testing.T) {
 			var frame struct {
 				Type, Effect, Reason string
 				Duration             int `json:"duration_ms"`
+				Density              int `json:"effect_density_pct"`
 			}
 			require.NoError(t, json.Unmarshal(data, &frame))
 			if frame.Reason != "" {
@@ -644,6 +646,7 @@ func TestScreenEffectCommandsOverlapAndSuppressActiveRepeats(t *testing.T) {
 			if frame.Type == "screen_effect" {
 				effects = append(effects, frame.Effect)
 				require.Equal(t, 5000, frame.Duration)
+				require.Equal(t, density, frame.Density)
 				if frame.Effect == store.CommandActionFrost {
 					require.Equal(t, []string{store.CommandActionSnow, store.CommandActionFrost}, effects)
 					require.Equal(t, "effect_active", reason)

@@ -335,7 +335,8 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 				Type       string `json:"type"`
 				Effect     string `json:"effect"`
 				DurationMs int    `json:"duration_ms"`
-			}{"screen_effect", matchedCmd.Action, matchedCmd.DurationMs})
+				DensityPct *int   `json:"effect_density_pct,omitempty"`
+			}{"screen_effect", matchedCmd.Action, matchedCmd.DurationMs, matchedCmd.DensityPct})
 			if err != nil {
 				clog.Errorf(ctx, "encode screen effect: %w", err)
 			} else {

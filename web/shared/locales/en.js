@@ -8,6 +8,7 @@ export default {
   "effects.preview": "Effects preview",
   "effects.play": "Play preview",
   "effects.kind": "Effect",
+  "effects.density": "Density",
   "effects.seconds": "Duration, seconds (1–120)",
   "effects.source": "Top OBS Browser Source URL",
   "effects.hint": "Plays an animation in the fullscreen effects source.",

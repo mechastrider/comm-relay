@@ -8,6 +8,7 @@ export default {
   "effects.preview": "Превью эффектов",
   "effects.play": "Воспроизвести",
   "effects.kind": "Эффект",
+  "effects.density": "Плотность",
   "effects.seconds": "Длительность, с (1–120)",
   "effects.source": "URL верхнего источника OBS",
   "effects.hint": "Запускает анимацию в полноэкранном источнике эффектов.",

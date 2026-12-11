@@ -71,7 +71,10 @@ export function Studio() {
   const [seconds, setSeconds] = useState("5");
   const duration = Number(seconds) * 1000;
   const canPlay = Number.isInteger(duration) && duration >= 1000 && duration <= 120000;
-  const playEffect = () => rehearsal.play(effect, duration);
+  const [densities, setDensities] = useState<Record<string, number>>({});
+  const density = densities[effect] ?? 100;
+  const setDensity = (value: number) => setDensities(previous => ({ ...previous, [effect]: value }));
+  const playEffect = () => rehearsal.play(effect, duration, density);
   const [mode, setMode] = useState(() =>
       readStudioModePreference(preferenceStorage()),
     ),
@@ -446,7 +449,7 @@ export function Studio() {
             period={period}
           />
         }
-        inspector={source === "effects" ? <EffectInspector effect={effect} seconds={seconds} setEffect={setEffect} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
+        inspector={source === "effects" ? <EffectInspector density={density} setDensity={setDensity} effect={effect} seconds={seconds} setEffect={setEffect} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
           <>
             <Presets
               presets={presets}

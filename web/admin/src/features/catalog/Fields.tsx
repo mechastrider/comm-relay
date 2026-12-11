@@ -1,4 +1,4 @@
-import { EffectPlayer } from "../studio/EffectPreview";
+import { EffectDensity, EffectPlayer } from "../studio/EffectPreview";
 import { screenEffects } from "./command-model";
 import { Field, FormSection } from "../../components/Field";
 import { Button } from "../../components/Button";
@@ -193,7 +193,9 @@ export function CommandFields({
               disabled={busy} aria-invalid={!!errors.duration_ms} />
             {errors.duration_ms && <p className="field-error" role="alert">{errors.duration_ms}</p>}
           </Field>
-          <EffectPlayer effect={draft.action} duration={Number(draft.duration_ms)} />
+          <EffectDensity id="command-effect-density" value={Number(draft.effect_density_pct)}
+            change={value => change("effect_density_pct", String(value))} disabled={busy} />
+          <EffectPlayer density={Number(draft.effect_density_pct)} effect={draft.action} duration={Number(draft.duration_ms)} />
         </>}
         <Field
           id="command-like-fields"

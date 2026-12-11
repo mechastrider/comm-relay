@@ -107,6 +107,9 @@ func validateResolvedCommand(index int, cmd ResolvedCommand) error {
 		return fmt.Errorf("%s: %w", prefix, err)
 	}
 
+	if cmd.DensityPct != nil && (!store.IsScreenEffect(action) || *cmd.DensityPct < 10 || *cmd.DensityPct > 300) {
+		return fmt.Errorf("%s: effect_density_pct must be between 10 and 300 for screen effects", prefix)
+	}
 	if action == store.CommandActionAlert {
 		if cmd.SplashTemplate == "" {
 			return fmt.Errorf("%s: splash is required for alert commands", prefix)

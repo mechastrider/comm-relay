@@ -88,6 +88,7 @@ type CommandSpec struct {
 	Sound           string   `yaml:"sound"`
 	SoundFile       string   `yaml:"sound_file"`
 	DurationMs      int      `yaml:"duration_ms"`
+	DensityPct      *int     `yaml:"effect_density_pct"`
 	CooldownSeconds int      `yaml:"cooldown_seconds"`
 	Layout          string   `yaml:"layout"`
 	ImageFit        string   `yaml:"image_fit"`
@@ -108,6 +109,7 @@ type ResolvedCommand struct {
 	Sound           string
 	SoundFile       string
 	DurationMs      int
+	DensityPct      *int
 	CooldownSeconds int
 	Layout          string
 	ImageFit        string
@@ -294,6 +296,7 @@ func (p *Pack) resolveCommand(spec CommandSpec) ResolvedCommand {
 		Sound:           strings.TrimSpace(spec.Sound),
 		SoundFile:       strings.TrimSpace(spec.SoundFile),
 		DurationMs:      spec.DurationMs,
+		DensityPct:      spec.DensityPct,
 		CooldownSeconds: spec.CooldownSeconds,
 		Layout:          layout,
 		ImageFit:        imageFit,

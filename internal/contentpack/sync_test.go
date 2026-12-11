@@ -450,7 +450,7 @@ func TestScreenEffectCommandRoundTrip(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	source, target := testProfile(t), testProfile(t)
 	original, err := source.DB.CreateCommand(store.CreateCommandInput{
-		Trigger: "blizzard", Action: store.CommandActionSnow, Enabled: true, DurationMs: 7250,
+		DensityPct: new(185), Trigger: "blizzard", Action: store.CommandActionSnow, Enabled: true, DurationMs: 7250,
 		CooldownSeconds: 60, Aliases: []string{"snow"},
 	})
 	require.NoError(t, err)
@@ -463,4 +463,19 @@ func TestScreenEffectCommandRoundTrip(t *testing.T) {
 	require.Equal(t, original, got)
 	opts.Action = "export"
 	require.Equal(t, "same", actions(transfer(t, target, opts))["commands/"+original.ID])
+	// A pack written before density was introduced can still update the command.
+	path := filepath.Join(opts.Dir, "commands", original.ID+".json")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var old command
+	require.NoError(t, decode(data, &old))
+	old.DensityPct = nil
+	old.DurationMs = 9000
+	require.NoError(t, atomicWrite(path, bytesOf(old)))
+	opts.Action = "import"
+	require.Equal(t, "update", actions(transfer(t, target, opts))["commands/"+original.ID])
+	got, err = target.DB.GetCommand(original.ID)
+	require.NoError(t, err)
+	require.Equal(t, 9000, got.DurationMs)
+	require.Equal(t, original.DensityPct, got.DensityPct)
 }

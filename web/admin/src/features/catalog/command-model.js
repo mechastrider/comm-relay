@@ -32,7 +32,7 @@ export function buildCommandPayload(common, presentation) {
     action: action,
     cooldown_seconds: Number(common && common.cooldown_seconds),
   };
-  if (screenEffects.includes(action)) return { ...payload, duration_ms: presentation.duration_ms };
+  if (screenEffects.includes(action)) return { ...payload, duration_ms: presentation.duration_ms, effect_density_pct: common.effect_density_pct };
   if (action === COMMAND_ACTION_ALERT) {
     return Object.assign(payload, presentation || {});
   }
