@@ -105,11 +105,22 @@ func (c *Controller) ShowAllAfter(compute func() (*Presentation, error)) (State,
 // HideAfter serializes a successful external transition, such as committing a
 // new stream session, with the resulting hidden recap state.
 func (c *Controller) HideAfter(commit func() error) (State, error) {
+	return c.HideIfAfter(func() (bool, error) { return true, commit() })
+}
+
+// HideIfAfter publishes a hidden state only when the external transition took place.
+func (c *Controller) HideIfAfter(commit func() (bool, error)) (State, error) {
 	c.beforeTransition("hide")
 	c.transitionMu.Lock()
-	if err := commit(); err != nil {
+	changed, err := commit()
+	if err != nil {
 		c.transitionMu.Unlock()
 		return State{}, err
+	}
+	if !changed {
+		state := c.Current()
+		c.transitionMu.Unlock()
+		return state, nil
 	}
 	state := c.hideLocked()
 	c.afterStateTransition("hide")

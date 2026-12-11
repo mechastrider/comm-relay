@@ -1221,6 +1221,8 @@ export default {
   "iface.buffMaxUniqueViewersHint": "Distinct viewers who can buff each operator award per stream (0 disables buffing).",
   "iface.buffMaxUniqueViewersError": "Must be 0 or greater.",
   "iface.dayResetHour": "Day reset hour",
+  "iface.autoStartStream": "Start a stream on the first activity of a new stats day",
+  "iface.autoStartStreamHint": "The first viewer message or command after the reset hour starts a new stream. Turn off to start streams manually with New stream.",
   "iface.dayResetHourHint": "Local hour when the stats day rolls over (0–23).",
   "iface.hideCommandMessages": "Hide successful command lines in chat overlay",
   "iface.hideCommandMessagesHint": "When enabled, accepted !commands are hidden on /overlay only. Admin and the dock still show them. Cooldown lines can flash separately unless you hide overlay cooldown below.",

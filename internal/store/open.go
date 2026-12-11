@@ -29,6 +29,7 @@ type Store struct {
 	db                         *sql.DB
 	path                       string
 	openSessionID              string
+	openSessionStartedAt       time.Time
 	interactionEventInsertHook func() error
 	mergeHook                  func() error
 	recapCaptureHook           func()
@@ -293,6 +294,7 @@ func (s *Store) insertOpenSessionLocked(now time.Time, title string) error {
 	}
 
 	s.openSessionID = sessionID
+	s.openSessionStartedAt = now
 	return nil
 }
 
@@ -320,18 +322,53 @@ func (s *Store) StartNamedSession(now time.Time, title string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	sessionID, err := s.openSessionLocked()
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return s.insertOpenSessionLocked(now, title)
-		}
-		return errors.Errorf("lookup open session: %w", err)
-	}
+	return s.startSessionLocked(now, title)
+}
 
-	endedAt := formatTime(now)
-	if _, err := s.db.Exec(`UPDATE stream_sessions SET ended_at = ? WHERE id = ?`, endedAt, sessionID); err != nil {
+// StartSessionOnNewDay opens one untitled session when activity advances the stats day.
+func (s *Store) StartSessionOnNewDay(now time.Time, resetHour int) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.openSessionStartedAt.IsZero() {
+		var raw string
+		if err := s.db.QueryRow(`SELECT started_at FROM stream_sessions WHERE ended_at IS NULL`).Scan(&raw); err != nil {
+			return false, errors.Errorf("read open session start: %w", err)
+		}
+		started, err := parseTime(raw)
+		if err != nil {
+			return false, err
+		}
+		s.openSessionStartedAt = started
+	}
+	if DayKey(now.Local(), resetHour) <= DayKey(s.openSessionStartedAt.Local(), resetHour) {
+		return false, nil
+	}
+	if err := s.startSessionLocked(now, ""); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (s *Store) startSessionLocked(now time.Time, title string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return errors.Errorf("begin session transition: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	at := formatTime(now)
+	if _, err := tx.Exec(`UPDATE stream_sessions SET ended_at = ? WHERE ended_at IS NULL`, at); err != nil {
 		return errors.Errorf("end current session: %w", err)
 	}
-
-	return s.insertOpenSessionLocked(now, title)
+	id := uuid.NewString()
+	if _, err := tx.Exec(`INSERT INTO stream_sessions (id, started_at, title) VALUES (?, ?, ?)`, id, at, title); err != nil {
+		return errors.Errorf("insert open session: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.Errorf("commit session transition: %w", err)
+	}
+	s.openSessionID = id
+	s.openSessionStartedAt = now
+	return nil
 }
