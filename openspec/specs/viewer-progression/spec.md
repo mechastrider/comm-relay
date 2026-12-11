@@ -69,7 +69,7 @@ On first on-point catalog initialization of a database that does not already con
 - **THEN** a process restart MUST NOT recreate it
 
 ### Requirement: Achievement rules use bounded durable metrics
-Each achievement SHALL have a stable ID, localized name and description, flags for enabled, secret and announce, and a repeat mode. Its rule SHALL select one metric and a positive target. Metrics are all-time messages, XP, grants of one award, successful uses of one command, stream participation, contract wins, or dispatched replies from any character or a selected character ID. Unlocks MUST NOT grant XP or recursively contribute to a metric.
+Each achievement SHALL have a stable ID, localized name and description, flags for enabled, secret and announce, and a repeat mode. Its rule SHALL select one metric and a positive target. Metrics are all-time messages, XP, grants of one award, successful uses of one command, stream participation, contract wins, or dispatched replies counted across any character, for one selected ID, or once per member of a fixed list. Unlocks MUST NOT grant XP or recursively contribute to a metric.
 
 #### Scenario: Save an award or command rule
 - **WHEN** a new condition refers to an award or command
@@ -243,3 +243,16 @@ The operator SHALL be able to create an unsaved copy with its own identity, chan
 #### Scenario: Copy a condition
 - **WHEN** the operator saves a copy with a different target
 - **THEN** both independent definitions retain their respective targets
+
+### Requirement: Fixed character reply list
+A `character_reply_count` revision MAY specify `subject_ids`. The system SHALL reject an empty list, blank or duplicate IDs, a simultaneous `subject_id`, and repeatable mode. Its target SHALL equal the list size. It SHALL count distinct listed responders in dispatched reply facts for the viewer. Order and catalog labels SHALL be irrelevant to revision identity.
+
+#### Scenario: Complete a fixed list
+- **WHEN** a viewer receives repeated replies from one of six selected characters
+- **THEN** progress is 1/6
+- **AND** the last missing responder triggers one ordinary live unlock or a silent historical unlock during reconciliation
+
+#### Scenario: Preserve progress as the character catalog evolves
+- **WHEN** a listed character is renamed or another character is added to the catalog
+- **THEN** the rule retains its selected IDs, target and progress
+- **AND** changing list membership in the editor creates a new revision while reordering IDs preserves the current revision

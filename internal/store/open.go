@@ -12,6 +12,8 @@ import (
 	"github.com/muonsoft/errors"
 	"github.com/pressly/goose/v3"
 
+	_ "github.com/mechastrider/comm-relay/internal/store/migrations" // register version 36
+
 	_ "modernc.org/sqlite" // register pure-Go SQLite driver
 )
 

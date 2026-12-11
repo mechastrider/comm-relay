@@ -1,8 +1,11 @@
 package store_test
 
 import (
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/muonsoft/errors"
 	"github.com/stretchr/testify/assert"
@@ -143,5 +146,81 @@ func TestCharacterReplyReplayAfterAuditDeletionAndViewerMerge(t *testing.T) {
 		count, err := s.ProgressionMetricValue(target, store.ProgressionMetricCharacterReplyCount, subject)
 		require.NoError(t, err)
 		require.Equal(t, 1, count)
+	}
+}
+
+func TestFixedCharacterListProgress(t *testing.T) {
+	s, _ := openTestStore(t)
+	now := time.Now()
+	dispatch := func(viewer, character string) *store.ReplyProgression {
+		t.Helper()
+		id := uuid.NewString()
+		record := store.AIRecord{ID: id, ViewerID: "twitch:" + viewer, Revision: 1, State: "ready", CreatedAt: now, UpdatedAt: now, Payload: []byte("{}")}
+		require.NoError(t, s.CreateAIRecord(t.Context(), record, "ephemeral:"+id))
+		record.State = "dispatched"
+		record.Revision++
+		result, err := s.DispatchCharacterReply(t.Context(), record, 1, "twitch", id, viewer, character)
+		require.NoError(t, err)
+		require.NotNil(t, result)
+		return result
+	}
+	cast := []string{"fahad", "ryana", "jake", "malthus", "bounty_hunter", "rom"}
+	var alice, bob string
+	for _, id := range cast {
+		alice = dispatch("alice", "fahad").ViewerID
+		bob = dispatch("bob", id).ViewerID
+	}
+	dispatch("alice", "unlisted")
+	rule := store.CreateAchievementInput{ID: "frequencies", Name: "На всех частотах", Enabled: true, Announce: true, Metric: store.ProgressionMetricCharacterReplyCount, SubjectIDs: cast}
+	created, err := s.CreateAchievement(rule)
+	require.NoError(t, err)
+	require.Equal(t, 6, created.Revision.Target)
+	require.NoError(t, s.ReconcileProgression(t.Context(), 1))
+	progress := func(viewer string) store.ViewerAchievementProgress {
+		t.Helper()
+		p, readErr := s.GetViewerProgression(viewer)
+		require.NoError(t, readErr)
+		for _, a := range p.Achievements {
+			if a.Definition.ID == rule.ID {
+				return a
+			}
+		}
+		t.Fatal("missing achievement")
+		return store.ViewerAchievementProgress{}
+	}
+	require.Equal(t, 1, progress(alice).Value)
+	require.Equal(t, 0, progress(alice).Occurrences)
+	require.Equal(t, 6, progress(bob).Value)
+	history, err := s.GetViewerProgression(bob)
+	require.NoError(t, err)
+	require.Condition(t, func() bool {
+		for _, unlock := range history.Unlocks {
+			if unlock.AchievementID == rule.ID {
+				return unlock.Backfilled && unlock.SessionID == ""
+			}
+		}
+		return false
+	})
+	for _, id := range cast[1:5] {
+		require.Empty(t, dispatch("alice", id).Bundle.Unlocks)
+	}
+	live := dispatch("alice", "rom").Bundle.Unlocks
+	require.Len(t, live, 1)
+	require.False(t, live[0].Backfilled)
+	require.Equal(t, rule.ID, live[0].AchievementID)
+	require.Empty(t, dispatch("alice", "rom").Bundle.Unlocks)
+	require.Equal(t, 1, progress(alice).Occurrences)
+	slices.Reverse(cast)
+	updated, err := s.UpdateAchievement(rule)
+	require.NoError(t, err)
+	require.Equal(t, created.ActiveRevision, updated.ActiveRevision)
+	cast[0] = "new-character"
+	updated, err = s.UpdateAchievement(rule)
+	require.NoError(t, err)
+	require.Equal(t, created.ActiveRevision+1, updated.ActiveRevision)
+	for _, invalid := range [][]string{{}, {"jake", "jake"}, {""}} {
+		rule.SubjectIDs = invalid
+		_, err := s.UpdateAchievement(rule)
+		require.ErrorIs(t, err, store.ErrProgressionValidation)
 	}
 }

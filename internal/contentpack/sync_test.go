@@ -479,3 +479,62 @@ func TestScreenEffectCommandRoundTrip(t *testing.T) {
 	require.Equal(t, 9000, got.DurationMs)
 	require.Equal(t, original.DensityPct, got.DensityPct)
 }
+
+func TestFixedCharacterListPackRoundTrip(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	src, dst := testProfile(t), testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	cast := []string{"jake", "ryana", "fahad", "malthus", "bounty_hunter", "rom"}
+	require.NoError(t, os.MkdirAll(src.Paths.AssetsDir, 0700))
+	portrait, err := os.Create(filepath.Join(src.Paths.AssetsDir, "portrait.png"))
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(portrait, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	require.NoError(t, portrait.Close())
+	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
+		for _, id := range cast {
+			c.AIMessages.Characters = append(c.AIMessages.Characters, config.AICharacter{ID: id, Label: id, DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}})
+		}
+		return nil
+	}))
+	_, err = src.DB.CreateAchievement(store.CreateAchievementInput{ID: "frequencies", Name: "На всех частотах", Metric: store.ProgressionMetricCharacterReplyCount, SubjectIDs: cast, Enabled: true})
+	require.NoError(t, err)
+	o := Options{Action: "export", Dir: dir, Sections: []string{"achievements"}, IDs: []string{"frequencies"}}
+	require.False(t, transfer(t, src, o).HasSkips())
+	for _, id := range cast {
+		require.FileExists(t, filepath.Join(dir, "characters", id+".json"))
+	}
+	// A hand-authored pack may omit the derived target and use a different ID order.
+	path := filepath.Join(dir, "achievements", "frequencies.json")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var record map[string]any
+	require.NoError(t, decode(data, &record))
+	record["subject_ids"] = cast
+	delete(record, "target")
+	require.NoError(t, atomicWrite(path, bytesOf(record)))
+	o.Action = "import"
+	require.False(t, transfer(t, dst, o).HasSkips())
+	a, err := dst.DB.GetAchievement("frequencies")
+	require.NoError(t, err)
+	require.ElementsMatch(t, cast, a.Revision.SubjectIDs)
+	require.Equal(t, 6, a.Revision.Target)
+	o.Action = "export"
+	for _, action := range actions(transfer(t, dst, o)) {
+		require.Equal(t, "same", action)
+	}
+	reexport := o
+	reexport.Dir = filepath.Join(t.TempDir(), "restored")
+	require.False(t, transfer(t, dst, reexport).HasSkips())
+	restoredBytes, err := os.ReadFile(filepath.Join(reexport.Dir, "achievements", "frequencies.json"))
+	require.NoError(t, err)
+	var restored achievement
+	require.NoError(t, decode(restoredBytes, &restored))
+	require.ElementsMatch(t, cast, restored.SubjectIDs)
+	require.Equal(t, len(cast), restored.Target)
+	require.NoError(t, os.Remove(filepath.Join(dir, "characters", "rom.json")))
+	o.Action = "import"
+	fresh := testProfile(t)
+	require.True(t, transfer(t, fresh, o).HasSkips())
+	_, err = fresh.DB.GetAchievement("frequencies")
+	require.ErrorIs(t, err, store.ErrAchievementNotFound)
+}

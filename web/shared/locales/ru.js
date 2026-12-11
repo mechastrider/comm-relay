@@ -1029,6 +1029,8 @@ export default {
   "progression.iconFormats": "SVG, JPEG или PNG до 512 КиБ. В SVG поддерживаются статичные фигуры и градиенты.",
   "progression.iconRemove": "Убрать иконку",
   "progression.copy": "Создать копию",
+  "progression.replyList": "Ответ каждого выбранного ИИ-персонажа",
+  "progression.characters": "Персонажи",
   "progression.replies": "Ответы ИИ-персонажа",
   "progression.anyCharacter": "Любой персонаж",
   "progression.character": "Персонаж",

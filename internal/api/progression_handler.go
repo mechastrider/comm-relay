@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -96,11 +97,12 @@ func progressionReconciliationStatusFromStore(status store.ProgressionReconcilia
 }
 
 type achievementRevisionResponse struct {
-	Metric       string `json:"metric"`
-	SubjectID    string `json:"subject_id,omitempty"`
-	SubjectLabel string `json:"subject_label,omitempty"`
-	Target       int    `json:"target"`
-	Repeatable   bool   `json:"repeatable"`
+	Metric       string   `json:"metric"`
+	SubjectIDs   []string `json:"subject_ids,omitempty"`
+	SubjectID    string   `json:"subject_id,omitempty"`
+	SubjectLabel string   `json:"subject_label,omitempty"`
+	Target       int      `json:"target"`
+	Repeatable   bool     `json:"repeatable"`
 }
 
 type achievementResponse struct {
@@ -116,7 +118,7 @@ type achievementResponse struct {
 }
 
 func achievementFromStore(item store.AchievementDefinition) achievementResponse {
-	return achievementResponse{IconAsset: item.IconAsset, ID: item.ID, Name: item.Name, Description: item.Description, Enabled: item.Enabled, Secret: item.Secret, Announce: item.Announce, ActiveRevision: item.ActiveRevision, Revision: achievementRevisionResponse{Metric: string(item.Revision.Metric), SubjectID: item.Revision.SubjectID, SubjectLabel: item.Revision.SubjectLabel, Target: item.Revision.Target, Repeatable: item.Revision.Repeatable}}
+	return achievementResponse{IconAsset: item.IconAsset, ID: item.ID, Name: item.Name, Description: item.Description, Enabled: item.Enabled, Secret: item.Secret, Announce: item.Announce, ActiveRevision: item.ActiveRevision, Revision: achievementRevisionResponse{Metric: string(item.Revision.Metric), SubjectIDs: item.Revision.SubjectIDs, SubjectID: item.Revision.SubjectID, SubjectLabel: item.Revision.SubjectLabel, Target: item.Revision.Target, Repeatable: item.Revision.Repeatable}}
 }
 
 func (h *progressionHandler) available(w http.ResponseWriter) bool {
@@ -193,18 +195,19 @@ type progressionLevelRequest struct {
 	Announce  bool   `json:"announce"`
 }
 type progressionAchievementRequest struct {
-	IconAsset    *string `json:"icon_asset"`
-	ID           string  `json:"id"`
-	Name         string  `json:"name"`
-	Description  string  `json:"description"`
-	Enabled      bool    `json:"enabled"`
-	Secret       bool    `json:"secret"`
-	Announce     bool    `json:"announce"`
-	Metric       string  `json:"metric"`
-	SubjectID    string  `json:"subject_id"`
-	SubjectLabel string  `json:"subject_label"`
-	Target       int     `json:"target"`
-	Repeatable   bool    `json:"repeatable"`
+	IconAsset    *string  `json:"icon_asset"`
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Description  string   `json:"description"`
+	Enabled      bool     `json:"enabled"`
+	Secret       bool     `json:"secret"`
+	Announce     bool     `json:"announce"`
+	Metric       string   `json:"metric"`
+	SubjectIDs   []string `json:"subject_ids,omitempty"`
+	SubjectID    string   `json:"subject_id"`
+	SubjectLabel string   `json:"subject_label"`
+	Target       int      `json:"target"`
+	Repeatable   bool     `json:"repeatable"`
 }
 type progressionSettingsRequest struct {
 	AchievementEnabled bool   `json:"achievement_enabled"`
@@ -297,7 +300,7 @@ func (h *progressionHandler) handleLevelDelete(w http.ResponseWriter, r *http.Re
 }
 
 func achievementInput(request progressionAchievementRequest) store.CreateAchievementInput {
-	return store.CreateAchievementInput{IconAsset: request.IconAsset, ID: request.ID, Name: request.Name, Description: request.Description, Enabled: request.Enabled, Secret: request.Secret, Announce: request.Announce, Metric: store.ProgressionMetric(strings.TrimSpace(request.Metric)), SubjectID: request.SubjectID, SubjectLabel: request.SubjectLabel, Target: request.Target, Repeatable: request.Repeatable, Now: time.Now()}
+	return store.CreateAchievementInput{IconAsset: request.IconAsset, ID: request.ID, Name: request.Name, Description: request.Description, Enabled: request.Enabled, Secret: request.Secret, Announce: request.Announce, Metric: store.ProgressionMetric(strings.TrimSpace(request.Metric)), SubjectIDs: request.SubjectIDs, SubjectID: request.SubjectID, SubjectLabel: request.SubjectLabel, Target: request.Target, Repeatable: request.Repeatable, Now: time.Now()}
 }
 
 func (h *progressionHandler) handleAchievementCreate(w http.ResponseWriter, r *http.Request) {
@@ -531,6 +534,21 @@ func (h *progressionHandler) validateAchievementMediaAndCharacter(w http.Respons
 	}
 	r.Metric = strings.TrimSpace(r.Metric)
 	r.SubjectID = strings.TrimSpace(r.SubjectID)
+	if len(r.SubjectIDs) > 0 {
+		slices.Sort(r.SubjectIDs)
+		catalog := h.cfg.Snapshot().AIMessages.Characters
+		for _, id := range r.SubjectIDs {
+			if slices.ContainsFunc(catalog, func(ch config.AICharacter) bool { return ch.ID == id }) {
+				continue
+			}
+			existing, err := h.viewerStore.GetAchievement(r.ID)
+			if err == nil && slices.Equal(existing.Revision.SubjectIDs, r.SubjectIDs) {
+				break
+			}
+			writeError(w, http.StatusUnprocessableEntity, "unknown character")
+			return false
+		}
+	}
 	if r.Metric == string(store.ProgressionMetricCharacterReplyCount) && r.SubjectID != "" {
 		for _, ch := range h.cfg.Snapshot().AIMessages.Characters {
 			if ch.ID == r.SubjectID {

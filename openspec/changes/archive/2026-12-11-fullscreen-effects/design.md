@@ -10,4 +10,4 @@ An idle canvas is transparent and schedules no animation frames. Local previews 
 
 Exercise interleaved viewer commands, export/import/export, editor save and Studio playback on desktop and narrow viewports. Check that the canvas clears after each effect and preview frames open no WebSocket.
 
-The optional effect_density_pct integer travels in command packs and WebSocket effect frames. Migration 35 leaves older commands without an explicit value. Rendering uses 100 percent by default. Importing an older record preserves a configured density. Studio keeps per-effect rehearsal values locally for the current visit.
+The optional effect_density_pct integer travels in command packs and WebSocket effect frames. Migration 36 supports both development variants of schema 35 and leaves older commands without an explicit value. Rendering uses 100 percent by default. Importing an older record preserves a configured density. Studio keeps per-effect rehearsal values locally for the current visit.

@@ -10,6 +10,7 @@ export interface Level {
 export interface Revision {
   metric: string;
   subject_id?: string;
+  subject_ids?: string[];
   subject_label?: string;
   target: number;
   repeatable: boolean;
@@ -33,7 +34,8 @@ export interface ProgressionSettings {
   sound_volume: number;
   duration_ms: number;
 }
-export type Values = Record<string, string | boolean>;
+export type FieldValue = string | boolean | string[];
+export type Values = Record<string, FieldValue>;
 export type Group = "level" | "achievement" | "settings";
 export const fieldMap: Record<Group, Record<string, string>> = {
   level: {
@@ -52,6 +54,7 @@ export const fieldMap: Record<Group, Record<string, string>> = {
     description: "description",
     metric: "metric",
     subject: "subject_id",
+    subjects: "subject_ids",
     target: "target",
     enabled: "enabled",
     secret: "secret",
@@ -78,19 +81,22 @@ const numeric = new Set([
 ]);
 export function valuesFor(group: Group, source: object): Values {
   const record = source as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(fieldMap[group]).map(([field, key]) => [
-      "progression-" + (group === "settings" ? "" : group + "-") + field,
-      typeof record[key] === "boolean"
-        ? record[key]
-        : String(record[key] ?? ""),
-    ]),
-  );
+  const values: Values = {};
+  for (const [field, key] of Object.entries(fieldMap[group])) {
+    const id =
+      "progression-" + (group === "settings" ? "" : group + "-") + field;
+    const value = record[key];
+    if (key === "subject_ids") values[id] = Array.isArray(value) ? value : [];
+    else if (key === "metric" && Array.isArray(record.subject_ids))
+      values[id] = "character_reply_list";
+    else values[id] = typeof value === "boolean" ? value : String(value ?? "");
+  }
+  return values;
 }
 export function payloadFor(
   group: Group,
   values: Values,
-): Record<string, string | boolean | number> {
+): Record<string, FieldValue | number> {
   const payload = Object.fromEntries(
     Object.entries(fieldMap[group]).map(([field, key]) => {
       const value =
@@ -100,7 +106,18 @@ export function payloadFor(
       return [key, numeric.has(key) ? Number(value) : value];
     }),
   );
-  if (group === "achievement") payload.subject_label = payload.subject_id;
+  if (group === "achievement") {
+    payload.subject_label = payload.subject_id;
+    if (payload.metric === "character_reply_list") {
+      payload.metric = "character_reply_count";
+      payload.target = Array.isArray(payload.subject_ids)
+        ? payload.subject_ids.length
+        : 0;
+      payload.repeatable = false;
+    } else {
+      delete payload.subject_ids;
+    }
+  }
   return payload;
 }
 export const emptyLevel: Level = {
