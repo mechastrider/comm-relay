@@ -16,11 +16,13 @@ import (
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/leaderboard"
 	"github.com/mechastrider/comm-relay/internal/observability"
+	"github.com/mechastrider/comm-relay/internal/recap"
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 // ViewerIngest applies chat messages to the viewer store and schedules leaderboard updates.
 type ViewerIngest struct {
+	recap        *recap.Controller
 	ai           *aimessage.Service
 	history      *MessageHistory
 	viewerStore  *store.Store
@@ -88,8 +90,55 @@ func (v *ViewerIngest) Run(ctx context.Context, b *bus.Bus) {
 	}
 }
 
+func eligibleStreamActivity(msg bus.ChatMessage) bool {
+	return !msg.Hidden && !msg.ServiceMessage && !msg.IsAIMessage && !hasBotBadge(msg.Badges) &&
+		strings.TrimSpace(msg.Platform) != "" && strings.TrimSpace(msg.UserID) != ""
+}
+
+func hasBotBadge(badges []string) bool {
+	return slices.ContainsFunc(badges, func(b string) bool { return strings.EqualFold(strings.SplitN(b, "/", 2)[0], "bot") })
+}
+
+// SetRecapController connects automatic stream changes to recap visibility.
+func (v *ViewerIngest) SetRecapController(controller *recap.Controller) { v.recap = controller }
+
+func (v *ViewerIngest) startStreamOnNewDay(ctx context.Context, now time.Time, resetHour int) error {
+	var started bool
+	start := func() (bool, error) {
+		var err error
+		started, err = v.viewerStore.StartSessionOnNewDay(now, resetHour)
+		return started, err
+	}
+	var err error
+	if v.recap != nil {
+		_, err = v.recap.HideIfAfter(start)
+	} else {
+		_, err = start()
+	}
+	if started {
+		clog.Info(ctx, "stream started on first activity of new stats day", slog.String("stats_day", store.DayKey(now, resetHour)))
+		if v.ai != nil {
+			v.ai.CancelAll(ctx, "new_stream")
+		}
+		if v.publisher != nil {
+			v.publisher.FlushNow()
+		}
+	}
+	return err
+}
+
 func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 	cfg := v.cfgStore.Snapshot()
+	now := msg.Timestamp.Local()
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if cfg.AutoStartStream && eligibleStreamActivity(msg) {
+		if err := v.startStreamOnNewDay(ctx, now, cfg.DayResetHour); err != nil {
+			clog.Errorf(ctx, "start stream on new stats day: %w", err)
+			return
+		}
+	}
 	event := hostCommand(msg.Message, cfg)
 	if v.ai != nil && event == "" {
 		if text, target, ok := parseChatAIInteraction(msg, cfg, v.viewerStore); ok {
@@ -143,11 +192,6 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		IntervalSeconds: cfg.ActivityIntervalSeconds,
 		SessionLimit:    cfg.ActivitySessionLimit,
 		XP:              cfg.ActivityXP,
-	}
-
-	now := msg.Timestamp
-	if now.IsZero() {
-		now = time.Now()
 	}
 
 	result, err := v.viewerStore.ApplyClassifiedChatMutationResult(store.ChatIdentity{
@@ -447,7 +491,7 @@ func (v *ViewerIngest) SetMessageHistory(history *MessageHistory) { v.history = 
 
 // tryKeywordReaction leaves ordinary chat and activity intact when the background job is skipped.
 func (v *ViewerIngest) tryKeywordReaction(ctx context.Context, msg bus.ChatMessage, c config.AIMessages, viewer, session string) {
-	if msg.Hidden || msg.IsAIMessage || slices.ContainsFunc(msg.Badges, func(b string) bool { return strings.EqualFold(strings.SplitN(b, "/", 2)[0], "bot") }) || utf8.RuneCountInString(msg.Message) > c.Limits.InputMaxChars {
+	if msg.Hidden || msg.IsAIMessage || hasBotBadge(msg.Badges) || utf8.RuneCountInString(msg.Message) > c.Limits.InputMaxChars {
 		return
 	}
 	if len(c.KeywordRules) == 0 {

@@ -7,6 +7,7 @@ export interface PublicConfig {
   activity_interval_seconds: number;
   activity_session_limit: number;
   activity_xp: number;
+  auto_start_stream?: boolean;
   day_reset_hour: number;
   hide_command_messages: boolean;
   hide_command_cooldown_overlay: boolean;

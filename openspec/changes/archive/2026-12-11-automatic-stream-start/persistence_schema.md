@@ -1,0 +1,1 @@
+The profile setting auto_start_stream is a boolean, default true when absent from an existing SQLite or JSON profile. It stays local to the operator and is excluded from content packs. The existing session start timestamp survives restart. Prior sessions and statistics stay in the archive.

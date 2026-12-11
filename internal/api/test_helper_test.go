@@ -73,6 +73,7 @@ func newTestEnv(t *testing.T, b *bus.Bus) testEnv {
 	})
 	require.NoError(t, err)
 	ingest := NewViewerIngest(viewerStore, cfgStore, publisher, matcher, hub, nil, visibility)
+	ingest.SetRecapController(recapController)
 	ingest.SetMessageHistory(history)
 
 	var wg sync.WaitGroup

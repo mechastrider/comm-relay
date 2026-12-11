@@ -119,6 +119,11 @@
     "path": "buff_max_unique_viewers",
     "kind": "number"
   },
+  "auto-start-stream": {
+    "section": "data",
+    "path": "auto_start_stream",
+    "kind": "boolean"
+  },
   "day-reset-hour": {
     "section": "data",
     "path": "day_reset_hour",

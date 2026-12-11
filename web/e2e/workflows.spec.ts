@@ -8,6 +8,11 @@ test("React Settings saves only its section and restores persisted state", { tag
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(runtime.url + "/#/settings/data");
   await expect(page.locator("#streamer-display-name")).toBeVisible();
+  const autoStart = page.locator("#auto-start-stream");
+  await expect(autoStart).toBeChecked();
+  await autoStart.focus();
+  await page.keyboard.press("Space");
+  await expect(autoStart).not.toBeChecked();
   await page.locator("#streamer-display-name").fill("React fixture");
   await expect(page.locator("[data-section-save]")).toBeEnabled();
   await page.locator("[data-section-save]").click();
@@ -19,6 +24,11 @@ test("React Settings saves only its section and restores persisted state", { tag
   const config = await (
     await page.request.get(runtime.url + "/api/config")
   ).json();
+  expect(config.auto_start_stream).toBe(false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await autoStart.scrollIntoViewIfNeeded();
+  await expect(autoStart).toBeInViewport();
+  await expect(autoStart).not.toBeChecked();
   expect(config.streamer_display_name).toBe("React fixture");
   expect(config.twitch.enabled).toBe(false);
   expect(errors).toEqual([]);

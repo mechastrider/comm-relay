@@ -297,7 +297,12 @@ The Studio preview SHALL follow the single selected on-stream surface. Changing 
 - **THEN** the preview reflects the leaderboard font size without changing the chat font shown when switching back to Chat
 
 ### Requirement: New stream requires confirmation
-The admin chrome SHALL offer a New stream action. The system MUST NOT start a new session until the operator confirms. The confirmation dialog SHALL include an optional stream title. Opening it SHALL request `GET /api/sessions/title-suggestion` and place a returned title into the field only while the operator has not edited the field. Dismissing the dialog MUST NOT start a session. Confirming SHALL call `POST /api/sessions/start` with the current title, including an empty title. After success, session counters on the Audience view and session leaderboard SHALL reset while day and all-time counters remain.
+The admin chrome SHALL offer a New stream action requiring confirmation with an optional title. Settings Data SHALL offer the default-on automatic start checkbox alongside the stats day reset hour and save it with the section.
+
+#### Scenario: Name a manual stream
+- **WHEN** the operator opens New stream
+- **THEN** the dialog requests `GET /api/sessions/title-suggestion` and fills the title only if it is still unedited
+- **AND** confirming posts the current title, including an empty title; session leaderboard and Audience session counters reset while day and all-time counters remain
 
 #### Scenario: Accidental click
 - **WHEN** the operator activates New stream and dismisses the confirmation
@@ -310,6 +315,10 @@ The admin chrome SHALL offer a New stream action. The system MUST NOT start a ne
 #### Scenario: Prefill does not overwrite an edit
 - **WHEN** a title suggestion arrives after the operator has changed the title field
 - **THEN** the edited title stays in the field
+
+#### Scenario: Watch the automatic transition in the OBS messages dock
+- **WHEN** the saved rule starts a stream during chat ingest
+- **THEN** the triggering chat and refreshed session leaderboard follow the existing live delivery paths without a confirmation step
 
 ### Requirement: Admin actions expose their persistence timing
 The admin SHALL distinguish hot actions that apply immediately, Studio fields that remain local until Publish, and Settings forms that remain local until Save. The UI MUST NOT present one global Save action for unrelated workspaces. Studio appearance fields remain drafts until Publish. Activating a look from Live or from Studio Use on stream is a hot action.
