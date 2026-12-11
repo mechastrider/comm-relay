@@ -1,5 +1,17 @@
 /** English UI strings for CommRelay admin and OBS dock. */
 export default {
+  "effects.effect_snow": "Snow",
+  "effects.effect_frost": "Frost",
+  "effects.effect_fireworks": "Holiday fireworks",
+  "obs.surfaceEffects": "Effects",
+  "effects.previewNote": "Rehearsal playback is visible only in Studio.",
+  "effects.preview": "Effects preview",
+  "effects.play": "Play preview",
+  "effects.kind": "Effect",
+  "effects.density": "Density",
+  "effects.seconds": "Duration, seconds (1–120)",
+  "effects.source": "Top OBS Browser Source URL",
+  "effects.hint": "Plays an animation in the fullscreen effects source.",
   "sim.title": "Test chat",
   "sim.admin": "Admin",
   "sim.dock": "Messages dock",

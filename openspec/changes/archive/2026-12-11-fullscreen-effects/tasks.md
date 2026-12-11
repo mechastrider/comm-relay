@@ -1,0 +1,4 @@
+- [x] Add portable command actions, validation and live admission.
+- [x] Draw three bounded vector animations on a transparent source.
+- [x] Add duration controls and isolated editor and Studio previews.
+- [x] Verify command admission, content round trip and Chromium playback.

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"slices"
 	"strings"
@@ -22,6 +23,7 @@ import (
 
 // ViewerIngest applies chat messages to the viewer store and schedules leaderboard updates.
 type ViewerIngest struct {
+	effectsUntil map[string]time.Time // Owned by the serial ingest loop.
 	recap        *recap.Controller
 	ai           *aimessage.Service
 	history      *MessageHistory
@@ -254,6 +256,16 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		return
 	}
 
+	if store.IsScreenEffect(matchedCmd.Action) && time.Now().Before(v.effectsUntil[matchedCmd.Action]) {
+		label := "effect active"
+		if strings.HasPrefix(strings.ToLower(cfg.Admin.TimeLocale), "ru") {
+			label = "эффект уже идёт"
+		}
+		outcome := v.matcher.RecordRejectedOutcome(msg.Platform, msg.ID, msg.Platform, msg.UserID, matchedCmd, "effect_active", label)
+		v.broadcastCommandOutcome(ctx, msg, outcome)
+		observability.Default.RecordCommandSuppressed("effect_active")
+		return
+	}
 	passedCooldown := v.matcher.TryFire(msg.Platform, msg.UserID, matchedCmd)
 	if !passedCooldown {
 		outcome := v.matcher.RecordMessageOutcome(
@@ -312,6 +324,27 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 	commandProgression, err := v.viewerStore.AppendInteractionEventResult(interaction)
 	if err != nil {
 		clog.Errorf(ctx, "append command interaction event: %w", err)
+	}
+	if store.IsScreenEffect(matchedCmd.Action) {
+		if v.effectsUntil == nil {
+			v.effectsUntil = make(map[string]time.Time)
+		}
+		v.effectsUntil[matchedCmd.Action] = time.Now().Add(time.Duration(matchedCmd.DurationMs) * time.Millisecond)
+		if v.hub != nil {
+			payload, err := json.Marshal(struct {
+				Type       string `json:"type"`
+				Effect     string `json:"effect"`
+				DurationMs int    `json:"duration_ms"`
+				DensityPct *int   `json:"effect_density_pct,omitempty"`
+			}{"screen_effect", matchedCmd.Action, matchedCmd.DurationMs, matchedCmd.DensityPct})
+			if err != nil {
+				clog.Errorf(ctx, "encode screen effect: %w", err)
+			} else {
+				v.hub.Broadcast(payload)
+			}
+		}
+		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour)
+		return
 	}
 	if matchedCmd.Action == store.CommandActionShowLeaderboard {
 		if v.visibility == nil {

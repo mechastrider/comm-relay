@@ -28,9 +28,27 @@ const maxCommandAliases = 16
 const (
 	CommandActionAlert           = "alert"
 	CommandActionShowLeaderboard = "show_leaderboard"
+	CommandActionSnow            = "effect_snow"
+	CommandActionFrost           = "effect_frost"
+	CommandActionFireworks       = "effect_fireworks"
 	CommandActionLike            = "like"
 	CommandActionBuff            = "buff"
 )
+
+// IsScreenEffect reports whether an action draws on the effects Browser Source.
+func IsScreenEffect(action string) bool {
+	return action == CommandActionSnow || action == CommandActionFrost || action == CommandActionFireworks
+}
+
+func validateEffectSettings(action string, ms int, density *int) error {
+	if density != nil && (!IsScreenEffect(action) || *density < 10 || *density > 300) {
+		return commandCatalogValidationError(map[string]string{"effect_density_pct": "effect density must be between 10 and 300 percent"})
+	}
+	if IsScreenEffect(action) && (ms < 1000 || ms > 120000) {
+		return commandCatalogValidationError(map[string]string{"duration_ms": "duration must be between 1 and 120 seconds"})
+	}
+	return nil
+}
 
 func normalizeCommandAction(action string) (string, error) {
 	return normalizeCommandActionForSave(action)
@@ -249,6 +267,7 @@ func scanCommand(scanner interface {
 		&cmd.SplashTemplate,
 		&cmd.Sound,
 		&cmd.DurationMs,
+		&cmd.DensityPct,
 		&imageAsset,
 		&soundFile,
 		&cmd.SoundVolume,
@@ -286,7 +305,7 @@ func (s *Store) ListCommands() ([]Command, error) {
 	defer s.mu.Unlock()
 
 	rows, err := s.db.Query(`
-		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
+		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
 		FROM commands
 		ORDER BY trigger`)
 	if err != nil {
@@ -327,7 +346,7 @@ func (s *Store) GetCommand(id string) (*Command, error) {
 	defer s.mu.Unlock()
 
 	row := s.db.QueryRow(`
-		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
+		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
 		FROM commands
 		WHERE id = ?`, id)
 
@@ -361,6 +380,7 @@ type CreateCommandInput struct {
 	SplashTemplate  string
 	Sound           string
 	DurationMs      int
+	DensityPct      *int
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int
@@ -374,6 +394,9 @@ func (s *Store) CreateCommand(input CreateCommandInput) (*Command, error) {
 	action, err := normalizeCommandAction(input.Action)
 	if err != nil {
 		return nil, err
+	}
+	if validationErr := validateEffectSettings(action, input.DurationMs, input.DensityPct); validationErr != nil {
+		return nil, validationErr
 	}
 	trigger := normalizeCommandTrigger(input.Trigger)
 	if validationErr := validateCommandTrigger(trigger); validationErr != nil {
@@ -445,10 +468,10 @@ func (s *Store) CreateCommand(input CreateCommandInput) (*Command, error) {
 
 	_, err = tx.Exec(`
 		INSERT INTO commands (
-			id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms,
+			id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct,
 			image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id,
 		action,
 		trigger,
@@ -459,6 +482,7 @@ func (s *Store) CreateCommand(input CreateCommandInput) (*Command, error) {
 		input.SplashTemplate,
 		input.Sound,
 		durationMs,
+		input.DensityPct,
 		nullString(imageAsset),
 		nullString(soundFile),
 		soundVolume,
@@ -499,6 +523,7 @@ type UpdateCommandInput struct {
 	SplashTemplate  string
 	Sound           string
 	DurationMs      int
+	DensityPct      *int
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int
@@ -516,6 +541,9 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 	action, err := normalizeCommandAction(input.Action)
 	if err != nil {
 		return nil, err
+	}
+	if validationErr := validateEffectSettings(action, input.DurationMs, input.DensityPct); validationErr != nil {
+		return nil, validationErr
 	}
 	trigger := normalizeCommandTrigger(input.Trigger)
 	if validationErr := validateCommandTrigger(trigger); validationErr != nil {
@@ -572,6 +600,9 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 	if err != nil {
 		return nil, err
 	}
+	if IsScreenEffect(action) && input.DensityPct == nil {
+		input.DensityPct = existing.DensityPct
+	}
 	switch action {
 	case CommandActionShowLeaderboard:
 		input.SplashTemplate = existing.SplashTemplate
@@ -609,7 +640,7 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 	result, err := tx.Exec(`
 		UPDATE commands
 		SET action = ?, trigger = ?, enabled = ?, cooldown_seconds = ?, points = ?, award_id = ?,
-		    splash_template = ?, sound = ?, duration_ms = ?,
+		    splash_template = ?, sound = ?, duration_ms = ?, effect_density_pct = ?,
 		    image_asset = ?, sound_file = ?, sound_volume = ?, layout = ?, image_fit = ?, image_size_pct = ?
 		WHERE id = ?`,
 		action,
@@ -621,6 +652,7 @@ func (s *Store) UpdateCommand(input UpdateCommandInput) (*Command, error) {
 		input.SplashTemplate,
 		input.Sound,
 		durationMs,
+		input.DensityPct,
 		nullString(imageAsset),
 		nullString(soundFile),
 		soundVolume,
@@ -682,7 +714,7 @@ func (s *Store) DeleteCommand(id string) error {
 
 func (s *Store) getCommandLocked(id string) (*Command, error) {
 	row := s.db.QueryRow(`
-		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
+		SELECT id, action, trigger, enabled, cooldown_seconds, points, award_id, splash_template, sound, duration_ms, effect_density_pct, image_asset, sound_file, sound_volume, layout, image_fit, image_size_pct
 		FROM commands
 		WHERE id = ?`, id)
 

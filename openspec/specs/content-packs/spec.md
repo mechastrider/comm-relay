@@ -135,6 +135,13 @@ Achievements SHALL carry optional icon media, rule subjects and stable IDs throu
 - **WHEN** the reply-count rule omits both subject_id and subject_ids
 - **THEN** no character definition is required
 
+### Requirement: Screen effect commands travel with the commands section
+The commands section SHALL retain the built-in effect action, duration and optional density along with the command identity, trigger, aliases and cooldown.
+
+#### Scenario: Restore seasonal commands
+- **WHEN** a pack containing a frost command is imported into a fresh profile and exported again
+- **THEN** the command keeps its ID, effect and duration without requiring media assets. Older packs with omitted density preserve an existing density on import
+
 ### Requirement: Portable fixed character reply list
 An achievement record with subject_ids SHALL preserve the fixed set and resolve each ID using character dependency selection and import validation.
 

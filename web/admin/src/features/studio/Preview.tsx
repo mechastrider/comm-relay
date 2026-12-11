@@ -9,12 +9,14 @@ import { Dialog } from "../../components/Dialog";
 import { CharacterPreview, type CharacterPreviewResult } from "../ai-messages/CharacterPreview";
 const prefix = "commRelay.overlayPreview.";
 export function Preview({
+  effectPreview,
   preset,
   surface,
   follow,
   pinned,
   period,
 }: {
+  effectPreview?: { url: string; revision: number; play: () => void; canPlay: boolean };
   preset: Preset;
   surface: Surface;
   follow: string;
@@ -52,12 +54,13 @@ export function Preview({
       locale,
       period,
     ) + (dialogue ? "&scenario=character_reply" : "");
-  const [url, setURL] = useState(desired);
+  const [presetURL, setURL] = useState(desired);
+  const url = effectPreview ? effectPreview.url + "&preview_background=" + encodeURIComponent(options.background) : presetURL;
   useEffect(() => {
     const timer = setTimeout(() => setURL(desired), 120);
     return () => clearTimeout(timer);
   }, [desired]);
-  const identity = url + ":" + replay;
+  const identity = url + ":" + (effectPreview?.revision ?? replay);
   useEffect(() => {
     const timer = setTimeout(() => setFailedURL(identity), 8000);
     return () => clearTimeout(timer);
@@ -125,11 +128,13 @@ export function Preview({
     <PreviewView
       values={values}
       change={change}
-      surface={surface}
+      surface={effectPreview ? "effects" : surface}
+      replayDisabled={effectPreview && !effectPreview.canPlay}
       overflow={overflow}
       action={(id) => {
         if (id === "overlay-preview-overflow-toggle")
           setOverflow((value) => !value);
+        else if (effectPreview) effectPreview.play();
         else setReplay((value) => value + 1);
       }}
       url={url}

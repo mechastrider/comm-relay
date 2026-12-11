@@ -34,6 +34,7 @@ type command struct {
 	SplashTemplate  string   `json:"splash_template"`
 	Sound           string   `json:"sound"`
 	DurationMs      int      `json:"duration_ms"`
+	DensityPct      *int     `json:"effect_density_pct,omitempty"`
 	ImageAsset      string   `json:"image_asset"`
 	SoundFile       string   `json:"sound_file"`
 	SoundVolume     int      `json:"sound_volume"`

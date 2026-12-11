@@ -11,6 +11,7 @@ export interface CatalogRecord {
   splash_template?: string;
   sound?: string;
   duration_ms?: number;
+  effect_density_pct?: number;
   image_asset?: string;
   sound_file?: string;
   image_fit?: string;
@@ -30,6 +31,7 @@ export interface CatalogDraft {
   splash_template: string;
   sound: string;
   duration_ms: string;
+  effect_density_pct: string;
   image_asset: string;
   sound_file: string;
   image_fit: string;

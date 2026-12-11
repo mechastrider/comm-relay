@@ -1,3 +1,5 @@
+import { EffectDensity, EffectPlayer } from "../studio/EffectPreview";
+import { screenEffects } from "./command-model";
 import { Field, FormSection } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { useRef } from "react";
@@ -149,6 +151,7 @@ export function CommandFields({
             >
               {t("commands.actionLeaderboard")}
             </option>
+            {screenEffects.map(key => <option key={key} value={key}>{t("effects." + key)}</option>)}
             <option value="like" data-i18n="commands.actionLike">
               {t("commands.actionLike")}
             </option>
@@ -161,7 +164,7 @@ export function CommandFields({
             className="field-hint"
             data-i18n="commands.actionHint"
           >
-            {t(
+            {screenEffects.includes(draft.action) ? t("effects.hint") : t(
               "commands.action" +
               ({
                 alert: "Alert",
@@ -181,6 +184,19 @@ export function CommandFields({
             {errors.action}
           </p>
         </Field>
+        {screenEffects.includes(draft.action) && <>
+          <Field>
+            <label htmlFor="command-effect-duration">{t("effects.seconds")}</label>
+            <input id="command-effect-duration" type="number" min="1" max="120" step="0.001" required
+              value={draft.duration_ms === "" ? "" : Number(draft.duration_ms) / 1000}
+              onChange={event => change("duration_ms", event.target.value === "" ? "" : String(Math.round(Number(event.target.value) * 1000)))}
+              disabled={busy} aria-invalid={!!errors.duration_ms} />
+            {errors.duration_ms && <p className="field-error" role="alert">{errors.duration_ms}</p>}
+          </Field>
+          <EffectDensity id="command-effect-density" value={Number(draft.effect_density_pct)}
+            change={value => change("effect_density_pct", String(value))} disabled={busy} />
+          <EffectPlayer density={Number(draft.effect_density_pct)} effect={draft.action} duration={Number(draft.duration_ms)} />
+        </>}
         <Field
           id="command-like-fields"
           hidden={draft.action !== "like"}

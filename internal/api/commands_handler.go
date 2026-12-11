@@ -35,6 +35,7 @@ type commandResponse struct {
 	SplashTemplate  string   `json:"splash_template"`
 	Sound           string   `json:"sound"`
 	DurationMs      int      `json:"duration_ms"`
+	DensityPct      *int     `json:"effect_density_pct,omitempty"`
 	ImageAsset      string   `json:"image_asset,omitempty"`
 	SoundFile       string   `json:"sound_file,omitempty"`
 	SoundVolume     int      `json:"sound_volume"`
@@ -66,6 +67,7 @@ func commandFromStore(cmd store.Command) commandResponse {
 		SplashTemplate:  cmd.SplashTemplate,
 		Sound:           cmd.Sound,
 		DurationMs:      cmd.DurationMs,
+		DensityPct:      cmd.DensityPct,
 	}
 	if cmd.AwardID != "" {
 		resp.AwardID = cmd.AwardID
@@ -117,6 +119,7 @@ type createCommandRequest struct {
 	SplashTemplate  string   `json:"splash_template"`
 	Sound           string   `json:"sound"`
 	DurationMs      int      `json:"duration_ms"`
+	DensityPct      *int     `json:"effect_density_pct,omitempty"`
 	ImageAsset      string   `json:"image_asset,omitempty"`
 	SoundFile       string   `json:"sound_file,omitempty"`
 	SoundVolume     *int     `json:"sound_volume,omitempty"`
@@ -157,6 +160,7 @@ func (h *commandsHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 		SplashTemplate:  request.SplashTemplate,
 		Sound:           request.Sound,
 		DurationMs:      request.DurationMs,
+		DensityPct:      request.DensityPct,
 		ImageAsset:      request.ImageAsset,
 		SoundFile:       request.SoundFile,
 		SoundVolume:     catalogSoundVolumeFromRequest(request.SoundVolume),
@@ -210,7 +214,7 @@ func (h *commandsHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, store.ErrInvalidCommandAction) {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", map[string]string{
-			"action": "choose alert, show leaderboard, like, or buff",
+			"action": "choose a supported command action",
 		})
 		return
 	}
@@ -238,6 +242,7 @@ type updateCommandRequest struct {
 	SplashTemplate  string   `json:"splash_template"`
 	Sound           string   `json:"sound"`
 	DurationMs      int      `json:"duration_ms"`
+	DensityPct      *int     `json:"effect_density_pct,omitempty"`
 	ImageAsset      string   `json:"image_asset,omitempty"`
 	SoundFile       string   `json:"sound_file,omitempty"`
 	SoundVolume     *int     `json:"sound_volume,omitempty"`
@@ -282,6 +287,7 @@ func (h *commandsHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		SplashTemplate:  request.SplashTemplate,
 		Sound:           request.Sound,
 		DurationMs:      request.DurationMs,
+		DensityPct:      request.DensityPct,
 		ImageAsset:      request.ImageAsset,
 		SoundFile:       request.SoundFile,
 		SoundVolume:     catalogSoundVolumeFromRequest(request.SoundVolume),
@@ -339,7 +345,7 @@ func (h *commandsHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, store.ErrInvalidCommandAction) {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", map[string]string{
-			"action": "choose alert, show leaderboard, like, or buff",
+			"action": "choose a supported command action",
 		})
 		return
 	}

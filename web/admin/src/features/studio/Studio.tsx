@@ -13,6 +13,7 @@ import { configUpdateBase } from "../settings/values";
 import { uploadAsset, deleteAsset } from "../../services/assets";
 import { StudioFrame } from "./StudioFrame";
 import { Inspector } from "./Inspector";
+import { EffectInspector, useEffectSample } from "./EffectPreview";
 import { Preview } from "./Preview";
 import { OBSSetup } from "./OBSSetup";
 import { Presets } from "./Presets";
@@ -26,7 +27,7 @@ import {
   resetFields,
   paths,
   type Preset,
-  type Surface,
+  type StudioSource,
   type Values,
 } from "./model";
 import {
@@ -49,7 +50,7 @@ function focusField(id: string) {
     control?.focus();
   });
 }
-const surfaces: Surface[] = ["chat", "leaderboard", "alerts", "recap"];
+const surfaces: StudioSource[] = ["chat", "leaderboard", "alerts", "recap", "effects"];
 type Prompt = "" | "create" | "rename" | "duplicate" | "delete";
 export function Studio() {
   const { t } = useLocale(),
@@ -60,10 +61,20 @@ export function Studio() {
     } | null>(null),
     [selection, setSelection] = useState("");
   const [raw, setRaw] = useState<Record<string, Values>>({});
-  const [surface, setSurface] = useState<Surface>(() => {
+  const [source, setSource] = useState<StudioSource>(() => {
     const saved = readPreference("commRelay.overlayPreview.surface", "chat");
-    return surfaces.includes(saved as Surface) ? (saved as Surface) : "chat";
+    return surfaces.includes(saved as StudioSource) ? (saved as StudioSource) : "chat";
   });
+  const surface = source === "effects" ? "chat" : source;
+  const rehearsal = useEffectSample();
+  const [effect, setEffect] = useState("effect_snow");
+  const [seconds, setSeconds] = useState("5");
+  const duration = Number(seconds) * 1000;
+  const canPlay = Number.isInteger(duration) && duration >= 1000 && duration <= 120000;
+  const [densities, setDensities] = useState<Record<string, number>>({});
+  const density = densities[effect] ?? 100;
+  const setDensity = (value: number) => setDensities(previous => ({ ...previous, [effect]: value }));
+  const playEffect = () => rehearsal.play(effect, duration, density);
   const [mode, setMode] = useState(() =>
       readStudioModePreference(preferenceStorage()),
     ),
@@ -186,7 +197,7 @@ export function Studio() {
     if (invalid) {
       const [presetID, selectedSurface] = invalid[0].split(":");
       setSelection(presetID);
-      setSurface(selectedSurface as Surface);
+      setSource(selectedSurface as StudioSource);
       const field = Object.keys(invalid[1])[0];
       setErrors({ [field]: t("banner.checkFields") });
       setMode("all");
@@ -243,7 +254,7 @@ export function Studio() {
         const first = targets[0];
         if (first) {
           if (first.preset) setSelection(first.preset);
-          setSurface(first.surface);
+          setSource(first.surface);
           setMode("all");
           focusField(first.field);
         }
@@ -336,7 +347,7 @@ export function Studio() {
     }));
     setPrompt("");
   };
-  const followURL = new URL(paths[surface], location.origin);
+  const followURL = new URL(source === "effects" ? "/overlay/effects/" : paths[surface], location.origin);
   if (surface === "leaderboard") followURL.searchParams.set("period", period);
   const pinnedURL = new URL(followURL);
   pinnedURL.searchParams.set("preset", selected.id);
@@ -360,8 +371,9 @@ export function Studio() {
       return;
     }
     if (id.startsWith("studio-surface-")) {
-      const next = id.slice(15) as Surface;
-      setSurface(next);
+      const next = id.slice(15) as StudioSource;
+      if (source === "effects" && next !== source) rehearsal.clear();
+      setSource(next);
       writePreference("commRelay.overlayPreview.surface", next);
       return;
     }
@@ -407,13 +419,13 @@ export function Studio() {
         }
         mode={mode}
         collapsed={collapsed}
-        surface={surface}
+        surface={source}
         busy={busy}
         dirty={dirty}
         canActivate={selected.id !== active}
         action={action}
         surfaceKey={(event) => {
-          const index = surfaces.indexOf(surface),
+          const index = surfaces.indexOf(source),
             offset = ["ArrowRight", "ArrowDown"].includes(event.key)
               ? 1
               : ["ArrowLeft", "ArrowUp"].includes(event.key)
@@ -429,6 +441,7 @@ export function Studio() {
         }}
         preview={
           <Preview
+            effectPreview={source === "effects" ? { ...rehearsal.sample, play: playEffect, canPlay } : undefined}
             preset={selected}
             surface={surface}
             follow={followURL.href}
@@ -436,7 +449,7 @@ export function Studio() {
             period={period}
           />
         }
-        inspector={
+        inspector={source === "effects" ? <EffectInspector density={density} setDensity={setDensity} effect={effect} seconds={seconds} setEffect={setEffect} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
           <>
             <Presets
               presets={presets}

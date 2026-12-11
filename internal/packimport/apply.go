@@ -247,6 +247,7 @@ type commandInput struct {
 	SplashTemplate  string
 	Sound           string
 	DurationMs      int
+	DensityPct      *int
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int
@@ -266,6 +267,7 @@ func (c commandInput) toCreate() store.CreateCommandInput {
 		SplashTemplate:  c.SplashTemplate,
 		Sound:           c.Sound,
 		DurationMs:      c.DurationMs,
+		DensityPct:      c.DensityPct,
 		ImageAsset:      c.ImageAsset,
 		SoundFile:       c.SoundFile,
 		SoundVolume:     c.SoundVolume,
@@ -286,6 +288,7 @@ func (c commandInput) toUpdate() store.UpdateCommandInput {
 		SplashTemplate:  c.SplashTemplate,
 		Sound:           c.Sound,
 		DurationMs:      c.DurationMs,
+		DensityPct:      c.DensityPct,
 		ImageAsset:      c.ImageAsset,
 		SoundFile:       c.SoundFile,
 		SoundVolume:     c.SoundVolume,
@@ -306,6 +309,7 @@ func buildCommandInput(assetsDir string, cmd ResolvedCommand, action string) (co
 		SplashTemplate:  cmd.SplashTemplate,
 		Sound:           cmd.Sound,
 		DurationMs:      normalizeDurationMs(cmd.DurationMs),
+		DensityPct:      cmd.DensityPct,
 		SoundFile:       cmd.SoundFile,
 		SoundVolume:     store.NormalizeCatalogSoundVolume(cmd.SoundVolume),
 		Layout:          store.NormalizeCatalogLayout(cmd.Layout),
@@ -346,14 +350,18 @@ func commandMatchesPack(current store.Command, cmd ResolvedCommand) bool {
 		return false
 	}
 
-	return current.Trigger == cmd.Trigger &&
+	common := current.Trigger == cmd.Trigger &&
 		aliasesMatchPack(current.Aliases, cmd.Aliases) &&
 		current.Enabled == cmd.Enabled &&
 		current.Action == action &&
 		current.CooldownSeconds == cmd.CooldownSeconds &&
+		current.DurationMs == normalizeDurationMs(cmd.DurationMs)
+	if store.IsScreenEffect(action) {
+		return common && (cmd.DensityPct == nil || (current.DensityPct != nil && *current.DensityPct == *cmd.DensityPct))
+	}
+	return common &&
 		current.SplashTemplate == cmd.SplashTemplate &&
 		current.Sound == cmd.Sound &&
-		current.DurationMs == normalizeDurationMs(cmd.DurationMs) &&
 		soundMatchesPack(current.SoundFile, cmd) &&
 		current.SoundVolume == store.NormalizeCatalogSoundVolume(cmd.SoundVolume) &&
 		current.Layout == store.NormalizeCatalogLayout(cmd.Layout) &&

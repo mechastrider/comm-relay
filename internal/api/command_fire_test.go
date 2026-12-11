@@ -613,3 +613,48 @@ func TestRecentMessages_WhenHideCommandMessages_ExpectIsCommandOnRecent(t *testi
 			!helloMsg.IsCommand && ggMsg.IsCommand
 	}, 2*time.Second, 25*time.Millisecond)
 }
+
+func TestScreenEffectCommandsOverlapAndSuppressActiveRepeats(t *testing.T) {
+	b := bus.New(0)
+	env := newTestEnv(t, b)
+	density := 215
+	for _, item := range []struct{ trigger, action string }{{"snow", store.CommandActionSnow}, {"frost", store.CommandActionFrost}} {
+		_, err := env.ViewerStore.CreateCommand(store.CreateCommandInput{Trigger: item.trigger, Action: item.action, Enabled: true, DurationMs: 5000, DensityPct: &density})
+		require.NoError(t, err)
+	}
+	client := &wsClient{hub: env.Hub, send: make(chan []byte, ClientSendBuffer)}
+	env.Hub.register(client)
+	t.Cleanup(func() { env.Hub.unregister(client) })
+	for _, msg := range []struct{ id, user, command string }{{"1", "a", "!snow"}, {"2", "b", "!snow"}, {"3", "b", "!frost"}} {
+		require.NoError(t, b.Publish(bus.ChatMessageReceived(bus.ChatMessage{ID: msg.id, Platform: "twitch", UserID: msg.user, Username: msg.user, Message: msg.command})))
+	}
+	var effects []string
+	var reason string
+	timeout := time.After(4 * time.Second)
+	for {
+		select {
+		case data := <-client.send:
+			var frame struct {
+				Type, Effect, Reason string
+				Duration             int `json:"duration_ms"`
+				Density              int `json:"effect_density_pct"`
+			}
+			require.NoError(t, json.Unmarshal(data, &frame))
+			if frame.Reason != "" {
+				reason = frame.Reason
+			}
+			if frame.Type == "screen_effect" {
+				effects = append(effects, frame.Effect)
+				require.Equal(t, 5000, frame.Duration)
+				require.Equal(t, density, frame.Density)
+				if frame.Effect == store.CommandActionFrost {
+					require.Equal(t, []string{store.CommandActionSnow, store.CommandActionFrost}, effects)
+					require.Equal(t, "effect_active", reason)
+					return
+				}
+			}
+		case <-timeout:
+			t.Fatal("missing screen effect")
+		}
+	}
+}

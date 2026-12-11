@@ -14,7 +14,7 @@ import {
   validateAwardPoints,
   formatCommandAliasesForEditor,
 } from "../audience/viewer-model";
-import { buildCommandPayload, normalizeCommandAction } from "./command-model";
+import { buildCommandPayload, normalizeCommandAction, screenEffects } from "./command-model";
 import { readCatalogMediaFromRecord } from "./media-model";
 import { CommandFields, AwardFields } from "./Fields";
 import { useMedia } from "./useMedia";
@@ -35,6 +35,7 @@ export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
     splash_template: record.splash_template || "",
     sound: record.sound || "",
     duration_ms: String(record.duration_ms ?? 5000),
+    effect_density_pct: String(record.effect_density_pct ?? 100),
     image_asset: media.imageAsset,
     sound_file: media.soundFile,
     sound_volume: String(media.soundVolume),
@@ -225,7 +226,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                       )}
                     </div>
                     <span className="audience-catalog-items__meta">
-                      {t(
+                      {item.action && screenEffects.includes(item.action) ? t("effects." + item.action) : t(
                         "commands.action" +
                           ({
                             show_leaderboard: "Leaderboard",
@@ -456,6 +457,7 @@ function Editor({
               aliases: parseCommandAliasesText(draft.aliases),
               enabled: draft.enabled,
               action: draft.action,
+              effect_density_pct: Number(draft.effect_density_pct),
               cooldown_seconds: Number(draft.cooldown_seconds),
               award_id: draft.award_id,
               points: Number(draft.points),

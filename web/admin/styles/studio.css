@@ -1263,6 +1263,10 @@
     display: none;
   }
 
+  .studio-preview-mount .overlay-preview-note {
+    min-block-size: calc(3lh + 17px);
+  }
+
   .studio-compact-actions {
     position: fixed;
     right: var(--primitive-space-3);
@@ -1386,4 +1390,13 @@
   .studio-discard-dialog[open] .prompt-dialog__frame {
     animation: none;
   }
+}
+
+.screen-effect-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #314959, #152839 58%, #352640);
 }

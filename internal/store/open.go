@@ -12,13 +12,37 @@ import (
 	"github.com/muonsoft/errors"
 	"github.com/pressly/goose/v3"
 
+	_ "github.com/mechastrider/comm-relay/internal/store/migrations" // register Go migrations
+
 	_ "modernc.org/sqlite" // register pure-Go SQLite driver
 )
 
 //go:embed migrations/*.sql
 var embedMigrations embed.FS
 
-var gooseInit sync.Once
+// Legacy Goose mutates registered Go migrations while collecting them.
+var migrationMu sync.Mutex
+
+func migrateStore(db *sql.DB, version int) error {
+	migrationMu.Lock()
+	defer migrationMu.Unlock()
+	goose.SetBaseFS(embedMigrations)
+	if err := goose.SetDialect("sqlite3"); err != nil {
+		return err
+	}
+	if version == 35 || version == 36 {
+		// Early effects builds used these numbers before the dev migrations landed.
+		// Remove only markers whose canonical schema is missing, so Goose replays them.
+		_, err := db.Exec(`DELETE FROM goose_db_version
+ WHERE EXISTS (SELECT 1 FROM pragma_table_info('commands') WHERE name = 'effect_density_pct')
+ AND ((version_id = 35 AND NOT EXISTS (SELECT 1 FROM pragma_table_info('achievement_revisions') WHERE name = 'subject_ids'))
+ OR (version_id = 36 AND NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'ai_response_facts')))`)
+		if err != nil {
+			return errors.Errorf("reconcile effects branch migration history: %w", err)
+		}
+	}
+	return goose.Up(db, "migrations")
+}
 
 // Store is the local SQLite viewer stats database.
 type Store struct {
@@ -97,20 +121,7 @@ func Open(path string, opts OpenOptions) (*Store, error) {
 		return nil, errors.Errorf("prepare store bootstrap: %w", err)
 	}
 
-	var gooseDialectErr error
-	gooseInit.Do(func() {
-		goose.SetBaseFS(embedMigrations)
-		gooseDialectErr = goose.SetDialect("sqlite3")
-	})
-	if gooseDialectErr != nil {
-		closeErr := db.Close()
-		if closeErr != nil {
-			return nil, errors.Errorf("set goose dialect: %w (close database: %w)", gooseDialectErr, closeErr)
-		}
-		return nil, errors.Errorf("set goose dialect: %w", gooseDialectErr)
-	}
-
-	if err := goose.Up(db, "migrations"); err != nil {
+	if err := migrateStore(db, gooseVersionBefore); err != nil {
 		closeErr := db.Close()
 		if closeErr != nil {
 			return nil, errors.Errorf("run migrations: %w (close database: %w)", err, closeErr)
