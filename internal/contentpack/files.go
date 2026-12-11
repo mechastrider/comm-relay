@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -180,6 +181,12 @@ func loadBundle(dir string, create bool, scratch string) (*bundle, error) {
 				if e == nil {
 					b.raw[k] = digest(raw)
 					e = decode(raw, v)
+					if a, ok := v.(*achievement); ok && a.SubjectIDs != nil {
+						slices.Sort(a.SubjectIDs)
+						if a.Target == 0 {
+							a.Target = len(a.SubjectIDs)
+						}
+					}
 				}
 			}
 			if e == nil && recordID(v) != id {

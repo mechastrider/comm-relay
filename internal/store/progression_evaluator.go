@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -148,7 +149,7 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 		}
 	}
 
-	rows, err := tx.Query(`SELECT d.id, d.name, d.description, r.revision, r.metric, r.subject_id, r.target, r.repeatable
+	rows, err := tx.Query(`SELECT d.id, d.name, d.description, r.revision, r.metric, r.subject_id, r.subject_ids, r.target, r.repeatable
 		FROM achievement_definitions d
 		JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision
 		WHERE d.enabled = 1 AND d.deleted_at IS NULL AND r.metric = ?
@@ -161,11 +162,17 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 		var achievementID, name, description string
 		var revision, target, repeatable int
 		var metric ProgressionMetric
-		var subjectID sql.NullString
-		if err := rows.Scan(&achievementID, &name, &description, &revision, &metric, &subjectID, &target, &repeatable); err != nil {
+		var subjectID, encodedIDs sql.NullString
+		if err := rows.Scan(&achievementID, &name, &description, &revision, &metric, &subjectID, &encodedIDs, &target, &repeatable); err != nil {
 			return ProgressionEvaluationResult{}, errors.Errorf("scan affected progression rule: %w", err)
 		}
-		value, err := progressionMetricValue(tx, input.ViewerID, metric, subjectID.String)
+		var ids []string
+		if encodedIDs.Valid {
+			if err := json.Unmarshal([]byte(encodedIDs.String), &ids); err != nil {
+				return ProgressionEvaluationResult{}, err
+			}
+		}
+		value, err := progressionMetricValue(tx, input.ViewerID, metric, subjectID.String, ids)
 		if err != nil {
 			return ProgressionEvaluationResult{}, err
 		}

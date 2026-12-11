@@ -88,6 +88,7 @@ type achievement struct {
 	Announce    bool                    `json:"announce"`
 	Repeatable  bool                    `json:"repeatable"`
 	Metric      store.ProgressionMetric `json:"metric"`
+	SubjectIDs  []string                `json:"subject_ids,omitzero"`
 	SubjectID   string                  `json:"subject_id,omitempty"`
 	Target      int                     `json:"target"`
 }
@@ -169,6 +170,13 @@ func dependencies(v any) []key {
 	case *achievement:
 		switch x.Metric {
 		case store.ProgressionMetricCharacterReplyCount:
+			if x.SubjectIDs != nil {
+				deps := make([]key, 0, len(x.SubjectIDs))
+				for _, id := range x.SubjectIDs {
+					deps = append(deps, key{"characters", id})
+				}
+				return deps
+			}
 			if x.SubjectID != "" {
 				return []key{{"characters", x.SubjectID}}
 			}
@@ -229,7 +237,7 @@ func readProfile(db *store.Store, cfg config.Config) (records, error) {
 	}
 	for _, a := range achievements {
 		r := a.Revision
-		rows[key{"achievements", a.ID}] = &achievement{&a.IconAsset, a.ID, a.Name, a.Description, a.Enabled, a.Secret, a.Announce, r.Repeatable, r.Metric, r.SubjectID, r.Target}
+		rows[key{"achievements", a.ID}] = &achievement{&a.IconAsset, a.ID, a.Name, a.Description, a.Enabled, a.Secret, a.Announce, r.Repeatable, r.Metric, r.SubjectIDs, r.SubjectID, r.Target}
 	}
 	ai := cfg.AIMessages
 	for _, c := range ai.Characters {
@@ -291,7 +299,7 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 		_, err := db.CreateProgressionLevel(input)
 		return err
 	case *achievement:
-		input := store.CreateAchievementInput{IconAsset: x.IconAsset, ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectID: x.SubjectID, Target: x.Target}
+		input := store.CreateAchievementInput{IconAsset: x.IconAsset, ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectIDs: x.SubjectIDs, SubjectID: x.SubjectID, Target: x.Target}
 		if x.SubjectID != "" {
 			switch x.Metric {
 			case store.ProgressionMetricCharacterReplyCount:

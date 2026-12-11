@@ -225,6 +225,7 @@ type AchievementRevision struct {
 	AchievementID string
 	Revision      int
 	Metric        ProgressionMetric
+	SubjectIDs    []string
 	SubjectID     string
 	SubjectLabel  string
 	Target        int

@@ -24,6 +24,9 @@ export function ProgressionAchievementFields({
   const { t } = useLocale();
   const isReply =
     values["progression-achievement-metric"] === "character_reply_count";
+  const fixedList =
+    values["progression-achievement-metric"] === "character_reply_list";
+  const selected = values["progression-achievement-subjects"] as string[];
   const icon = String(values["progression-achievement-icon"] ?? "");
   const subject = String(values["progression-achievement-subject"] ?? "");
   const needsSubject = [
@@ -169,6 +172,9 @@ export function ProgressionAchievementFields({
           <option value="character_reply_count">
             {t("progression.replies")}
           </option>
+          <option value="character_reply_list">
+            {t("progression.replyList")}
+          </option>
           <option value="session_count" data-i18n="progression.metricSessions">
             {t("progression.metricSessions")}
           </option>
@@ -190,51 +196,97 @@ export function ProgressionAchievementFields({
         <div
           id="progression-subject-field"
           hidden={
+            !fixedList &&
             !["award_count", "command_count", "character_reply_count"].includes(
               String(values["progression-achievement-metric"]),
             )
           }
         >
           <label
-            htmlFor="progression-achievement-subject"
-            data-i18n="progression.subject"
-          >
-            {t(isReply ? "progression.character" : "progression.subject")}
-          </label>
-          <select
-            id="progression-achievement-subject"
-            value={subject}
-            onChange={(event) =>
-              change("progression-achievement-subject", event.target.value)
+            htmlFor={
+              fixedList
+                ? "progression-achievement-subjects"
+                : "progression-achievement-subject"
             }
-            disabled={busy || subjectLoading || !needsSubject}
-            required={needsSubject && !isReply}
-            aria-invalid={!!errors["progression-achievement-subject"]}
-            aria-describedby="progression-achievement-subject-error progression-subject-hint"
           >
-            <option value="">
-              {t(
-                subjectLoading
-                  ? "state.loading"
-                  : isReply
-                    ? "progression.anyCharacter"
-                    : "progression.subjectChoose",
-              )}
-            </option>
-            {missingSubject && (
-              <option value={subject}>
-                {subjectLoading || subjectError
-                  ? subject
-                  : t("progression.subjectUnavailable", { id: subject })}
-              </option>
+            {t(
+              fixedList
+                ? "progression.characters"
+                : isReply
+                  ? "progression.character"
+                  : "progression.subject",
             )}
-            {subjectOptions.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
+          </label>
+          {fixedList ? (
+            <select
+              id="progression-achievement-subjects"
+              multiple
+              required
+              value={selected}
+              onChange={(event) =>
+                change(
+                  "progression-achievement-subjects",
+                  Array.from(
+                    event.currentTarget.selectedOptions,
+                    (option) => option.value,
+                  ).sort(),
+                )
+              }
+              disabled={busy || subjectLoading}
+            >
+              {selected
+                .filter((id) => !subjectOptions.some((item) => item.id === id))
+                .map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              {subjectOptions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <select
+              id="progression-achievement-subject"
+              value={subject}
+              onChange={(event) =>
+                change("progression-achievement-subject", event.target.value)
+              }
+              disabled={busy || subjectLoading || !needsSubject}
+              required={needsSubject && !isReply}
+              aria-invalid={!!errors["progression-achievement-subject"]}
+              aria-describedby="progression-achievement-subject-error progression-subject-hint"
+            >
+              <option value="">
+                {t(
+                  subjectLoading
+                    ? "state.loading"
+                    : isReply
+                      ? "progression.anyCharacter"
+                      : "progression.subjectChoose",
+                )}
               </option>
-            ))}
-          </select>
-          <p id="progression-subject-hint" className="field-hint">
+              {missingSubject && (
+                <option value={subject}>
+                  {subjectLoading || subjectError
+                    ? subject
+                    : t("progression.subjectUnavailable", { id: subject })}
+                </option>
+              )}
+              {subjectOptions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          )}
+          <p
+            hidden={fixedList}
+            id="progression-subject-hint"
+            className="field-hint"
+          >
             {t(
               missingSubject && !subjectLoading && !subjectError
                 ? isReply
@@ -249,7 +301,7 @@ export function ProgressionAchievementFields({
             <div role="alert" className="notice notice--error">
               <p>
                 {t(
-                  isReply
+                  isReply || fixedList
                     ? "progression.characterLoadFailed"
                     : "progression.subjectLoadFailed",
                 )}
@@ -283,7 +335,12 @@ export function ProgressionAchievementFields({
           type="number"
           min="1"
           required={true}
-          value={String(values["progression-achievement-target"] ?? "")}
+          readOnly={fixedList}
+          value={
+            fixedList
+              ? selected.length
+              : String(values["progression-achievement-target"] ?? "")
+          }
           onChange={(event) =>
             change("progression-achievement-target", event.target.value)
           }
@@ -362,14 +419,17 @@ export function ProgressionAchievementFields({
             <input
               id="progression-achievement-repeatable"
               type="checkbox"
-              checked={Boolean(values["progression-achievement-repeatable"])}
+              checked={
+                !fixedList &&
+                Boolean(values["progression-achievement-repeatable"])
+              }
               onChange={(event) =>
                 change(
                   "progression-achievement-repeatable",
                   event.target.checked,
                 )
               }
-              disabled={busy}
+              disabled={busy || fixedList}
               aria-invalid={!!errors["progression-achievement-repeatable"]}
               aria-describedby={"progression-achievement-repeatable-error"}
             />
