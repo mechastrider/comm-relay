@@ -15,9 +15,22 @@ for (const width of [1440, 390]) {
     });
     await page.goto(runtime.url + "/#/studio");
     await page.locator('[data-studio-add-to-obs-action="done"]').click();
+    await page.locator("#studio-surface-recap").click();
+    const geometry = () => page.evaluate(() => {
+      const root = document.querySelector("#workspace-studio")!.getBoundingClientRect();
+      return ["#studio-sources-mount", "#studio-preview-mount", "#studio-inspector-mount", "#overlay-preview-stage"].map(id => {
+        const node = document.querySelector(id);
+        if (!node) return null;
+        const rect = node.getBoundingClientRect();
+        const scroll = document.querySelector("#workspace-studio")!.scrollTop;
+        return [rect.left - root.left, rect.top - root.top + scroll, rect.width].map(Math.round);
+      });
+    });
+    const adjacent = await geometry();
     await page.getByRole("button", { name: "Effects", exact: true }).click();
+    await expect.poll(geometry).toEqual(adjacent);
     const inspector = page.locator("#studio-inspector-mount");
-    await expect(inspector.locator("#effects-obs-url")).toHaveValue(runtime.url + "/overlay/effects/");
+    await expect(page.locator("#studio-follow-url-compact")).toHaveValue(runtime.url + "/overlay/effects/");
     for (const effect of ["effect_snow", "effect_frost", "effect_fireworks"]) {
       await inspector.locator("#studio-effect").selectOption(effect);
       await inspector.locator("#studio-effect-seconds").fill("1");
@@ -34,7 +47,7 @@ for (const width of [1440, 390]) {
     await page.locator("#studio-surface-recap").click();
     await page.keyboard.press("ArrowRight");
     await expect(page.locator("#studio-surface-effects")).toBeFocused();
-    await expect(page.locator("#studio-preview-mount iframe")).toHaveAttribute("src", "/overlay/effects/?preview=1");
+    await expect(page.locator("#studio-preview-mount iframe")).toHaveAttribute("src", /overlay\/effects\/\?preview=1&preview_background=/);
   });
 }
 

@@ -34,7 +34,6 @@ export function StudioFrame({
       data-workspace="studio"
       aria-labelledby="workspace-studio-heading"
       data-studio-mode={mode}
-      data-source={surface}
       className={
         "workspace studio-workspace workspace--active" +
         (collapsed ? " studio-surface-rail--collapsed" : "")

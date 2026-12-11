@@ -4,6 +4,7 @@ export default {
   "effects.effect_frost": "Frost",
   "effects.effect_fireworks": "Holiday fireworks",
   "obs.surfaceEffects": "Effects",
+  "effects.previewNote": "Rehearsal playback is visible only in Studio.",
   "effects.preview": "Effects preview",
   "effects.play": "Play preview",
   "effects.kind": "Effect",

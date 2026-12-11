@@ -13,7 +13,7 @@ import { configUpdateBase } from "../settings/values";
 import { uploadAsset, deleteAsset } from "../../services/assets";
 import { StudioFrame } from "./StudioFrame";
 import { Inspector } from "./Inspector";
-import { EffectInspector, SampleFrame, useEffectSample } from "./EffectPreview";
+import { EffectInspector, useEffectSample } from "./EffectPreview";
 import { Preview } from "./Preview";
 import { OBSSetup } from "./OBSSetup";
 import { Presets } from "./Presets";
@@ -67,6 +67,11 @@ export function Studio() {
   });
   const surface = source === "effects" ? "chat" : source;
   const rehearsal = useEffectSample();
+  const [effect, setEffect] = useState("effect_snow");
+  const [seconds, setSeconds] = useState("5");
+  const duration = Number(seconds) * 1000;
+  const canPlay = Number.isInteger(duration) && duration >= 1000 && duration <= 120000;
+  const playEffect = () => rehearsal.play(effect, duration);
   const [mode, setMode] = useState(() =>
       readStudioModePreference(preferenceStorage()),
     ),
@@ -339,7 +344,7 @@ export function Studio() {
     }));
     setPrompt("");
   };
-  const followURL = new URL(paths[surface], location.origin);
+  const followURL = new URL(source === "effects" ? "/overlay/effects/" : paths[surface], location.origin);
   if (surface === "leaderboard") followURL.searchParams.set("period", period);
   const pinnedURL = new URL(followURL);
   pinnedURL.searchParams.set("preset", selected.id);
@@ -431,8 +436,9 @@ export function Studio() {
             document.getElementById("studio-surface-" + next)?.focus();
           }
         }}
-        preview={source === "effects" ? <SampleFrame sample={rehearsal.sample} /> :
+        preview={
           <Preview
+            effectPreview={source === "effects" ? { ...rehearsal.sample, play: playEffect, canPlay } : undefined}
             preset={selected}
             surface={surface}
             follow={followURL.href}
@@ -440,7 +446,7 @@ export function Studio() {
             period={period}
           />
         }
-        inspector={source === "effects" ? <EffectInspector play={rehearsal.play} /> :
+        inspector={source === "effects" ? <EffectInspector effect={effect} seconds={seconds} setEffect={setEffect} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
           <>
             <Presets
               presets={presets}

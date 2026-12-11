@@ -160,5 +160,10 @@ function connect() {
 }
 
 const query = new URLSearchParams(location.search);
-if (query.has("preview")) play(query.get("effect"), Number(query.get("duration_ms")));
-else connect();
+if (query.has("preview")) {
+  const background = query.get("preview_background");
+  if (["white", "dark", "checker", "scene"].includes(background)) {
+    document.documentElement.classList.add("overlay-preview--" + background);
+  }
+  play(query.get("effect"), Number(query.get("duration_ms")));
+} else connect();

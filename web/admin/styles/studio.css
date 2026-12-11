@@ -1263,6 +1263,10 @@
     display: none;
   }
 
+  .studio-preview-mount .overlay-preview-note {
+    min-block-size: calc(3lh + 17px);
+  }
+
   .studio-compact-actions {
     position: fixed;
     right: var(--primitive-space-3);
@@ -1395,13 +1399,4 @@
   border: 0;
   border-radius: 6px;
   background: linear-gradient(145deg, #314959, #152839 58%, #352640);
-}
-
-.studio-workspace[data-source="effects"] :is(.studio-mode-switch, .studio-toolbar__actions, .studio-compact-actions, .studio-setup-reminder) {
-  display: none;
-}
-
-.studio-preview-mount > .screen-effect-preview {
-  max-height: 100%;
-  margin: auto;
 }

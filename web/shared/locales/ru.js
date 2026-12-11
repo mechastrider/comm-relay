@@ -4,6 +4,7 @@ export default {
   "effects.effect_frost": "Иней",
   "effects.effect_fireworks": "Новогодний фейерверк",
   "obs.surfaceEffects": "Эффекты",
+  "effects.previewNote": "Пробный запуск виден только в Студии.",
   "effects.preview": "Превью эффектов",
   "effects.play": "Воспроизвести",
   "effects.kind": "Эффект",

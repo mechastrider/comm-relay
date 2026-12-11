@@ -23,4 +23,4 @@ Studio and the command editor SHALL preview the same animation in isolation. Com
 
 #### Scenario: Studio rehearsal
 - **WHEN** the operator previews fireworks in Studio
-- **THEN** the Effects source shows the animation in the central preview, and its inspector offers effect selection, rehearsal duration, playback and the production Browser Source URL. Rehearsal settings do not modify saved commands
+- **THEN** the Effects source shows the animation in the shared Studio preview stage. Switching sources preserves the toolbar and column layout. The preview toolbar provides the production Browser Source URL, and the inspector offers effect selection, rehearsal duration and playback. Rehearsal settings do not modify saved commands

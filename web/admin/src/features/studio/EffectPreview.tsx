@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useLocale } from "../../app/locale";
 import { Button } from "../../components/Button";
-import { copyText } from "./preferences";
 import { Field } from "../../components/Field";
 import { screenEffects } from "../catalog/command-model";
 
@@ -35,37 +34,35 @@ export function EffectPlayer({ effect, duration }: { effect: string; duration: n
   </>;
 }
 
-export function EffectInspector({ play }: { play: (effect: string, duration: number) => void }) {
+export function EffectInspector({ effect, seconds, setEffect, setSeconds, play, canPlay }: {
+  effect: string;
+  seconds: string;
+  setEffect: (value: string) => void;
+  setSeconds: (value: string) => void;
+  play: () => void;
+  canPlay: boolean;
+}) {
   const { t } = useLocale();
-  const [effect, setEffect] = useState("effect_snow");
-  const [seconds, setSeconds] = useState("5");
-  const [copyStatus, setCopyStatus] = useState("");
-  const duration = Number(seconds) * 1000;
-  const url = new URL(source, location.origin).href;
   return (
-    <section className="panel overlay-appearance-panel">
-      <div className="panel__body form form--compact">
-          <Field><label htmlFor="studio-effect">{t("effects.kind")}</label>
-            <select id="studio-effect" value={effect} onChange={(event) => setEffect(event.target.value)}>
-              {screenEffects.map(key => <option key={key} value={key}>{t("effects." + key)}</option>)}
-            </select>
-          </Field>
-          <Field><label htmlFor="studio-effect-seconds">{t("effects.seconds")}</label>
-            <input id="studio-effect-seconds" type="number" min="1" max="120" value={seconds}
-              onChange={(event) => setSeconds(event.target.value)} />
-          </Field>
-          <Button type="button" disabled={!Number.isInteger(duration) || duration < 1000 || duration > 120000}
-            onClick={() => play(effect, duration)}>{t("effects.play")}</Button>
-          <Field><label htmlFor="effects-obs-url">{t("effects.source")}</label>
-            <input type="text" id="effects-obs-url" readOnly value={url}
-              onFocus={(event) => event.target.select()} />
-          </Field>
-          <Button type="button" onClick={async () => {
-            const copied = await copyText(url, document.querySelector<HTMLInputElement>("#effects-obs-url"));
-            setCopyStatus(t(copied ? "obs.copyCopied" : "obs.copyManual"));
-          }}>{t("studio.copyObsLink")}</Button>
-          {copyStatus && <span role="status">{copyStatus}</span>}
-      </div>
-    </section>
+    <div className="overlay-settings-column studio-inspector">
+      <section className="panel overlay-appearance-panel">
+        <div className="panel__body studio-inspector__body">
+          <div className="studio-inspector-essential form form--compact">
+            <Field>
+              <label htmlFor="studio-effect">{t("effects.kind")}</label>
+              <select id="studio-effect" value={effect} onChange={(event) => setEffect(event.target.value)}>
+                {screenEffects.map(key => <option key={key} value={key}>{t("effects." + key)}</option>)}
+              </select>
+            </Field>
+            <Field>
+              <label htmlFor="studio-effect-seconds">{t("effects.seconds")}</label>
+              <input id="studio-effect-seconds" type="number" min="1" max="120" step="0.001" value={seconds}
+                onChange={(event) => setSeconds(event.target.value)} />
+            </Field>
+            <Button type="button" disabled={!canPlay} onClick={play}>{t("effects.play")}</Button>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
