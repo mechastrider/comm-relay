@@ -126,6 +126,27 @@ test("Settings previews and applies Git pack edits", {tag: "@browser"}, async ({
 test("Settings explains a rejected keyword group and imports the corrected pack", async ({ page, runtime }) => {
   const dir = await mkdtemp(join(tmpdir(), "relay-pack-keywords-"));
   try {
+    const upload = await page.request.post(runtime.url + "/api/overlay/assets/upload", {
+      multipart: {
+        kind: "alert_image",
+        file: {
+          name: "portrait.png",
+          mimeType: "image/png",
+          buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFO0AAAAASUVORK5CYII=", "base64"),
+        },
+      },
+    });
+    expect(upload.ok()).toBeTruthy();
+    const profile = await (await page.request.get(runtime.url + "/api/config")).json();
+    profile.ai_messages.characters = [{
+      id: "host", label: "Host", voice_id: "voice", default_delivery: "neutral",
+      images: [{ id: "portrait", asset: (await upload.json()).filename }],
+    }];
+    profile.ai_messages.host_id = "host";
+    profile.admin.time_locale = "ru-RU";
+    const saved = await page.request.post(runtime.url + "/api/config/update", { data: profile });
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+
     const options = { directory: dir, sections: ["host"] };
     const preview = await page.request.post(runtime.url + "/api/packs/export", {
       data: { ...options, dry_run: true },
@@ -135,10 +156,6 @@ test("Settings explains a rejected keyword group and imports the corrected pack"
       data: { ...options, expected: (await preview.json()).token },
     });
     expect(exported.ok()).toBeTruthy();
-    const locale = await page.request.post(runtime.url + "/api/config/update?partial=1", {
-      data: { admin: { time_locale: "ru-RU" } },
-    });
-    expect(locale.ok()).toBeTruthy();
     const file = join(dir, "host", "host.json");
     const host = JSON.parse(await readFile(file, "utf8"));
     const phrases = Array.from({length: 33}, (_, i) => "фраза " + (i + 1));
@@ -174,6 +191,6 @@ test("Settings explains a rejected keyword group and imports the corrected pack"
     await panel.getByRole("button", { name: "Применить план" }).click();
     await expect(panel.getByRole("status")).toContainText("Готово");
     const config = await (await page.request.get(runtime.url + "/api/config")).json();
-    expect(config.ai_messages.keyword_rules[0]).toMatchObject({ enabled: false, groups: [phrases] });
+    expect(config.ai_messages.keyword_rules[0]).toMatchObject({ enabled: true, groups: [phrases] });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
