@@ -130,6 +130,9 @@ func selection(src, dst records, o Options) map[key]bool {
 			return
 		}
 		for _, dep := range dependencies(src[k]) {
+			if o.Action == "import" && dep.Section == "host" && !o.Host && !slices.Contains(o.Sections, "host") {
+				continue
+			}
 			add(dep)
 		}
 	}

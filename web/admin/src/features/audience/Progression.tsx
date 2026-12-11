@@ -161,11 +161,22 @@ export function Progression() {
           values: {
             ...draft.values,
             [id]: value,
+            ...(id === "progression-achievement-character_id"
+              ? { "progression-achievement-image_id": "" }
+              : {}),
+            ...(id === "progression-achievement-response_type" &&
+            value === "character_reply"
+              ? { "progression-achievement-rule_id": "" }
+              : {}),
             ...(id === "progression-achievement-metric" &&
             draft.values[id] !== value
               ? {
                   "progression-achievement-subject": "",
                   "progression-achievement-subjects": [],
+                  "progression-achievement-response_type": "",
+                  "progression-achievement-character_id": "",
+                  "progression-achievement-image_id": "",
+                  "progression-achievement-rule_id": "",
                 }
               : {}),
           },
@@ -480,6 +491,9 @@ export function Progression() {
           (old.subject_id || "") !== payload.subject_id ||
           JSON.stringify(old.subject_ids) !==
             JSON.stringify(payload.subject_ids) ||
+          (
+            ["response_type", "character_id", "image_id", "rule_id"] as const
+          ).some((key) => (old[key] || "") !== (payload[key] || "")) ||
           old.target !== payload.target ||
           old.repeatable !== payload.repeatable)
       )
@@ -515,6 +529,25 @@ export function Progression() {
     replyList ||
     values["progression-achievement-metric"] === "character_reply_count";
   const condition = (revision: Revision) => {
+    if (revision.metric === "ai_response_count") {
+      const character = characters.find(
+        (ch) => ch.id === revision.character_id,
+      );
+      const image = character?.images.find((im) => im.id === revision.image_id);
+      const rule = runtime.config?.ai_messages?.keyword_rules?.find(
+        (r) => r.id === revision.rule_id,
+      );
+      return [
+        t("progression.aiResponses"),
+        revision.response_type && t("progression." + revision.response_type),
+        character?.label || revision.character_id,
+        image?.description || revision.image_id,
+        rule?.name || revision.rule_id,
+        "× " + revision.target,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    }
     if (revision.subject_ids) {
       const names = revision.subject_ids.map(
         (id) => characters.find((ch) => ch.id === id)?.label || id,
@@ -716,6 +749,14 @@ export function Progression() {
           subject_ids: replyList
             ? (values["progression-achievement-subjects"] as string[])
             : undefined,
+          response_type: String(
+            values["progression-achievement-response_type"] || "",
+          ),
+          character_id: String(
+            values["progression-achievement-character_id"] || "",
+          ),
+          image_id: String(values["progression-achievement-image_id"] || ""),
+          rule_id: String(values["progression-achievement-rule_id"] || ""),
           subject_id: String(values["progression-achievement-subject"]),
           target: Number(values["progression-achievement-target"]),
           repeatable: Boolean(values["progression-achievement-repeatable"]),

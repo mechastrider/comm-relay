@@ -172,8 +172,12 @@ func (s *Service) persistJobLocked(ctx context.Context, j *Job) (*store.ReplyPro
 	j.Revision++
 	j.UpdatedAt = s.now()
 	r, err := record(j)
-	if err == nil && j.State == "dispatched" && j.Kind == "character_reply" && j.TargetID != "" && j.ViewerID != "" {
-		result, err = s.db.DispatchCharacterReply(ctx, r, previous, j.Platform, j.MessageID, j.Name, j.TargetID)
+	if err == nil && j.State == "dispatched" && (j.Kind == "character_reply" || j.Kind == "keyword_reaction") && j.Prepared != nil && j.ViewerID != "" {
+		response := config.ReactionFilter{ResponseType: j.Kind, CharacterID: j.Prepared.CharacterID, ImageID: j.Prepared.ImageID}
+		if j.Kind == "keyword_reaction" {
+			response.RuleID = j.Prepared.RuleID
+		}
+		result, err = s.db.DispatchAIResponse(ctx, r, previous, j.Platform, j.MessageID, j.Name, response)
 	} else if err == nil {
 		err = s.db.UpdateAIRecord(ctx, r, previous)
 	}

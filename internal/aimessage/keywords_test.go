@@ -1,6 +1,7 @@
 package aimessage
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 func TestKeywordMatching(t *testing.T) {
@@ -70,6 +72,12 @@ func TestKeywordSilenceConsumesOneCallAndKeepsExplicitRequestAvailable(t *testin
 func TestKeywordRehearsalAndReviewedLiveResponse(t *testing.T) {
 	s, cfg, frames := fixture(t)
 	rule := config.KeywordRule{ID: "bye", Name: "Farewell", CharacterID: "jake", ImageIDs: []string{"image"}, Groups: [][]string{{"пока"}}, Instruction: "Only when leaving."}
+	var bundles []store.ReplyProgression
+	s.replyProgression = func(_ context.Context, result store.ReplyProgression) { bundles = append(bundles, result) }
+	for _, filter := range []config.ReactionFilter{{ResponseType: "keyword_reaction"}, {RuleID: "bye", CharacterID: "jake", ImageID: "image"}, {RuleID: "broad"}} {
+		_, err := s.db.CreateAchievement(store.CreateAchievementInput{Name: "Reaction", Enabled: true, Metric: store.ProgressionMetricAIResponseCount, ReactionFilter: filter, Target: 1})
+		require.NoError(t, err)
+	}
 	calls := 0
 	decision := "allow"
 	s.provider.Client = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
@@ -99,7 +107,7 @@ func TestKeywordRehearsalAndReviewedLiveResponse(t *testing.T) {
 	require.NoError(t, cfg.Mutate(func(c *config.Config) error { c.AIMessages.KeywordRules = rules; return nil }))
 	s.Sync(t.Context())
 	*frames = nil
-	j, err := s.AdmitKeyword(t.Context(), "twitch", "a", "viewer", "Viewer", "всем пока", "")
+	j, err := s.AdmitKeyword(t.Context(), "twitch", "a", "twitch:viewer", "Viewer", "всем пока", "")
 	require.NoError(t, err)
 	calls = 0
 	decision = "review"
@@ -108,10 +116,13 @@ func TestKeywordRehearsalAndReviewedLiveResponse(t *testing.T) {
 	require.Equal(t, "bye", s.jobs[j.ID].Keyword.ID)
 	require.Equal(t, "review_pending", s.jobs[j.ID].State)
 	require.Empty(t, *frames)
+	require.Empty(t, bundles)
 	approved, err := s.Action(t.Context(), j.ID, s.jobs[j.ID].Revision, "approve")
 	require.NoError(t, err)
 	s.process(t.Context(), approved.ID)
 	require.Equal(t, "dispatched", s.jobs[j.ID].State)
+	require.Len(t, bundles, 1)
+	require.Len(t, bundles[0].Bundle.Unlocks, 2)
 	require.Len(t, *frames, 1)
 	require.Equal(t, 2, calls)
 	_, err = s.AdmitKeyword(t.Context(), "twitch", "after-dispatch", "other", "Viewer", "пока", "")

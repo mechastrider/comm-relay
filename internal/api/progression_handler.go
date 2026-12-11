@@ -97,6 +97,7 @@ func progressionReconciliationStatusFromStore(status store.ProgressionReconcilia
 }
 
 type achievementRevisionResponse struct {
+	config.ReactionFilter
 	Metric       string   `json:"metric"`
 	SubjectIDs   []string `json:"subject_ids,omitempty"`
 	SubjectID    string   `json:"subject_id,omitempty"`
@@ -118,7 +119,7 @@ type achievementResponse struct {
 }
 
 func achievementFromStore(item store.AchievementDefinition) achievementResponse {
-	return achievementResponse{IconAsset: item.IconAsset, ID: item.ID, Name: item.Name, Description: item.Description, Enabled: item.Enabled, Secret: item.Secret, Announce: item.Announce, ActiveRevision: item.ActiveRevision, Revision: achievementRevisionResponse{Metric: string(item.Revision.Metric), SubjectIDs: item.Revision.SubjectIDs, SubjectID: item.Revision.SubjectID, SubjectLabel: item.Revision.SubjectLabel, Target: item.Revision.Target, Repeatable: item.Revision.Repeatable}}
+	return achievementResponse{IconAsset: item.IconAsset, ID: item.ID, Name: item.Name, Description: item.Description, Enabled: item.Enabled, Secret: item.Secret, Announce: item.Announce, ActiveRevision: item.ActiveRevision, Revision: achievementRevisionResponse{ReactionFilter: item.Revision.ReactionFilter, Metric: string(item.Revision.Metric), SubjectIDs: item.Revision.SubjectIDs, SubjectID: item.Revision.SubjectID, SubjectLabel: item.Revision.SubjectLabel, Target: item.Revision.Target, Repeatable: item.Revision.Repeatable}}
 }
 
 func (h *progressionHandler) available(w http.ResponseWriter) bool {
@@ -195,6 +196,7 @@ type progressionLevelRequest struct {
 	Announce  bool   `json:"announce"`
 }
 type progressionAchievementRequest struct {
+	config.ReactionFilter
 	IconAsset    *string  `json:"icon_asset"`
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
@@ -300,7 +302,7 @@ func (h *progressionHandler) handleLevelDelete(w http.ResponseWriter, r *http.Re
 }
 
 func achievementInput(request progressionAchievementRequest) store.CreateAchievementInput {
-	return store.CreateAchievementInput{IconAsset: request.IconAsset, ID: request.ID, Name: request.Name, Description: request.Description, Enabled: request.Enabled, Secret: request.Secret, Announce: request.Announce, Metric: store.ProgressionMetric(strings.TrimSpace(request.Metric)), SubjectIDs: request.SubjectIDs, SubjectID: request.SubjectID, SubjectLabel: request.SubjectLabel, Target: request.Target, Repeatable: request.Repeatable, Now: time.Now()}
+	return store.CreateAchievementInput{ReactionFilter: request.ReactionFilter, IconAsset: request.IconAsset, ID: request.ID, Name: request.Name, Description: request.Description, Enabled: request.Enabled, Secret: request.Secret, Announce: request.Announce, Metric: store.ProgressionMetric(strings.TrimSpace(request.Metric)), SubjectIDs: request.SubjectIDs, SubjectID: request.SubjectID, SubjectLabel: request.SubjectLabel, Target: request.Target, Repeatable: request.Repeatable, Now: time.Now()}
 }
 
 func (h *progressionHandler) handleAchievementCreate(w http.ResponseWriter, r *http.Request) {
@@ -534,6 +536,10 @@ func (h *progressionHandler) validateAchievementMediaAndCharacter(w http.Respons
 	}
 	r.Metric = strings.TrimSpace(r.Metric)
 	r.SubjectID = strings.TrimSpace(r.SubjectID)
+	if err := r.ValidateCatalog(h.cfg.Snapshot().AIMessages); err != nil {
+		writeFieldErrors(w, http.StatusUnprocessableEntity, "Invalid reaction filter.", config.ValidationFields(err))
+		return false
+	}
 	if len(r.SubjectIDs) > 0 {
 		slices.Sort(r.SubjectIDs)
 		catalog := h.cfg.Snapshot().AIMessages.Characters

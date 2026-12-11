@@ -141,7 +141,9 @@ func (s *Store) reconcileProgressionBatch(ctx context.Context, batchSize int, no
 			ProgressionMetricAwardCount,
 			ProgressionMetricCommandCount,
 			ProgressionMetricSessionCount,
-			ProgressionMetricCharacterReplyCount, ProgressionMetricContractWinCount,
+			ProgressionMetricCharacterReplyCount,
+			ProgressionMetricAIResponseCount,
+			ProgressionMetricContractWinCount,
 		} {
 			if _, err := s.evaluateProgressionLocked(tx, ProgressionEvaluationInput{ViewerID: viewerID, CauseMetric: metric, Backfilled: true, Now: now}); err != nil {
 				return false, errors.Errorf("evaluate progression reconciliation viewer: %w", err)
