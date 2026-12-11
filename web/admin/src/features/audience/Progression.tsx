@@ -22,6 +22,7 @@ import {
   type Achievement,
   type ProgressionSettings,
   type Values,
+  type FieldValue,
   type Group,
   type Revision,
 } from "./progression-model";
@@ -130,7 +131,7 @@ export function Progression() {
     setErrors({});
     setError("");
   };
-  const change = (id: string, value: string | boolean) => {
+  const change = (id: string, value: FieldValue) => {
     if (id === "progression-achievement-icon" && value !== draftIcon.current)
       releaseDraftIcon();
     if (id === "progression-achievement-search") {
@@ -162,7 +163,10 @@ export function Progression() {
             [id]: value,
             ...(id === "progression-achievement-metric" &&
             draft.values[id] !== value
-              ? { "progression-achievement-subject": "" }
+              ? {
+                  "progression-achievement-subject": "",
+                  "progression-achievement-subjects": [],
+                }
               : {}),
           },
         },
@@ -474,6 +478,8 @@ export function Progression() {
         achievement.id &&
         (old.metric !== payload.metric ||
           (old.subject_id || "") !== payload.subject_id ||
+          JSON.stringify(old.subject_ids) !==
+            JSON.stringify(payload.subject_ids) ||
           old.target !== payload.target ||
           old.repeatable !== payload.repeatable)
       )
@@ -503,7 +509,21 @@ export function Progression() {
       void statusResource.refresh();
     }
   };
+  const replyList =
+    values["progression-achievement-metric"] === "character_reply_list";
+  const replyMetric =
+    replyList ||
+    values["progression-achievement-metric"] === "character_reply_count";
   const condition = (revision: Revision) => {
+    if (revision.subject_ids) {
+      const names = revision.subject_ids.map(
+        (id) => characters.find((ch) => ch.id === id)?.label || id,
+      );
+      return (
+        t("progression.replyList") +
+        (names.length ? " · " + names.join(", ") : "")
+      );
+    }
     if (revision.metric === "character_reply_count") {
       const character =
         characters.find((ch) => ch.id === revision.subject_id)?.label ||
@@ -693,6 +713,9 @@ export function Progression() {
         achievementsEmpty={!filtered.length}
         condition={condition({
           metric: String(values["progression-achievement-metric"]),
+          subject_ids: replyList
+            ? (values["progression-achievement-subjects"] as string[])
+            : undefined,
           subject_id: String(values["progression-achievement-subject"]),
           target: Number(values["progression-achievement-target"]),
           repeatable: Boolean(values["progression-achievement-repeatable"]),
@@ -709,7 +732,7 @@ export function Progression() {
         }
         failed={failed}
         subjectOptions={
-          values["progression-achievement-metric"] === "character_reply_count"
+          replyMetric
             ? characters.map(({ id, label }) => ({ id, label }))
             : ((String(values["progression-achievement-metric"]) ===
               "award_count"
@@ -725,7 +748,7 @@ export function Progression() {
               })) ?? [])
         }
         subjectLoading={
-          values["progression-achievement-metric"] === "character_reply_count"
+          replyMetric
             ? !runtime.config && !runtime.configError
             : awards.loading ||
               commands.loading ||
@@ -733,14 +756,12 @@ export function Progression() {
               (!commands.data && !commands.error)
         }
         subjectError={
-          values["progression-achievement-metric"] === "character_reply_count"
+          replyMetric
             ? !!runtime.configError
             : !!(awards.error || commands.error)
         }
         retrySubjects={() => {
-          if (
-            values["progression-achievement-metric"] === "character_reply_count"
-          ) {
+          if (replyMetric) {
             void runtime.refreshConfig().catch(() => undefined);
             return;
           }

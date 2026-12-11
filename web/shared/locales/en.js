@@ -1017,6 +1017,8 @@ export default {
   "progression.iconFormats": "SVG, JPEG or PNG, up to 512 KiB. SVG supports static shapes and gradients.",
   "progression.iconRemove": "Remove icon",
   "progression.copy": "Create a copy",
+  "progression.replyList": "Reply from every selected character",
+  "progression.characters": "Characters",
   "progression.replies": "Character replies",
   "progression.anyCharacter": "Any character",
   "progression.character": "Character",

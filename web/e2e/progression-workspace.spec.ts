@@ -298,3 +298,61 @@ test("streamer copies a character achievement and retains its vector icon @brows
       .icon_asset,
   ).toBeFalsy();
 });
+
+test("operator saves a fixed cast and sees current character names @browser", async ({
+  page,
+  runtime,
+}) => {
+  const config = await (
+    await page.request.get(runtime.url + "/api/config")
+  ).json();
+  const cast = ["jake", "ryana", "fahad", "malthus", "bounty_hunter", "rom"];
+  config.ai_messages.characters = cast.map((id) => ({
+    id,
+    label: id.toUpperCase(),
+    voice_id: "voice",
+    default_delivery: "neutral",
+    images: [{ id: "portrait", asset: "asset_test.png" }],
+  }));
+  const saveCatalog = async () => {
+    const response = await page.request.post(
+      runtime.url + "/api/config/update?ai_section=characters",
+      { data: config },
+    );
+    expect(response.ok(), await response.text()).toBeTruthy();
+  };
+  await saveCatalog();
+  await page.reload();
+  await open(page, runtime.url);
+  await page.locator("#progression-achievement-tab").click();
+  await page.locator("#progression-achievement-new").click();
+  await page.locator("#progression-achievement-name").fill("На всех частотах");
+  await page
+    .locator("#progression-achievement-metric")
+    .selectOption("character_reply_list");
+  const subjects = page.locator("#progression-achievement-subjects");
+  await expect(subjects.getByRole("option", { name: "FAHAD" })).toHaveCount(1);
+  await subjects.selectOption(cast);
+  await expect(page.locator("#progression-achievement-target")).toHaveValue(
+    "6",
+  );
+  await page.locator("#progression-submit-5").click();
+  const rule = page.getByRole("option", { name: /На всех частотах/ });
+  await expect(rule).toContainText("FAHAD");
+  config.ai_messages.characters[2].label = "Engineer";
+  config.ai_messages.characters.push({
+    ...config.ai_messages.characters[0],
+    id: "extra",
+    label: "Seventh",
+  });
+  await saveCatalog();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator("#progression-achievement-tab").click();
+  await expect(rule).toContainText("Engineer");
+  await rule.click();
+  await expect(subjects).toHaveValues(cast);
+  await expect(page.locator("#progression-achievement-target")).toHaveValue(
+    "6",
+  );
+});
