@@ -1,4 +1,5 @@
-import { EffectDensity, EffectPlayer } from "../studio/EffectPreview";
+import { PhraseFields } from "./PhraseFields";
+import { EffectDensity, EffectPlayer, effectDurationStepBase } from "../studio/EffectPreview";
 import { screenEffects } from "./command-model";
 import { Field, FormSection } from "../../components/Field";
 import { Button } from "../../components/Button";
@@ -187,7 +188,7 @@ export function CommandFields({
         {screenEffects.includes(draft.action) && <>
           <Field>
             <label htmlFor="command-effect-duration">{t("effects.seconds")}</label>
-            <input id="command-effect-duration" type="number" min="1" max="120" step="0.001" required
+            <input id="command-effect-duration" type="number" min={effectDurationStepBase(Number(draft.duration_ms) / 1000)} max="120" step="1" required
               value={draft.duration_ms === "" ? "" : Number(draft.duration_ms) / 1000}
               onChange={event => change("duration_ms", event.target.value === "" ? "" : String(Math.round(Number(event.target.value) * 1000)))}
               disabled={busy} aria-invalid={!!errors.duration_ms} />
@@ -195,6 +196,7 @@ export function CommandFields({
           </Field>
           <EffectDensity id="command-effect-density" value={Number(draft.effect_density_pct)}
             change={value => change("effect_density_pct", String(value))} disabled={busy} />
+          <PhraseFields draft={draft} change={change} busy={busy} error={errors.phrase_rule} />
           <EffectPlayer density={Number(draft.effect_density_pct)} effect={draft.action} duration={Number(draft.duration_ms)} />
         </>}
         <Field

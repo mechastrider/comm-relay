@@ -2,6 +2,8 @@
 export default {
   "effects.effect_snow": "Snow",
   "effects.effect_frost": "Frost",
+  "effects.phraseEnabled": "Trigger from chat phrases",
+  "effects.phrasePause": "Pause between automatic starts (seconds)",
   "effects.effect_fireworks": "Holiday fireworks",
   "obs.surfaceEffects": "Effects",
   "effects.previewNote": "Rehearsal playback is visible only in Studio.",

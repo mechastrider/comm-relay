@@ -24,24 +24,25 @@ func newCommandsHandler(viewerStore *store.Store) *commandsHandler {
 }
 
 type commandResponse struct {
-	ID              string   `json:"id"`
-	Action          string   `json:"action"`
-	Trigger         string   `json:"trigger"`
-	Aliases         []string `json:"aliases"`
-	Enabled         bool     `json:"enabled"`
-	CooldownSeconds int      `json:"cooldown_seconds"`
-	Points          *int     `json:"points,omitempty"`
-	AwardID         string   `json:"award_id,omitempty"`
-	SplashTemplate  string   `json:"splash_template"`
-	Sound           string   `json:"sound"`
-	DurationMs      int      `json:"duration_ms"`
-	DensityPct      *int     `json:"effect_density_pct,omitempty"`
-	ImageAsset      string   `json:"image_asset,omitempty"`
-	SoundFile       string   `json:"sound_file,omitempty"`
-	SoundVolume     int      `json:"sound_volume"`
-	Layout          string   `json:"layout"`
-	ImageFit        string   `json:"image_fit"`
-	ImageSizePct    int      `json:"image_size_pct"`
+	ID              string            `json:"id"`
+	Action          string            `json:"action"`
+	Trigger         string            `json:"trigger"`
+	Aliases         []string          `json:"aliases"`
+	Enabled         bool              `json:"enabled"`
+	CooldownSeconds int               `json:"cooldown_seconds"`
+	Points          *int              `json:"points,omitempty"`
+	AwardID         string            `json:"award_id,omitempty"`
+	SplashTemplate  string            `json:"splash_template"`
+	Sound           string            `json:"sound"`
+	DurationMs      int               `json:"duration_ms"`
+	DensityPct      *int              `json:"effect_density_pct,omitempty"`
+	PhraseRule      *store.PhraseRule `json:"phrase_rule,omitempty"`
+	ImageAsset      string            `json:"image_asset,omitempty"`
+	SoundFile       string            `json:"sound_file,omitempty"`
+	SoundVolume     int               `json:"sound_volume"`
+	Layout          string            `json:"layout"`
+	ImageFit        string            `json:"image_fit"`
+	ImageSizePct    int               `json:"image_size_pct"`
 }
 
 type commandsListResponse struct {
@@ -68,6 +69,7 @@ func commandFromStore(cmd store.Command) commandResponse {
 		Sound:           cmd.Sound,
 		DurationMs:      cmd.DurationMs,
 		DensityPct:      cmd.DensityPct,
+		PhraseRule:      cmd.PhraseRule,
 	}
 	if cmd.AwardID != "" {
 		resp.AwardID = cmd.AwardID
@@ -108,24 +110,25 @@ func (h *commandsHandler) handleList(w http.ResponseWriter, r *http.Request) {
 }
 
 type createCommandRequest struct {
-	ID              string   `json:"id"`
-	Action          string   `json:"action,omitempty"`
-	Trigger         string   `json:"trigger"`
-	Aliases         []string `json:"aliases"`
-	Enabled         bool     `json:"enabled"`
-	CooldownSeconds int      `json:"cooldown_seconds"`
-	Points          *int     `json:"points,omitempty"`
-	AwardID         string   `json:"award_id,omitempty"`
-	SplashTemplate  string   `json:"splash_template"`
-	Sound           string   `json:"sound"`
-	DurationMs      int      `json:"duration_ms"`
-	DensityPct      *int     `json:"effect_density_pct,omitempty"`
-	ImageAsset      string   `json:"image_asset,omitempty"`
-	SoundFile       string   `json:"sound_file,omitempty"`
-	SoundVolume     *int     `json:"sound_volume,omitempty"`
-	Layout          string   `json:"layout,omitempty"`
-	ImageFit        string   `json:"image_fit,omitempty"`
-	ImageSizePct    *int     `json:"image_size_pct,omitempty"`
+	ID              string            `json:"id"`
+	Action          string            `json:"action,omitempty"`
+	Trigger         string            `json:"trigger"`
+	Aliases         []string          `json:"aliases"`
+	Enabled         bool              `json:"enabled"`
+	CooldownSeconds int               `json:"cooldown_seconds"`
+	Points          *int              `json:"points,omitempty"`
+	AwardID         string            `json:"award_id,omitempty"`
+	SplashTemplate  string            `json:"splash_template"`
+	Sound           string            `json:"sound"`
+	DurationMs      int               `json:"duration_ms"`
+	DensityPct      *int              `json:"effect_density_pct,omitempty"`
+	PhraseRule      *store.PhraseRule `json:"phrase_rule,omitempty"`
+	ImageAsset      string            `json:"image_asset,omitempty"`
+	SoundFile       string            `json:"sound_file,omitempty"`
+	SoundVolume     *int              `json:"sound_volume,omitempty"`
+	Layout          string            `json:"layout,omitempty"`
+	ImageFit        string            `json:"image_fit,omitempty"`
+	ImageSizePct    *int              `json:"image_size_pct,omitempty"`
 }
 
 func (h *commandsHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
@@ -161,6 +164,7 @@ func (h *commandsHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 		Sound:           request.Sound,
 		DurationMs:      request.DurationMs,
 		DensityPct:      request.DensityPct,
+		PhraseRule:      request.PhraseRule,
 		ImageAsset:      request.ImageAsset,
 		SoundFile:       request.SoundFile,
 		SoundVolume:     catalogSoundVolumeFromRequest(request.SoundVolume),
@@ -231,24 +235,25 @@ func (h *commandsHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 type updateCommandRequest struct {
-	ID              string   `json:"id"`
-	Action          string   `json:"action,omitempty"`
-	Trigger         string   `json:"trigger"`
-	Aliases         []string `json:"aliases"`
-	Enabled         bool     `json:"enabled"`
-	CooldownSeconds int      `json:"cooldown_seconds"`
-	Points          *int     `json:"points,omitempty"`
-	AwardID         string   `json:"award_id,omitempty"`
-	SplashTemplate  string   `json:"splash_template"`
-	Sound           string   `json:"sound"`
-	DurationMs      int      `json:"duration_ms"`
-	DensityPct      *int     `json:"effect_density_pct,omitempty"`
-	ImageAsset      string   `json:"image_asset,omitempty"`
-	SoundFile       string   `json:"sound_file,omitempty"`
-	SoundVolume     *int     `json:"sound_volume,omitempty"`
-	Layout          string   `json:"layout,omitempty"`
-	ImageFit        string   `json:"image_fit,omitempty"`
-	ImageSizePct    *int     `json:"image_size_pct,omitempty"`
+	ID              string            `json:"id"`
+	Action          string            `json:"action,omitempty"`
+	Trigger         string            `json:"trigger"`
+	Aliases         []string          `json:"aliases"`
+	Enabled         bool              `json:"enabled"`
+	CooldownSeconds int               `json:"cooldown_seconds"`
+	Points          *int              `json:"points,omitempty"`
+	AwardID         string            `json:"award_id,omitempty"`
+	SplashTemplate  string            `json:"splash_template"`
+	Sound           string            `json:"sound"`
+	DurationMs      int               `json:"duration_ms"`
+	DensityPct      *int              `json:"effect_density_pct,omitempty"`
+	PhraseRule      *store.PhraseRule `json:"phrase_rule,omitempty"`
+	ImageAsset      string            `json:"image_asset,omitempty"`
+	SoundFile       string            `json:"sound_file,omitempty"`
+	SoundVolume     *int              `json:"sound_volume,omitempty"`
+	Layout          string            `json:"layout,omitempty"`
+	ImageFit        string            `json:"image_fit,omitempty"`
+	ImageSizePct    *int              `json:"image_size_pct,omitempty"`
 }
 
 func (h *commandsHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
@@ -288,6 +293,7 @@ func (h *commandsHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		Sound:           request.Sound,
 		DurationMs:      request.DurationMs,
 		DensityPct:      request.DensityPct,
+		PhraseRule:      request.PhraseRule,
 		ImageAsset:      request.ImageAsset,
 		SoundFile:       request.SoundFile,
 		SoundVolume:     catalogSoundVolumeFromRequest(request.SoundVolume),
@@ -400,4 +406,24 @@ func (h *commandsHandler) handleDelete(w http.ResponseWriter, r *http.Request) {
 		h.ai.CancelAll(r.Context(), "catalog_changed")
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"deleted": true})
+}
+
+func checkEffectPhrases(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Text string           `json:"text"`
+		Rule store.PhraseRule `json:"rule"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&input); err != nil {
+		writeError(w, 400, "invalid JSON")
+		return
+	}
+	input.Rule.Enabled = true
+	if err := input.Rule.Validate(store.CommandActionSnow); err != nil {
+		writeError(w, 400, err.Error())
+		return
+	}
+	match := aimessage.ParsePhraseMessage(input.Text).Match(input.Rule.Groups, input.Rule.AllowTypo)
+	writeJSON(w, 200, map[string]any{"match": match})
 }

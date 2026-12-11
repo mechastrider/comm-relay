@@ -107,6 +107,9 @@ func validateResolvedCommand(index int, cmd ResolvedCommand) error {
 		return fmt.Errorf("%s: %w", prefix, err)
 	}
 
+	if err := cmd.PhraseRule.Validate(action); err != nil {
+		return err
+	}
 	if cmd.DensityPct != nil && (!store.IsScreenEffect(action) || *cmd.DensityPct < 10 || *cmd.DensityPct > 300) {
 		return fmt.Errorf("%s: effect_density_pct must be between 10 and 300 for screen effects", prefix)
 	}

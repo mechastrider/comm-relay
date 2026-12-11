@@ -47,6 +47,7 @@ type Command struct {
 	Sound           string
 	DurationMs      int
 	DensityPct      *int
+	PhraseRule      *PhraseRule
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int

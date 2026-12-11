@@ -14,7 +14,7 @@ import {
   validateAwardPoints,
   formatCommandAliasesForEditor,
 } from "../audience/viewer-model";
-import { buildCommandPayload, normalizeCommandAction, screenEffects } from "./command-model";
+import { buildCommandPayload, phraseRuleFromDraft, normalizeCommandAction, screenEffects } from "./command-model";
 import { readCatalogMediaFromRecord } from "./media-model";
 import { CommandFields, AwardFields } from "./Fields";
 import { useMedia } from "./useMedia";
@@ -35,6 +35,10 @@ export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
     splash_template: record.splash_template || "",
     sound: record.sound || "",
     duration_ms: String(record.duration_ms ?? 5000),
+    phrase_enabled: record.phrase_rule?.enabled ?? false,
+    phrase_groups: record.phrase_rule?.groups?.map(group => group.join("|")).join("\n") ?? "",
+    phrase_typo: record.phrase_rule?.allow_typo ?? false,
+    phrase_pause: String(record.phrase_rule?.pause_seconds ?? 30),
     effect_density_pct: String(record.effect_density_pct ?? 100),
     image_asset: media.imageAsset,
     sound_file: media.soundFile,
@@ -457,6 +461,7 @@ function Editor({
               aliases: parseCommandAliasesText(draft.aliases),
               enabled: draft.enabled,
               action: draft.action,
+              phrase_rule: draft.phrase_enabled || record.phrase_rule || draft.phrase_groups ? phraseRuleFromDraft(draft) : undefined,
               effect_density_pct: Number(draft.effect_density_pct),
               cooldown_seconds: Number(draft.cooldown_seconds),
               award_id: draft.award_id,

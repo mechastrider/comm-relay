@@ -188,6 +188,7 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("POST /api/progression/settings/update", progressionHandler.handleSettingsUpdate)
 	mux.HandleFunc("POST /api/progression/reconcile", progressionHandler.handleReconcile)
 	mux.HandleFunc("POST /api/progression/preview", progressionHandler.handlePreview)
+	mux.HandleFunc("POST /api/commands/check-phrases", checkEffectPhrases)
 	mux.HandleFunc("POST /api/commands/create", commandsHandler.handleCreate)
 	mux.HandleFunc("POST /api/commands/update", commandsHandler.handleUpdate)
 	mux.HandleFunc("POST /api/commands/delete", commandsHandler.handleDelete)

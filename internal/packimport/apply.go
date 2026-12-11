@@ -3,6 +3,7 @@ package packimport
 import (
 	"fmt"
 	"os"
+	"reflect"
 
 	"github.com/muonsoft/errors"
 
@@ -248,6 +249,7 @@ type commandInput struct {
 	Sound           string
 	DurationMs      int
 	DensityPct      *int
+	PhraseRule      *store.PhraseRule
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int
@@ -268,6 +270,7 @@ func (c commandInput) toCreate() store.CreateCommandInput {
 		Sound:           c.Sound,
 		DurationMs:      c.DurationMs,
 		DensityPct:      c.DensityPct,
+		PhraseRule:      c.PhraseRule,
 		ImageAsset:      c.ImageAsset,
 		SoundFile:       c.SoundFile,
 		SoundVolume:     c.SoundVolume,
@@ -289,6 +292,7 @@ func (c commandInput) toUpdate() store.UpdateCommandInput {
 		Sound:           c.Sound,
 		DurationMs:      c.DurationMs,
 		DensityPct:      c.DensityPct,
+		PhraseRule:      c.PhraseRule,
 		ImageAsset:      c.ImageAsset,
 		SoundFile:       c.SoundFile,
 		SoundVolume:     c.SoundVolume,
@@ -310,6 +314,7 @@ func buildCommandInput(assetsDir string, cmd ResolvedCommand, action string) (co
 		Sound:           cmd.Sound,
 		DurationMs:      normalizeDurationMs(cmd.DurationMs),
 		DensityPct:      cmd.DensityPct,
+		PhraseRule:      cmd.PhraseRule,
 		SoundFile:       cmd.SoundFile,
 		SoundVolume:     store.NormalizeCatalogSoundVolume(cmd.SoundVolume),
 		Layout:          store.NormalizeCatalogLayout(cmd.Layout),
@@ -357,7 +362,7 @@ func commandMatchesPack(current store.Command, cmd ResolvedCommand) bool {
 		current.CooldownSeconds == cmd.CooldownSeconds &&
 		current.DurationMs == normalizeDurationMs(cmd.DurationMs)
 	if store.IsScreenEffect(action) {
-		return common && (cmd.DensityPct == nil || (current.DensityPct != nil && *current.DensityPct == *cmd.DensityPct))
+		return common && (cmd.PhraseRule == nil || reflect.DeepEqual(cmd.PhraseRule, current.PhraseRule)) && (cmd.DensityPct == nil || (current.DensityPct != nil && *current.DensityPct == *cmd.DensityPct))
 	}
 	return common &&
 		current.SplashTemplate == cmd.SplashTemplate &&
