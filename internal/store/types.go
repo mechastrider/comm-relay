@@ -1,6 +1,10 @@
 package store
 
-import "time"
+import (
+	"time"
+
+	"github.com/mechastrider/comm-relay/internal/config"
+)
 
 // ChatIdentity is the stable chat identity passed into the viewer store.
 type ChatIdentity struct {
@@ -202,6 +206,8 @@ const (
 	ProgressionMetricCommandCount ProgressionMetric = "command_count"
 	// ProgressionMetricSessionCount counts distinct participating sessions.
 	ProgressionMetricSessionCount ProgressionMetric = "session_count"
+	// ProgressionMetricAIResponseCount counts filtered published AI responses.
+	ProgressionMetricAIResponseCount ProgressionMetric = "ai_response_count"
 	// ProgressionMetricCharacterReplyCount counts dispatched addressed replies.
 	ProgressionMetricCharacterReplyCount ProgressionMetric = "character_reply_count"
 	// ProgressionMetricContractWinCount counts awarded viewer contracts.
@@ -223,6 +229,7 @@ type ProgressionLevel struct {
 
 // AchievementRevision is the immutable fact condition for an achievement.
 type AchievementRevision struct {
+	config.ReactionFilter
 	AchievementID string
 	Revision      int
 	Metric        ProgressionMetric

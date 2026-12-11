@@ -35,6 +35,9 @@ func validateRecords(b *bundle, scratch string) (map[key]config.FieldErrors, err
 			if current[dep] != nil || b.rows[dep] != nil {
 				continue
 			}
+			if dep.Section == "host" {
+				continue
+			}
 			var subject any
 			switch dep.Section {
 			case "dictionaries":
@@ -55,7 +58,21 @@ func validateRecords(b *bundle, scratch string) (map[key]config.FieldErrors, err
 		if b.issues[k] != "" {
 			continue
 		}
-		if e := persist(db, cfg, v, current[k] != nil); e != nil {
+		var e error
+		if a, ok := v.(*achievement); ok {
+			// An external catalog can only be checked on the destination profile.
+			ai := cfg.Snapshot().AIMessages
+			if a.CharacterID != "" && b.rows[key{"characters", a.CharacterID}] == nil {
+				ai.Characters = append([]config.AICharacter{{ID: a.CharacterID, Images: []config.AIImage{{ID: a.ImageID}}}}, ai.Characters...)
+			}
+			if a.RuleID != "" && b.rows[key{"host", "host"}] == nil {
+				ai.KeywordRules = append(ai.KeywordRules, config.KeywordRule{ID: a.RuleID})
+			}
+			e = persistAchievement(db, ai, a, current[k] != nil)
+		} else {
+			e = persist(db, cfg, v, current[k] != nil)
+		}
+		if e != nil {
 			b.issues[k] = e.Error()
 			if details := config.ValidationFields(e); len(details) > 0 {
 				fields[k] = details

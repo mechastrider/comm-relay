@@ -8,12 +8,16 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/muonsoft/errors"
+
+	"github.com/mechastrider/comm-relay/internal/config"
 )
 
 // ProgressionEvaluationInput identifies one fact whose committed value may
 // cross a level or achievement threshold. Callers that mutate a fact use the
 // locked helper inside that same transaction.
 type ProgressionEvaluationInput struct {
+	// Response identifies the single new fact during live AI evaluation.
+	Response      *config.ReactionFilter
 	ViewerID      string
 	CauseMetric   ProgressionMetric
 	PreviousXP    int
@@ -94,7 +98,7 @@ func (s *Store) EvaluateProgression(input ProgressionEvaluationInput) (Progressi
 func validProgressionMetric(metric ProgressionMetric) bool {
 	switch metric {
 	case ProgressionMetricMessageCount, ProgressionMetricXP, ProgressionMetricAwardCount,
-		ProgressionMetricCommandCount, ProgressionMetricSessionCount, ProgressionMetricCharacterReplyCount, ProgressionMetricContractWinCount:
+		ProgressionMetricCommandCount, ProgressionMetricSessionCount, ProgressionMetricCharacterReplyCount, ProgressionMetricAIResponseCount, ProgressionMetricContractWinCount:
 		return true
 	default:
 		return false
@@ -149,7 +153,7 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 		}
 	}
 
-	rows, err := tx.Query(`SELECT d.id, d.name, d.description, r.revision, r.metric, r.subject_id, r.subject_ids, r.target, r.repeatable
+	rows, err := tx.Query(`SELECT d.id, d.name, d.description, r.revision, r.metric, r.subject_id, r.subject_ids, r.response_type, r.character_id, r.image_id, r.rule_id, r.target, r.repeatable
 		FROM achievement_definitions d
 		JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision
 		WHERE d.enabled = 1 AND d.deleted_at IS NULL AND r.metric = ?
@@ -161,10 +165,14 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 	for rows.Next() {
 		var achievementID, name, description string
 		var revision, target, repeatable int
+		var f config.ReactionFilter
 		var metric ProgressionMetric
 		var subjectID, encodedIDs sql.NullString
-		if err := rows.Scan(&achievementID, &name, &description, &revision, &metric, &subjectID, &encodedIDs, &target, &repeatable); err != nil {
+		if err := rows.Scan(&achievementID, &name, &description, &revision, &metric, &subjectID, &encodedIDs, &f.ResponseType, &f.CharacterID, &f.ImageID, &f.RuleID, &target, &repeatable); err != nil {
 			return ProgressionEvaluationResult{}, errors.Errorf("scan affected progression rule: %w", err)
+		}
+		if metric == ProgressionMetricAIResponseCount && input.Response != nil && !f.Matches(*input.Response) {
+			continue
 		}
 		var ids []string
 		if encodedIDs.Valid {
@@ -172,7 +180,7 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 				return ProgressionEvaluationResult{}, err
 			}
 		}
-		value, err := progressionMetricValue(tx, input.ViewerID, metric, subjectID.String, ids)
+		value, err := progressionMetricValue(tx, input.ViewerID, metric, subjectID.String, ids, f)
 		if err != nil {
 			return ProgressionEvaluationResult{}, err
 		}
@@ -182,7 +190,15 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 		} else if value >= target {
 			occurrences = 1
 		}
-		for occurrence := 1; occurrence <= occurrences; occurrence++ {
+		firstOccurrence := 1
+		if metric == ProgressionMetricAIResponseCount && input.Response != nil {
+			// A pending reconciliation owns thresholds satisfied before this dispatch.
+			if value%target != 0 || (repeatable == 0 && value != target) {
+				continue
+			}
+			firstOccurrence = value / target
+		}
+		for occurrence := firstOccurrence; occurrence <= occurrences; occurrence++ {
 			unlock := AchievementUnlock{ID: uuid.NewString(), ViewerID: input.ViewerID, AchievementID: achievementID, Revision: revision, Occurrence: occurrence, ProgressValue: value, Name: name, Description: description, Backfilled: input.Backfilled, UnlockedAt: input.Now.UTC()}
 			if unlockSessionID.Valid {
 				unlock.SessionID = unlockSessionID.String

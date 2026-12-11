@@ -9,6 +9,10 @@ export interface Level {
 }
 export interface Revision {
   metric: string;
+  response_type?: string;
+  character_id?: string;
+  image_id?: string;
+  rule_id?: string;
   subject_id?: string;
   subject_ids?: string[];
   subject_label?: string;
@@ -53,6 +57,10 @@ export const fieldMap: Record<Group, Record<string, string>> = {
     name: "name",
     description: "description",
     metric: "metric",
+    response_type: "response_type",
+    character_id: "character_id",
+    image_id: "image_id",
+    rule_id: "rule_id",
     subject: "subject_id",
     subjects: "subject_ids",
     target: "target",
@@ -107,6 +115,15 @@ export function payloadFor(
     }),
   );
   if (group === "achievement") {
+    if (payload.metric !== "ai_response_count") {
+      for (const key of [
+        "response_type",
+        "character_id",
+        "image_id",
+        "rule_id",
+      ])
+        delete payload[key];
+    }
     payload.subject_label = payload.subject_id;
     if (payload.metric === "character_reply_list") {
       payload.metric = "character_reply_count";
