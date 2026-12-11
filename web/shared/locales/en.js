@@ -3,6 +3,7 @@ export default {
   "effects.effect_snow": "Snow",
   "effects.effect_frost": "Frost",
   "effects.effect_fireworks": "Holiday fireworks",
+  "obs.surfaceEffects": "Effects",
   "effects.preview": "Effects preview",
   "effects.play": "Play preview",
   "effects.kind": "Effect",

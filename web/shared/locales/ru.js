@@ -3,6 +3,7 @@ export default {
   "effects.effect_snow": "Снег",
   "effects.effect_frost": "Иней",
   "effects.effect_fireworks": "Новогодний фейерверк",
+  "obs.surfaceEffects": "Эффекты",
   "effects.preview": "Превью эффектов",
   "effects.play": "Воспроизвести",
   "effects.kind": "Эффект",

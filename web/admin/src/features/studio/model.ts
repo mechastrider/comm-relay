@@ -19,6 +19,7 @@ import {
 } from "./surface-opacity";
 import type { JsonObject } from "../../services/api";
 export type Surface = "chat" | "leaderboard" | "alerts" | "recap";
+export type StudioSource = Surface | "effects";
 export type Values = Record<string, string | boolean>;
 export interface Preset {
   id: string;

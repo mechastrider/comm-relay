@@ -15,21 +15,26 @@ for (const width of [1440, 390]) {
     });
     await page.goto(runtime.url + "/#/studio");
     await page.locator('[data-studio-add-to-obs-action="done"]').click();
-    await page.getByRole("button", { name: "Effects preview" }).click();
-    const dialog = page.locator("#studio-effects-dialog");
-    await expect(dialog.locator("#effects-obs-url")).toHaveValue(runtime.url + "/overlay/effects/");
+    await page.getByRole("button", { name: "Effects", exact: true }).click();
+    const inspector = page.locator("#studio-inspector-mount");
+    await expect(inspector.locator("#effects-obs-url")).toHaveValue(runtime.url + "/overlay/effects/");
     for (const effect of ["effect_snow", "effect_frost", "effect_fireworks"]) {
-      await dialog.locator("#studio-effect").selectOption(effect);
-      await dialog.locator("#studio-effect-seconds").fill("1");
-      await dialog.getByRole("button", { name: "Play preview" }).click();
-      const canvas = dialog.frameLocator("iframe").locator("canvas");
+      await inspector.locator("#studio-effect").selectOption(effect);
+      await inspector.locator("#studio-effect-seconds").fill("1");
+      await inspector.getByRole("button", { name: "Play preview" }).click();
+      const canvas = page.locator("#studio-preview-mount").frameLocator("iframe").locator("canvas");
       const visible = () => canvas.evaluate((el: HTMLCanvasElement) =>
         el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data.some((v, i) => i % 4 === 3 && v > 0));
       await expect.poll(visible).toBe(true);
       await expect.poll(visible).toBe(false);
     }
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(dialog).toBeHidden();
+    await page.locator("#studio-surface-alerts").click();
+    await expect(page.locator("#studio-effect")).toHaveCount(0);
+    await expect(page.locator("#studio-surface-alerts")).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#studio-surface-recap").click();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#studio-surface-effects")).toBeFocused();
+    await expect(page.locator("#studio-preview-mount iframe")).toHaveAttribute("src", "/overlay/effects/?preview=1");
   });
 }
 
