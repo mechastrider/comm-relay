@@ -253,3 +253,17 @@ func TestViewerContractDirectXP(t *testing.T) {
 	_, err = s.AwardViewerContract(store.AwardViewerContractInput{ID: contract.ID, ViewerID: first.ViewerID, Now: now})
 	require.ErrorIs(t, err, store.ErrViewerContractConflict)
 }
+
+func TestSimulatorReplaysOneTimeUnlockWithoutCountingActivity(t *testing.T) {
+	s, _ := openTestStore(t)
+	now := time.Now().UTC()
+	first, err := s.SimulateAchievement("alice", "Alice", "achievement_contractor", now)
+	require.NoError(t, err)
+	again, err := s.SimulateAchievement("alice", "Alice", "achievement_contractor", now.Add(time.Minute))
+	require.NoError(t, err)
+	require.Equal(t, first.ID, again.ID)
+	progress, err := s.GetViewerProgression(first.ViewerID)
+	require.NoError(t, err)
+	require.Len(t, progress.Unlocks, 1)
+	require.Zero(t, progress.XP)
+}

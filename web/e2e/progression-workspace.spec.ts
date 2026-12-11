@@ -71,6 +71,7 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
   const dialog = page.locator("#progression-alerts-dialog");
   const sound = page.locator("#progression-alert-sound");
   const original = await sound.inputValue();
+  await sound.focus();
   await sound.selectOption("chime");
   await page.keyboard.press("Escape");
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();

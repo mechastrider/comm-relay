@@ -8,7 +8,12 @@ test("Dock can promise direct XP and confirm the objective before paying", async
   await panel.locator("#live-contract-title").fill("Cache");
   await panel.locator("#live-contract-objective").fill("Find the hidden cache");
   await panel.locator("#contract-points").fill("27");
+  const overlay = await page.context().newPage();
+  const connected = overlay.waitForEvent("websocket");
+  await overlay.goto(runtime.url + "/overlay/alert");
+  await connected;
   await panel.locator("#live-contract-open").click();
+  await expect(overlay.locator(".alert-contract-title")).toHaveText("Cache");
   await panel.locator("#live-contract-award").click();
   await panel.locator("#live-contract-viewer-results button").first().click();
   await panel.locator("#live-contract-winner-next").click();
@@ -17,6 +22,8 @@ test("Dock can promise direct XP and confirm the objective before paying", async
   await expect(confirmation).toContainText("27 XP");
   await panel.locator("#live-contract-award-confirm").click();
   await expect(panel.locator("#live-contracts-draft")).toBeVisible();
+  await expect(overlay.locator(".alert-splash--award")).toContainText("Find the hidden cache");
+  await expect(overlay.locator(".alert-splash--award")).toContainText("+27 XP");
 });
 
 test("Studio shows the selected catalog achievement on replay", async ({page, runtime}) => {

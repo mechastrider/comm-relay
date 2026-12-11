@@ -44,8 +44,17 @@ func (s *Store) SimulateAchievement(actor, name, achievementID string, now time.
 		}
 	}
 	unlock := AchievementUnlock{ID: uuid.NewString(), ViewerID: viewerID, SessionID: session, AchievementID: def.ID, Revision: def.ActiveRevision, Occurrence: occurrence, Name: def.Name, Description: def.Description, IconAsset: def.IconAsset, ProgressValue: def.Revision.Target * occurrence, UnlockedAt: now}
-	if _, err := insertAchievementUnlock(tx, unlock, sql.NullString{String: session, Valid: true}); err != nil {
+	inserted, err := insertAchievementUnlock(tx, unlock, sql.NullString{String: session, Valid: true})
+	if err != nil {
 		return nil, err
+	}
+	if !inserted {
+		unlock, err = scanAchievementUnlock(tx.QueryRow(`SELECT id, viewer_id, session_id, achievement_id, revision, occurrence, progress_value, name, description, backfilled, unlocked_at
+     FROM viewer_achievement_unlocks WHERE viewer_id=? AND achievement_id=? AND revision=? AND occurrence=?`, viewerID, def.ID, def.ActiveRevision, occurrence))
+		if err != nil {
+			return nil, errors.Errorf("read rehearsed unlock: %w", err)
+		}
+		unlock.IconAsset = def.IconAsset
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, errors.Errorf("commit simulator unlock: %w", err)
