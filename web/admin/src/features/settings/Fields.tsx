@@ -810,6 +810,16 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
+            <label className="checkbox">
+              <input type="checkbox" name="auto_start_stream" id="auto-start-stream"
+                checked={Boolean(values["auto-start-stream"])}
+                onChange={(event) => onChange("auto-start-stream", event.currentTarget.checked)}
+                aria-describedby="auto-start-stream-hint" />
+              <span>{t("iface.autoStartStream")}</span>
+            </label>
+            <p className="field-hint" id="auto-start-stream-hint">{t("iface.autoStartStreamHint")}</p>
+          </Field>
+          <Field>
             <label
               htmlFor="streamer-display-name"
               data-i18n="iface.streamerDisplayName"

@@ -23,6 +23,7 @@ type Config struct {
 	ActivityIntervalSeconds    int                         `json:"activity_interval_seconds"`
 	ActivitySessionLimit       int                         `json:"activity_session_limit"`
 	ActivityXP                 int                         `json:"activity_xp"`
+	AutoStartStream            bool                        `json:"auto_start_stream"`
 	DayResetHour               int                         `json:"day_reset_hour"`
 	HideCommandMessages        bool                        `json:"hide_command_messages"`
 	HideCommandCooldownOverlay bool                        `json:"hide_command_cooldown_overlay"`
@@ -140,6 +141,7 @@ func Default() *Config {
 		ActivityIntervalSeconds: 300,
 		ActivitySessionLimit:    10,
 		ActivityXP:              1,
+		AutoStartStream:         true,
 		DayResetHour:            6,
 		BuffsPerAwardPerViewer:  BuffsPerAwardPerViewerDefault,
 		BuffMaxUniqueViewers:    BuffMaxUniqueViewersDefault,
