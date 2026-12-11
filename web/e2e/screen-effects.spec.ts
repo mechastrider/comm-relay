@@ -31,6 +31,12 @@ for (const width of [1440, 390]) {
     await expect.poll(geometry).toEqual(adjacent);
     const inspector = page.locator("#studio-inspector-mount");
     await expect(page.locator("#studio-follow-url-compact")).toHaveValue(runtime.url + "/overlay/effects/");
+    const seconds = inspector.locator("#studio-effect-seconds");
+    await seconds.fill("5");
+    await seconds.press("ArrowUp");
+    await expect(seconds).toHaveValue("6");
+    await seconds.press("ArrowDown");
+    await expect(seconds).toHaveValue("5");
     for (const effect of ["effect_snow", "effect_frost", "effect_fireworks"]) {
       await inspector.locator("#studio-effect").selectOption(effect);
       await inspector.locator("#studio-effect-seconds").fill("1");
@@ -66,7 +72,12 @@ test("@browser Viewer command editor saves the selected effect and duration", as
   await page.getByLabel("Allow one typo per phrase", { exact: false }).check();
   await page.getByRole("button", { name: "Check match" }).click();
   await expect(page.locator("#effect-phrase-result")).toHaveText("Typo · с новым гоодм");
-  await page.locator("#command-effect-duration").fill("7.5");
+  const seconds = page.locator("#command-effect-duration");
+  await seconds.fill("7.5");
+  await seconds.press("ArrowUp");
+  await expect(seconds).toHaveValue("8.5");
+  await seconds.press("ArrowDown");
+  await expect(seconds).toHaveValue("7.5");
   await page.locator("#command-effect-density").press("Home");
   await page.getByRole("button", { name: "Play preview" }).click();
   await expect(page.locator(".screen-effect-preview")).toHaveAttribute("src", /preview=1.*duration_ms=7500/);

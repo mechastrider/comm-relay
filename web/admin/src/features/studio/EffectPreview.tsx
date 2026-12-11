@@ -24,6 +24,12 @@ export function SampleFrame({ sample }: { sample: ReturnType<typeof useEffectSam
     key={sample.revision} src={sample.url} />;
 }
 
+// Anchor the native one-second step to the current millisecond fraction.
+// This also keeps typed and previously saved fractional durations valid.
+export function effectDurationStepBase(seconds: number) {
+  return 1 + (Math.max(0, Math.round(seconds * 1000)) % 1000) / 1000;
+}
+
 export function EffectDensity({ id, value, change, disabled }: {
   id: string; value: number; change: (value: number) => void; disabled?: boolean;
 }) {
@@ -70,7 +76,7 @@ export function EffectInspector({ effect, seconds, density, setDensity, setEffec
             </Field>
             <Field>
               <label htmlFor="studio-effect-seconds">{t("effects.seconds")}</label>
-              <input id="studio-effect-seconds" type="number" min="1" max="120" step="0.001" value={seconds}
+              <input id="studio-effect-seconds" type="number" min={effectDurationStepBase(Number(seconds))} max="120" step="1" value={seconds}
                 onChange={(event) => setSeconds(event.target.value)} />
             </Field>
             <EffectDensity id="studio-effect-density" value={density} change={setDensity} />

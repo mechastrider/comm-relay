@@ -25,6 +25,10 @@ Studio and the command editor SHALL preview the same animation in isolation. Com
 - **WHEN** the operator previews fireworks in Studio
 - **THEN** the Effects source shows the animation in the shared Studio preview stage. Switching sources preserves the toolbar and column layout. The preview toolbar provides the production Browser Source URL, and the inspector offers effect selection, rehearsal duration and playback. Rehearsal settings do not modify saved commands
 
+#### Scenario: Step a fractional duration in the editor or Studio
+- **WHEN** the operator steps an effect duration of 7.5 seconds up or down once within its supported range
+- **THEN** the control SHALL show 8.5 or 6.5 seconds respectively and still accept manually entered millisecond precision
+
 ### Requirement: Variation and density
 Each accepted start and rehearsal SHALL generate fresh motion and composition for the chosen effect. Command density and local rehearsal density SHALL be adjustable from 10 to 300 percent, defaulting to 100 percent when omitted. Changing rehearsal density SHALL leave the saved command unchanged.
 
