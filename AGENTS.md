@@ -49,6 +49,8 @@ comm-relay/
 
 7. **Content pack compatibility**: when a feature changes a content data structure, adds fields to existing content, or introduces a content section, discuss the impact on Git backups during design. Use the [content pack specification](openspec/specs/content-packs/spec.md) to identify what should travel with the pack and what stays in the profile. If the boundary is unclear, ask the operator and record the decision in the proposal.
 
+8. **Live audio**: Every sound played by a CommRelay OBS source must also play in the application by default, even with OBS closed. Respect the app monitoring switch, event volume, silence, timing and cancellation. Verify both playback paths and avoid duplicating isolated previews.
+
 For every new or changed live operator decision, the existing OBS messages dock must support discovery, full decision context, the action, and confirmation or failure recovery. Specify the dock scenario in OpenSpec and verify it in OBS.
 
 ## Language Conventions

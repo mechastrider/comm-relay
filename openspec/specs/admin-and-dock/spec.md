@@ -15,21 +15,30 @@ The Live contract workflow SHALL be labelled “Зрительские нагр�
 - **AND** announcing, awarding, repeating, and closing a reward retain their existing behavior
 
 ### Requirement: Command audio monitoring in the application
-The admin SHALL expose one labelled, keyboard-accessible setting for playing command and automatic-greeting sounds in the app, default enabled and independent of message notifications. While enabled, live command and greeting alert events SHALL play their existing custom sound file or built-in tone at the event's volume, throughout admin navigation and without an OBS overlay being open. Safe custom files MUST take precedence over built-in tones; silence and zero volume MUST remain silent. Award, progression, and contract alerts MUST NOT acquire audible app playback from this setting. No speech synthesis SHALL be added. The setting MUST NOT be split into separate command and greeting controls.
+The admin SHALL mirror all live OBS sounds by default across navigation without requiring OBS. One accessible switch (`admin.command_sound_enabled`) controls monitoring independently of message notifications. The app SHALL respect event volume, silence, safe custom file priority, scheduling and cancellation. Isolated rehearsals MUST NOT trigger a second copy.
+
+#### Scenario: Live alert coverage
+- **WHEN** a command, greeting, award, contract, achievement, promotion or character alert has audio
+- **THEN** the app plays it in the same alert slot as the overlay
+- **AND** matching level speech follows the overlay rules for queued, visible, cancelled and expired events
+
+#### Scenario: Screen effect monitoring
+- **WHEN** an audible screen effect starts during an alert
+- **THEN** the app plays it independently at the local Studio level, default 70 percent
+- **AND** zero volume and snow stay silent
 
 #### Scenario: Command voice clip
-- **WHEN** a live command alert with a stored sound file arrives while app command audio is enabled
+- **WHEN** a live command alert with a stored sound file arrives while app monitoring is enabled
 - **THEN** the app plays that clip at its configured volume
 - **AND** the same command remains independently audible in the alert overlay
 
 #### Scenario: Greeting voice clip
 - **WHEN** a live automatic-greeting alert with a stored sound file arrives while the same setting is enabled
 - **THEN** the app plays that greeting clip at its configured volume
-- **AND** award, progression, and contract alerts stay silent in the app
 
 #### Scenario: Disable monitoring
 - **WHEN** the operator saves the setting as disabled
-- **THEN** active app command audio and pending playback stop
+- **THEN** active sounds and pending playback stop
 - **AND** overlay audio and message notification settings are unaffected
 
 #### Scenario: Playback recovery

@@ -14,6 +14,11 @@ test("command audio monitoring survives navigation and saved disable", { tag: ["
   wav.write("data", 36); wav.writeUInt32LE(16000, 40);
   await page.route("**/overlay/assets/monitor.wav", (route) => route.fulfill({ body: wav, contentType: "audio/wav" }));
   await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      start.call(this, when);
+      document.body.dataset.tones = String(Number(document.body.dataset.tones || 0) + 1);
+    };
     const contexts: AudioContext[] = [];
     Object.assign(window, { commandAudioContexts: contexts });
     const Context = window.AudioContext;
@@ -37,7 +42,7 @@ test("command audio monitoring survives navigation and saved disable", { tag: ["
   await expect.poll(() => !!socket).toBeTruthy();
   await expect(page.locator("#live-contracts-tab")).toHaveText("Viewer rewards");
   await page.goto(runtime.url + "/#/settings/application");
-  const setting = page.getByLabel("Play command and greeting sounds in the app", { exact: true });
+  const setting = page.getByLabel("Play stream sounds in the app", { exact: true });
   await expect(setting).toBeChecked();
   await page.locator("#message-sound-panel-heading").click();
   // A completed click does not mean AudioContext.resume() has completed.
@@ -59,12 +64,25 @@ test("command audio monitoring survives navigation and saved disable", { tag: ["
   send();
   await expect.poll(async () => (await played()).length).toBe(2);
   await page.goto(runtime.url + "/#/settings/application");
+  const achievement = () => socket!.send(JSON.stringify({
+    type: "viewer_progression", viewer_id: "viewer", display_name: "Viewer",
+    achievements: [{name: "Spotter"}], sound: "achievement", sound_volume: 70, duration_ms: 1000,
+  }));
+  achievement();
+  await expect(page.locator("body")).toHaveAttribute("data-tones", "3");
+  const fireworks = () => socket!.send(JSON.stringify({
+    type: "screen_effect", effect: "effect_fireworks", duration_ms: 1000, timing_seed: 123,
+  }));
+  fireworks();
+  await expect(page.locator("body")).toHaveAttribute("data-tones", "5");
   await setting.uncheck();
   const saved = page.waitForResponse((response) => response.url().endsWith("/api/config/update?partial=1"));
   await page.locator("[data-section-save]").click();
   expect((await (await saved).json()).admin.command_sound_enabled).toBe(false);
   await expect(page.locator(".settings-section > .notice")).toHaveText("Section saved.");
   send();
+  achievement();
+  fireworks();
   // Same-socket ordering is a delivery barrier for the preceding alert. Count
   // attempts too: a rejected or pending play() would never emit "playing".
   socket!.send(JSON.stringify({
@@ -74,6 +92,7 @@ test("command audio monitoring survives navigation and saved disable", { tag: ["
   }));
   await page.goto(runtime.url + "/#/live");
   await expect(page.locator("#recent-messages")).toContainText("Audio disable delivery barrier");
+  await expect(page.locator("body")).toHaveAttribute("data-tones", "5");
   expect(await page.evaluate(() =>
     (window as unknown as { commandAudioPlayCalls: number }).commandAudioPlayCalls,
   )).toBe(2);

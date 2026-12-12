@@ -388,7 +388,7 @@ func (h *viewerContractsHandler) handleAward(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	h.hub.Broadcast(payload)
-	if err := publishLiveProgression(r.Context(), h.hub, h.ai, h.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Progression); err != nil {
+	if err := publishLiveProgression(r.Context(), h.hub, h.ai, h.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Progression, award.DurationMs); err != nil {
 		clog.Errorf(r.Context(), "publish viewer progression: %w", err)
 	}
 	observability.Default.RecordAwardGranted()

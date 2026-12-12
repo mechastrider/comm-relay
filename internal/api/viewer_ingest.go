@@ -262,7 +262,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 	if event == "" && matchedCmd == nil && v.ai != nil && cfg.AIEnabled() && len(cfg.AIMessages.KeywordRules) > 0 {
 		v.tryKeywordReaction(ctx, msg, cfg.AIMessages, chatViewerID, result.SessionID)
 	}
-	v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour)
+	v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour, 0)
 
 	if matchedCmd == nil && v.matcher != nil && eligibleStreamActivity(msg) && !strings.HasPrefix(strings.TrimSpace(msg.Message), "!") {
 		v.tryPhraseEffect(ctx, msg)
@@ -342,7 +342,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 	}
 	if store.IsScreenEffect(matchedCmd.Action) {
 		v.playEffect(ctx, matchedCmd)
-		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour)
+		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour, 0)
 		return
 	}
 	if matchedCmd.Action == store.CommandActionShowLeaderboard {
@@ -353,7 +353,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		if _, err := v.visibility.Request(ctx, leaderboard.ReasonCommand); err != nil {
 			clog.Errorf(ctx, "show leaderboard command: %w", err)
 		}
-		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour)
+		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour, 0)
 		return
 	}
 
@@ -437,6 +437,7 @@ func (v *ViewerIngest) handleSocialCommand(
 		v.visibility.MarkDirty()
 	}
 
+	var precedingAwardMs int
 	if matchedCmd.Action == store.CommandActionLike && v.hub != nil && result.LikeGrant != nil {
 		award, awardErr := v.viewerStore.GetAward(matchedCmd.AwardID)
 		if awardErr != nil {
@@ -457,14 +458,15 @@ func (v *ViewerIngest) handleSocialCommand(
 				clog.Errorf(ctx, "like award alert wire payload: %w", alertErr)
 			} else {
 				v.hub.Broadcast(alertPayload)
+				precedingAwardMs = award.DurationMs
 				observability.Default.RecordAwardGranted()
 			}
 		}
 	}
 
-	v.publishProgression(ctx, result.GiverProgression, giverID, cfg.DayResetHour)
+	v.publishProgression(ctx, result.GiverProgression, giverID, cfg.DayResetHour, precedingAwardMs)
 	if result.RecipientViewerID != "" {
-		v.publishProgression(ctx, result.RecipientProgression, result.RecipientViewerID, cfg.DayResetHour)
+		v.publishProgression(ctx, result.RecipientProgression, result.RecipientViewerID, cfg.DayResetHour, precedingAwardMs)
 	}
 }
 
@@ -490,7 +492,7 @@ func (v *ViewerIngest) broadcastCommandOutcome(ctx context.Context, msg bus.Chat
 	v.hub.Broadcast(payload)
 }
 
-func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.ProgressionResultBundle, viewerID string, dayResetHour int) {
+func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.ProgressionResultBundle, viewerID string, dayResetHour, precedingAwardMs int) {
 	if v.hub == nil {
 		return
 	}
@@ -501,7 +503,7 @@ func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.Prog
 	if v.cfgStore != nil {
 		customAvatarsEnabled = v.cfgStore.Snapshot().CustomAvatarsEnabled
 	}
-	if err := publishLiveProgression(ctx, v.hub, v.ai, v.viewerStore, viewerID, dayResetHour, customAvatarsEnabled, bundle); err != nil {
+	if err := publishLiveProgression(ctx, v.hub, v.ai, v.viewerStore, viewerID, dayResetHour, customAvatarsEnabled, bundle, precedingAwardMs); err != nil {
 		clog.Errorf(ctx, "publish viewer progression: %w", err)
 	}
 }
@@ -510,7 +512,7 @@ func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.Prog
 // cause a level transition, so this path never calls back into the AI worker.
 func (v *ViewerIngest) PublishReplyProgression(ctx context.Context, result store.ReplyProgression) {
 	cfg := v.cfgStore.Snapshot()
-	if err := publishLiveProgression(ctx, v.hub, nil, v.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Bundle); err != nil {
+	if err := publishLiveProgression(ctx, v.hub, nil, v.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Bundle, 0); err != nil {
 		clog.Errorf(ctx, "publish character reply progression: %w", err)
 	}
 }
@@ -543,14 +545,16 @@ func (v *ViewerIngest) playEffect(ctx context.Context, cmd *store.Command) {
 	if v.effectsUntil == nil {
 		v.effectsUntil = make(map[string]time.Time)
 	}
-	v.effectsUntil[cmd.Action] = time.Now().Add(time.Duration(cmd.DurationMs) * time.Millisecond)
+	started := time.Now()
+	v.effectsUntil[cmd.Action] = started.Add(time.Duration(cmd.DurationMs) * time.Millisecond)
 	if v.hub != nil {
 		payload, err := json.Marshal(struct {
 			Type       string `json:"type"`
 			Effect     string `json:"effect"`
 			DurationMs int    `json:"duration_ms"`
 			DensityPct *int   `json:"effect_density_pct,omitempty"`
-		}{"screen_effect", cmd.Action, cmd.DurationMs, cmd.DensityPct})
+			TimingSeed int64  `json:"timing_seed"`
+		}{"screen_effect", cmd.Action, cmd.DurationMs, cmd.DensityPct, started.UnixMilli()})
 		if err != nil {
 			clog.Errorf(ctx, "encode screen effect: %w", err)
 		} else {

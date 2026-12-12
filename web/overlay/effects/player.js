@@ -1,4 +1,4 @@
-import { effectAudio } from "./sound.js?v=2";
+import { effectAudio, fireworkSchedule, launchFraction, frostSpan } from "./sound.js?v=3";
 
 const canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
@@ -71,7 +71,7 @@ function frostCorner(density) {
 }
 
 function frost(density, durationMs, cue) {
-  cue("frost", Math.min(1.3, durationMs / 2500));
+  cue("frost", frostSpan(durationMs));
   const corners = Array.from({ length: 4 }, () => frostCorner(density));
   return (p, _seconds, height) => {
     ctx.strokeStyle = "#cef6ff";
@@ -102,15 +102,9 @@ function frost(density, durationMs, cue) {
   };
 }
 
-function fireworks(density, durationMs, cue) {
-  const launchFraction = 0.24;
+function fireworks(density, durationMs, cue, seed) {
   const seconds = durationMs / 1000;
-  const count = Math.max(1, Math.round(Math.max(2, seconds) * density));
-  const typicalSpan = Math.min(0.55, 2.2 / seconds);
-  const bursts = Array.from({ length: count }, (_, i) => {
-    const slot = i === 0 || i === count - 1 ? i : i + between(-0.44, 0.44);
-    const start = slot / Math.max(1, count - 1) * (1 - typicalSpan);
-    const span = i === count - 1 ? 1 - start : Math.min(1 - start, typicalSpan * between(0.72, 1.22));
+  const bursts = fireworkSchedule(density, durationMs, seed).map(({start, span}) => {
     const radius = between(54, 138);
     const hue = between(0, 360);
     const rings = [0.46, 1].map((scale, ring) => {
@@ -185,7 +179,7 @@ function frame(now) {
   if (active.size) requestAnimationFrame(frame);
 }
 
-function play(key, duration, densityPct, preview) {
+function play(key, duration, densityPct, preview, seed) {
   const create = renderers.get(key);
   if (!create || !Number.isInteger(duration) || duration < 1000 || duration > 120000) return;
   const now = performance.now();
@@ -195,7 +189,7 @@ function play(key, duration, densityPct, preview) {
   const density = Number.isInteger(densityPct) && densityPct >= 10 && densityPct <= 300 ? densityPct / 100 : 1;
   const volume = Number(query.get(key + "_volume") ?? 70);
   const cue = key === "effect_snow" ? null : effectAudio(volume, preview);
-  active.set(key, { start: now, duration, draw: create(density, duration, cue) });
+  active.set(key, { start: now, duration, draw: create(density, duration, cue, seed) });
 }
 
 let retry = 500;
@@ -211,7 +205,7 @@ function connect() {
   socket.onmessage = ({ data }) => {
     let event;
     try { event = JSON.parse(data); } catch { return; }
-    if (event?.type === "screen_effect") play(event.effect, event.duration_ms, event.effect_density_pct);
+    if (event?.type === "screen_effect") play(event.effect, event.duration_ms, event.effect_density_pct, undefined, event.timing_seed);
   };
 }
 

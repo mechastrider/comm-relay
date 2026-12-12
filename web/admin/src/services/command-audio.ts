@@ -2,6 +2,8 @@ import { createAlertScheduler } from "../../../alert/alert-scheduler.js";
 import { progressionAlertFromFrame } from "../../../alert/alert-frame.js";
 import { safeStoredSoundAssetFilename } from "../../../alert/alert-render.js";
 import { normalizeAlertSound, normalizeAlertVolume, scheduleAlertSound } from "../../../alert/alert-sound.js";
+import { scheduleEffectAudio } from "../../../overlay/effects/sound.js";
+import { readPreference } from "../features/studio/preferences";
 import type { WireEvent } from "./live";
 
 export type AudioStatus = "" | "blocked" | "failed";
@@ -14,6 +16,7 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
   let media: HTMLAudioElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
+  let visibleUntil = 0;
 
   function stopMedia() {
     if (media) {
@@ -42,7 +45,6 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
   }
 
   function play(alert: WireEvent) {
-    if (alert.source && alert.source !== "command" && alert.source !== "greeting" && alert.source !== "ai_message") return;
     const filename = safeStoredSoundAssetFilename(alert.sound_file);
     const sound = normalizeAlertSound(alert.sound);
     const volume = normalizeAlertVolume(alert.sound_volume);
@@ -75,14 +77,38 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     }
   }
 
-  function show(alert: WireEvent) {
-    stopMedia();
-    play(alert);
+  function playEffect(frame: WireEvent) {
+    const key = frame.effect;
+    if (key !== "effect_fireworks" && key !== "effect_frost") return;
+    const duration = frame.duration_ms;
+    if (typeof duration !== "number" || !Number.isInteger(duration) || duration < 1000 || duration > 120000) return;
+    const volume = Number(readPreference("commRelay.volume." + key, "70"));
+    if (!(volume > 0 && volume <= 100)) return;
+    try {
+      const ctx = audioContext();
+      if (ctx.state !== "running") return onStatus("blocked");
+      scheduleEffectAudio(ctx, frame, volume);
+      onStatus("");
+    } catch {
+      onStatus("failed");
+    }
+  }
+
+  function finishAfter(duration: number) {
+    clearTimeout(timer);
     timer = setTimeout(() => {
       stopMedia();
       const next = queue.completeVisible();
       if (next) show(next);
-    }, Number(alert.duration_ms));
+    }, duration);
+  }
+
+  function show(alert: WireEvent) {
+    stopMedia();
+    const voice = alert.voice as WireEvent | undefined;
+    play(voice ? { ...voice, sound_volume: alert.sound_volume } : alert);
+    visibleUntil = Date.now() + Number(alert.duration_ms);
+    finishAfter(Math.max(Number(alert.duration_ms), Number(voice?.duration_ms) || 0));
   }
 
   function reset() {
@@ -106,8 +132,20 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     },
     receive(frame: WireEvent) {
       if (!enabled) return;
+      if (frame.type === "screen_effect") return playEffect(frame);
+      if (frame.type === "level_voice") {
+        const visible = queue.attachLevelVoice(frame);
+        if (visible) {
+          stopMedia();
+          play({ ...frame, sound_volume: visible.sound_volume });
+          const duration = Number(frame.duration_ms);
+          if (duration > 0) finishAfter(Math.max(visibleUntil - Date.now(), duration));
+        }
+        return;
+      }
       if (frame.type === "ai_message_cancel") {
         const result = queue.cancelAI(frame);
+        if (result.stopVoice) stopMedia();
         if (result.canceledVisible) { generation++; clearTimeout(timer); stopMedia(); }
         if (result.next) show(result.next);
         return;

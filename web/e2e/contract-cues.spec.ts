@@ -1,4 +1,38 @@
 import { test, expect } from "./fixtures";
+import type { WebSocketRoute } from "@playwright/test";
+
+test("achievement alerts play three notes and pulse only when motion is allowed", async ({page, runtime}) => {
+  let socket: WebSocketRoute | undefined;
+  await page.routeWebSocket("**/ws", route => { socket = route; });
+  await page.emulateMedia({reducedMotion: "no-preference"});
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      start.call(this, when);
+      if (this.context.state === "running") {
+        const body = document.body;
+        body.dataset.notes = String(Number(body.dataset.notes || 0) + 1);
+      }
+    };
+  });
+  await page.goto(runtime.url + "/overlay/alert");
+  await expect.poll(() => !!socket).toBe(true);
+  socket!.send(JSON.stringify({
+    type: "viewer_progression", viewer_id: "viewer", display_name: "Nova",
+    achievements: [{name: "Spotter"}], sound: "achievement", sound_volume: 70, duration_ms: 10000,
+  }));
+  const frame = page.locator(".alert-achievement-frame");
+  await expect(frame).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-notes", "3");
+  const animation = () => frame.evaluate(node => {
+    const style = getComputedStyle(node, "::after");
+    return [style.animationName, style.animationIterationCount];
+  });
+  await expect.poll(animation).toEqual(["alert-achievement-pulse", "infinite"]);
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await expect.poll(animation).toEqual(["none", "1"]);
+  await expect(frame).toBeVisible();
+});
 
 test("Dock can promise direct XP and confirm the objective before paying", async ({page, runtime}) => {
   await page.setViewportSize({width: 390, height: 720});

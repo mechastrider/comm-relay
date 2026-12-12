@@ -636,14 +636,16 @@ func TestScreenEffectCommandsOverlapAndSuppressActiveRepeats(t *testing.T) {
 		case data := <-client.send:
 			var frame struct {
 				Type, Effect, Reason string
-				Duration             int `json:"duration_ms"`
-				Density              int `json:"effect_density_pct"`
+				Duration             int   `json:"duration_ms"`
+				Density              int   `json:"effect_density_pct"`
+				TimingSeed           int64 `json:"timing_seed"`
 			}
 			require.NoError(t, json.Unmarshal(data, &frame))
 			if frame.Reason != "" {
 				reason = frame.Reason
 			}
 			if frame.Type == "screen_effect" {
+				require.Positive(t, frame.TimingSeed)
 				effects = append(effects, frame.Effect)
 				require.Equal(t, 5000, frame.Duration)
 				require.Equal(t, density, frame.Density)

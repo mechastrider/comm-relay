@@ -36,7 +36,7 @@ Live and isolated preview progression cards SHALL display achievement icons in t
 
 #### Scenario: Achievement frame in live alerts and previews
 - **WHEN** a progression splash includes one or more visible achievements
-- **THEN** a single gold frame surrounds the splash and briefly shimmers
+- **THEN** a single gold frame surrounds the splash and its inner glow pulses smoothly for the entire display duration
 - **AND** under reduced motion the frame glows steadily
 - **AND** a level-only splash has no achievement frame
 
