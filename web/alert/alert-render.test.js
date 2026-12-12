@@ -187,3 +187,13 @@ test("renders stable distinct graphics for new and returning greetings", functio
   assert.equal(byClass(returning, "alert-emblem").attributes["data-emblem-symbol"], "laurel-star");
   assert.equal(byClass(returning, "alert-text").textContent, "Welcome back, Alice!");
 });
+
+test("achievement artwork replaces the portrait and stays outside the text", () => {
+  const splash = createAlertSplash(fakeDocument, {
+    source: "progression", name: "Nova", avatar_url: "https://example.com/avatar.png",
+    achievements: [{name: "Scout", icon_asset: "scout.svg"}, {name: "Pilot", icon_asset: "pilot.png"}],
+  }, {overlayAssetURL: file => "/overlay/assets/" + file});
+  const artwork = byClass(splash, "alert-achievement-artwork");
+  assert.deepEqual(artwork.children.map(image => image.src), ["/overlay/assets/scout.svg", "/overlay/assets/pilot.png"]);
+  assert.equal(byClass(byClass(splash, "alert-content"), "alert-avatar"), null);
+});

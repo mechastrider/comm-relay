@@ -115,7 +115,7 @@ The alert client SHALL apply `layout` `card` as compact content, `banner` as a w
 
 #### Scenario: Compare Studio alert samples
 - **WHEN** the operator switches between the built-in achievement and character reply samples
-- **THEN** both samples use the banner layout in the selected Browser Source rectangle
+- **THEN** achievement and separate level samples use the saved progression layout, just like catalog achievements. The character reply uses its own banner layout
 
 ### Requirement: Alert portrait scale expands the layout column
 The alert client SHALL resolve a combined portrait scale from the active preset `surfaces.alerts.image_size_pct` (25–300; missing or zero SHALL use 100) multiplied by the alert frame `image_size_pct` (25–300; missing or zero SHALL use 100) for either a built-in or custom primary graphic. The portrait column SHALL grow with that scale and MUST push the accent bar and text area rather than overlapping them. In cockpit and popup themes the portrait grid track MUST NOT remain a fixed pixel width when scale is above 100 percent.
@@ -232,7 +232,7 @@ Greeting alerts SHALL share the low-priority FIFO lane with command alerts, MUST
 - **THEN** it is discarded without delaying the next eligible alert
 
 ### Requirement: Alert overlay renders progression recognition
-`/overlay/alert` SHALL consume `viewer_progression` frames as one aggregated splash. The splash SHALL identify the viewer and show every included achievement plus the new title when present, using localized text nodes, the resolved viewer portrait or stable built-in progression emblem, active alert theme, shared progression layout, sound, volume, and duration. It MUST remain readable without media and MUST use static emphasis under reduced motion.
+`/overlay/alert` SHALL consume `viewer_progression` frames as one aggregated splash. The splash SHALL identify the viewer and show every included achievement plus the new title when present, using localized text nodes, achievement artwork or the viewer portrait for level-only cards, a stable fallback emblem, active alert theme, shared progression layout, sound, volume, and duration. It MUST remain readable without media and MUST use static emphasis under reduced motion.
 
 #### Scenario: Combined unlock card
 - **WHEN** a frame contains a new Veteran title and two achievements
@@ -300,11 +300,11 @@ An approved character reply SHALL use the existing expiring AI alert path. The p
 - **THEN** one alert shows the exchange with the selected image and plays the reply once
 
 ### Requirement: Show individual achievement artwork
-Live and isolated preview progression cards SHALL display an icon next to each visible achievement name. A missing icon SHALL use the shared progression emblem.
+Live and isolated preview progression cards SHALL display achievement icons in the main portrait area and keep names in the text area. A missing icon SHALL use the shared progression emblem.
 
 #### Scenario: Combined unlocks
 - **WHEN** two accomplishments with different artwork share one progression alert
-- **THEN** each name is accompanied by its own artwork in that card
+- **THEN** both icons share the portrait area in the same order as their names
 
 #### Scenario: Achievement frame in live alerts and previews
 - **WHEN** a progression splash includes one or more visible achievements

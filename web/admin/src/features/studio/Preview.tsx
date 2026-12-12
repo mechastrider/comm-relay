@@ -36,7 +36,7 @@ export function Preview({
   const items = catalog.data?.achievements ?? [];
   const achievement = items.find(item => scenario === "achievement/" + item.id);
   const settings = useResource<{layout: string; sound: string; sound_volume: number; duration_ms: number}>(
-    achievement ? "/api/progression/settings" : null);
+    surface === "alerts" ? "/api/progression/settings" : null);
   const dialogue = surface === "alerts" && (scenario === "reply" || scenario === "custom");
   const [options, setOptions] = useState(() => ({
     mode: readPreference(prefix + "mode", "sample"),
@@ -60,14 +60,14 @@ export function Preview({
       options.background,
       locale,
       period,
-    ) + (dialogue ? "&scenario=character_reply" : achievement ? "&scenario=achievement" : "");
+    ) + (dialogue ? "&scenario=character_reply" : surface === "alerts" ? "&scenario=achievement" : "");
   const [presetURL, setURL] = useState(desired);
   const url = effectPreview ? effectPreview.url + "&preview_background=" + encodeURIComponent(options.background) : presetURL;
   useEffect(() => {
     const timer = setTimeout(() => setURL(desired), 120);
     return () => clearTimeout(timer);
   }, [desired]);
-  const identity = (achievement?.id ?? "") + (settings.data ? ":configured" : "") + url + ":" + (effectPreview?.revision ?? replay);
+  const identity = scenario + (settings.data ? ":configured" : "") + url + ":" + (effectPreview?.revision ?? replay);
   useEffect(() => {
     const timer = setTimeout(() => setFailedURL(identity), 8000);
     return () => clearTimeout(timer);
@@ -149,9 +149,12 @@ export function Preview({
       loaded={(event) => {
         setReadyURL(identity);
         effectPreview?.loaded(event.currentTarget);
-        if (achievement && settings.data && url.includes("scenario=achievement")) {
+        if (!dialogue && settings.data && url.includes("scenario=achievement")) {
+          const content = scenario === "level"
+            ? {level: {title: t("studio.sampleLevelTitle")}}
+            : {achievements: [achievement ?? {name: t("studio.sampleAchievementName")}]};
           event.currentTarget.contentWindow?.postMessage({type: "studio_achievement_preview",
-            frame: {...settings.data, type: "viewer_progression", display_name: t("studio.sampleViewer"), achievements: [achievement]}}, location.origin);
+            frame: {...settings.data, type: "viewer_progression", display_name: t("studio.sampleViewer"), ...content}}, location.origin);
         }
         if (!dialogue || !url.includes("scenario=character_reply")) return;
         const custom = scenario === "custom" ? generated : null;
@@ -196,6 +199,7 @@ export function Preview({
           setReplay(value => value + 1);
         }}>
           <option value="alert">{t("studio.sampleAlert")}</option>
+          <option value="level">{t("studio.sampleLevel")}</option>
           <optgroup label={t("studio.achievement")}>
             {items.map(item => <option key={item.id} value={"achievement/" + item.id}>{item.name}</option>)}
           </optgroup>

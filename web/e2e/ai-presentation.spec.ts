@@ -92,7 +92,7 @@ test("Studio rehearses a sample and replays a saved reply without another paid r
   await page.locator('[data-studio-add-to-obs-action="done"]').click();
   await page.locator("#studio-surface-alerts").click();
   const preview = page.frameLocator("#overlay-preview-frame");
-  await expect(preview.locator(".alert-splash--progression.alert-splash--layout-banner")).toBeVisible();
+  await expect(preview.locator(".alert-splash--progression.alert-splash--layout-card")).toBeVisible();
   await page.getByLabel("Alert scenario").selectOption("reply");
   const banner = preview.locator(".alert-splash--dialogue");
   await expect(banner).toHaveClass(/alert-splash--layout-banner/);

@@ -246,13 +246,21 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     splash.style.setProperty("--message-accent", options.userAccent(model.name));
   }
 
-  const portraitURL =
-    model.imageAsset && typeof options.overlayAssetURL === "function"
+  if (model.achievements?.length) {
+    const artwork = documentRef.createElement("div");
+    artwork.className = "alert-achievement-artwork";
+    artwork.setAttribute("aria-hidden", "true");
+    for (const item of model.achievements) {
+      const url = item.icon && options.overlayAssetURL?.(item.icon);
+      artwork.append(renderAlertPortrait(documentRef, model, url, options.createEmblem));
+    }
+    splash.append(artwork);
+  } else {
+    const portraitURL = model.imageAsset && options.overlayAssetURL
       ? options.overlayAssetURL(model.imageAsset)
       : model.avatarURL;
-  splash.append(
-    renderAlertPortrait(documentRef, model, portraitURL, options.createEmblem)
-  );
+    splash.append(renderAlertPortrait(documentRef, model, portraitURL, options.createEmblem));
+  }
   const accent = documentRef.createElement("span");
   accent.className = "alert-accent";
   accent.setAttribute("aria-hidden", "true");
@@ -286,20 +294,7 @@ export function createAlertSplash(documentRef, alert, options = {}) {
       splash.append(frame);
       const list = appendTextElement(documentRef, content, "div", "alert-progression-achievements", "");
       for (const item of model.achievements) {
-        const entry = documentRef.createElement("span");
-        entry.className = "alert-progression-achievement";
-        const iconURL = item.icon && options.overlayAssetURL?.(item.icon);
-        if (iconURL) {
-          const image = documentRef.createElement("img");
-          image.src = iconURL;
-          image.alt = "";
-          image.addEventListener("error", () => image.replaceWith(renderBuiltInGraphic(documentRef, model, options.createEmblem)), {once: true});
-          entry.append(image);
-        } else {
-          entry.append(renderBuiltInGraphic(documentRef, model, options.createEmblem));
-        }
-        appendTextElement(documentRef, entry, "span", "alert-achievement-name", item.name);
-        list.append(entry);
+        appendTextElement(documentRef, list, "span", "alert-achievement-name", item.name);
       }
     }
   } else if (model.kind === "award") {
