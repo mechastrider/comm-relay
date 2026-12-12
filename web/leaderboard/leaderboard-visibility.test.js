@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isProductionLeaderboard, parseLeaderboardVisibility } from "./leaderboard-visibility.js";
-
-test("production visibility excludes every preview and the dedicated debug page", function () {
-  assert.equal(isProductionLeaderboard({ previewEnabled: false, debugTestEnabled: false }), true);
-  assert.equal(isProductionLeaderboard({ previewEnabled: true, debugTestEnabled: false }), false);
-  assert.equal(isProductionLeaderboard({ previewEnabled: false, debugTestEnabled: true }), false);
-});
+import { parseLeaderboardVisibility } from "./leaderboard-visibility.js";
 
 test("visibility parser accepts authoritative states and ignores unrelated old-client frames", function () {
   assert.deepEqual(parseLeaderboardVisibility({

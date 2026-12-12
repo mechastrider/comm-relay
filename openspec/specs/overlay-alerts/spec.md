@@ -261,15 +261,6 @@ The alert root and its primary themed chrome MUST size from the complete Browser
 - **WHEN** the same theme is shown in a portrait or narrow rectangle
 - **THEN** its content reflows without clipped borders, page scrollbars, or a fixed aspect-ratio assumption
 
-### Requirement: Dedicated alert test page preserves production queue behavior
-
-`GET /overlay/test/alert` MUST connect only to `/ws/overlay-debug`, MUST NOT subscribe to production alert frames, and MUST enqueue test alert frames through the production renderer. On `debug_reset` it MUST clear the visible splash, pending queue, transient timers, and dedupe state. Normal `/overlay/alert` behavior MUST remain unchanged.
-
-#### Scenario: Test simultaneous alert kinds
-- **WHEN** an alert-burst scenario sends command and award alerts
-- **THEN** its command, award, command sequence follows the same bounded, non-preempting queue rules as production alerts
-- **AND** the award alert includes its sample source message
-
 ### Requirement: Generated AI alerts have bounded independent expiry
 AI messages SHALL use `source: ai_message`, immutable `job_id`, prepared display text, resolved local image/audio, measured duration plus one second, and an absolute `expires_at`. They SHALL share the total pending capacity of twenty, run below protected alerts and in readiness order with low-priority alerts, and retain their own deadline rather than the ordinary ten-second command expiry. At capacity a new AI item MAY replace only the oldest pending AI item; otherwise it SHALL be dropped. Expiry SHALL be checked before playback; started playback SHALL finish normally unless explicitly canceled. Text MUST be rendered as text nodes, without speech tags. Existing OBS theme, transparency, volume, reduced-motion and safe media rules SHALL apply.
 

@@ -399,43 +399,24 @@ export function Progression() {
       setBusy(false);
     }
   };
-  const preview = async (group: "level" | "achievement") => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setError("");
-    setStatus("");
-    setStatusGroup(group);
-    const payload = payloadFor(group, values),
-      appearance = payloadFor("settings", values);
-    try {
-      const result = await post<{ delivered_clients: number }>(
-        "/api/progression/preview",
-        {
-          kind: group,
-          ...(group === "level"
-            ? { title: payload.title }
-            : {
-                name: payload.name,
-                description: payload.description,
-                icon_asset: payload.icon_asset,
-              }),
-          layout: appearance.layout,
-          sound: appearance.sound,
-          sound_volume: appearance.sound_volume,
-          duration_ms: appearance.duration_ms,
-        },
-      );
-      setStatus(
-        t("progression.preview") + ": " + (result.delivered_clients || 0),
-      );
-    } catch (cause) {
-      report(cause, group);
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  };
+  const [preview, setPreview] = useState<"level" | "achievement" | null>(null);
+  const previewFrame = useRef<HTMLIFrameElement>(null);
+  function closePreview() {
+    setPreview(null);
+    requestAnimationFrame(() => document.getElementById(`progression-${preview}-test`)?.focus());
+  }
+  function replayPreview() {
+    if (!preview) return;
+    const draft = payloadFor(preview, values);
+    const appearance = payloadFor("settings", values);
+    const content = preview === "level"
+      ? { level: { title: String(draft.title || "").trim() || t("studio.sampleLevelTitle"), emblem: draft.emblem } }
+      : { achievements: [{ name: String(draft.name || "").trim() || t("studio.sampleAchievementName"), icon_asset: draft.icon_asset }] };
+    previewFrame.current?.contentWindow?.postMessage({
+      type: "studio_achievement_preview",
+      frame: { type: "viewer_progression", display_name: t("studio.sampleViewer"), ...appearance, ...content },
+    }, location.origin);
+  }
   const reconcile = async () => {
     if (pending.current) return;
     pending.current = true;
@@ -502,8 +483,8 @@ export function Progression() {
           run: () => void save("achievement"),
         });
       else void save("achievement");
-    } else if (id === "progression-level-test") void preview("level");
-    else if (id === "progression-achievement-test") void preview("achievement");
+    } else if (id === "progression-level-test") setPreview("level");
+    else if (id === "progression-achievement-test") setPreview("achievement");
     else if (
       id === "progression-level-delete" ||
       id === "progression-achievement-delete"
@@ -810,6 +791,28 @@ export function Progression() {
           void commands.refresh();
         }}
       />
+      <Dialog
+        id="progression-preview"
+        open={!!preview}
+        title={t("progression.preview")}
+        onClose={closePreview}
+        actions={
+          <>
+            <Button onClick={replayPreview}>{t("obs.replay")}</Button>
+            <Button variant="primary" onClick={closePreview}>{t("dialog.close")}</Button>
+          </>
+        }
+      >
+        {preview && (
+          <iframe
+            ref={previewFrame}
+            inert
+            title={t("progression.preview")}
+            src="/overlay/alert?preview=sample&scenario=achievement&preview_background=dark"
+            onLoad={replayPreview}
+          />
+        )}
+      </Dialog>
       <Dialog
         id="discard-changes-dialog"
         className="prompt-dialog"

@@ -133,7 +133,8 @@ export const test = base.extend<{
           body: logs,
           contentType: "text/plain",
         });
-      await rm(dir, { recursive: true, force: true });
+      // Windows can briefly retain SQLite files after the server exits.
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 });
     }
   },
   page: async ({ page, runtime }, use, info) => {

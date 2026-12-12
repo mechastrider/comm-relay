@@ -21,7 +21,6 @@ import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
 import { createAlertSplash } from "./alert-render.js?v=10";
 import { createAlertScheduler } from "./alert-scheduler.js?v=5";
 import { progressionAlertFromFrame } from "./alert-frame.js?v=2";
-import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.js?v=1";
 import {
   activeAlertLayoutFromRoot,
   alertFontSizeForWidth,
@@ -44,7 +43,6 @@ const PREVIEW_BACKGROUND_CLASSES = [
 const params = new URLSearchParams(window.location.search);
 const samplePreviewEnabled = params.get("preview") === "sample";
 const previewEnabled = params.has("preview");
-const debugTestEnabled = isOverlayDebugPage(window.location);
 
 const root = document.getElementById("alert-root");
 let overlayView = alertViewFromConfig({ overlay: null }, params);
@@ -78,7 +76,7 @@ const SAMPLE_ALERT = {
 const { userAccent } = createChatRender();
 
 function wsURL() {
-  return overlayWebSocketURL(window.location);
+  return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
 }
 
 function resolvedBaseFontSize() {
@@ -335,11 +333,6 @@ function handleSocketMessage(event) {
       applyServerOverlayConfig(frame.overlay);
       applyAppearance();
     }
-    return;
-  }
-  if (debugTestEnabled && frame.type === "debug_reset") {
-    scheduler.reset();
-    clearSplash();
     return;
   }
   if (frame.type === "level_voice") {

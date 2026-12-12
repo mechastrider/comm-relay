@@ -34,7 +34,7 @@ comm-relay/
 │   ├── roadmap.md
 │   ├── open-questions.md   # unresolved product/UX questions (not a spec)
 │   ├── research/           # durable deep dives and dated archives
-│   └── task-tracker.md     # temporary legacy CR-023 delivery entry
+│   └── task-tracker.md     # archived CR delivery history
 └── .agents/skills/
 ```
 

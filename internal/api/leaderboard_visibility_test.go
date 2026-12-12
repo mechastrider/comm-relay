@@ -263,11 +263,9 @@ func TestHub_WhenProductionClientsRegisterAndTransition_ExpectSnapshotAndBounded
 	hub.SetViewerContractPresentation(presentation)
 	first := &wsClient{hub: hub, send: make(chan []byte, ClientSendBuffer)}
 	second := &wsClient{hub: hub, send: make(chan []byte, ClientSendBuffer)}
-	debug := &wsClient{hub: hub, send: make(chan []byte, ClientSendBuffer), debug: true}
 
 	hub.register(first)
 	hub.register(second)
-	hub.register(debug)
 	for _, client := range []*wsClient{first, second} {
 		frame := decodeVisibilityFrame(t, <-client.send)
 		require.Equal(t, "leaderboard_visibility", frame["type"])
@@ -276,12 +274,6 @@ func TestHub_WhenProductionClientsRegisterAndTransition_ExpectSnapshotAndBounded
 		require.Equal(t, wireViewerContractStateType, contractFrame["type"])
 		require.Nil(t, contractFrame["contract"])
 	}
-	select {
-	case payload := <-debug.send:
-		t.Fatalf("debug client received production visibility frame: %s", payload)
-	default:
-	}
-
 	_, err = controller.Pin(context.Background())
 	require.NoError(t, err)
 	for _, client := range []*wsClient{first, second} {

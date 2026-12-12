@@ -203,11 +203,6 @@ func (c *Controller) afterStateTransition(kind string) {
 	}
 }
 
-// HideOnNewStream hides recap after a new session commits.
-func (c *Controller) HideOnNewStream() State {
-	return c.Hide()
-}
-
 func (c *Controller) stateLocked() State {
 	state := State{Visible: c.visible}
 	if !c.visible {

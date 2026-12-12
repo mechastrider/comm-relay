@@ -17,9 +17,9 @@ import (
 )
 
 type progressionHandler struct {
+	hub         *Hub
 	cfg         *config.Store
 	viewerStore *store.Store
-	hub         *Hub
 }
 
 func newProgressionHandler(viewerStore *store.Store, hub *Hub) *progressionHandler {
@@ -384,84 +384,6 @@ func (h *progressionHandler) handleReconcile(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	writeJSON(w, http.StatusOK, progressionReconciliationStatusFromStore(*status))
-}
-
-type progressionPreviewRequest struct {
-	IconAsset   string `json:"icon_asset"`
-	Kind        string `json:"kind"`
-	DisplayName string `json:"display_name"`
-	AvatarURL   string `json:"avatar_url"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Title       string `json:"title"`
-	Layout      string `json:"layout"`
-	Sound       string `json:"sound"`
-	SoundVolume *int   `json:"sound_volume"`
-	DurationMs  *int   `json:"duration_ms"`
-}
-
-func (h *progressionHandler) handlePreview(w http.ResponseWriter, r *http.Request) {
-	if h.hub == nil {
-		writeError(w, http.StatusServiceUnavailable, "progression preview unavailable")
-		return
-	}
-	request, ok := decodeProgressionRequest[progressionPreviewRequest](w, r)
-	if !ok {
-		return
-	}
-	kind := strings.TrimSpace(request.Kind)
-	volume, duration := 70, 5000
-	if request.SoundVolume != nil {
-		volume = *request.SoundVolume
-	}
-	if request.DurationMs != nil {
-		duration = *request.DurationMs
-	}
-	if (kind != "achievement" && kind != "level") || len([]rune(request.DisplayName)) > 64 || len([]rune(request.Name)) > 64 || len([]rune(request.Title)) > 64 || len([]rune(request.Description)) > 240 || volume < 0 || volume > 100 || duration < 1 || duration > 120_000 {
-		writeError(w, http.StatusBadRequest, "invalid progression preview")
-		return
-	}
-	settings := &store.ProgressionAlertSettings{Layout: strings.TrimSpace(request.Layout), Sound: strings.TrimSpace(request.Sound), SoundVolume: volume, DurationMs: duration}
-	if settings.Layout == "" {
-		settings.Layout = "card"
-	}
-	if err := store.ValidateProgressionAlertSettings(*settings); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid progression preview")
-		return
-	}
-	name := strings.TrimSpace(request.DisplayName)
-	if name == "" {
-		name = "Studio Tester"
-	}
-	bundle := store.ProgressionResultBundle{}
-	levelEligible := kind == "level"
-	var unlocks []store.AchievementUnlock
-	if kind == "level" {
-		bundle.PreviousLevel = &store.ProgressionLevel{ID: "preview_previous", Title: "Previous title", MinXP: 0}
-		bundle.CurrentLevel = &store.ProgressionLevel{ID: "preview_level", Title: strings.TrimSpace(request.Title), MinXP: 100, Announce: true}
-		if bundle.CurrentLevel.Title == "" {
-			bundle.CurrentLevel.Title = "Veteran"
-		}
-	} else {
-		if request.IconAsset != "" && !overlayassets.ValidStoredAchievementIcon(overlayassets.DirForConfig(h.cfg.Path()), request.IconAsset) {
-			writeError(w, http.StatusUnprocessableEntity, "invalid achievement icon")
-			return
-		}
-		unlocks = []store.AchievementUnlock{{IconAsset: request.IconAsset, ID: "preview_achievement", AchievementID: "preview_achievement", Revision: 1, Occurrence: 1, ProgressValue: 1, Name: strings.TrimSpace(request.Name), Description: strings.TrimSpace(request.Description), UnlockedAt: time.Now()}}
-		if unlocks[0].Name == "" {
-			unlocks[0].Name = "First contact"
-		}
-	}
-	payload, send, err := viewerProgressionWirePayload("preview-viewer", name, strings.TrimSpace(request.AvatarURL), bundle, levelEligible, unlocks, settings)
-	if err != nil {
-		progressionServerError(w, r, "build progression preview", err)
-		return
-	}
-	if !send {
-		writeError(w, http.StatusBadRequest, "invalid progression preview")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]int{"delivered_clients": h.hub.BroadcastDebug(payload)})
 }
 
 type viewerProgressionAchievementResponse struct {
