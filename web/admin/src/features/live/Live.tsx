@@ -1,3 +1,5 @@
+import { useNavigate, useParams } from "react-router";
+import { AIMessages } from "../ai-messages/AIMessages";
 import { MessageVisibilityFilter } from "./MessageVisibilityFilter";
 import { Button, IconButton } from "../../components/Button";
 import { useRef, useState } from "react";
@@ -16,18 +18,26 @@ import { Contracts } from "./Contracts";
 import { useNavigation } from "../../app/navigation";
 import { Recap } from "./Recap";
 
-type Tab = "messages" | "events" | "leaderboard" | "statistics" | "contracts";
-const tabs: Tab[] = ["messages", "events", "leaderboard", "statistics", "contracts"];
+const tabs = [
+  "messages",
+  "contracts",
+  "review",
+  "recap",
+  "events",
+  "leaderboard",
+  "statistics",
+] as const;
+function ignoreDirty() {
+  /* Decisions are immediate. */
+}
 export function Live() {
   const { t } = useLocale();
   const { config, diagnostics, applyConfig } = useRuntime();
   const messages = useMessages();
-  const {
-    liveTab: tab,
-    setLiveTab: setTab,
-    period,
-    setPeriod,
-  } = useNavigation();
+  const { period, setPeriod } = useNavigation();
+  const navigate = useNavigate();
+  const params = useParams();
+  const tab = tabs.find((id) => id === params.tab) ?? "messages";
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [recap, setRecap] = useState(false);
   const [error, setError] = useState("");
@@ -125,33 +135,15 @@ export function Live() {
                     label: t("live.tab" + id[0].toUpperCase() + id.slice(1)),
                   }))}
                   selected={tab}
-                  onSelect={setTab}
+                  onSelect={(id) =>
+                    void navigate(id === "messages" ? "/live" : "/live/" + id)
+                  }
                   label={t("live.tabList")}
                   idPrefix="live"
                   className="console-tabs"
                 />
               </div>
               <div className="console-actions live-toolbar-actions">
-                <span
-                  id="settings-state"
-                  className={
-                    "settings-state" + (config ? " settings-state--saved" : "")
-                  }
-                  aria-live="polite"
-                >
-                  {t(config ? "shell.settingsSaved" : "shell.loadingSettings")}
-                </span>
-                <Button
-                  id="live-recap-button"
-                  className="btn-small has-tooltip"
-                  type="button"
-                  onClick={() => setRecap(true)}
-                >
-                  <span>{t("recap.open")}</span>
-                  <span className="ui-tooltip" role="tooltip">
-                    {t("recap.openHint")}
-                  </span>
-                </Button>
                 <NewStream
                   onStarted={() => {
                     setRefreshVersion((value) => value + 1);
@@ -159,8 +151,13 @@ export function Live() {
                   }}
                 />
                 <div className="live-message-tools">
-                  {tab === "messages" && <MessageVisibilityFilter includeHidden={messages.showHidden} onChange={messages.setShowHidden} />}
-                  {tab !== "contracts" && (
+                  {tab === "messages" && (
+                    <MessageVisibilityFilter
+                      includeHidden={messages.showHidden}
+                      onChange={messages.setShowHidden}
+                    />
+                  )}
+                  {!["contracts", "review", "recap"].includes(tab) && (
                     <IconButton
                       id={`refresh-${tab}`}
                       type="button"
@@ -176,7 +173,10 @@ export function Live() {
                         stroke="currentColor"
                         strokeWidth="1.8"
                       >
-                        <path d="M20 11a8 8 0 1 0 2 5.3" strokeLinecap="round" />
+                        <path
+                          d="M20 11a8 8 0 1 0 2 5.3"
+                          strokeLinecap="round"
+                        />
                         <path
                           d="M20 4v7h-7"
                           strokeLinecap="round"
@@ -204,6 +204,23 @@ export function Live() {
                   {tab === id &&
                     (id === "messages" ? (
                       <Messages />
+                    ) : id === "review" ? (
+                      <AIMessages
+                        surface="queue"
+                        queueView="review"
+                        onDirtyChange={ignoreDirty}
+                      />
+                    ) : id === "recap" ? (
+                      <div className="pult-recap">
+                        <p>{t("recap.openHint")}</p>
+                        <Button
+                          id="live-recap-button"
+                          variant="primary"
+                          onClick={() => setRecap(true)}
+                        >
+                          {t("recap.open")}
+                        </Button>
+                      </div>
                     ) : id === "events" ? (
                       <Events refreshVersion={refreshVersion} />
                     ) : id === "leaderboard" ? (

@@ -47,11 +47,11 @@ test("offline save retains edits, explains retry and scopes success to its secti
   await page.unroute("**/api/config/update?partial=1");
   await page.locator("[data-section-save]").click();
   await expect(page.locator("[data-section-save]")).toBeDisabled();
-  await expect(page.locator(".settings-section > .notice")).toContainText(
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toContainText(
     "saved",
   );
   await page.locator("#settings-diagnostics-tab").click();
-  await expect(page.locator(".settings-section > .notice")).toHaveCount(0);
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Application status" }),
   ).toBeVisible();
@@ -272,7 +272,7 @@ test("Russian settings explain runtime, proxy and offline recovery without raw k
   await page.locator("#streamer-display-name").fill("Черновик стримера");
   await page.route("**/api/config/update?partial=1", (route) => route.abort());
   await page.locator("[data-section-save]").click();
-  await expect(page.locator(".settings-section > .notice")).toContainText(
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toContainText(
     "Изменения остались в форме",
   );
   await expect(page.locator("#streamer-display-name")).toHaveValue(

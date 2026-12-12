@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useDraftGuard } from "../../components/useDraftGuard";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
@@ -18,14 +19,14 @@ function catalog(ai?: AISettings) {
 }
 type Catalog = ReturnType<typeof catalog>;
 
-export function Dictionaries({
-  onDirtyChange,
-}: {
-  onDirtyChange: (dirty: boolean) => void;
-}) {
+export function Dictionaries() {
   const { t } = useLocale();
   const runtime = useRuntime();
   const saved = catalog(runtime.config?.ai_messages);
+  const latestCatalog = useRef(saved);
+  useLayoutEffect(() => {
+    latestCatalog.current = saved;
+  }, [saved]);
   const [draft, setDraft] = useState<Catalog | null>(null);
   const [base, setBase] = useState("");
   const [id, select] = useState("");
@@ -37,10 +38,12 @@ export function Dictionaries({
   useReportSaveStatus(!!draft, busy);
   const value = draft ?? saved;
   const dictionary = value.dictionaries.find((d) => d.id === id);
-  useEffect(() => {
-    onDirtyChange(!!draft || busy);
-    return () => onDirtyChange(false);
-  }, [draft, busy, onDirtyChange]);
+  function reset() {
+    setDraft(null);
+    setError("");
+    setFeedback("");
+  }
+  const guard = useDraftGuard(!!draft, busy, { reset, save });
   function edit(next: Catalog) {
     if (!draft) setBase(JSON.stringify(saved));
     setDraft(next);
@@ -54,11 +57,11 @@ export function Dictionaries({
     });
   }
   async function save() {
-    if (!draft || busy) return;
+    if (!draft || busy) return false;
     setBusy(true);
     setError("");
     try {
-      await runtime.updateConfig((latest) => {
+      const updated = await runtime.updateConfig((latest) => {
         if (JSON.stringify(catalog(latest.ai_messages)) !== base)
           throw new Error(t("dict.changed"));
         return {
@@ -66,15 +69,21 @@ export function Dictionaries({
           ai_messages: {
             ...latest.ai_messages,
             ...draft,
-            articles: draft.articles.map((a) => ({
-              ...a,
-              aliases: a.aliases.map((s) => s.trim()).filter(Boolean),
-            })),
+            articles: draft.articles.map((a) =>
+              a.dictionary_id !== id
+                ? a
+                : {
+                    ...a,
+                    aliases: a.aliases.map((s) => s.trim()).filter(Boolean),
+                  },
+            ),
           },
         };
       }, "dictionaries");
+      latestCatalog.current = catalog(updated.ai_messages);
       setDraft(null);
       setFeedback(t("ai.saved"));
+      return true;
     } catch (e) {
       setError(
         e instanceof ApiError && Object.keys(e.fields).length
@@ -83,6 +92,7 @@ export function Dictionaries({
               .join(" / ")
           : String(e),
       );
+      return false;
     } finally {
       setBusy(false);
     }
@@ -94,16 +104,25 @@ export function Dictionaries({
         <Button
           disabled={busy || !runtime.config}
           variant="primary"
-          onClick={() => {
-            const next = {
-              id: crypto.randomUUID(),
-              name: t("dict.new"),
-              enabled: true,
-            };
-            edit({ ...value, dictionaries: [...value.dictionaries, next] });
-            select(next.id);
-            search("");
-          }}
+          onClick={() =>
+            guard.request(() => {
+              const next = {
+                id: crypto.randomUUID(),
+                name: t("dict.new"),
+                enabled: true,
+              };
+              const source = latestCatalog.current;
+              setBase(JSON.stringify(source));
+              setDraft({
+                ...source,
+                dictionaries: [...source.dictionaries, next],
+              });
+              setFeedback("");
+              setError("");
+              select(next.id);
+              search("");
+            })
+          }
         >
           {t("dict.add")}
         </Button>
@@ -113,8 +132,12 @@ export function Dictionaries({
           <select
             value={dictionary?.id ?? ""}
             onChange={(e) => {
-              select(e.target.value);
-              search("");
+              const next = e.target.value;
+              guard.request(() => {
+                select(next);
+                search("");
+                setFeedback("");
+              });
             }}
           >
             <option value="">{t("dict.select")}</option>
@@ -266,13 +289,7 @@ export function Dictionaries({
           >
             {t("dict.save")}
           </Button>
-          <Button
-            disabled={!draft}
-            onClick={() => {
-              setDraft(null);
-              setError("");
-            }}
-          >
+          <Button disabled={!draft} onClick={guard.cancel}>
             {t("dict.cancel")}
           </Button>
         </div>
@@ -283,6 +300,7 @@ export function Dictionaries({
         )}
         {feedback && <p role="status">{feedback}</p>}
       </fieldset>
+      {guard.dialog}
     </section>
   );
 }

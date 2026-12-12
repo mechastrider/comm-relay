@@ -36,7 +36,7 @@ test("progression guards catalog, record and route changes and retains filters",
   await page.locator("#progression-level-new").click();
   await page.keyboard.press("Escape");
   await expect(title).toHaveValue("Unsaved level");
-  await page.locator("#audience-awards-tab").click();
+  await page.locator("[data-workspace-nav=awards]:visible").click();
   await page.locator("#discard-changes-cancel").click();
   await expect(title).toHaveValue("Unsaved level");
   await page.locator("#progression-achievement-tab").click();

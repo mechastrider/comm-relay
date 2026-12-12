@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 test("viewer details can hide and restore one linked account across restart", async ({
   page,
@@ -81,10 +81,10 @@ for (const path of ["/", "/dock/messages"]) {
       await expect(page.getByText("Service account line",{exact:true})).toHaveCount(0);
       const height = await toolbar.evaluate(node => node.getBoundingClientRect().height);
       if (path === "/") {
-        await page.locator("#live-events-tab").click();
+        await selectWorkspaceTab(page, "live", "events");
         await expect(filter).toHaveCount(0);
         expect(await toolbar.evaluate(node => node.getBoundingClientRect().height)).toBe(height);
-        await page.locator("#live-messages-tab").click();
+        await selectWorkspaceTab(page, "live", "messages");
       }
       await filter.focus();
       await filter.press("ArrowDown");

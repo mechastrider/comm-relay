@@ -56,7 +56,7 @@ The admin shell SHALL support wide desktop, compact desktop/Wails, and narrow br
 - **THEN** the body scrolls while its title and required confirmation actions remain reachable
 
 ### Requirement: Desktop primary navigation supports a compact icon state
-At viewports where the persistent left navigation is shown, every primary destination SHALL display a consistent icon and the navigation SHALL provide an operator-controlled expanded or compact state. The compact state MUST keep every destination identifiable, keyboard reachable, and visibly selected without changing its route or workspace behavior.
+At widths of 1100 CSS pixels or more, every primary destination SHALL display a consistent icon and the navigation SHALL provide an operator-controlled expanded or compact state. The compact state MUST keep every destination identifiable, keyboard reachable, and visibly selected without changing its route or workspace behavior.
 
 #### Scenario: Operator collapses the desktop sidebar
 - **WHEN** the persistent left navigation is expanded and the operator activates its collapse control
@@ -75,7 +75,7 @@ At viewports where the persistent left navigation is shown, every primary destin
 
 #### Scenario: Narrow navigation remains available
 - **WHEN** the viewport is narrower than the persistent-sidebar breakpoint
-- **THEN** the existing bottom primary navigation remains available and is not replaced or hidden by the saved desktop sidebar state
+- **THEN** an icon rail at 800–1099 CSS pixels or a menu drawer below 800 provides every destination without overwriting the wide-screen preference
 
 ### Requirement: Loading, empty, error, and stale states preserve workspace context
 Every data-backed workspace region SHALL distinguish loading, empty, recoverable error, and populated states without replacing the entire console. Failed independent resources MUST expose retry where recovery is possible.
@@ -237,7 +237,7 @@ Ordinary admin action buttons SHALL use shared 38 CSS pixel minimum height, 12px
 #### Scenario: Comparable actions across workspaces
 - **WHEN** an operator visits catalogs, progression, settings, live toolbars, Studio or dialogs at desktop width
 - **THEN** ordinary actions share geometry regardless of emphasis or workspace
-- **AND** primary confirmation is green, secondary actions neutral and destructive actions red
+- **AND** primary confirmation is amber, secondary actions neutral and destructive actions red
 #### Scenario: Narrow translated actions
 - **WHEN** the viewport is narrow and labels are Russian or English
 - **THEN** actions provide at least 44px targets and remain reachable without clipped text
@@ -285,3 +285,24 @@ About SHALL center its heading and readable panel, place the copy action next to
 - **WHEN** the operator opens About
 - **THEN** a separate project support section appears after customization and before the license
 - **AND** its secondary action opens the author's DonationAlerts page in the system browser and reports opening failures locally
+
+### Requirement: Pult editing surfaces
+Command and award catalogs and Settings SHALL use a resizable left list and right editor from 660 CSS pixels of available workspace width. Each SHALL store its own bounded split preference locally. The action footer MUST stay reachable while form contents scroll.
+
+#### Scenario: Consistent editor hierarchy
+- **WHEN** a pilot editor renders
+- **THEN** Pult labels and navigation use mixed case at 13px, values 14px, hints and ordinary actions 12px. Uppercase display headings SHALL use 18px for workspaces and 13px for groups. Amber SHALL mark selection and primary actions. Success, errors and keyboard focus MUST be distinguishable without relying solely on color.
+
+#### Scenario: Resize independently
+- **WHEN** an operator drags a divider or uses Left and Right while it has keyboard focus
+- **THEN** the two sides remain usable and other screens keep their own proportions
+- **AND** double-click or Enter resets this screen's split
+
+#### Scenario: Narrow an editor during input
+- **WHEN** less than 660 pixels remain for the pair
+- **THEN** the edited draft stays visible with a path back to the list
+- **AND** returning restores the list context and widening restores the preferred split
+
+#### Scenario: Workspace tabs run out of room
+- **WHEN** workspace tabs exceed the available width
+- **THEN** the selected tab stays visible and a localized More control offers remaining destinations

@@ -66,7 +66,9 @@ class ErrorBoundary extends Component<
     if (this.state.error)
       return (
         <main role="alert">
-          <h1><Wordmark /></h1>
+          <h1>
+            <Wordmark />
+          </h1>
           <p>{this.state.error.message}</p>
           <button onClick={() => location.reload()}>
             Reload / Перезагрузить
@@ -81,21 +83,60 @@ function AboutPage() {
   return <About version={diagnostics?.app_version ?? "unknown"} />;
 }
 function DockQueue() {
-  return <main style={{height:"100dvh",overflow:"auto",padding:"0.5rem"}}><AIMessages surface="queue" dock onDirtyChange={ignoreDirty}/></main>;
+  return (
+    <main style={{ height: "100dvh", overflow: "auto", padding: "0.5rem" }}>
+      <AIMessages surface="queue" dock onDirtyChange={ignoreDirty} />
+    </main>
+  );
 }
-function ignoreDirty() { /* Queue has no editable configuration. */ }
+function ignoreDirty() {
+  /* Queue has no editable configuration. */
+}
 
 const router = createHashRouter([
-  { path: "/dock-contracts", element: <main style={{height:"100dvh",overflow:"auto",padding:"0.5rem"}}><Contracts /></main> },
+  {
+    path: "/dock-contracts",
+    element: (
+      <main style={{ height: "100dvh", overflow: "auto", padding: "0.5rem" }}>
+        <Contracts />
+      </main>
+    ),
+  },
   { path: "/dock-queue", element: <DockQueue /> },
   {
     element: <Shell />,
     children: [
       { index: true, element: <Navigate to="/live" replace /> },
-      { path: "/live", element: <Live /> },
-      { path: "/interactive/settings/providers", element: <Navigate to="/settings/providers" replace /> },
+      { path: "/live/:tab?", element: <Live /> },
+      {
+        path: "/interactive/queue",
+        element: <Navigate to="/live/review" replace />,
+      },
+      {
+        path: "/interactive/settings",
+        element: <Navigate to="/settings/speech" replace />,
+      },
+      {
+        path: "/interactive/speech",
+        element: <Navigate to="/settings/speech" replace />,
+      },
+      {
+        path: "/interactive/commands/direct",
+        element: <Navigate to="/interactive/characters" replace />,
+      },
+      {
+        path: "/interactive/reactions/actions",
+        element: <Navigate to="/interactive/commands" replace />,
+      },
+      {
+        path: "/interactive/settings/providers",
+        element: <Navigate to="/settings/providers" replace />,
+      },
       { path: "/interactive/:section?/:mode?", element: <Interactive /> },
-      { path: "/settings/experimental", element: <Navigate to="/interactive/speech" replace /> },
+      {
+        path: "/settings/experimental",
+        element: <Navigate to="/settings/speech" replace />,
+      },
       { path: "/studio", element: <Studio /> },
       {
         path: "/audience",
@@ -103,18 +144,32 @@ const router = createHashRouter([
         children: [
           { index: true, element: <Viewers /> },
           { path: "progression", element: <Progression /> },
-          { path: "greetings", element: <Navigate to="/interactive/reactions" replace /> },
+          {
+            path: "greetings",
+            element: <Navigate to="/interactive/reactions" replace />,
+          },
           { path: "archive", element: <Archive /> },
-          { path: "history", element: <History /> },
+          {
+            path: "history",
+            element: <Navigate to="/awards/history" replace />,
+          },
           {
             path: "commands",
             element: <Navigate to="/interactive/commands" replace />,
           },
-          { path: "awards", element: <Catalog key="awards" kind="awards" /> },
+          { path: "awards", element: <Navigate to="/awards" replace /> },
+        ],
+      },
+      {
+        path: "/awards",
+        element: <Audience awards />,
+        children: [
+          { index: true, element: <Catalog kind="awards" /> },
+          { path: "history", element: <History /> },
         ],
       },
       { path: "/settings/about", element: <Navigate to="/about" replace /> },
-      { path: "/settings/:section?", element: <Settings /> },
+      { path: "/settings/:section?/:leaf?", element: <Settings /> },
       { path: "/about", element: <AboutPage /> },
       { path: "*", element: <Navigate to="/live" replace /> },
     ],

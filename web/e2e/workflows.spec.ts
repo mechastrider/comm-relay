@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 test("React Settings saves only its section and restores persisted state", { tag: ["@core"] }, async ({
   page,
@@ -17,6 +17,7 @@ test("React Settings saves only its section and restores persisted state", { tag
   await expect(page.locator("[data-section-save]")).toBeEnabled();
   await page.locator("[data-section-save]").click();
   await expect(page.locator("[data-section-save]")).toBeDisabled();
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toHaveText("Section saved.");
   await page.reload();
   await expect(page.locator("#streamer-display-name")).toHaveValue(
     "React fixture",
@@ -59,14 +60,14 @@ test("React Live tabs, contract lifecycle and recap capture use the real API", a
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(runtime.url + "/#/live");
   await expect(page.locator("#workspace-live")).toBeVisible();
-  await page.locator("#live-leaderboard-tab").click();
+  await selectWorkspaceTab(page, "live", "leaderboard");
   await page.locator("#live-leaderboard-period").selectOption("all");
   await expect(page.locator("#live-leaderboard-table-body")).toContainText(
     "Night Owl",
   );
-  await page.locator("#live-statistics-tab").click();
+  await selectWorkspaceTab(page, "live", "statistics");
   await expect(page.locator("#live-statistics-list")).toContainText("3");
-  await page.locator("#live-contracts-tab").click();
+  await selectWorkspaceTab(page, "live", "contracts");
   await expect(page.locator("#live-contract-reward option")).not.toHaveCount(1);
   await page.locator("#live-contract-title").fill("React contract");
   await page
@@ -84,6 +85,8 @@ test("React Live tabs, contract lifecycle and recap capture use the real API", a
   await page.locator("#live-contract-close").click();
   await page.locator("#live-contract-close-confirm").click();
   await expect(page.locator("#live-contracts-draft")).toBeVisible();
+  await selectWorkspaceTab(page, "live", "recap");
+  await expect(page.locator(".pult-recap p")).toBeVisible();
   await page.locator("#live-recap-button").click();
   await expect(page.locator("#live-recap-show")).toBeEnabled();
   await page.locator("#live-recap-show").click();
@@ -124,7 +127,7 @@ test("React catalog CRUD, aliases, action-specific payload and draft navigation"
       .action,
   ).toBe("show_leaderboard");
   await page.locator("#command-trigger-input").fill("draft");
-  await page.locator("#interactive-settings-tab").click();
+  await page.locator("[data-workspace-nav=settings]:visible").click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
   await expect(page.locator("#command-trigger-input")).toHaveValue("draft");

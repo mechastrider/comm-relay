@@ -131,8 +131,10 @@ for (const width of [1920, 1024, 390]) {
     await expect(page.locator("html")).toHaveAttribute("lang", "ru");
     await page.reload();
     await expect(page.locator("#time-locale")).toHaveValue("ru-RU");
+    if(width<800) await page.locator(".pult-back").click();
     await page.locator("#settings-application-tab").focus();
     await page.keyboard.press("Home");
+    await page.keyboard.press("Enter");
     await expect(page.locator("#settings-platforms-panel")).toBeVisible();
     expect(
       await page.evaluate(

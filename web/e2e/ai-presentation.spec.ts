@@ -1,6 +1,6 @@
 import { silentWave } from "./silent-wave";
 import type { WebSocketRoute } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 // Exercise the real scrollbar gutter in headless Chromium.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
@@ -99,7 +99,7 @@ test("viewer actions and host reactions fit desktop and narrow screens @visual",
   await expect(page.getByRole("option",{name:/^!like /})).toBeVisible();
   await expect.poll(()=>page.locator("#workspace-interactive").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:info.outputPath(`viewer-actions-${width}.png`)});
-  await page.getByRole("tab",{name:"Host reaction",exact:true}).click();
+  await selectWorkspaceTab(page, "interactive", "reactions");
   await expect(page.getByRole("button",{name:"GG reaction",exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath(`host-reactions-${width}.png`)});
  }

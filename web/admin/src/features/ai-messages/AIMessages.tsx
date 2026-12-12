@@ -4,6 +4,7 @@ import { JobAudit } from "./JobAudit";
 import { describeFailure, describeProviderTestError, translateAIError } from "./errors";
 import {
   useCallback,
+  type Ref, useImperativeHandle,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -11,6 +12,7 @@ import {
 } from "react";
 import { useRuntime } from "../../app/runtime";
 import { useLocale } from "../../app/locale";
+import type { DraftActions } from "../../components/useDraftGuard";
 import { useReportSaveStatus } from "../../app/save-status";
 import { ApiError, request, post } from "../../services/api";
 import { Tabs } from "../../components/Tabs";
@@ -24,15 +26,21 @@ export function AIMessages({
   onDirtyChange,
   surface,
   dock = false,
+  profile, actionsRef, onCancel, onBusyChange, queueView,
 }: {
   dock?: boolean;
+  profile?: "llm" | "tts";
+  actionsRef?: Ref<DraftActions>;
+  onCancel?: () => void;
+  onBusyChange?: (busy:boolean)=>void;
+  queueView?: "review" | "recent";
   surface: "providers" | "queue" | "characters" | "commands" | "speech";
   onDirtyChange: (value: boolean) => void;
 }) {
   const runtime = useRuntime();
   const { t } = useLocale();
   const [draft, setDraft] = useState<AISettings | null>(null);
-  const [tab, setTab] = useState(surface === "queue" ? "review" : "settings");
+  const [tab, setTab] = useState(surface === "queue" ? queueView ?? "review" : "settings");
   const [pendingCapture, setPendingCapture] = useState<boolean | null>(null);
   const [page, setPage] = useState<AIPage | null>(null);
   const [older, setOlder] = useState<AIJob[]>([]);
@@ -57,9 +65,10 @@ export function AIMessages({
   const dirty = draft !== null;
   useReportSaveStatus(dirty, busy);
   useEffect(() => {
-    onDirtyChange(dirty || busy);
-    return () => onDirtyChange(false);
-  }, [dirty, busy, onDirtyChange]);
+    onDirtyChange(dirty);
+    onBusyChange?.(busy);
+    return () => {onDirtyChange(false);onBusyChange?.(false)};
+  }, [dirty, busy, onDirtyChange, onBusyChange]);
   useLayoutEffect(() => {
     if (!errorFocus) return;
     focusAIError(firstAIErrorTarget(formRef.current, errorSummaryRef.current));
@@ -106,17 +115,19 @@ export function AIMessages({
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
   async function run(action: () => Promise<void>, focusError = true) {
-    if (inFlight.current) return;
+    if (inFlight.current) return false;
     inFlight.current = true;
     setBusy(true);
     setError("");
     setFeedback("");
     try {
       await action();
+      return true;
     } catch (cause) {
       if (cause instanceof ApiError) setFields(cause.fields);
       setError(cause instanceof Error ? cause.message : String(cause));
       if (focusError) setErrorFocus((token) => token + 1);
+      return false;
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -134,16 +145,23 @@ export function AIMessages({
       }
     }, false);
   }
-  function save() {
-    if (!value) return;
-    void run(async () => {
+  function reset() {
+    setDraft(null);
+    setFields({});
+    setError("");
+    setFeedback("");
+  }
+  useImperativeHandle(actionsRef, () => ({save, reset}));
+  async function save() {
+    if (!value || !formRef.current?.reportValidity()) return false;
+    return run(async () => {
       await runtime.updateConfig(
         (latest) => ({
           ...latest,
           ai_messages: {
             ...(latest.ai_messages ?? value),
             ...(surface === "providers"
-              ? { llm: value.llm, tts: value.tts }
+              ? profile ? { [profile]: value[profile] } : { llm: value.llm, tts: value.tts }
               : surface === "commands"
                 ? { commands: value.commands }
                 : surface === "characters"
@@ -164,7 +182,6 @@ export function AIMessages({
       setDraft(null);
       setFields({});
       setFeedback(t("ai.saved"));
-      await refresh();
     });
   }
   function act(job: AIJob, action: string) {
@@ -201,7 +218,7 @@ export function AIMessages({
     return <p role="status">{runtime.configError || t("state.loading")}</p>;
   return (
     <div className="ai-workspace">
-      {surface === "queue" && (
+      {surface === "queue" && !queueView && (
         <Tabs
           items={["review", "recent"].map((name) => ({
             id: name,
@@ -249,8 +266,8 @@ export function AIMessages({
       )}
       <section
         id={`ai-${tab}-panel`}
-        role={surface === "queue" ? "tabpanel" : undefined}
-        aria-labelledby={surface === "queue" ? `ai-${tab}-tab` : undefined}
+        role={surface === "queue" && !queueView ? "tabpanel" : undefined}
+        aria-labelledby={surface === "queue" && !queueView ? `ai-${tab}-tab` : undefined}
       >
         {tab === "settings" ? (
           <form
@@ -267,14 +284,16 @@ export function AIMessages({
                 value={value}
                 change={(next) => {
                   setDraft(next);
+                  setFeedback("");setError("");
                   setFields({});
                 }}
                 surface={surface}
+                profileKind={profile}
                 errors={fields}
                 savedProviders={runtime.config?.ai_messages}
               />
             </fieldset>
-            <div className="settings-section__actions ai-save">
+            <div className="pult-actions ai-save">
               {Object.entries(fields).map(([key, message]) => (
                 <p
                   key={key}
@@ -298,21 +317,9 @@ export function AIMessages({
                 </p>
               )}
               {feedback && <p role="status">{feedback}</p>}
-              <Button type="submit" variant="primary" disabled={busy || !dirty}>
-                {t("ai.save")}
-              </Button>
-              <Button
-                type="button"
-                disabled={busy || !dirty}
-                onClick={() => {
-                  setDraft(null);
-                              setFields({});
-                }}
-              >
-                {t("ai.reset")}
-              </Button>
+              {dirty && !error && <span className="pult-dirty">{t("settings.sectionDirty")}</span>}
               {surface === "providers" &&
-                (["llm", "tts"] as const).map((profile) => (
+                (["llm", "tts"] as const).filter(k=>!profile||profile===k).map((profile) => (
                   <Button
                     key={profile}
                     type="button"
@@ -325,6 +332,8 @@ export function AIMessages({
                     {t("ai.test")} {profile.toUpperCase()}
                   </Button>
                 ))}
+              <Button type="button" disabled={busy || !dirty} onClick={onCancel ?? reset}>{t("pult.undo")}</Button>
+              <Button type="submit" variant="primary" disabled={busy || !dirty}>{t(busy ? "shell.saving" : "catalog.save")}</Button>
             </div>
           </form>
         ) : (

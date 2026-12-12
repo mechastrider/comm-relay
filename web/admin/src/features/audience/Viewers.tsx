@@ -27,7 +27,7 @@ const EMPTY_VIEWERS: Viewer[] = [];
 
 export function Viewers() {
   const { t } = useLocale(),
-    { period, setPeriod, setLiveTab } = useNavigation(),
+    { period, setPeriod } = useNavigation(),
     { subscribe } = useRuntime();
   const navigate = useNavigate();
   const [search, setSearch] = useState(""),
@@ -183,8 +183,7 @@ export function Viewers() {
             id="audience-open-leaderboard"
             className="btn-small"
             onClick={() => {
-              setLiveTab("leaderboard");
-              void navigate("/live");
+              void navigate("/live/leaderboard");
             }}
           >
             {t("audience.openLeaderboard")}

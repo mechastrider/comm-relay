@@ -92,6 +92,7 @@ export function composeSectionUpdate(
   config: PublicConfig,
   section: Section,
   values: FieldValues,
+  page?: string,
 ) {
   const draft: Record<string, unknown> = {};
   for (const [id, field] of Object.entries(fields)) {
@@ -112,5 +113,12 @@ export function composeSectionUpdate(
             : String(raw ?? "");
     writePath(draft, field.path, value);
   }
-  return applySectionToConfig(configUpdateBase(config), section, draft);
+  const latest = configUpdateBase(config);
+  const updated = applySectionToConfig(latest, section, draft);
+  // Only the visible leaf owns changes. Siblings may have changed on the server.
+  if (page && section === "platforms") return {...latest, [page]: updated[page]};
+  if (page && section === "network") {
+    return page === "proxy" ? {...latest, network: updated.network} : {...latest, server_port: updated.server_port};
+  }
+  return updated;
 }

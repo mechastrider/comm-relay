@@ -183,3 +183,10 @@ export const test = base.extend<{
   },
 });
 export { expect };
+
+export async function selectWorkspaceTab(page: import("@playwright/test").Page, workspace: string, id: string) {
+  const tab = page.locator("#" + workspace + "-" + id + "-tab");
+  await tab.waitFor({state:"attached"});
+  if (await tab.isVisible()) await tab.click();
+  else await page.locator("#workspace-" + workspace + " .pult-more").selectOption(id);
+}

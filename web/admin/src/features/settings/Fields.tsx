@@ -24,8 +24,8 @@ export function PlatformsFields({
       <section
         id="connections-twitch-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-twitch-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="twitch"
         hidden={platform !== "twitch"}
       >
@@ -104,8 +104,8 @@ export function PlatformsFields({
       <section
         id="connections-youtube-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-youtube-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="youtube"
         hidden={platform !== "youtube"}
       >
@@ -326,8 +326,8 @@ export function PlatformsFields({
       <section
         id="connections-vk-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-vk-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="vk"
         hidden={platform !== "vk"}
       >
@@ -406,8 +406,8 @@ export function PlatformsFields({
       <section
         id="connections-goodgame-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-goodgame-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="goodgame"
         hidden={platform !== "goodgame"}
       >
@@ -471,6 +471,7 @@ export function PlatformsFields({
   );
 }
 export function NetworkFields({
+  platform,
   values,
   errors,
   onChange,
@@ -481,11 +482,11 @@ export function NetworkFields({
       <section
         id="connections-network-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-network-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="network"
       >
-        <section className="panel" aria-labelledby="network-server-heading">
+        {platform !== "proxy" && <section className="panel" aria-labelledby="network-server-heading">
           <div className="panel__header">
             <h3 id="network-server-heading" data-i18n="settings.serverHeading">
               {t("settings.serverHeading")}
@@ -497,7 +498,7 @@ export function NetworkFields({
                 {t("settings.serverPort")}
               </label>
               <input
-                id="server-port"
+                id="server-port" required aria-describedby="server-port-error"
                 name="server_port"
                 type="number"
                 min="1"
@@ -523,8 +524,8 @@ export function NetworkFields({
               </p>
             </Field>
           </div>
-        </section>
-        <section className="panel" aria-labelledby="network-proxy-heading">
+        </section>}
+        {platform === "proxy" && <section className="panel" aria-labelledby="network-proxy-heading">
           <div className="panel__header">
             <h3 id="network-proxy-heading" data-i18n="conn.socks5Proxy">
               {t("conn.socks5Proxy")}
@@ -542,7 +543,7 @@ export function NetworkFields({
                 {t("conn.proxyAddress")}
               </label>
               <input
-                id="network-socks5-address"
+                id="network-socks5-address" aria-describedby="network-socks5-address-error"
                 name="network_socks5_address"
                 type="text"
                 autoComplete="off"
@@ -586,7 +587,7 @@ export function NetworkFields({
             </Field>
             <CredentialField connection kind="proxy-password" label="conn.password" replacementLabel="conn.newPassword" />
           </div>
-        </section>
+        </section>}
       </section>
     </>
   );

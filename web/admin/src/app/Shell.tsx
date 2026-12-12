@@ -3,13 +3,20 @@ import { Wordmark } from "../components/Wordmark";
 import { CommandAudio } from "./CommandAudio";
 import { useSaveStatus } from "./save-status";
 import { useEffect, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import { Modal } from "../components/Dialog";
+import {
+  Outlet,
+  useLocation,
+  useNavigationType,
+  useNavigate,
+} from "react-router";
 import { useLocale, readPreference, writePreference } from "./locale";
 import { useRuntime } from "./runtime";
 import { formatUptime, formatPipeline } from "../features/settings/Diagnostics";
 const destinations = [
   "live",
   "audience",
+  "awards",
   "interactive",
   "studio",
   "settings",
@@ -31,6 +38,19 @@ const icons = {
       <path d="M16.24 7.76a6 6 0 0 1 0 8.48M7.76 16.24a6 6 0 0 1 0-8.48M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"></path>
     </svg>
   ),
+  awards: (
+    <svg
+      className="shell-nav__icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="8" r="6" />
+      <path d="M8 13 5 22l7-4 7 4-3-9" />
+    </svg>
+  ),
   audience: (
     <svg
       className="shell-nav__icon"
@@ -47,7 +67,19 @@ const icons = {
       <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path>
     </svg>
   ),
-  interactive: <svg className="shell-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 4h18v12H9l-6 5z"/><path d="M7 9h10"/></svg>,
+  interactive: (
+    <svg
+      className="shell-nav__icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden="true"
+    >
+      <path d="M3 4h18v12H9l-6 5z" />
+      <path d="M7 9h10" />
+    </svg>
+  ),
   studio: (
     <svg
       className="shell-nav__icon"
@@ -95,13 +127,64 @@ const icons = {
   ),
 };
 export function Shell() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { config, diagnostics, diagnosticsStale, connection } = useRuntime();
   const saveStatus = useSaveStatus();
-  const { pathname } = useLocation();
+  useEffect(() => {
+    if (window.parent === window) return;
+    const origin = /Windows/.test(navigator.userAgent)
+      ? "http://wails.localhost"
+      : "wails://wails";
+    window.parent.postMessage(
+      {
+        type: "comm-relay:draft",
+        pending: saveStatus !== "saved",
+        english: locale === "en-GB",
+      },
+      origin,
+    );
+  }, [saveStatus, locale]);
+  const { pathname, key } = useLocation();
+  const action = useNavigationType();
+  const [drawer, setDrawer] = useState(false);
+  const [last, setLast] = useState<Record<string, string>>({});
+  const position = Number(window.history.state?.idx ?? 0);
+  const [end, setEnd] = useState(position);
   const navigate = useNavigate();
   const workspace =
     destinations.find((item) => pathname.split("/")[1] === item) ?? "live";
+  useEffect(() => {
+    setLast((prev) => ({ ...prev, [workspace]: pathname }));
+    setDrawer(false);
+    if (action === "PUSH") setEnd(position);
+    else setEnd((prev) => Math.max(prev, position));
+  }, [workspace, pathname, action, position, key]);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width:800px)");
+    const close = () => {
+      if (wide.matches) setDrawer(false);
+    };
+    wide.addEventListener("change", close);
+    const keyboard = (e: KeyboardEvent) => {
+      if (
+        !e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        !["ArrowLeft", "ArrowRight"].includes(e.key)
+      )
+        return;
+      e.preventDefault();
+      if (document.querySelector("dialog[open]")) return;
+      const delta = e.key === "ArrowLeft" ? -1 : 1;
+      if (position + delta >= 0 && position + delta <= end)
+        void navigate(delta);
+    };
+    window.addEventListener("keydown", keyboard);
+    return () => {
+      wide.removeEventListener("change", close);
+      window.removeEventListener("keydown", keyboard);
+    };
+  }, [position, end, navigate]);
   const [collapsed, setCollapsed] = useState(
     () => readPreference("commRelay.sidebarState", "expanded") === "collapsed",
   );
@@ -134,22 +217,26 @@ export function Shell() {
   const sidebarKey = collapsed
     ? "shell.expandSidebar"
     : "shell.collapseSidebar";
-  function links(bottom = false) {
+  function links(mobile = false) {
     return destinations.map((item) => (
       <li key={item}>
         <a
-          className={bottom ? "shell-nav__link" : "shell-nav__link has-tooltip"}
+          className={mobile ? "shell-nav__link" : "shell-nav__link has-tooltip"}
           href={"#" + item}
           data-workspace-nav={item}
+          aria-label={t("nav." + item)}
           aria-current={workspace === item ? "page" : undefined}
           onClick={(event) => {
             event.preventDefault();
-            void navigate("/" + item);
+            setDrawer(false);
+            const target =
+              workspace === item ? "/" + item : (last[item] ?? "/" + item);
+            if (target !== pathname) void navigate(target);
           }}
         >
-          {!bottom && icons[item]}
+          {icons[item]}
           <span className="shell-nav__label">{t("nav." + item)}</span>
-          {!bottom && (
+          {!mobile && (
             <span className="ui-tooltip shell-nav__tooltip" role="tooltip">
               {t("nav." + item)}
             </span>
@@ -176,11 +263,39 @@ export function Shell() {
           data-i18n-aria-label="shell.systemStatus"
           aria-label={t("shell.systemStatus")}
         >
+          <Button
+            className="pult-menu"
+            aria-label={t("pult.menu")}
+            aria-expanded={drawer}
+            onClick={() => setDrawer(true)}
+          >
+            ☰
+          </Button>
           <div className="brand-stack">
             <span className="brand-kicker" data-i18n="shell.brandKicker">
               {t("shell.brandKicker")}
             </span>
-            <p className="brand-title"><Wordmark /></p>
+            <p className="brand-title">
+              <Wordmark />
+            </p>
+          </div>
+          <div className="pult-history">
+            <Button
+              aria-label={t("pult.back")}
+              title={t("pult.back")}
+              disabled={position <= 0}
+              onClick={() => void navigate(-1)}
+            >
+              ←
+            </Button>
+            <Button
+              aria-label={t("pult.forward")}
+              title={t("pult.forward")}
+              disabled={position >= end}
+              onClick={() => void navigate(1)}
+            >
+              →
+            </Button>
           </div>
           <div
             className="connector-rack"
@@ -223,7 +338,9 @@ export function Shell() {
                 <span className="indicator__label">{"GoodGame"}</span>
                 <span
                   id="goodgame-status"
-                  className={"status-pill status-pill--" + connectorState("goodgame")}
+                  className={
+                    "status-pill status-pill--" + connectorState("goodgame")
+                  }
                 >
                   {connectorLabel("goodgame")}
                 </span>
@@ -240,7 +357,9 @@ export function Shell() {
               onClick={() => void navigate("/settings/diagnostics")}
               aria-label={t("shell.diagnostics")}
             >
-              {t("shell.diagnostics")}
+              <span className="pult-diagnostics-text">
+                {t("shell.diagnostics")}
+              </span>
               <span
                 className="ui-tooltip"
                 role="tooltip"
@@ -302,12 +421,26 @@ export function Shell() {
             <Outlet />
           </main>
         </div>
-        <nav
-          className="shell-nav shell-nav--bottom"
-          aria-label={t("shell.primaryNav")}
+        <Modal
+          open={drawer}
+          id="pult-drawer"
+          className="pult-drawer"
+          labelledBy="drawer-title"
+          onClose={() => setDrawer(false)}
         >
-          <ul className="shell-nav__list">{links(true)}</ul>
-        </nav>
+          <div className="pult-title">
+            <h2 id="drawer-title">{t("pult.menu")}</h2>
+            <Button
+              aria-label={t("dialog.close")}
+              onClick={() => setDrawer(false)}
+            >
+              ×
+            </Button>
+          </div>
+          <nav aria-label={t("shell.primaryNav")}>
+            <ul className="shell-nav__list">{drawer && links(true)}</ul>
+          </nav>
+        </Modal>
         <footer
           id="shell-status-bar"
           className="status-bar"

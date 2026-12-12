@@ -24,8 +24,7 @@ test("history compares the selected portrait and texts and discloses the saved p
       { role: "user", content: JSON.stringify({ viewer_text: "Next race?", catalog: [{ label: "Mechanic" }] }) },
     ] }, result: { display_text: "At 20:00." } }],
   } }));
-  await page.goto(runtime.url + "/#/interactive/queue");
-  await page.getByRole("tab", { name: "Recent" }).click();
+  await page.goto(runtime.url + "/#/interactive/history");
   await page.getByRole("button", { name: /Mechanic · Lena/ }).click();
   const dialog = page.getByRole("dialog", { name: "Message details" });
   await expect(dialog.locator("img")).toBeVisible();

@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CommRelay · Обратная связь</title>
+<style>
+
+:root {
+  /* Color primitives */
+  --primitive-gray-950: #08080a;
+  --primitive-gray-900: #0d0d10;
+  --primitive-gray-850: #101013;
+  --primitive-gray-800: #111114;
+  --primitive-gray-750: #151518;
+  --primitive-gray-700: #171719;
+  --primitive-gray-650: #202025;
+  --primitive-gray-600: #242428;
+  --primitive-gray-550: #28282c;
+  --primitive-gray-500: #2e2e34;
+  --primitive-gray-450: #333338;
+  --primitive-gray-400: #3a3a3e;
+  --primitive-gray-350: #444448;
+  --primitive-gray-300: #66666c;
+  --primitive-gray-200: #8c8c93;
+  --primitive-gray-150: #98989f;
+  --primitive-gray-100: #d9d9dd;
+  --primitive-gray-50: #f0f3f4;
+  --primitive-orange-500: #ff7627;
+
+  --primitive-amber-500: #d4a017;
+  --primitive-amber-700: #8a6a10;
+  --primitive-green-500: #33cc66;
+  --primitive-green-700: #1c6e3a;
+  --primitive-red-500: #ff6268;
+  --primitive-red-700: #962428;
+  --primitive-yellow-500: #ffcc00;
+  --primitive-blue-500: #2f5f8f;
+
+  /* Typography */
+  --primitive-font-mono: Consolas, "Courier New", monospace;
+  --primitive-font-size-2xs: 9px;
+  --primitive-font-size-xs: 10px;
+  --primitive-font-size-sm: 11px;
+  --primitive-font-size-md: 12px;
+  --primitive-font-size-lg: 14px;
+  --primitive-font-size-xl: 18px;
+
+  /* Spacing */
+  --primitive-space-1: 4px;
+  --primitive-space-2: 6px;
+  --primitive-space-3: 8px;
+  --primitive-space-4: 10px;
+  --primitive-space-5: 12px;
+  --primitive-space-6: 14px;
+  --primitive-space-7: 16px;
+  --primitive-space-8: 20px;
+
+  /* Radius */
+  --primitive-radius-sm: 2px;
+  --primitive-radius-md: 3px;
+
+  /* Shadow */
+  --primitive-shadow-lg: 0 22px 42px rgba(0, 0, 0, 0.36);
+
+  /* Motion */
+  --primitive-duration-fast: 120ms;
+  --primitive-duration-normal: 160ms;
+  --primitive-ease-standard: ease;
+}
+:root {
+  color-scheme: dark;
+
+  /* Semantic surfaces */
+  --color-bg-app: var(--primitive-gray-700);
+  --color-bg-elevated: var(--primitive-gray-600);
+  --color-bg-raised: var(--primitive-gray-500);
+  --color-bg-sunken: var(--primitive-gray-900);
+  --color-bg-inset: var(--primitive-gray-950);
+
+  /* Semantic text */
+  --color-brand-primary: var(--primitive-gray-50);
+  --color-brand-accent: var(--primitive-orange-500);
+  --color-text-primary: var(--primitive-gray-100);
+  --color-text-secondary: var(--primitive-gray-150);
+  --color-text-muted: var(--primitive-gray-150);
+  --color-text-accent: var(--primitive-amber-500);
+  --color-text-success: var(--primitive-green-500);
+  --color-text-warning: var(--primitive-yellow-500);
+  --color-text-danger: var(--primitive-red-500);
+  --color-text-info: #d8ecff;
+
+  /* Semantic borders */
+  --color-border-default: var(--primitive-gray-350);
+  --color-border-strong: var(--primitive-gray-300);
+  --color-border-subtle: var(--primitive-gray-850);
+  --color-border-accent: var(--primitive-amber-700);
+  --color-border-success: var(--primitive-green-700);
+  --color-border-danger: var(--primitive-red-700);
+  --color-border-info: var(--primitive-blue-500);
+
+  /* Semantic status */
+  --color-focus-ring: var(--primitive-green-500);
+  --color-status-success: var(--primitive-green-500);
+  --color-status-warning: var(--primitive-yellow-500);
+  --color-status-danger: var(--primitive-red-500);
+
+  /* Legacy aliases (existing workspace CSS) */
+  --panel-bg: var(--color-bg-app);
+  --surface: var(--color-bg-elevated);
+  --surface-raised: var(--color-bg-raised);
+  --surface-dark: var(--color-bg-sunken);
+  --surface-darker: var(--color-bg-inset);
+  --border: var(--color-border-default);
+  --border-strong: var(--color-border-strong);
+  --border-dark: var(--color-border-subtle);
+  --text: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --subtle: var(--color-text-muted);
+  --amber: var(--color-text-accent);
+  --amber-dim: var(--color-border-accent);
+  --focus: var(--color-focus-ring);
+  --danger: var(--color-status-danger);
+  --success: var(--color-status-success);
+  --warning: var(--color-status-warning);
+  --shadow: var(--primitive-shadow-lg);
+  --mono:var(--primitive-font-mono);}
+*{box-sizing:border-box}
+body{background:#101013;color:#e3e3e7;margin:0;font:14px/1.45 "Segoe UI",sans-serif;height:100dvh;display:flex;flex-direction:column}
+[hidden],:empty:is(#banner,#failure,.invalid){display:none!important}
+button,select,input,textarea{font:inherit;color:inherit;background:#28282f;border:1px solid #47474f;border-radius:3px;padding:8px 12px;min-height:36px}
+button,select,summary{cursor:pointer}
+button{font-weight:600;font-size:13px}
+button:enabled:hover,select:hover{border-color:#e0ae54;color:#ffda8b}
+button:disabled{opacity:.48;cursor:default}
+button.primary{color:#17120a;background:#edb641;border-color:#ffc861}
+button.primary:hover:enabled{color:black;background:#ffd175}
+button.danger{color:#ffabb0;border-color:#91444a;background:#382329}
+button:focus-visible,select:focus-visible,input:focus,textarea:focus,summary:focus-visible{outline:2px solid #64db90;outline-offset:1px}
+header,.row,.logoBar,footer,.alert,.toast{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logoBar{padding:10px 20px;background:#1a1a1e;border-bottom:1px solid #38383e}
+.logo{font:700 16px var(--mono);letter-spacing:1px;color:white}
+.logo span{color:var(--color-brand-accent)}
+.sep{height:20px;border-right:1px solid #48484c;margin:0 6px}
+.muted,small{color:#b4b4bf;font-size:13px}
+.push{margin-left:auto}
+.layout{display:grid;grid-template-columns:244px minmax(0,1fr);flex:1;min-height:0}
+nav{display:flex;flex-direction:column;gap:4px;padding:18px 12px;background:#19191d;border-right:1px solid #343438;overflow:auto}
+nav button{text-align:left;background:transparent;border-color:transparent;color:#c2c2cc;display:flex;gap:12px;align-items:center;padding:10px}
+nav button span{font:12px var(--mono);color:#9898a5}
+nav button[aria-pressed=true]{background:#352e20;border-color:#80652d;color:#ffd57b}
+nav button[aria-pressed=true] span{color:#ffd57b}
+.kicker{text-transform:uppercase;letter-spacing:1.2px;font:600 11px var(--mono);color:#aaaab6}
+nav .kicker{padding:5px 11px 9px}
+nav .kicker:not(:first-child){padding-top:16px}
+#choose{display:none}
+main{min-height:0;display:flex;flex-direction:column;padding:0 22px 22px}
+.guide{padding:18px 0;max-width:950px}
+h1,h2,p{margin:0}
+h1{font-size:20px;letter-spacing:-.3px;margin-bottom:4px}
+h2{font-size:17px}
+#hint{font-size:14px;color:#bdbdc7}
+.frame{display:flex;flex-direction:column;background:#18181c;min-height:0;flex:1;border:1px solid #404047;border-radius:4px;overflow:hidden}
+header,footer{padding:13px 18px;background:#202025;border-bottom:1px solid #39393e}
+footer{border:0;border-top:1px solid #39393e}
+#work{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+#body{overflow:auto;padding:20px;flex:1}
+.fields{max-width:720px;display:grid;gap:18px}
+label{display:block;color:#ceced6;font-size:13px;font-weight:600;margin-bottom:6px}
+textarea,input{display:block;width:100%;background:#101013;color:#f0f0f4;resize:vertical}
+textarea{min-height:74px}
+input[aria-invalid=true],textarea[aria-invalid=true]{border-color:#d6636a}
+.invalid{color:#ffa3a7;margin-top:6px;font-size:13px}
+.preview{display:flex;flex-direction:column;gap:8px;background:#111115;border-left:3px solid #695240;padding:14px;overflow-wrap:anywhere}
+.preview b{color:#eabb6d}
+.preview p+p b{color:#76dba1}
+#status{font-size:13px;color:#ffd271}
+#status.ok,.ok{color:#8ce2a8}
+.alert{padding:13px 18px;background:#351f25;color:#ffb1b8;border-top:1px solid #794149}
+.alert strong{display:block}
+#failure{max-height:34vh;overflow:auto}
+#banner,.warning{background:#342d1e;color:#ffe09a;border-color:#775c24}
+#banner{border-bottom:1px solid #775c24;border-top:none}
+details{margin-top:7px;font-size:13px}
+code{display:block;color:#e7d6d8;white-space:normal;overflow-wrap:anywhere;padding:8px 0}
+#toasts{align-self:flex-end;display:grid;gap:7px;width:min(350px,calc(100% - 28px));max-height:42%;overflow:auto;flex-shrink:0;margin:0 12px 12px}
+#toasts:empty{display:none}.toast{background:#1b3326;border:1px solid #42815a;padding:8px 10px 8px 12px;color:#b5edc7;border-radius:4px;font-size:13px;flex-wrap:nowrap}
+.toast button{background:transparent;border-color:transparent;font-size:18px;line-height:1;min-height:28px;padding:3px 7px}
+.toast strong{flex:1}
+.blank{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center;min-height:160px}
+dialog{background:#202025;color:inherit;border:1px solid #52525d;border-radius:5px;width:min(465px,calc(100vw - 28px));padding:20px;box-shadow:var(--shadow);overflow-wrap:anywhere}
+dialog::backdrop{background:#050509b8}
+dialog p{margin:10px 0 22px;color:#c9c9d2}
+dialog .row{justify-content:flex-end}
+.note{background:#1a2736;color:#c0dfff;padding:12px;border-left:3px solid #4487ba;font-size:13px}
+iframe{border:1px solid #47474e;display:block;min-height:0;width:min(100%,390px);flex:1;align-self:center}
+@media(max-width:820px){
+.layout{display:flex;flex-direction:column}nav,.sep,.logoBar .muted{display:none}#choose{display:block;max-width:62%;font-size:13px;margin-left:auto}
+main{padding:0 10px 10px;flex:1}.guide{padding:11px 2px}h1{font-size:17px}#hint{font-size:13px}
+.logoBar,header,footer,.alert{padding:9px 10px;gap:6px}.logo{font-size:13px}
+#body{padding:13px}.fields{gap:14px}#status{width:100%}#status:empty{display:none}
+button{padding:7px 10px}#failure{max-height:27vh}
+}
+@media(max-height:550px){.guide{display:none}main{padding:0}header,footer{padding:5px 8px}#status{width:auto}.layout{overflow:auto}.frame{min-height:300px}}
+</style></head>
+<body>
+<div class="logoBar"><div class="logo">COMM-<span>RELAY</span></div><i class="sep"></i><b class="muted">Обратная связь</b><span class="push muted">Прототип · Тестовые данные</span>
+<select id="choose" aria-label="Сценарий"></select></div>
+<div class="layout"><nav aria-label="Сценарии"></nav>
+<main><div class="guide"><h1></h1><p id="hint"></p></div>
+<section class="frame"><div id="banner" class="alert" role="alert"></div>
+<header><h2>Команды чата</h2><button class="push" id="info">Справка</button><button class="danger" id="delete">Удалить</button></header>
+<div id="work"><div id="body"></div><div id="toasts" aria-live="polite"></div></div>
+<div id="failure" class="alert" role="alert"></div>
+<footer><span id="status" role="status"></span><button class="push" id="discard">Отменить</button><button class="primary" id="save">Сохранить</button></footer>
+</section>
+<iframe hidden title="Демонстрация OBS Dock"></iframe>
+</main></div>
+<dialog aria-labelledby="question" aria-describedby="reason"><h2 id="question"></h2><p id="reason"></p><div class="row"><button id="cancel" autofocus></button><button id="confirm" class="danger"></button></div></dialog>
+<script>
+const DOCK="\u003c!doctype html>\u003chtml lang=\"ru\">\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n\u003ctitle>CommRelay · Оперативное управление · OBS и приложение\u003c/title>\n\u003cstyle>\n:root {\n  /* Color primitives */\n  --primitive-gray-950: #08080a;\n  --primitive-gray-900: #0d0d10;\n  --primitive-gray-850: #101013;\n  --primitive-gray-800: #111114;\n  --primitive-gray-750: #151518;\n  --primitive-gray-700: #171719;\n  --primitive-gray-650: #202025;\n  --primitive-gray-600: #242428;\n  --primitive-gray-550: #28282c;\n  --primitive-gray-500: #2e2e34;\n  --primitive-gray-450: #333338;\n  --primitive-gray-400: #3a3a3e;\n  --primitive-gray-350: #444448;\n  --primitive-gray-300: #66666c;\n  --primitive-gray-200: #8c8c93;\n  --primitive-gray-150: #98989f;\n  --primitive-gray-100: #d9d9dd;\n  --primitive-gray-50: #f0f3f4;\n  --primitive-orange-500: #ff7627;\n\n  --primitive-amber-500: #d4a017;\n  --primitive-amber-700: #8a6a10;\n  --primitive-green-500: #33cc66;\n  --primitive-green-700: #1c6e3a;\n  --primitive-red-500: #ff6268;\n  --primitive-red-700: #962428;\n  --primitive-yellow-500: #ffcc00;\n  --primitive-blue-500: #2f5f8f;\n\n  /* Typography */\n  --primitive-font-mono: Consolas, \"Courier New\", monospace;\n  --primitive-font-size-2xs: 9px;\n  --primitive-font-size-xs: 10px;\n  --primitive-font-size-sm: 11px;\n  --primitive-font-size-md: 12px;\n  --primitive-font-size-lg: 14px;\n  --primitive-font-size-xl: 18px;\n\n  /* Spacing */\n  --primitive-space-1: 4px;\n  --primitive-space-2: 6px;\n  --primitive-space-3: 8px;\n  --primitive-space-4: 10px;\n  --primitive-space-5: 12px;\n  --primitive-space-6: 14px;\n  --primitive-space-7: 16px;\n  --primitive-space-8: 20px;\n\n  /* Radius */\n  --primitive-radius-sm: 2px;\n  --primitive-radius-md: 3px;\n\n  /* Shadow */\n  --primitive-shadow-lg: 0 22px 42px rgba(0, 0, 0, 0.36);\n\n  /* Motion */\n  --primitive-duration-fast: 120ms;\n  --primitive-duration-normal: 160ms;\n  --primitive-ease-standard: ease;\n}\n:root {\n  color-scheme: dark;\n\n  /* Semantic surfaces */\n  --color-bg-app: var(--primitive-gray-700);\n  --color-bg-elevated: var(--primitive-gray-600);\n  --color-bg-raised: var(--primitive-gray-500);\n  --color-bg-sunken: var(--primitive-gray-900);\n  --color-bg-inset: var(--primitive-gray-950);\n\n  /* Semantic text */\n  --color-brand-primary: var(--primitive-gray-50);\n  --color-brand-accent: var(--primitive-orange-500);\n  --color-text-primary: var(--primitive-gray-100);\n  --color-text-secondary: var(--primitive-gray-150);\n  --color-text-muted: var(--primitive-gray-150);\n  --color-text-accent: var(--primitive-amber-500);\n  --color-text-success: var(--primitive-green-500);\n  --color-text-warning: var(--primitive-yellow-500);\n  --color-text-danger: var(--primitive-red-500);\n  --color-text-info: #d8ecff;\n\n  /* Semantic borders */\n  --color-border-default: var(--primitive-gray-350);\n  --color-border-strong: var(--primitive-gray-300);\n  --color-border-subtle: var(--primitive-gray-850);\n  --color-border-accent: var(--primitive-amber-700);\n  --color-border-success: var(--primitive-green-700);\n  --color-border-danger: var(--primitive-red-700);\n  --color-border-info: var(--primitive-blue-500);\n\n  /* Semantic status */\n  --color-focus-ring: var(--primitive-green-500);\n  --color-status-success: var(--primitive-green-500);\n  --color-status-warning: var(--primitive-yellow-500);\n  --color-status-danger: var(--primitive-red-500);\n\n  /* Legacy aliases (existing workspace CSS) */\n  --panel-bg: var(--color-bg-app);\n  --surface: var(--color-bg-elevated);\n  --surface-raised: var(--color-bg-raised);\n  --surface-dark: var(--color-bg-sunken);\n  --surface-darker: var(--color-bg-inset);\n  --border: var(--color-border-default);\n  --border-strong: var(--color-border-strong);\n  --border-dark: var(--color-border-subtle);\n  --text: var(--color-text-primary);\n  --muted: var(--color-text-secondary);\n  --subtle: var(--color-text-muted);\n  --amber: var(--color-text-accent);\n  --amber-dim: var(--color-border-accent);\n  --focus: var(--color-focus-ring);\n  --danger: var(--color-status-danger);\n  --success: var(--color-status-success);\n  --warning: var(--color-status-warning);\n  --shadow: var(--primitive-shadow-lg);\n  --mono: var(--primitive-font-mono);\n\n  /* Density */\n  --control-min-height: 38px;\n  --control-min-height-compact: var(--control-min-height);\n  --touch-target-min: var(--control-min-height);\n  --control-font-size: var(--primitive-font-size-md);\n  --control-padding-inline: var(--primitive-space-5);\n  --field-font-size: var(--primitive-font-size-lg);\n  --heading-panel-size: var(--primitive-font-size-lg);\n  --heading-section-size: var(--primitive-font-size-md);\n  --section-gap: var(--primitive-space-5);\n  --touch-target-narrow: 44px;\n  --sidebar-width-expanded: 196px;\n  --sidebar-width-collapsed: 64px;\n  --sidebar-icon-size: 20px;\n\n  font-family: var(--mono);\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n[hidden] {\n  display: none !important;\n}\n\nhtml,\nbody {\n  min-height: 100%;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  min-height: 100dvh;\n  overflow: hidden;\n  background:\n    radial-gradient(circle at 18px 18px, var(--primitive-gray-450) 1.5px, transparent 2px),\n    radial-gradient(circle at calc(100% - 18px) 18px, var(--primitive-gray-450) 1.5px, transparent 2px),\n    radial-gradient(circle at 18px calc(100% - 18px), var(--primitive-gray-450) 1.5px, transparent 2px),\n    radial-gradient(circle at calc(100% - 18px) calc(100% - 18px), var(--primitive-gray-450) 1.5px, transparent 2px),\n    var(--panel-bg);\n  background-size: 100% 100%;\n  color: var(--text);\n  line-height: 1.45;\n}\n\nbutton,\ninput,\nselect,\ntextarea {\n  font: inherit;\n}\n\nbutton,\na {\n  -webkit-tap-highlight-color: transparent;\n}\n/* Buttons */\n.btn-physical,\n.button-secondary,\n.icon-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  border: 1px solid var(--border);\n  border-top-color: var(--border-strong);\n  border-left-color: var(--border-strong);\n  border-bottom-color: var(--border-dark);\n  border-right-color: var(--border-dark);\n  border-radius: var(--primitive-radius-sm);\n  background: linear-gradient(180deg, var(--primitive-gray-400) 0%, var(--primitive-gray-550) 100%);\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.08),\n    0 1px 2px rgba(0, 0, 0, 0.14);\n  cursor: pointer;\n  transition:\n    background var(--primitive-duration-fast) var(--primitive-ease-standard),\n    border-color var(--primitive-duration-fast) var(--primitive-ease-standard),\n    box-shadow var(--primitive-duration-fast) var(--primitive-ease-standard),\n    color var(--primitive-duration-fast) var(--primitive-ease-standard);\n  user-select: none;\n}\n\n.btn-physical,\n.button-secondary {\n  min-height: var(--control-min-height);\n  min-width: var(--touch-target-min);\n  padding: var(--primitive-space-2) var(--control-padding-inline);\n  font-size: var(--control-font-size);\n  line-height: 1.4;\n  gap: var(--primitive-space-2);\n  white-space: normal;\n  overflow-wrap: anywhere;\n  color: var(--text);\n  font-weight: 700;\n  letter-spacing: 1px;\n  text-decoration: none;\n  text-transform: uppercase;\n}\n\n.btn-physical:hover:not(:disabled),\n.button-secondary:hover:not(:disabled),\n.icon-btn:hover:not(:disabled) {\n  color: var(--amber);\n  border-top-color: color-mix(in srgb, var(--amber) 72%, var(--border-strong));\n  border-left-color: color-mix(in srgb, var(--amber) 72%, var(--border-strong));\n  border-bottom-color: var(--amber-dim);\n  border-right-color: var(--amber-dim);\n  box-shadow:\n    inset 0 1px 0 rgba(255, 255, 255, 0.1),\n    0 1px 3px rgba(0, 0, 0, 0.18);\n}\n\n.btn-physical:active:not(:disabled),\n.button-secondary:active:not(:disabled),\n.icon-btn:active:not(:disabled) {\n  border-top-color: var(--border-dark);\n  border-left-color: var(--border-dark);\n  border-bottom-color: var(--border-strong);\n  border-right-color: var(--border-strong);\n  background: linear-gradient(180deg, var(--primitive-gray-550) 0%, var(--primitive-gray-400) 100%);\n  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);\n}\n\n.btn-physical:has(input:disabled),\n.btn-physical:disabled,\n.button-secondary:disabled,\n.btn-physical.state-busy,\n.button-secondary.state-busy,\n.icon-btn:disabled,\n.icon-btn.state-busy {\n  cursor: not-allowed;\n  opacity: 0.45;\n  box-shadow: none;\n}\n\n.btn-physical:focus-visible,\n.button-secondary:focus-visible,\n.icon-btn:focus-visible {\n  outline: 2px solid var(--focus);\n  outline-offset: 2px;\n}\n\n.btn-start,\n.btn-physical.btn-start {\n  border-color: var(--color-border-success);\n  color: var(--success);\n  background: linear-gradient(180deg, color-mix(in srgb, var(--success) 10%, var(--primitive-gray-400)), var(--primitive-gray-550));\n}\n\n.btn-physical.btn-start:hover:not(:disabled) {\n  border-color: var(--success);\n  color: var(--success);\n}\n\n.btn-danger,\n.btn-physical.btn-danger {\n  border-color: var(--color-border-danger);\n  background: linear-gradient(180deg, color-mix(in srgb, var(--danger) 12%, var(--primitive-gray-400)), var(--primitive-gray-550));\n  color: #ffd2d5;\n}\n\n.btn-danger:hover:not(:disabled),\n.btn-physical.btn-danger:hover:not(:disabled) {\n  border-color: var(--danger);\n  color: #fff;\n}\nbody{background:var(--panel-bg);font-size:14px;min-height:0}button{cursor:pointer;color:inherit}input,select,textarea{width:100%;border:1px solid var(--border-strong);background:var(--surface-dark);min-height:38px;border-radius:2px;color:var(--primitive-gray-50);padding:8px 10px}textarea{resize:vertical;display:block}input[type=checkbox]{min-height:0;width:17px;height:17px;accent-color:var(--success);margin:0}input[type=range]{accent-color:var(--amber);padding:0}\n:focus-visible{outline:2px solid var(--focus);outline-offset:1px}h1,h2,h3,p{margin:0}h1{font-size:18px}h2{font-size:16px}h3,.cap,label span,summary{font-size:12px;letter-spacing:1px;font-weight:bold;text-transform:uppercase}\nsmall,.hint{color:#b4b4bd;font-size:13px}b,h1,h2{color:#f0f3f4}em,.gold{font-style:normal;color:#ffce55}.ok{color:var(--success)}.error{color:#ff979a}\n#app{height:100dvh;max-width:1550px;margin:auto;display:flex;flex-direction:column}\nheader,nav,.task,.bar,.row,footer,.check{display:flex;align-items:center;gap:10px}\nheader{padding:10px 18px;justify-content:space-between;background:#101013;border-bottom:1px solid var(--border)}\n.logo{font-size:18px;font-weight:900;color:#f0f3f4;letter-spacing:1px}.logo i{color:var(--color-brand-accent);font-style:normal}\nnav{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--border);border-bottom:1px solid var(--border)}\nnav button,.mode{border:none;background:var(--surface);padding:12px 4px;box-shadow:inset 0 -3px transparent}\nnav button b{font-weight:400;color:#acacb3;margin-right:8px}\nnav button:hover,.mode:hover,.item:hover{background:#333338}\nnav [aria-pressed=true],.mode[aria-pressed=true]{color:#ffcf55;background:#352d1d;box-shadow:inset 0 -3px var(--amber)}\nnav [aria-pressed=true] b{color:#ffcf55}\n.task{background:#1e1e21;justify-content:space-between;padding:10px 18px;border-bottom:1px solid var(--border);font-size:13px}\n.task strong{color:#ffce55}.trial{border:1px solid var(--border-strong);background:transparent;padding:6px 12px;white-space:nowrap;min-height:38px}\nmain{flex:1;min-height:0;padding:14px 18px;display:flex;flex-direction:column;gap:12px}\n.bar{justify-content:space-between;flex-wrap:wrap}.row{flex-wrap:wrap}.mode{padding:9px 14px;min-height:38px;font-size:13px}\n.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(265px,31%) minmax(0,1fr);gap:14px}\n.box{background:var(--surface);border:1px solid var(--border);border-radius:3px;display:flex;flex-direction:column;min-height:0;min-width:0}\n.box>.bar,.box>footer,.head{padding:12px 16px;background:#28282c;border-bottom:1px solid var(--border)}\n.box>footer{border-top:1px solid var(--border);border-bottom:none;justify-content:end;flex-wrap:wrap}\nfooter span{margin-right:auto;font-size:13px}\n.scroll{overflow:auto;min-height:0;flex:1;padding:16px;scrollbar-color:#606066 transparent}\n.stack{display:flex;flex-direction:column;gap:14px}.stack>*{flex-shrink:0}\n.item{display:block;width:100%;background:#202025;border:0;border-bottom:1px solid #3a3a3e;border-left:3px solid transparent;text-align:left;padding:13px 15px;overflow-wrap:anywhere}\n.item small{display:block;margin-top:3px}.item[aria-current=true]{background:#352e20;border-left-color:var(--amber)}.item[aria-current=true] b{color:#ffcf55}\n.list{padding:0}.list button:focus-visible{outline-offset:-3px}\nlabel span{display:block;margin-bottom:5px}.check{flex-direction:row;cursor:pointer}.check span{margin:0}.group,details{border:1px solid #48484f;border-radius:3px;padding:14px}summary{cursor:pointer}details[open] summary{margin-bottom:14px}\n.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.single{width:min(920px,100%);align-self:center;flex:1}.stretch{flex:1}\ndialog{color:inherit;background:var(--surface);border:1px solid var(--border-strong);padding:0;box-shadow:var(--shadow);width:min(665px,95vw);max-height:94dvh;max-width:100%;border-radius:3px}\ndialog::backdrop{background:#060608bc}dialog .box{max-height:90dvh}#prompt{width:min(500px,92vw);padding:20px}#prompt p{margin:14px 0 20px}\n.preview{display:flex;flex-direction:column;gap:12px;justify-content:center;align-items:center;overflow:auto;background:repeating-conic-gradient(#1b1b20 0 25%,#202025 0 50%) 0/24px 24px;min-height:130px;padding:16px}\n.bubble{padding:14px;width:min(450px,100%);border-left:3px solid var(--amber);overflow-wrap:anywhere}.portrait{width:84px;aspect-ratio:1;display:grid;place-items:center;font-size:32px;background:#383124;border:1px solid var(--amber-dim);color:#ffc840;border-radius:50%}\n.log{display:grid;grid-template-columns:90px 1fr 2fr 95px;align-items:center;gap:8px;padding:14px;border-bottom:1px solid var(--border)}.log:nth-child(even){background:#202025}\n#notice{color:#77de94}.empty{padding:24px;color:#c5c5ce}\n@media(min-width:761px){.onlySmall{display:none}.reverse{grid-template-columns:minmax(0,1fr) minmax(290px,35%)}}\n@media(max-width:760px){\n:root{--control-min-height:44px}header{padding:6px 10px}.logo{font-size:15px}header small{font-size:11px}nav{grid-template-columns:repeat(3,1fr)}nav button,.mode,.trial{font-size:12px;padding:6px;min-height:44px}nav button b{display:none}\n.task{padding:6px 10px;font-size:12px;gap:4px}main{padding:8px;gap:8px}.split,.two{grid-template-columns:minmax(0,1fr)}.two{gap:10px}.wide{display:none!important}.box>.bar,.box>footer,.head,.scroll{padding:10px}.list{padding:0}.box>footer{gap:6px;justify-content:space-between}footer span{width:100%}.btn-physical{padding:5px 8px;letter-spacing:0;font-size:12px}h1,h2{font-size:15px}.bar{gap:6px}.row{gap:6px}.log{grid-template-columns:1fr 1fr;padding:10px}.group{padding:10px}.reverse{grid-template-rows:30% minmax(0,1fr)}.preview{min-height:0;padding:6px}input,select{min-height:44px}.stack{gap:10px}}\n@media(max-height:610px){body{overflow:auto}#app{height:680px}dialog .box{max-height:90dvh}}\n#app{background:#121318;max-width:none;--dock:390px}\nbutton{color:inherit;background:#303138;border:1px solid #494b55;border-radius:3px;padding:7px 10px;font-size:13px;font-weight:600;min-height:34px}\nbutton:hover:enabled{border-color:#e4b458;color:#ffcd63}\nbutton:disabled{opacity:.52;cursor:default}\nbutton:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid #67e69b;outline-offset:-2px}\n#lab,#lab2,.line,.buttons,.team,.tools,.strip,.send,.modes{display:flex;align-items:center;gap:7px}\n#lab,#lab2{padding:9px 14px;flex-wrap:wrap;background:#19191d;border-bottom:1px solid #3c3b42}\n#lab2{background:#111115}\n#lab .logo{margin-right:10px}\n#lab small{margin-left:auto}\n#lab2 small{flex:1}\n.modes{gap:3px;flex-wrap:wrap}\n.modes button{min-height:38px;padding:7px 13px;background:#28282f}\n.modes [aria-pressed=true],.current{background:#382f1e;color:#ffd165;border-color:#96722c;box-shadow:inset 0 -2px #d4a017}\n#lab .modes [aria-pressed=true]{color:#ffaf7a;border-color:#bc672b;box-shadow:inset 0 -2px #ff7627}\n#lab label{font-size:12px;display:flex;align-items:center;gap:4px;padding:5px}\n#lab input{flex-shrink:0}\n#stage,.shell,.vbox,.channel,.deck,.formBody,.surface,#admin,.taskbox{display:flex;min-width:0;min-height:0;flex:1}\n#stage,.shell,.deck{overflow:hidden}\n.vbox,.channel,.formBody,.surface,#admin,.taskbox{flex-direction:column}\n.vbox,.channel,.surface,.taskbox,#admin{overflow:hidden}\n#studio{font:13px \"Segoe UI\",sans-serif;background:#272932;min-width:0}\n#studio small,.channel small{font-size:12px;color:#b9bbc6}\n.window{padding:9px 12px;color:#e3e3ed;font:bold 13px \"Segoe UI\",sans-serif;background:#30323d;display:flex;align-items:center;justify-content:space-between;gap:8px}\n.window small{font-weight:400}\n#preview{display:grid;place-items:center;min-height:0;flex:1;background:#161821;padding:18px}\n#scene{position:relative;max-width:100%;max-height:100%;aspect-ratio:16/9;width:100%;overflow:hidden;container-type:size;background:#101217;display:grid;place-items:center}\n#scene>svg{width:100%;height:100%;position:absolute}\n.overlay{position:absolute;background:#111320e8;border-left:3px solid #ffb93e;padding:2cqw;right:3%;top:6%;width:45%;font-size:2cqw;overflow-wrap:anywhere;max-height:88%;overflow:auto}\n.overlay b{color:#ffd47c}.overlay p{margin:5px 0}\n#toast{position:absolute;bottom:6%;left:5%;max-width:88%;font-size:2.1cqw;padding:1.2cqw 2cqw;background:#11121bec;border:1px solid #c8d6ff55;border-radius:4px;overflow-wrap:anywhere}\n#toast:empty{display:none}\n#panels{display:grid;grid-template-columns:1fr 1.15fr 1.55fr;gap:5px;padding:5px;height:clamp(128px,24vh,240px);overflow:auto}\n.fake{background:#20222b;min-width:0;overflow:auto}\n.fake h3{background:#353744;font:600 13px \"Segoe UI\",sans-serif;padding:7px 10px;letter-spacing:0;text-transform:none}\n.fake div{padding:6px 10px;color:#d9d9e3}\n.fake .on{background:#445887;color:white}\n.fake i{display:block;height:8px;background:repeating-linear-gradient(90deg,transparent 0 4px,#171921 4px 5px),linear-gradient(90deg,#49cf89 0 56%,#e0c65e 56% 65%,#343842 65%);margin-top:5px}\n.fake i.mic{background:repeating-linear-gradient(90deg,transparent 0 4px,#171921 4px 5px),linear-gradient(90deg,#49cf89 0 33%,#343842 33%)}\n#foot{padding:6px 10px;text-align:right;font-size:12px;color:#bcbfce}\n#grip{cursor:col-resize;touch-action:none;width:12px;flex:none;display:grid;place-items:center;background:#171820}\n#grip:before{content:'';width:5px;height:41px;border-radius:4px;background:#7a7c88}\n#grip:hover:before,#grip:focus:before{background:#ffcb50}\n#dock{font:14px/1.38 \"Segoe UI\",sans-serif;flex:0 0 var(--dock);color:#e9e9ee;background:#101014}\n.channel{background:#111116;container-type:inline-size}\n.channel button{font-family:inherit;font-size:13px}\n.tools,.strip{padding:7px 8px;flex-wrap:wrap;gap:5px;border-bottom:1px solid #33333c;background:#1a1b22}\n.strip{border-top:1px solid #34353d;border-bottom:none;justify-content:space-between;font-size:12px}\n.tools button,.strip button{flex:auto;font-size:12px;padding:6px}\n.tools .pending,.pending{color:#ffcf6a;border-color:#80652d;background:#392f1c}\n.danger{color:#ffacae;border-color:#82434a;background:#382329}\n.yes{color:#91f0b0;border-color:#3a8357;background:#1f382c}\n#messages{flex:1;min-height:0;overflow:auto;overflow-anchor:none;scrollbar-color:#55565f transparent;padding:0 9px}\n.message{padding:9px 4px 10px;border-bottom:1px solid #2e2e38;overflow-wrap:anywhere}\n.message p{margin:3px 0;color:#e7e7ec}\n.message .line{flex-wrap:wrap;gap:5px}\n.message time{color:#aaaab6;font-size:11px}\n.source{display:inline-block;font:bold 10px/16px Consolas,monospace;background:#2d203e;color:#d4a9ff;padding:0 4px;border-radius:3px}\n.source.YT{background:#442029;color:#ffaeae}.source.VK{color:#97c6ff;background:#152b44}\n.message .name{color:#e0c7fb;font-weight:650;font-size:14px}.YT~.name{color:#ffb6b0}.VK~.name{color:#a7d2ff}\n.actions{margin-left:auto;display:flex;gap:4px}\n.actions button{padding:2px 6px;font-size:12px;min-height:28px;background:#24242b;color:#dfdfe6}\n.message .actions .liked{color:#ff98b3;background:#36222e;opacity:1}\n.message .review{display:flex;width:100%;justify-content:space-between;text-align:left;gap:4px;padding:6px 9px;margin-top:6px;font-size:12px;min-height:30px}\n.message .done{font-size:12px;color:#89dba7}\n#new{border-radius:0;color:#ffdc91;background:#382e1a;border-color:#7c5c24}\n#new[hidden],.hidden{display:none}\n.taskbox{background:#202128}\n.taskbox .bar{padding:9px 11px;background:#292a33;border-bottom:1px solid #434450;gap:6px}\n.taskbox .bar b{font-size:14px}\n.taskbox .scroll{padding:12px;gap:12px;min-height:0}\n.taskbox .buttons{padding:9px 11px;border-top:1px solid #43444c;flex-wrap:wrap}\n.taskbox .buttons button{flex:1;white-space:nowrap}\n.taskbox .line{flex-wrap:wrap}\n.taskbox .quote{background:#13151a;padding:9px 11px;border-left:2px solid #626675;overflow-wrap:anywhere}\n.taskbox .answer{border-color:#ffbe4a}\n.taskbox .info{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}\n.taskbox .tag{font-size:12px;color:#ffce71;font-weight:600}\n.taskbox .nums{display:flex;gap:5px;flex-wrap:wrap}\n.taskbox .nums button{flex:1;padding:6px 8px}\n.taskbox .nums .current{color:#ffcc5e}\n.taskbox label span{font-size:12px;letter-spacing:0}\n.taskbox textarea{min-height:66px;resize:vertical}\n.taskbox h2,.taskbox p{overflow-wrap:anywhere}\n.message .taskbox{border:1px solid #8a6929;margin-top:7px;border-radius:4px;overflow:visible}\n.message .taskbox .scroll{overflow:visible;flex:none}\n.sheet{flex:0 1 61%;min-height:205px;border-top:2px solid #af842b}\n.splitY{display:flex;flex-direction:column;flex:1;min-height:0}\n#notice{font-size:12px;color:#94e5b3;padding:6px 10px;background:#182920;overflow-wrap:anywhere;max-height:65px;overflow:auto}\n#notice.warn{color:#ffda8b;background:#382d1a}\n#notice:empty{display:none}\n#admin{padding:14px;gap:12px}\n#admin .bar{gap:6px}\n#admin h1{font-size:16px;color:#ffca55}\n#admin .deck{gap:0;border:1px solid #45454e}\n#admin .channel{min-width:0}\n#admin .taskbox{font-size:14px;line-height:1.45}\n#admin .alone .taskbox{max-width:900px;margin:auto;width:100%;height:100%}\n#admin .aside{display:flex;flex:0 0 var(--aw,44%);min-width:0}\n#admin .taskbox .buttons button{min-height:38px}\n#admin .message{padding:12px}\n#admin .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}\n.stat b{font-size:18px;display:block;color:#ffcf55}\n#admin .stat>div{background:#16161a;padding:12px;border:1px solid #41414a}\n#prompt{width:min(500px,94vw);overflow-wrap:anywhere}\n#prompt button{flex:auto}\n@container(max-width:348px){.message .name{font-size:13px}.actions button{padding:3px 5px}.tools button{padding:5px 4px}.taskbox .buttons button{white-space:normal}}\n@media(max-width:780px){\n #studio,#grip,#lab small,.wideOnly{display:none}\n #dock,#admin .aside{flex:1}\n #lab,#lab2{gap:5px;padding:5px 7px}\n #lab .logo{font-size:14px;margin:0}\n #lab .modes{flex:1;justify-content:flex-end}\n .modes button{font-size:12px;min-height:38px;padding:5px 7px}\n #lab2 .modes{width:100%}#lab2 .modes button{flex:1}\n #lab2 label{font-size:11px}\n #lab2 small{display:none}\n #lab2 button{min-height:36px;font-size:12px;padding:5px 7px}\n #admin{padding:7px;gap:6px}\n #admin .modes{gap:2px}#admin .modes button{flex:1}\n #admin .stat>div{padding:7px}\n #admin .bar small{display:none}\n #admin .bar h1{font-size:14px}\n #admin .aside{width:100%}\n #lab2 .buttons{flex-wrap:wrap;gap:5px}\n #lab2 .buttons button{min-height:32px}\n .tools button,.strip button{min-height:36px}\n .taskbox .buttons button{white-space:normal}\n}\n@media(max-height:550px){body{overflow:auto}#app{height:570px}}\n\r\n@media(max-height:740px){\n .sheet{flex:0 1 calc(100% - 65px);min-height:180px}\n .sheet .taskbox .bar,.sheet .taskbox .buttons{padding:5px 8px}\n .sheet .taskbox .scroll{padding:7px;gap:6px;scrollbar-color:#898b98 #252730}\n .sheet .taskbox .quote{padding:5px}\n .sheet .taskbox .info{gap:2px;font-size:13px}\n}\n#dock .taskbox .bar{flex-wrap:nowrap}\n#dock .taskbox .bar button{flex-shrink:0}\r\n/* Compact dock toolbar */\n#app{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:1fr auto}\n#stage{grid-column:1/-1}\n#lab2{background:#19191d}\n#lab small{font-size:12px}\n.dockhead{background:#191a20;flex:none;border-bottom:1px solid #3d3f49}\n.docktabs{display:grid;grid-template-columns:1fr .87fr 1.4fr;gap:2px;padding:4px 5px 0}\n.docktabs [role=tab]{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;line-height:1.25;color:#c6c7d0;padding:6px 2px;background:transparent;border:none;border-bottom:2px solid transparent;border-radius:3px 3px 0 0;min-width:0}\n.docktabs [aria-selected=true]{color:#ffce6b;background:#362f22;border-bottom-color:#f6bf55}\n.docktabs [role=tab]:hover{background:#33343a}\n.docktabs svg,.ic svg{flex-shrink:0}\n.docktabs .num{min-width:17px;font-size:11px;line-height:17px;color:#131317;border-radius:9px;padding:0 4px;background:#ffca66;text-align:center}\n.docktabs i{width:6px;height:6px;border-radius:50%;background:#76e59a}\n.quickbar,.board,.jobbar,.channel .ic{display:flex;align-items:center;gap:5px}\n.quickbar,.jobbar{padding:6px 9px;border-top:1px solid #33353e;background:#191a20}\n.board{flex:1;min-width:0;border-right:1px solid #41434e;padding-right:10px;margin-right:4px}\n.channel .ic{justify-content:center;min-height:31px;min-width:32px;padding:5px 7px;font-size:12px;line-height:1;background:#272831;border-color:#40424d;color:#dcdfeb}\n.channel .ic:hover:enabled{color:#ffde92;border-color:#cb9a44}\n.channel .ic[aria-pressed=true]{color:#ffd47d;border-color:#a78643;background:#43341d}\n.channel .ic[data-a=stop]{color:#ff989d;border-color:#66383e;background:#302125}\n.channel .ic[data-a=stop][aria-pressed=true]{color:#84d5a5;border-color:#3a7755;background:#183926}\n.legend{display:flex;align-items:baseline;gap:7px;flex:1;min-width:0}\n.legend b,.jobbar span{font-size:12px;font-weight:600;letter-spacing:.1px}\n.legend span{font-size:11px;color:#b1b5c2;line-height:1.2}\n.legend span.ok{color:#97dda8}\n.jobbar span{margin-right:auto}\n#dock .taskbox>.bar{display:none}\n#dock .taskbox .scroll{padding:12px}\n#dock .taskbox .nums{margin-bottom:4px}\n#dock .message .review{font-size:12px}\n#admin .quickbar{justify-content:start}\n#admin .board{max-width:330px}\n#admin .quickbar [data-a=stop]{display:none}\n@container(max-width:365px){\n .docktabs [role=tab]{font-size:11px;gap:3px}\n .docktabs svg{width:14px;height:14px}\n .docktabs{grid-template-columns:1fr .83fr 1.41fr}\n .legend{align-items:flex-start;flex-direction:column;gap:0}\n .quickbar,.jobbar{padding:5px 7px}\n}\n@container(max-width:317px){\n .docktabs [role=tab]{flex-wrap:wrap}\n .docktabs svg{display:none}\n .channel .ic{padding:4px;min-width:28px}\n .ic[data-a=show] span{display:none}\n}\n@media(max-width:990px){#lab small{display:none}}\n@media(max-width:780px){\n #app{display:flex}\n #lab2{padding:3px 7px;justify-content:center}\n #lab{padding:4px 8px}\n #lab2 .check{min-height:23px}\n #lab2 .buttons button{min-height:28px}\n #admin .modes button{min-width:40%;min-height:36px}\n}\r\n\n.speech{background:#1b1b20;border:1px solid #393940;border-radius:4px;padding:7px 9px;margin-top:7px;color:#b9bac4;font-size:12px}\n.speech.waiting{background:#211f1a;border-color:#655331}\n.speech .speech-title{font-weight:600}\n.waiting .speech-title{color:#ffd078}\n.speech .speech-title span{font-weight:400}\n.speech p{font-size:13px;line-height:1.35;margin:5px 0}\n.speech .reason{line-height:1.3}\n.decision{display:flex;gap:7px;align-items:center;margin-top:7px;height:32px}\n.decision button{min-height:32px;flex:1;max-width:180px;padding:4px;font-size:12px}\n.decision span{font-weight:600}\n.speech-result{font-size:12px;color:#b9bac4;line-height:1.4}\n\r\n\r\n#lab{display:none!important}\u003c/style>\n\u003cbody>\u003cdiv id=\"app\">\u003c/div>\u003cdialog aria-label=\"Редактор правила\" id=\"modal\">\u003c/dialog>\u003cdialog id=\"prompt\" aria-labelledby=\"question\">\u003c/dialog>\n\u003cscript>\nconst $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),ask=$('#prompt')\nconst safe=s=>String(s).replaceAll('&','&amp;').replaceAll('\u003c','&lt;').replaceAll('>','&gt;').replaceAll('\"','&quot;')\n\nconst mobile=matchMedia('(max-width:780px)')\nconst feed=[\n ['Лис','Какой красивый закат на перевале!'],\n ['Мира','Кажется, ты уже проезжал этот поворот'],\n ['Дэн','По левому краю будет быстрее'],\n ['Север','Наконец-то новый рекорд!'],\n ['Лис','А когда следующая гонка?'],\n ['Капитан','До финиша чуть-чуть!'],\n ['Ветер','Вот это занос 😅'],\n ['Астра','Успеваем к закату?'],\n ['Мира','Приветы из Казани!'],\n ['Дэн','GG! Отличный круг!'],\n ['Странник','Мне кажется, дальше туман.'],\n ['Астра','Всем хорошего вечера!'],\n ['Капитан','Маяк, что за история у этой дороги?'],\n ['Север','Финиш будет за маяком!'],\n ['Лис','Пора устроить перерыв?'],\n ['Механик','А если сказать «разнесли трассу»?'],\n ['Искра','Есть новый рекорд! 🔥'],\n ['Ветер','Луна, а мы ещё поедем ночью?'],\n ['Мира','Успели за две минуты!']\n]\nconst incoming=[['Туман','Красивый финиш!'],['Лис','Поехали ещё круг?'],['Север','На мосту был короткий путь'],['Астра','Ура!'],['Искра','Маяк сегодня в ударе']]\nconst questions=[\n [17,'Луна','Радость','Ночную гонку пока не обещали. Давайте спросим у пилота!','Вопрос о планах эфира. Проверьте ответ.'],\n [15,'Маяк','Удивление','Сегодня мы отлично прошли трассу!','Двусмысленная фраза. Модель смягчила формулировку.'],\n [12,'Архивариус','Спокойствие','Говорят, по этой дороге когда-то везли линзу для маяка.','Сведения об истории трассы не подтверждены.']\n]\nconst choices=[['В точку',20],['Знаток лора',50],['MVP',100]]\nconst initial={title:'Угадай время круга',goal:'Кто первым назовёт время следующего круга с точностью до секунды?',xp:'100'}\nconst one=(a,t,c='',extra='')=>`\u003cbutton type=\"button\" class=\"${c}\" data-a=\"${a}\" ${extra}>${t}\u003c/button>`\nconst picker=(k,labels,i)=>`\u003cdiv class=\"modes\">${labels.map((s,n)=>one(k+'-'+n,s,'',`aria-pressed=\"${i===n}\"`)).join('')}\u003c/div>`\nconst act=a=>$(`[data-a=\"${a}\"]`)\nlet screen=location.hash.includes('admin')?1:0,until=0\nlet messages,queue,points,likes,awards,responses,draft,job,overlay,leader,stopped,notice,error,focusID,view,tab,anchor,fresh,forceError,toast,stageTimer,confirmAction,seq,failed,delayed,prevMode\nconst chatFailures=new Set()\nfunction init(){\n chatFailures.clear()\n messages=feed.map(x=>[...x]);queue=questions.map(x=>x[0]);points={Север:340,Мира:280,Лис:220,Механик:150};likes=new Set();awards={};responses={};draft={...initial};job=null;until=0;leader=false;overlay='';stopped=false;notice='';error=false;focusID=17;view='chat';tab='chat';anchor=null;fresh=0;forceError=false;toast='';seq=0;failed='';clearTimeout(stageTimer);clearTimeout(delayed)\n}\ninit()\nif(location.hash==='#queue')view='queue'\nif(location.hash==='#task')view='task'\nif(screen)tab='task'\nconst allNames=()=>[...new Set(messages.map(m=>m[0]))]\nconst leaders=()=>Object.entries(points).sort((a,b)=>b[1]-a[1]).slice(0,4)\nconst rank=()=>leaders().map(([n,x],i)=>`\u003cdiv class=\"bar\">\u003cspan>${i+1}. ${safe(n)}\u003c/span>\u003cb>${x} XP\u003c/b>\u003c/div>`).join('')\nconst queueName=()=>`На проверке · ${queue.length}`\nconst tm=i=>new Date((20*3600+32*60+i*9)*1000).toISOString().slice(11,19)\nfunction scene(){\n return `\u003cdiv id=\"studio\" class=\"vbox\">\u003cdiv class=\"window\">OBS Studio · Макет второго монитора \u003csmall>Профиль · Эфир\u003c/small>\u003c/div>\n \u003cdiv id=\"preview\">\u003cdiv id=\"scene\">\u003csvg viewBox=\"0 0 800 450\" xmlns=\"http://www.w3.org/2000/svg\" aria-label=\"Гоночная трасса у маяка\">\n \u003cdefs>\u003clinearGradient id=\"sky\" x2=\"0\" y2=\"1\">\u003cstop stop-color=\"#293564\"/>\u003cstop offset=\".46\" stop-color=\"#a66786\"/>\u003cstop offset=\".75\" stop-color=\"#ffab70\"/>\u003cstop offset=\"1\" stop-color=\"#ffd799\"/>\u003c/linearGradient>\u003clinearGradient id=\"sea\" x2=\".2\" y2=\"1\">\u003cstop stop-color=\"#c88176\"/>\u003cstop offset=\"1\" stop-color=\"#465482\"/>\u003c/linearGradient>\u003c/defs>\n \u003cpath fill=\"url(#sky)\" d=\"M0 0H800V300H0z\"/>\u003ccircle cx=\"316\" cy=\"197\" r=\"63\" fill=\"#ffe09d\"/>\n \u003cpath fill=\"#efd5b0\" opacity=\".35\" d=\"M0 95l172 13 113-2-199 9H0zM800 120l-177 6-188 20 365-8zM413 178l125-14 145 6z\"/>\n \u003cpath fill=\"#826582\" d=\"M0 94l150 77 52-14 119 76 74-31 45 4 143-75 45 19 83-36 89 47v149H0Z\"/>\n \u003cpath fill=\"url(#sea)\" d=\"M0 231h800v156H0z\"/>\u003cpath fill=\"#ffd7a3\" opacity=\".75\" d=\"M226 235h154l-35 5-100 1zM264 247h89l-24 5h-77zM243 260h109l-72 4z\"/>\n \u003cpath fill=\"#454569\" d=\"M0 162l96 36 83-7 52 43 48 11H0ZM800 112l-82 68-53 14-43 39-133 15-93-14 83-14 95-44 53-18 83-66z\"/>\n \u003cpath fill=\"#252c4a\" d=\"M800 142l-66 32-112 61-160 7-51 24-169 19L0 255v195h800z\"/>\n \u003cpath fill=\"#f3d9b8\" d=\"M477 222l7-80h11l8 80z\"/>\u003cpath fill=\"#a3484c\" d=\"M480 187h19l2 15h-22zm2-27h15v12h-16z\"/>\u003cpath fill=\"#242944\" d=\"M477 143h25v7h-25zm0-16 12-10 13 10z\"/>\u003cpath fill=\"#ffeaa3\" d=\"M482 128h15v14h-15zM482 132L300 118l182 21z\"/>\n \u003cpath fill=\"#141d33\" d=\"M0 214l60 16 70 46 106 26 36 148H0zM800 185l-75 39-30 20-160 40 95 166h170z\"/>\n ${[0,38,86,115,649,710,764].map((x,i)=>`\u003cpath fill=\"#182139\" transform=\"translate(${x} ${[110,166,203,220,146,90,35][i]}) scale(${[1.9,1.3,1,.8,1.4,1.8,2.4][i]})\" d=\"M0 0l-14 39h7l-14 20h12l-18 23h54L9 59h12L7 39h7z\"/>`).join('')}\n \u003cpath fill=\"#696180\" d=\"M88 450Q285 333 426 301Q553 268 380 265Q590 259 483 307Q380 352 711 450z\"/>\n \u003cpath fill=\"#363950\" d=\"M118 450Q288 337 429 302Q557 267 385 265Q578 260 474 306Q363 356 672 450z\"/>\n \u003cpath fill=\"none\" stroke=\"#f9ce89\" stroke-width=\"4\" d=\"M156 450Q308 339 431 303M642 450Q350 353 468 307\"/>\n \u003cpath fill=\"#ffe1a0\" d=\"M350 450l33-52 10 1-25 51zM398 370l17-19h6l-16 20zM431 334l12-10h3l-10 10z\"/>\n \u003cg font-family=\"Consolas,monospace\" fill=\"#fff\">\u003ctext x=\"30\" y=\"41\" font-size=\"16\" letter-spacing=\"3\">ПЕРЕВАЛ\u003c/text>\u003ctext x=\"30\" y=\"79\" font-size=\"32\" font-weight=\"bold\">02 / 03\u003c/text>\u003ctext x=\"768\" y=\"408\" text-anchor=\"end\" font-size=\"30\">128 км/ч\u003c/text>\u003c/g>\u003c/svg>\n \u003cdiv id=\"overlay\">\u003c/div>\u003cdiv id=\"toast\">\u003c/div>\u003c/div>\u003c/div>\n \u003cdiv id=\"panels\">\u003cdiv class=\"fake\">\u003ch3>Сцены\u003c/h3>\u003cdiv class=\"on\">Игра\u003c/div>\u003cdiv>Общение\u003c/div>\u003cdiv>Перерыв\u003c/div>\u003c/div>\u003cdiv class=\"fake\">\u003ch3>Источники\u003c/h3>\u003cdiv>◉　CommRelay\u003c/div>\u003cdiv>◉　Камера\u003c/div>\u003cdiv>◉　Захват игры\u003c/div>\u003c/div>\u003cdiv class=\"fake\">\u003ch3>Микшер звука\u003c/h3>\u003cdiv>Микрофон\u003ci class=\"mic\">\u003c/i>\u003c/div>\u003cdiv>Игра\u003ci>\u003c/i>\u003c/div>\u003cdiv>Браузер\u003ci class=\"mic\">\u003c/i>\u003c/div>\u003c/div>\u003c/div>\n \u003cdiv id=\"foot\">Тестовый просмотр　·　1920 × 1080　·　60 FPS\u003c/div>\u003c/div>`\n}\nfunction paint(){\n const el=$('#overlay')\n if(!el)return\n el.innerHTML=overlay==='recap'?`\u003cdiv class=\"overlay\">\u003cb>Итоги стрима\u003c/b>\u003cp>${messages.length} сообщений · ${allNames().length} зрителей\u003c/p>${rank()}\u003c/div>`:overlay==='task'&&job?`\u003cdiv class=\"overlay\">\u003cb>${safe(job.title)}\u003c/b>\u003cp>${safe(job.goal)}\u003c/p>${safe(job.xp)} XP\u003c/div>`:leader?`\u003cdiv class=\"overlay\">\u003cb>Лидерборд\u003c/b>${rank()}\u003c/div>`:''\n $('#toast').textContent=toast\n}\nfunction grant(n,x){points[n]=(points[n]||0)+x;banner(n+' · +'+x+' XP')}\nfunction banner(s){toast=s;paint();clearTimeout(stageTimer);stageTimer=setTimeout(()=>{toast='';paint()},5000)}\nfunction speechDecision(i){\n const q=questions.find(item=>item[0]===i)\n if(!q)return ''\n const [,who,mood,reply,reason]=q\n const result=responses[i],pending=!result\n if(result&&!screen)return `\u003cdiv role=\"status\" class=\"speech-result ${result.startsWith('✓')?'done':''}\">${safe(result)}\u003c/div>`\n const action=(key,label,style)=>{\n  const id=key+'-'+i\n  return one(id,chatFailures.has(id)?'Сбой · Повторить':label,style,`aria-label=\"${chatFailures.has(id)?'Повторить действие · ':''}${label} · ${who} → ${messages[i][0]}\"`)\n }\n return `\u003csection class=\"speech ${pending?'waiting':'resolved'}\" aria-label=\"Озвучка · ${who}\">\n  \u003cdiv class=\"speech-title\">Озвучка · ${who} \u003cspan>· ${mood}\u003c/span>\u003c/div>\n  \u003cp>${safe(reply)}\u003c/p>\n  \u003cdiv class=\"reason\">${safe(reason)}\u003c/div>\n  \u003cdiv class=\"decision\" role=\"status\">${pending?action('reject','Отклонить','danger')+action('approve','Разрешить','yes'):`\u003cspan class=\"${result.startsWith('✓')?'done':''}\">${result}\u003c/span>`}\u003c/div>\n \u003c/section>`\n}\nfunction message(i){\n const [n,t]=messages[i],p=['TW','YT','VK'][i%3],liked=likes.has(i)\n return `\u003carticle data-mid=\"${i}\" class=\"message\">\u003cdiv class=\"line\">\u003cspan class=\"source ${p}\">${p}\u003c/span>\u003cb class=\"name\">${safe(n)}\u003c/b>\u003ctime>${tm(i)}\u003c/time>\u003cdiv class=\"actions\">${one('like-'+i,liked?'♥ +1':'♡ +1',liked?'liked':'',`aria-label=\"Лайк · ${safe(n)}\" ${liked?'disabled':''}`)}${one('award-'+i,'☆ Награда','','aria-label=\"Награда · '+safe(n)+'\"')}\u003c/div>\u003c/div>\u003cp>${safe(t)}\u003c/p>\n ${(awards[i]||[]).map(k=>`\u003cdiv class=\"done\">✓ ${choices[k][0]} · +${choices[k][1]} XP\u003c/div>`).join('')}\n ${speechDecision(i)}\u003c/article>`\n}\nfunction block(title,html,actions='',inline=false){\n return `\u003csection class=\"taskbox\">\u003cdiv class=\"bar\">\u003cb>${title}\u003c/b>${one('close',screen?'К чату':inline?'Свернуть':'← К чату')}\u003c/div>\u003cdiv class=\"scroll stack\">${html}\u003c/div>${actions?'\u003cdiv class=\"buttons\">'+actions+'\u003c/div>':''}\u003c/section>`\n}\nfunction review(inline=false){\n if(!queue.length)return block('Проверка озвучки','\u003cp>Все реплики разобраны.\u003c/p>')\n if(!queue.includes(focusID))focusID=queue[0]\n const [id,who,img,reply,reason]=questions.find(q=>q[0]===focusID)\n const [n,t]=messages[id]\n return block('На проверке · '+queue.length,\n (queue.length>1?`\u003cdiv class=\"nums\">${queue.map(i=>one('review-'+i,messages[i][0],i===id?'current':'')).join('')}\u003c/div>`:'')+`\u003cdiv class=\"info\">\u003cspan class=\"tag\">${safe(n)} → ${who} · ${img}\u003c/span>${inline?'':`\u003cp>${safe(t)}\u003c/p>`}\u003c/div>\u003cdiv class=\"info\">\u003csmall>Баннер и текст озвучки\u003c/small>\u003cp class=\"quote answer\">${reply}\u003c/p>\u003c/div>\u003cdiv class=\"info\">\u003csmall>Причина проверки\u003c/small>\u003cp>${reason}\u003c/p>\u003c/div>`,\n one('reject-'+id,'Отклонить','danger')+one('approve-'+id,'Разрешить озвучку','yes'),inline)\n}\n\n\nfunction task(){\n if(job)return block('Задание в эфире',`\u003ch2>${safe(job.title)}\u003c/h2>\u003cp>${safe(job.goal)}\u003c/p>\u003cb class=\"gold\">Награда · ${safe(job.xp)} XP\u003c/b>\u003clabel>\u003cspan>Победитель\u003c/span>\u003cselect id=\"winner\">\u003coption value=\"\">Выберите зрителя\u003c/option>${allNames().map(n=>`\u003coption ${job.winner===n?'selected':''}>${safe(n)}\u003c/option>`).join('')}\u003c/select>\u003c/label>\u003cdiv class=\"row\">${one('again','Объявить ещё раз')}${one('end','Закрыть без результата','danger')}\u003c/div>`,one('win','Наградить победителя','yes',job.winner?'':'disabled'))\n return block('Новое задание',`\u003clabel>\u003cspan>Название\u003c/span>\u003cinput id=\"title\" type=\"text\" maxlength=\"80\" required value=\"${safe(draft.title)}\">\u003c/label>\u003clabel>\u003cspan>Цель\u003c/span>\u003ctextarea rows=\"3\" maxlength=\"280\" id=\"goal\" required>${safe(draft.goal)}\u003c/textarea>\u003c/label>\u003clabel>\u003cspan>Награда, XP\u003c/span>\u003cinput id=\"xp\" type=\"number\" min=\"1\" step=\"1\" required value=\"${safe(draft.xp)}\">\u003c/label>\u003csmall>Объявление появится в тестовом просмотре OBS.\u003c/small>`,one('announce','Объявить задание','yes'))\n}\nfunction recap(){\n return block('Итоги стрима',`\u003cdiv class=\"stat\">\u003cdiv>\u003cb>${allNames().length}\u003c/b>Зрителей\u003c/div>\u003cdiv>\u003cb>${messages.length}\u003c/b>Сообщений\u003c/div>\u003cdiv>\u003cb>${likes.size}\u003c/b>Лайков\u003c/div>\u003c/div>\u003cdiv class=\"group stack\">\u003ch3>Лидеры по XP\u003c/h3>${rank()}\u003c/div>\u003csmall>Сводка по данным макета. Показ итогов не завершает сессию.\u003c/small>`,one('recap',overlay==='recap'?'Скрыть итоги':'Показать в OBS','yes'))\n}\nconst stopBtn=()=>one('stop',stopped?'Возобновить приём':'■ Стоп озвучки',stopped?'yes':'danger',`title=\"${stopped?'Старые заявки не возвращаются':'Остановить озвучку и отменить очередь'}\"`)\n \nconst icons={\n chat:'\u003cpath d=\"M4 4h16v12H9l-5 4zM8 9h8M8 12h5\"/>',\n task:'\u003ccircle cx=\"12\" cy=\"12\" r=\"7\"/>\u003cpath d=\"M12 2v4M12 18v4M2 12h4M18 12h4\"/>\u003ccircle cx=\"12\" cy=\"12\" r=\"2\"/>',\n queue:'\u003cpath d=\"M4 5h16v14H4zM8 12l3 3 5-6\"/>',\n clock:'\u003ccircle cx=\"12\" cy=\"12\" r=\"9\"/>\u003cpath d=\"M12 7v5l3 2\"/>',\n pin:'\u003cpath d=\"m14 3 7 7-4 1-4 5-1 3-7-7 3-1 5-5zM8 16l-5 5\"/>',\n resume:'\u003cpath d=\"M4 9V4m0 5h5m-5 0a8 8 0 1 1 1 8\"/>',\n hide:'\u003cpath d=\"M3 3l18 18M9 5Q17 3 22 12l-3 4M5 8l-3 4q6 10 15 6M10 10a3 3 0 0 0 4 4\"/>',\n stop:'\u003cpath d=\"M3 10h4l4-4v12l-4-4H3zM15 9l6 6M15 15l6-6\"/>',\n play:'\u003cpath d=\"M3 10h4l4-4v12l-4-4H3zM15 9q3 3 0 6M18 6q6 6 0 12\"/>',\n rank:'\u003cpath d=\"M5 20v-7M12 20V4M19 20v-11\"/>'\n}\nconst icon=k=>`\u003csvg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">${icons[k]}\u003c/svg>`\nconst tool=(a,k,title,extra='',label='')=>one(a,icon(k)+label,'ic',`title=\"${title}\" aria-label=\"${title}\" ${extra}`)\nconst dockTabs=['chat','task','queue']\nconst badge=(n)=>n?`\u003cspan class=\"num\">${n}\u003c/span>`:''\nfunction navigation(){\n return `\u003cdiv class=\"docktabs\" role=\"tablist\" aria-label=\"Разделы дока\">${dockTabs.map((t,i)=>one('dock-'+t,icon(t)+`\u003cspan>${['Сообщения','Задания','Подтверждения'][i]}\u003c/span>`+(i===2?badge(queue.length):i===1&&job?'\u003ci aria-label=\"Активно\">\u003c/i>':i===0?badge(fresh):''),'',`role=\"tab\" id=\"dock-${t}\" aria-selected=\"${view===t}\" tabindex=\"${view===t?0:-1}\" aria-controls=\"dock-body\"`)).join('')}\u003c/div>`\n}\nfunction boardState(){\n\n if(!leader)return 'Скрыт'\n return until?Math.max(0,Math.ceil((until-Date.now())/1000))+' с':'Закреплён'\n}\nfunction controls(){\n let pinned=leader&&!until\n return `\u003cdiv class=\"quickbar\">\u003cdiv class=\"board\" role=\"group\" aria-labelledby=\"lbTitle\">\n \u003cdiv class=\"legend\">\u003cb id=\"lbTitle\">Лидерборд\u003c/b>\u003cspan id=\"remaining\" class=\"${leader?'ok':''}\">${boardState()}\u003c/span>\u003c/div>\n ${tool('show','clock','Показать на 15 секунд',pinned?'disabled':'','\u003cspan>15 с\u003c/span>')}\n ${tool('pin',pinned?'resume':'pin',pinned?'Снять закрепление':'Закрепить лидерборд',`aria-pressed=\"${!!pinned}\"`)}\n ${tool('hide','hide','Скрыть лидерборд',leader?'':'disabled')}\u003c/div>\n ${tool('stop',stopped?'play':'stop',stopped?'Возобновить приём':'Остановить озвучку и отменить очередь',`aria-pressed=\"${stopped}\"`)}\n \u003c/div>${job?`\u003cdiv class=\"jobbar\">\u003cspan>Задание${overlay==='task'?' · Цель в эфире':''}\u003c/span>${tool('objective','task','Показать цель задания',`aria-pressed=\"${overlay==='task'}\"`)}${tool('rank','rank','Показать рейтинг',`aria-pressed=\"${leader}\"`)}${tool('again','resume','Повторить объявление')}\u003c/div>`:''}`\n}\nfunction channel(){\n const mode=screen?'chat':view\n return `\u003cdiv class=\"channel\">${screen?'':`\u003cdiv class=\"dockhead\">${navigation()}${controls()}\u003c/div>`}\n \u003cdiv class=\"splitY\" ${screen?'':`id=\"dock-body\" role=\"tabpanel\" aria-labelledby=\"dock-${mode}\"`}>${mode==='task'?task():mode==='queue'?review():`\u003cdiv id=\"messages\" role=\"region\" aria-label=\"Чат\" tabindex=\"0\">${messages.map((_,i)=>message(i)).join('')}\u003c/div>${one('latest','↓ Новые · '+fresh,'','id=\"new\" '+(!fresh?'hidden':''))}`}\u003c/div>\n ${screen?controls():''}\u003c/div>`\n}\nconst grip=()=>'\u003cdiv id=\"grip\" role=\"separator\" aria-orientation=\"vertical\" aria-label=\"Ширина дока\" tabindex=\"0\" title=\"Перетащите границу · двойной щелчок для сброса\">\u003c/div>'\nfunction panel(){\n return `\u003cdiv id=\"admin\">\u003cdiv class=\"bar\">\u003ch1>Эфир\u003c/h1>\u003csmall>Управление трансляцией · Макет\u003c/small>${stopBtn()}\u003c/div>\n \u003cdiv class=\"modes\">${['chat','task','queue','recap'].map((k,i)=>one('tab-'+k,['Сообщения',job?'● Задания':'Задания','Подтверждения · '+queue.length,'Итоги'][i],k===tab?'current':'',`aria-pressed=\"${k===tab}\"`)).join('')}\u003c/div>\n \u003cdiv class=\"deck alone\">${tab==='queue'?review():tab==='task'?task():tab==='recap'?recap():channel()}\u003c/div>\u003c/div>`\n}\nfunction setRanking(on,timed=false){\n leader=on;until=timed?Date.now()+15000:0\n if(on)overlay=''\n}\nsetInterval(()=>{\n if(!until)return\n if(until\u003c=Date.now()){\n  setRanking(false)\n  const el=$('.quickbar')\n  act('rank')?.setAttribute('aria-pressed','false')\n  if(el)el.outerHTML=controls().split('\u003cdiv class=\"jobbar\">')[0]\n  paint()\n }else if($('#remaining'))$('#remaining').textContent=boardState()\n},250)\ndocument.addEventListener('keydown',e=>{\n if(e.target.getAttribute('role')!=='tab')return\n const current=dockTabs.indexOf(view)\n const next={ArrowLeft:(current+2)%3,ArrowRight:(current+1)%3,Home:0,End:2}[e.key]\n if(next!==undefined){e.preventDefault();run('dock-'+dockTabs[next])}\n})\n\n\nfunction remember(){\n const box=$('#messages');if(!box)return\n if(box.scrollHeight-box.clientHeight-box.scrollTop\u003c5){anchor=null;return}\n const first=[...box.children].find(r=>r.getBoundingClientRect().bottom>box.getBoundingClientRect().top)\n if(first)anchor={i:first.dataset.mid,y:first.getBoundingClientRect().top-box.getBoundingClientRect().top}\n}\nfunction restore(){\n const box=$('#messages');if(!box)return\n if(anchor){\n  const row=box.querySelector(`[data-mid=\"${anchor.i}\"]`)\n  if(row)box.scrollTop+=row.getBoundingClientRect().top-box.getBoundingClientRect().top-anchor.y\n }else box.scrollTop=box.scrollHeight\n}\nfunction draw(){\n const noticeEl=`\u003cdiv id=\"notice\" role=\"status\" class=\"${error?'warn':''}\">${safe(notice)}${failed?' '+one('retry','Повторить'):''}\u003c/div>`\n app.innerHTML=`\u003cdiv id=\"lab\">\u003cdiv class=\"logo\">COMM-\u003ci>RELAY\u003c/i>\u003c/div>${picker('screen',['OBS Dock','Приложение'],screen)}\u003csmall>Тестовый эфир · Без отправки и звука\u003c/small>\u003c/div>\n \u003cdiv id=\"lab2\">\u003cdiv class=\"buttons\">${one('add','+3 сообщения')}\u003clabel class=\"check\">\u003cinput type=\"checkbox\" id=\"fail\" ${forceError?'checked':''}>Сбой действия\u003c/label>${one('reset','Сначала')}\u003c/div>\u003c/div>\n \u003cdiv id=\"stage\">${screen?panel():scene()+grip()+`\u003csection class=\"vbox\" id=\"dock\">\u003cdiv class=\"window\">CommRelay \u003csmall id=\"size\">\u003c/small>\u003c/div>${channel()}\u003c/section>`}\u003c/div>`\n const dest=screen?$('#admin'):$('#dock')\n dest.insertAdjacentHTML('beforeend',noticeEl)\n resize();restore();paint()\n}\nlet sizes=[390,425]\ntry{for(let i=0;i\u003c2;i++)sizes[i]=Number(localStorage.getItem('cr-live-demo-'+i))||sizes[i]}catch{}\nfunction resize(){\n let el=$('#grip');if(!el||mobile.matches)return\n const max=el.parentElement.clientWidth-(screen?350:380)\n const apply=(w,save=false)=>{\n  const limit=Math.max(330,max),width=Math.round(Math.min(limit,Math.max(318,w)))\n  app.style.setProperty(screen?'--aw':'--dock',width+'px')\n  if($('#size'))$('#size').textContent=width+' px'\n  for(let [key,v] of [['min',318],['max',limit],['now',width]])el.setAttribute('aria-value'+key,v)\n  if(save){sizes[screen]=width;try{localStorage.setItem('cr-live-demo-'+screen,width)}catch{}}\n }\n apply(sizes[screen])\n el.onpointerdown=e=>{if(e.button===0){el.setPointerCapture(e.pointerId);el.focus()}}\n el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId)){apply(el.parentElement.getBoundingClientRect().right-el.parentElement.clientLeft-e.clientX-6,true);restore()}}\n el.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Enter'].includes(e.key)){e.preventDefault();apply(e.key==='Enter'?(screen?425:390):Number(el.getAttribute('aria-valuenow'))+(e.key==='ArrowLeft'?16:-16),true);restore()}}\n el.ondblclick=()=>{apply(screen?425:390,true);restore()}\n}\nfunction feedback(s,bad=false){notice=s;error=bad;failed=''}\nfunction box(title,body,actions){\n ask.innerHTML=`\u003ch2 id=\"question\">${title}\u003c/h2>\u003cp>${body}\u003c/p>\u003cdiv class=\"row\">${one('cancel','Отмена')}${actions}\u003c/div>`\n ask.showModal()\n}\nfunction run(a){\n if(a==='cancel'){ask.close();return}\n if(ask.open)ask.close()\n if(a==='retry'){const action=failed;if(action)run(action);return}\n let [k,v,w]=a.split('-'),i=Number(v)\n const inChat=(k==='approve'||k==='reject')&&!!$('#messages')\n const inReview=!screen&&view==='queue'\n if(!inReview)remember()\n const retain=document.activeElement?.dataset.a===a\n if(failed&&['review','close','tab','screen','task','queue','dock'].includes(k))feedback('')\n if(['like','approve','reject','give','announce','finish','again','stop','closejob','recap','show','pin','hide','objective','rank'].includes(k)&&forceError){\n  if(inChat){\n   forceError=false;$('#fail').checked=false;chatFailures.add(a)\n   act(a).textContent='Сбой · Повторить'\n   act(a).setAttribute('aria-label','Связь прервана. Повторить · '+act(a).getAttribute('aria-label'))\n   return\n  }\n  forceError=false;feedback('Действие не выполнено. Связь прервана.',true);failed=a;draw();return\n }\n \n if(k==='screen'){screen=i;view='chat';if(!screen)tab='chat'}\n if(k==='dock'){view=v;if(!failed)feedback('')}\n if(k==='tab'){tab=v;if(!failed)feedback('')}\n if(k==='reset'){init();screen=0}\n if(k==='review'){focusID=i;if(screen)tab='queue';else view='queue'}\n if(k==='close'){if(screen)tab='chat';else view='chat'}\n if(k==='like'&&!likes.has(i)){likes.add(i);grant(messages[i][0],1);feedback('♥ '+messages[i][0]+' · +1 XP')}\n if(k==='award'){\n  box('Награда · '+safe(messages[i][0]),safe(messages[i][1]),choices.map(([name,x],j)=>one('give-'+i+'-'+j,`${name} +${x} XP`,'yes',(awards[i]||[]).includes(j)?'disabled':'')).join(''))\n  return\n }\n if(k==='give'){\n  const j=Number(w),list=awards[i]??=[]\n  if(list.includes(j))return\n  list.push(j);grant(messages[i][0],choices[j][1]);feedback('✓ '+messages[i][0]+' · '+choices[j][0]+' · +'+choices[j][1]+' XP')\n }\n if(k==='approve'||k==='reject'){\n  if(!queue.includes(i))return\n  responses[i]=k==='approve'?'✓ Озвучка разрешена':'Реплика отклонена'\n  queue=queue.filter(x=>x!==i);focusID=queue[0]\n  if(k==='approve')banner(questions.find(q=>q[0]===i)[1]+' · '+questions.find(q=>q[0]===i)[3])\n  if(inChat){\n   const card=act(a).closest('.speech')\n   card.outerHTML=speechDecision(i)\n   restore()\n   if(screen)act('tab-queue').textContent='Подтверждения · '+queue.length\n   else $('.docktabs').outerHTML=navigation()\n   return\n  }\n  feedback(messages[i][0]+' · '+responses[i])\n  if(!screen)view='chat'\n }\n if(k==='stop'){\n  stopped=!stopped\n  if(stopped){for(let id of queue)responses[id]='Озвучка отменена';queue=[];if(view==='queue')view='chat';toast='';feedback('Озвучка остановлена. Очередь отменена.',true)}\n  else feedback('Приём возобновлён. Отменённые реплики не восстановлены.')\n }\n if(k==='announce'){\n  for(let id of ['title','goal','xp']){let f=$('#'+id);if(!f.value.trim())f.setCustomValidity('Заполните поле');if(!f.reportValidity())return}\n  job={...draft,winner:''};overlay='task';setRanking(false);feedback('Задание объявлено · '+job.title);banner('Новое задание · '+job.xp+' XP')\n }\n if(k==='again'&&job){overlay='task';setRanking(false);banner('Задание · '+job.title);feedback('Объявление повторено')}\n if(k==='win'&&job?.winner){box('Наградить победителя?',safe(job.title)+'\u003cbr>\u003cb>'+safe(job.winner)+' · +'+safe(job.xp)+' XP\u003c/b>',one('finish','Выдать награду','yes'));return}\n if(k==='end'){box('Закрыть задание?',safe(job.title)+' · Победитель не получит XP.',one('closejob','Закрыть без награды','danger'));return}\n if((k==='finish'||k==='closejob')&&job){\n  if(k==='finish'){grant(job.winner,Number(job.xp));feedback('Победитель · '+job.winner+' · +'+job.xp+' XP')}\n  else feedback('Задание закрыто без награды')\n  job=null;if(overlay==='task')overlay='';view='chat'\n }\n \n if(k==='show'||k==='rank'){setRanking(true,true);feedback('')}\n if(k==='pin'){setRanking(!leader||!!until);feedback('')}\n if(k==='hide'){setRanking(false);feedback('')}\n if(k==='objective'&&job){setRanking(false);overlay='task';feedback('')}\n if(k==='recap'){overlay=overlay==='recap'?'':'recap';setRanking(false);feedback(overlay?'Итоги показаны в макете OBS':'Итоги скрыты')}\n if(k==='add'){\n  const box=$('#messages'),scroll=box?.scrollTop\n  for(let z=0;z\u003c3;z++){messages.push(incoming[seq++%incoming.length]);if(box)box.insertAdjacentHTML('beforeend',message(messages.length-1))}\n  if(!box||inReview||anchor){fresh+=3;if(box)box.scrollTop=scroll}\n  else if(box)box.scrollTop=box.scrollHeight\n  if($('#new')){$('#new').hidden=!fresh;$('#new').textContent='↓ Новые · '+fresh}\n  if(!screen&&fresh){const key=document.activeElement?.dataset.a;$('.docktabs').outerHTML=navigation();if(key?.startsWith('dock-'))act(key)?.focus({preventScroll:true})}if(screen&&tab==='recap')draw();paint();return\n }\n if(k==='latest'){anchor=null;fresh=0;view='chat'}\n if(!screen&&view==='chat'&&!anchor)fresh=0\n draw()\n if(k==='dock'||retain)act(a)?.focus({preventScroll:true})\n}\ndocument.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&!b.disabled)run(b.dataset.a)})\ndocument.addEventListener('input',e=>{\n const t=e.target\n if(t.id==='fail')forceError=t.checked\n if(t.id==='winner'){job.winner=t.value;act('win').disabled=!job.winner}\n if(['title','goal','xp'].includes(t.id)){t.setCustomValidity('');draft[t.id]=t.value}\n})\ndocument.addEventListener('keydown',e=>{if(!ask.open&&e.key==='Escape'&&(screen?tab!=='chat':view!=='chat'))run('close')})\nwindow.addEventListener('resize',()=>{if(mobile.matches!==prevMode){prevMode=mobile.matches;draw()}else{resize();restore()}})\nprevMode=mobile.matches\ndraw()\n\n\n\n\n\r\n\r\n\r\n\u003c/script>\u003c/body>\u003c/html>";
+const $=s=>document.querySelector(s)
+const cases=[
+ ['save','Сохранение','Измените ответ и сохраните команду. Результат появится рядом с кнопкой.'],
+ ['copy','Уведомления','Скопируйте команду несколько раз. Наведите курсор на уведомление, чтобы задержать его.'],
+ ['field','Ошибка в поле','Команда !привет уже занята. Замените её на !маршрут и повторите сохранение.'],
+ ['retry','Сбой сохранения','Сервер отклонил первую попытку. Раскройте подробности или повторите сохранение.'],
+ ['load','Ошибка загрузки','Список команд не загрузился. Повторите запрос внутри раздела.'],
+ ['offline','Потеря связи','Исправьте текст во время сбоя. Восстановите связь и сохраните изменения.'],
+ ['delete','Подтверждение','Удалите тестовую команду. Сравните клик по фону и Escape в подтверждении и в справке.'],
+ ['dock','OBS Dock','Включите «Сбой действия» и разрешите озвучку. Повторите действие под сообщением.']
+]
+const nav=$('nav'),choose=$('#choose'),box=$('dialog'),frame=$('iframe'),body=$('#body'),failure=$('#failure')
+const baseline=['!гонка','Сегодня едем по побережью. Финиш у маяка!']
+const edited='Сегодня едем по побережью. Финиш у маяка, старт в 20:00!'
+const buttons=[],cache=new Map()
+let current,original,busy=false,offline=false,kind,successTimer,trigger
+const byId=id=>document.getElementById(id)
+const text=(id,value)=>byId(id).textContent=value
+const btn=(id,label)=>'<button id="'+id+'">'+label+'</button>'
+cases.forEach(([key,title],i)=>{
+ if([0,2,6,7].includes(i))nav.insertAdjacentHTML('beforeend','<div class="kicker">'+({0:'Результат действия',2:'Ошибки',6:'Диалоги',7:'Эфир'})[i]+'</div>')
+ const b=document.createElement('button')
+ b.innerHTML='<span>0'+(i+1)+'</span>'+title
+ b.id='go-'+key;b.onclick=()=>openCase(key)
+ nav.append(b);buttons.push(b);choose.add(new Option(title,key))
+})
+choose.onchange=()=>openCase(choose.value)
+function toast(message){
+ const row=[...$('#toasts').children].find(x=>x.dataset.message===message)
+ if(row){row.bump();return}
+ const el=document.createElement('div')
+ el.className='toast';el.dataset.message=message
+ el.innerHTML='<strong></strong><button aria-label="Закрыть уведомление">×</button>'
+ let count=0,time,start,left=4000
+ const remove=()=>{clearTimeout(time);el.remove()}
+ const pause=()=>{if(time){clearTimeout(time);time=0;left=Math.max(0,left-(performance.now()-start))}}
+ const play=()=>{if(time||el.matches(':hover,:focus-within'))return;start=performance.now();time=setTimeout(remove,left)}
+ el.bump=()=>{pause();left=4000;el.firstElementChild.textContent='✓ '+message+(++count>1?' ×'+count:'');play()}
+ el.onmouseenter=el.onfocusin=pause
+ el.onmouseleave=play;el.onfocusout=()=>requestAnimationFrame(play)
+ el.lastElementChild.onclick=remove
+ if($('#toasts').children.length>=3)$('#toasts').firstElementChild.remove()
+ $('#toasts').append(el);el.bump()
+}
+async function copy(value,label){
+ try{await navigator.clipboard.writeText(value);toast(label)}
+ catch{
+  const area=document.createElement('textarea')
+  area.style='position:fixed;left:-2000px';area.value=value
+  const last=document.activeElement
+  document.body.append(area);area.select()
+  const ok=document.execCommand('copy');area.remove();last?.focus()
+  if(ok)toast(label)
+  else {const msg=document.createElement('span');msg.className='invalid';msg.setAttribute('role','alert');msg.textContent='Не удалось скопировать. Выделите текст вручную.';last.after(msg)}
+ }
+}
+function values(){return [$('#command').value,$('#reply').value]}
+function dirty(){return values().some((v,i)=>original[i]!==v)}
+function update(){
+ const change=dirty()
+ $('#save').disabled=!change||offline||busy
+ $('#discard').disabled=!change||busy
+ $('#delete').disabled=offline||busy
+ $('#status').className=''
+ text('save',busy?'Сохраняем…':failure.childElementCount?'Повторить':'Сохранить')
+ text('status',busy?'':change?'● Есть несохранённые изменения':'')
+ text('previewCommand',values()[0]);text('previewReply',values()[1])
+}
+function validate(focus){
+ const [cmd,reply]=values()
+ const errors=[!cmd.trim()?'Введите команду.':!/^!\S+$/.test(cmd)?'Начните с ! и уберите пробелы.':cmd.toLowerCase()==='!привет'?'Команда «!привет» уже существует. Выберите другое имя.':'',reply.trim()?'':'Введите ответ для чата.']
+ let first
+ ;['command','reply'].forEach((id,i)=>{
+  text(id+'Error',errors[i]);byId(id).setAttribute('aria-invalid',String(!!errors[i]))
+  if(errors[i])first??=byId(id)
+ })
+ if(focus)first?.focus()
+ return !first
+}
+function error(){
+ failure.innerHTML='<div><strong>Не удалось сохранить команду</strong>Сервер временно занят. Ваши правки остались в форме.<details><summary>Технические подробности</summary><code>HTTP 503 · SERVICE_UNAVAILABLE</code>'+btn('diagnostics','Скопировать код ошибки')+'</details></div>'
+ update()
+ $('#diagnostics').onclick=()=>copy($('code').textContent,'Код ошибки скопирован')
+}
+function save(){
+ if(offline||busy||!dirty()||!validate(true))return
+ failure.replaceChildren();busy=true;update()
+ const target=run,submitted=values()
+ setTimeout(()=>{
+  if(target!==run||!$('#command'))return
+  original=submitted;busy=false;update()
+  if(!dirty()){
+   text('status','✓ Изменения сохранены');$('#status').className='ok'
+   clearTimeout(successTimer);successTimer=setTimeout(()=>{if($('#command'))update()},3000)
+  }
+ },420)
+}
+function form(initial=original){
+ body.innerHTML='<div class="fields"><div><label for="command">Команда</label><input id="command" aria-describedby="commandError" autocomplete="off"><div class="invalid" id="commandError" role="alert"></div></div><div><label for="reply">Ответ в чате</label><textarea rows="3" id="reply" aria-describedby="replyError"></textarea><div class="invalid" id="replyError" role="alert"></div></div><div class="preview"><div class="kicker">Предпросмотр чата</div><p><b>Мира</b>　<span id="previewCommand"></span></p><p><b>CommRelay</b>　<span id="previewReply"></span></p></div><div class="row">'+btn('copy','Копировать команду')+btn('copyReply','Копировать ответ')+'</div></div>'
+ $('#command').value=initial[0];$('#reply').value=initial[1]
+ $('#copy').onclick=()=>copy(values()[0],'Команда скопирована')
+ $('#copyReply').onclick=()=>copy(values()[1],'Ответ скопирован')
+ body.oninput=()=>{update();if($('[aria-invalid=true]'))validate(false)}
+ $('footer').hidden=false;$('#delete').hidden=false;body.scrollTop=0;update()
+}
+function blank(title,action,label,go){
+ $('footer').hidden=true;$('#delete').hidden=true
+ body.innerHTML='<div class="blank"><h2></h2>'+btn(action,label)+'</div>'
+ body.querySelector('h2').textContent=title
+ byId(action).onclick=go
+}
+function promptFor(type){
+ kind=type;trigger=document.activeElement
+ const info=type==='info',del=type==='delete'
+ text('question',info?'Как проверить команду?':del?'Удалить команду «'+original[0]+'»?':'Отменить изменения?')
+ text('reason',info?'Измените текст ответа и посмотрите, как он выглядит в предпросмотре. Тестовые сообщения остаются в макете.':del?'Команда перестанет работать в чате. Восстановить её после удаления не получится.'+(dirty()?' Несохранённые правки будут потеряны.':''):'Все несохранённые изменения команды «'+original[0]+'» будут потеряны.')
+ text('cancel',info?'Закрыть':del?'Отмена':'Продолжить редактирование')
+ $('#confirm').hidden=info;text('confirm',del?'Удалить команду':'Отменить изменения')
+ box.showModal();$('#cancel').focus()
+}
+$('#info').onclick=()=>promptFor('info')
+$('#delete').onclick=()=>promptFor('delete')
+$('#discard').onclick=()=>promptFor('discard')
+$('#save').onclick=save
+$('#cancel').onclick=()=>box.close()
+box.onclose=()=>{if(trigger?.isConnected&&!trigger.disabled&&!trigger.hidden)trigger.focus()}
+box.onclick=e=>{
+ const r=box.getBoundingClientRect()
+ if(kind==='info'&&e.target===box&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))box.close()
+}
+$('#confirm').onclick=()=>{
+ if(kind==='info')return
+ box.close();failure.replaceChildren();trigger=null
+ if(kind==='delete'){
+  blank('Список команд пуст','restart','Начать сценарий заново',()=>openCase(current))
+  $('#restart').focus()
+ }else{form();$('#command').focus()}
+}
+let run=0
+function openCase(key){
+ if(box.open)box.close()
+ if(!cases.some(x=>x[0]===key))key='save'
+ if(current&&current!==key&&$('#command'))cache.set(current,[original,values()])
+ if(current===key)cache.delete(key)
+ current=key;run++;busy=false;clearTimeout(successTimer)
+ const [,title,hint]=cases.find(x=>x[0]===key)
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.id==='go-'+key)))
+ choose.value=key;$('h1').textContent=title;text('hint',hint)
+ history.replaceState(null,'','#'+key)
+ $('#banner').replaceChildren();failure.replaceChildren();$('#toasts').replaceChildren();body.replaceChildren()
+ const dock=key==='dock'
+ $('.frame').hidden=dock;frame.hidden=!dock
+ if(dock){if(!frame.srcdoc)frame.srcdoc=DOCK;return}
+ offline=key==='offline'
+ original=cache.get(key)?.[0]||baseline.slice()
+ if(key==='load'){
+  blank('Не удалось загрузить команды','reload','Повторить',()=>{form();$('#command').focus()})
+  return
+ }
+ form(cache.get(key)?.[1]||[key==='field'?'!привет':original[0],['retry','save','offline'].includes(key)?edited:original[1]])
+ if(key==='field')validate(true)
+ if(key==='retry'&&dirty())error()
+ if(offline){
+  $('#banner').innerHTML='<strong>⚠ Нет связи с CommRelay</strong><span>Изменения пока нельзя сохранить.</span>'+btn('connect','Восстановить связь')
+  $('#connect').className='push'
+  $('#connect').onclick=()=>{offline=false;$('#banner').replaceChildren();update();$('#reply').focus()}
+ }
+}
+openCase(location.hash.slice(1))
+
+
+
+
+</script></body></html>

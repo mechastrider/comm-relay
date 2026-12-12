@@ -105,6 +105,7 @@ export interface ImageCommand {
 export function AIFields({
   value,
   savedProviders,
+  profileKind,
   change,
   surface,
   errors,
@@ -113,6 +114,7 @@ export function AIFields({
   change: (next: AISettings) => void;
   surface: string;
   errors: Record<string, string>;
+  profileKind?: "llm" | "tts";
   savedProviders?: Pick<AISettings, "llm" | "tts">;
 }) {
   const { t } = useLocale();
@@ -126,7 +128,7 @@ export function AIFields({
         </p>
       )}
       {surface === "providers" &&
-        (["llm", "tts"] as const).map((kind) => {
+        (["llm", "tts"] as const).filter(k=>!profileKind||k===profileKind).map((kind) => {
           const profile = value[kind];
           const update = (patch: Partial<typeof profile>) =>
             change({ ...value, [kind]: { ...profile, ...patch } });
@@ -197,6 +199,7 @@ export function AIFields({
                   type="number"
                   min={1}
                   max={kind === "llm" ? 60 : 120}
+                  aria-invalid={!!errors["ai_messages."+kind+".timeout_seconds"]}
                   value={profile.timeout_seconds}
                   onChange={(e) =>
                     update({ timeout_seconds: Number(e.target.value) })

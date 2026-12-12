@@ -7,7 +7,6 @@ import {
   type SetStateAction,
 } from "react";
 export type Period = "session" | "day" | "all";
-export type LiveTab = "messages" | "events" | "leaderboard" | "statistics" | "contracts";
 interface ContractDraft {
   title: string;
   objective: string;
@@ -19,8 +18,7 @@ interface Navigation {
   setContractDraft: Dispatch<SetStateAction<ContractDraft>>;
   period: Period;
   setPeriod: Dispatch<SetStateAction<Period>>;
-  liveTab: LiveTab;
-  setLiveTab: Dispatch<SetStateAction<LiveTab>>;
+  lists: Map<string, {selection?: string; query?: string; top?: number}>;
 }
 const Context = createContext<Navigation | null>(null);
 export function NavigationProvider({ children }: { children: ReactNode }) {
@@ -31,7 +29,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     points: "30",
   });
   const [period, setPeriod] = useState<Period>("session");
-  const [liveTab, setLiveTab] = useState<LiveTab>("messages");
+  const [lists] = useState<Navigation["lists"]>(() => new Map());
   return (
     <Context.Provider
       value={{
@@ -39,8 +37,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         setContractDraft,
         period,
         setPeriod,
-        liveTab,
-        setLiveTab,
+        lists,
       }}
     >
       {children}

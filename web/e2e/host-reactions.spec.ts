@@ -29,14 +29,14 @@ test("assign a host and persist only the selected GG reaction", async ({
       )
     ).ok(),
   ).toBe(true);
-  await page.goto(runtime.url + "/#/interactive");
+  await page.goto(runtime.url + "/#/interactive/characters");
   await page.reload();
   await page.getByRole("button", { name: /Jake.*Pilot/ }).click();
   await page.getByRole("button", { name: "Assign as host" }).click();
   await expect(
     page.getByRole("button", { name: "Host", exact: true }),
   ).toBeDisabled();
-  await page.getByRole("tab", { name: "Reactions" }).click();
+  await page.getByRole("tab", { name: "Host reactions" }).click();
   const ggRow = page.getByRole("button", { name: "GG reaction", exact:true });
   await ggRow.click();
   const gg = page.getByRole("dialog", { name: "GG reaction" });
@@ -137,7 +137,7 @@ test("shared keyword limits persist in Interactive Settings", async ({ page, run
   await interval.fill("0");
   await hourly.fill("3");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  const settings = page.getByRole("tabpanel", { name: "Settings", exact: true });
+  const settings = page.locator("#settings-speech-panel");
   await expect(settings.getByText("Settings saved", { exact: true })).toBeVisible();
   await runtime.restart();
   await page.reload();

@@ -7,11 +7,11 @@ Gives the streamer a local admin console to connect platforms and style OBS, plu
 ## Requirements
 
 ### Requirement: Viewer reward terminology
-The Live contract workflow SHALL be labelled “Зрительские награды” in Russian and “Viewer rewards” in English. Related status, error, confirmation, and progression labels MUST use reward terminology consistently. Existing API paths, identifiers, reward history, and settlement behavior MUST remain compatible.
+The Live contract tab SHALL be labelled “Задания” in Russian and “Tasks” in English. Reward grants and their history MUST remain distinct from the task workflow. Existing API paths, identifiers, reward history, and settlement behavior MUST remain compatible.
 
 #### Scenario: Open the reward workspace
 - **WHEN** the operator opens Live in either supported locale
-- **THEN** the former Contracts tab and its messages use viewer reward terminology
+- **THEN** the Tasks tab opens the existing contract workflow
 - **AND** announcing, awarding, repeating, and closing a reward retain their existing behavior
 
 ### Requirement: Command audio monitoring in the application
@@ -52,7 +52,7 @@ The admin SHALL mirror all live OBS sounds by default across navigation without 
 - **THEN** playback uses a bounded queue with the existing alert scheduling policy, avoids overlapping command clips, never restores historical sounds, and releases timers and audio resources on shutdown
 
 ### Requirement: Admin console manages live operation, audience, OBS setup, and settings
-The admin page at `/` SHALL provide persistent workspaces named Live, Audience, Interactive, Studio, Settings, and About. Live SHALL contain current operational status and switchable Messages, Leaderboard, and current Statistics views, including the hot active-preset control. Audience SHALL provide the implemented viewer search, detail, merge, leaderboard, and stream-session workflows, plus the award catalog. Studio SHALL provide a surface-centric preview and appearance editor, Publish for overlay drafts, and Add to OBS for OBS source URLs including `/overlay/alert` and `/dock/messages`. Settings SHALL provide Twitch, YouTube, VK, network proxy, interface language, message sound, `hide_command_messages`, `hide_command_cooldown_overlay`, `streamer_display_name`, activity XP settings, diagnostics, about information, and implemented data-management controls.
+The admin page at `/` SHALL provide persistent workspaces named Live, Audience, Awards, Interactive, Studio, Settings, and About. Live SHALL contain current operational status and switchable Messages, Tasks, Approvals, Recap, Events, Leaderboard and Statistics views, including the hot active-preset control. Audience SHALL provide the implemented viewer search, detail, merge, leaderboard, and stream-session workflows. Awards SHALL provide award types and grant history. Studio SHALL provide a surface-centric preview and appearance editor, Publish for overlay drafts, and Add to OBS for OBS source URLs including `/overlay/alert` and `/dock/messages`. Settings SHALL provide Twitch, YouTube, VK, network proxy, interface language, message sound, `hide_command_messages`, `hide_command_cooldown_overlay`, `streamer_display_name`, activity XP settings, diagnostics and implemented data-management controls. About SHALL contain application information.
 
 #### Scenario: Open admin without a route
 - **WHEN** the operator opens `/` without a recognized hash route
@@ -368,12 +368,12 @@ Every workflow available before the redesign SHALL remain reachable from one of 
 - **WHEN** the redesigned console is loaded with all supported connectors and viewer storage enabled
 - **THEN** each implemented pre-redesign workflow has a visible entry point and no mock-only command or splash control is presented as functional
 
-### Requirement: Interactive hosts commands and Audience hosts awards
-Interactive Reactions SHALL group viewer actions separately from host reactions. Audience SHALL continue to offer Awards. Viewer actions SHALL retain their trigger, aliases, enabled state, cooldowns and action-specific settings.
+### Requirement: Interactive hosts commands and Awards hosts award types
+Interactive SHALL separate Chat commands from Host reactions. Awards SHALL open the award catalog first. Viewer actions SHALL retain their trigger, aliases, enabled state, cooldowns and action-specific settings.
 
 #### Scenario: Open commands
 - **WHEN** the operator opens Interactive Commands
-- **THEN** the Viewer actions group lists social and leaderboard commands
+- **THEN** the command catalog lists social and leaderboard commands
 
 #### Scenario: Edit aliases
 - **WHEN** an operator edits a viewer action
@@ -721,11 +721,11 @@ The Interactive command editor SHALL let the operator view and edit aliases for 
 - **WHEN** the operator edits a `show_leaderboard` command
 - **THEN** the aliases field remains available with trigger, enabled, and cooldown
 
-### Requirement: Audience includes a global reward-history view
-Audience SHALL show a Journal tab immediately after Viewers and before the catalog-management tabs. The tab SHALL show a localized table of award time, viewer, reward name, and points in newest-first order. A labeled, searchable viewer choice SHALL filter the journal through the selected canonical viewer id, expose an explicit clear action that restores all viewers, and distinguish viewers whose display names match. Activating a viewer name in a journal entry SHALL apply the same filter. At narrow widths, the same semantic table SHALL present each entry as a stacked event row without horizontal scrolling while retaining its accessible column headings. It SHALL load fresh data when opened and provide explicit Refresh, loading, empty, error with Retry, and Load more states. Load more MUST append older entries without removing already rendered rows.
+### Requirement: Awards includes a global reward-history view
+Awards SHALL show reward history after award types. The tab SHALL show a localized table of award time, viewer, reward name, and points in newest-first order. A labeled, searchable viewer choice SHALL filter the journal through the selected canonical viewer id, expose an explicit clear action that restores all viewers, and distinguish viewers whose display names match. Activating a viewer name in a journal entry SHALL apply the same filter. At narrow widths, the same semantic table SHALL present each entry as a stacked event row without horizontal scrolling while retaining its accessible column headings. It SHALL load fresh data when opened and provide explicit Refresh, loading, empty, error with Retry, and Load more states. Load more MUST append older entries without removing already rendered rows.
 
 #### Scenario: Open Journal
-- **WHEN** the operator opens the Audience Journal tab
+- **WHEN** the operator opens the award history tab
 - **THEN** the newest award entries appear with localized timestamps and signed XP values
 
 #### Scenario: Filter Journal by viewer
@@ -858,7 +858,7 @@ The Audience viewer inspector SHALL expose `Exclude from automatic greetings` be
 - **THEN** the saved state remains visible after reopening the viewer and future qualifying messages are silent
 
 ### Requirement: Audience provides a dedicated progression workspace
-Audience SHALL expose top-level tabs in the order Viewers, Archive, Journal, Progression, and Awards. Progression SHALL contain Achievements, Levels, and Unlock alerts sections. The tab strip MUST scroll horizontally at constrained widths and bring the selected tab into view without wrapping or clipping its accessible label. Archive MUST NOT reuse the Journal tab or the Viewers Streams column.
+Audience SHALL expose top-level tabs in the order Viewers, Progression and Archive. Progression SHALL contain Achievements, Levels, and Unlock alerts sections. The tab strip MUST offer overflow through More and keep the active tab visible. Archive MUST NOT reuse the Journal tab or the Viewers Streams column.
 
 #### Scenario: Open progression after greetings shipped
 - **WHEN** the operator opens Audience and selects Progression
@@ -866,12 +866,12 @@ Audience SHALL expose top-level tabs in the order Viewers, Archive, Journal, Pro
 
 #### Scenario: Narrow window
 - **WHEN** all Audience tabs do not fit the available width
-- **THEN** the strip scrolls horizontally and keyboard focus plus selected state remain visible
+- **THEN** More offers hidden tabs while keyboard focus and the selected state remain visible
 
 #### Scenario: Open archive without Recap
 - **WHEN** the operator opens Audience and selects Archive
 - **THEN** the session list loads in Audience without opening the Recap dialog
-- **AND** Journal remains a separate award-history tab
+- **AND** award history remains available in Awards
 
 ### Requirement: Progression uses a focused catalog workspace
 Progression SHALL offer a labelled Levels/Achievements switch and show one catalog with a list and selected-item editor, consistent with Commands and Greetings. List rows SHALL summarize level XP thresholds or achievement conditions and enabled state. Search and achievement filters SHALL remain available. Editor actions and feedback SHALL be visible near the edited object. At narrow widths the workspace SHALL show a list or editor with an explicit return action.
@@ -1143,7 +1143,7 @@ Russian diagnostics and hints SHALL use translated headings and actual localized
 - **THEN** no raw runtime translation key, English Network tab name or unexplained eligible term appears
 
 ### Requirement: Live Events navigation
-Live SHALL provide an Events tab beside Messages using the existing keyboard-accessible tab navigation. Events SHALL follow the live-events capability, including current-session filtering, durable reads and stable history browsing. The existing OBS dock MUST retain its messages view without a new mode or route.
+Live SHALL provide an Events tab after Recap using the existing keyboard-accessible tab navigation. Events SHALL follow the live-events capability, including current-session filtering, durable reads and stable history browsing. The existing OBS dock MUST retain its messages view without a new mode or route.
 
 #### Scenario: Switch between chat and events
 - **WHEN** the operator opens Events and returns to Messages
@@ -1170,11 +1170,11 @@ The desktop application SHALL prepare enabled message notification audio without
 - **THEN** Test preserves the selected tone and volume and browser audio retains user-interaction recovery
 
 ### Requirement: Interactive workspace and OBS decision queue
-Interactive SHALL open Characters first. Reactions SHALL separate fixed host events from viewer actions. Queue and OBS SHALL distinguish host events, viewer speech and direct replies. Interactive Settings SHALL provide moderation, limits, stream context and pause. Its service status row SHALL link to the single provider configuration screen in application Settings. Legacy links SHALL open the corresponding screen.
+Interactive SHALL open Chat commands first and also offer Host reactions, Characters, Dictionaries and AI history. Live SHALL host Approvals. Queue and OBS SHALL distinguish host events, viewer speech and direct replies. Speech in Settings SHALL provide moderation, limits, stream context and pause. Its service status row SHALL link to the single provider configuration screen in application Settings. Legacy links SHALL open the corresponding screen.
 
-#### Scenario: Configure providers from Interactive Settings
+#### Scenario: Configure providers from Speech in Settings
 - **WHEN** an operator follows the provider action beside the service status
-- **THEN** application Settings opens its Providers section in the same window and Back returns to Interactive Settings
+- **THEN** application Settings opens its Providers section in the same window and Back returns to Speech in Settings
 - **AND** the former Interactive provider URL redirects to that same Providers section
 
 #### Scenario: Commands use the available workspace width
@@ -1219,3 +1219,27 @@ The operator SHALL be able to hide or restore a single platform identity from th
 - **WHEN** the operator hides a VK account and that account sends a command
 - **THEN** the hidden line appears only when the operator chooses Including hidden messages in the message visibility filter
 - **AND** no command, XP, cooldown, or public message is produced
+
+### Requirement: Pult navigation and legacy addresses
+The admin SHALL support Back and Forward controls and Alt+Left/Right for route history. Entering a different workspace SHALL recall its last route in this session. Choosing the active workspace again SHALL open its starting route. Direct links SHALL take precedence. Editor field input, catalog selection, filtering and resizing MUST NOT push routes.
+
+#### Scenario: Return to an editor
+- **WHEN** an operator leaves a catalog and returns in the same admin session
+- **THEN** its search and selected saved record are restored when available
+
+#### Scenario: Follow old bookmarks
+- **WHEN** an operator opens a former Audience awards, history or commands link, Interactive viewer actions, queue, speech or provider link
+- **THEN** the corresponding award catalog, award history, commands, approvals or settings page opens without an extra redirect step in history
+
+### Requirement: Pult draft boundaries
+Command and award editors, editable Settings leaves and individual dictionaries with their articles SHALL guard unsaved input. Settings SHALL offer a searchable hierarchy. Saving a leaf MUST preserve unrelated settings, including other platforms and the other provider. Navigation MUST NOT implicitly submit a draft. Explicit cancellation with unsaved edits SHALL require confirmation.
+
+#### Scenario: Change selection or leave with a draft
+- **WHEN** a different record, dictionary, settings page or route would replace a changed draft
+- **THEN** the operator can stay, discard and continue, or save and continue
+- **AND** failure keeps the draft on screen with actionable feedback and permits retry
+
+#### Scenario: Close with unsaved edits
+- **WHEN** the operator attempts to reload or close during editing
+- **THEN** the browser requests its native unload warning where supported and the desktop shell asks for explicit confirmation on window close
+- **AND** the desktop bridge receives only pending state and a language flag, never draft content

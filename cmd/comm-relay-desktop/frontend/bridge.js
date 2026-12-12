@@ -2,6 +2,7 @@
 // can request the narrow save/audio operations; preview/third-party frames cannot.
 let adminOrigin = "";
 let saving = false;
+let draftUpdate = Promise.resolve();
 let messageAudioModule;
 const admin = document.getElementById("admin");
 window.openAdmin = function (url) {
@@ -19,10 +20,18 @@ window.openAdmin = function (url) {
 window.addEventListener("message", function (event) {
   if (
     event.source !== admin.contentWindow ||
-    event.origin !== adminOrigin ||
-    !event.ports[0]
+    !adminOrigin || event.origin !== adminOrigin
   )
     return;
+  if (event.data?.type === "comm-relay:draft") {
+    const {pending, english} = event.data;
+    if (typeof pending !== "boolean" || typeof english !== "boolean") return;
+    // Preserve event order across asynchronous native calls.
+    draftUpdate = draftUpdate.then(() => window.go.main.DesktopAPI.SetDraftPending(pending, english))
+      .catch(error => console.warn("Desktop draft status unavailable", error));
+    return;
+  }
+  if (!event.ports[0]) return;
   if (event.data?.type === "comm-relay:desktop-message-audio") {
     // Keep openAdmin synchronous: Wails can notify OnDomReady before deferred
     // module dependencies have evaluated. Load optional audio after navigation.

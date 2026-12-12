@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 // Fault injection is deliberately limited to the endpoint named by each test.
 test("failed save preserves draft and retry; fresh config preserves concurrent settings", async ({
@@ -36,7 +36,7 @@ test("failed save preserves draft and retry; fresh config preserves concurrent s
     ).ok(),
   ).toBeTruthy();
   await page.locator("[data-section-save]").click();
-  await expect(page.locator(".settings-section > .notice")).toHaveText("Section saved.");
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toHaveText("Section saved.");
   const saved = await (
     await page.request.get(runtime.url + "/api/config")
   ).json();
@@ -67,7 +67,7 @@ test("real WebSocket reconnect recovers after server restart without duplicate s
   await expect
     .poll(() => sockets.filter((url) => url.endsWith("/ws")).length)
     .toBe(2);
-  await page.locator("#live-leaderboard-tab").click();
+  await selectWorkspaceTab(page, "live", "leaderboard");
   await page.locator("#live-leaderboard-period").selectOption("all");
   await expect(page.locator("#live-leaderboard-table-body")).toContainText(
     "Night Owl",
@@ -90,6 +90,8 @@ test("recap browser PNG download and native bridge cancellation use the shared e
   page,
   runtime,
 }) => {
+  await selectWorkspaceTab(page, "live", "recap");
+  await expect(page.locator(".pult-recap p")).toBeVisible();
   await page.locator("#live-recap-button").click();
   await page.locator("#live-recap-show").click();
   await page.locator("#live-recap-confirm").click();

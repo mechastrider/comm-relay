@@ -12,7 +12,7 @@ for (const locale of ["ru-RU", "en-GB"]) {
       });
       await page.reload();
       const minimum = viewport.width <= 620 ? 44 : 38;
-      for (const route of ["interactive/reactions", "audience/awards", "interactive/commands", "audience/progression", "audience", "settings/application", "settings/diagnostics", "studio", "live", "about"]) {
+      for (const route of ["interactive/reactions", "awards", "interactive/commands", "audience/progression", "audience", "settings/application", "settings/diagnostics", "studio", "live", "about"]) {
         await page.goto(runtime.url + "/#/" + route);
         await expect(page.locator("#workspace-" + route.split("/")[0])).toBeVisible();
         if (route === "studio") {
@@ -30,16 +30,17 @@ for (const locale of ["ru-RU", "en-GB"]) {
         }), minimum);
         expect(failures, route).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), route).toBeLessThanOrEqual(1);
-        if (route === "audience/awards") {
+        if (route === "awards") {
+          if(viewport.width===390) await page.locator("#awards-list [role=option]").first().click();
           const sections = page.locator(".form-section");
           await expect(sections).toHaveCount(4);
           for (const section of await sections.all()) {
             await expect(section).toHaveCSS("border-top-width", "1px");
             await expect(section).toHaveCSS("border-top-style", "solid");
-            await expect(section.locator(":scope > legend")).toHaveCSS("font-size", "12px");
+            await expect(section.locator(":scope > legend")).toHaveCSS("font-size", "13px");
           }
           const save = page.locator("#awards-save-button");
-          await expect(save).toHaveCSS("color", "rgb(51, 204, 102)");
+          await expect(save).toHaveCSS("color", "rgb(212, 160, 23)");
           const last = page.locator("#award-duration-input");
           await last.scrollIntoViewIfNeeded();
           await expect(last).toBeInViewport();
@@ -62,7 +63,7 @@ test("command sections follow the selected action and retain field state", async
   await page.locator('[data-workspace-nav="audience"]:visible').click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-confirm").click();
-  await page.locator("#audience-awards-tab").click();
+  await page.locator("[data-workspace-nav=awards]:visible").click();
   const chip = page.locator(".catalog-template-chip").first();
   await chip.hover();
   await expect(chip).toHaveCSS("border-top-color", "rgb(212, 160, 23)");
@@ -97,7 +98,7 @@ for (const locale of ["ru-RU", "en-GB"]) {
         await route.fulfill({ response, json: config });
       });
       await page.reload();
-      for (const id of ["live-recap-button", "new-stream-button", "audience-new-stream-button"]) {
+      for (const id of ["new-stream-button", "audience-new-stream-button"]) {
         if (id.startsWith("audience-")) await page.goto(runtime.url + "/#/audience");
         await expect(page.locator("html")).toHaveAttribute("lang", locale === "ru-RU" ? "ru" : "en");
         const button = page.locator("#" + id);

@@ -46,7 +46,7 @@ test("banner hold can be disabled and survives reload", async ({ page, runtime }
   await expect(delay).toHaveValue("4");
   await delay.fill("0");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("tabpanel", { name: "Settings" }).getByText("Settings saved", { exact: true })).toBeVisible();
+  await expect(page.locator("#settings-speech-panel").getByText("Settings saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(delay).toHaveValue("0");
 });
@@ -54,7 +54,7 @@ test("banner hold can be disabled and survives reload", async ({ page, runtime }
 test("character context controls save independently and fit Speech settings", async ({ page, runtime }, info) => {
   await page.goto(runtime.url + "/#/interactive/speech");
   const fieldset = page.getByRole("region", { name: "Context for character replies" });
-  const saved = page.getByRole("tabpanel", { name: "Settings" }).getByText("Settings saved", { exact: true });
+  const saved = page.locator("#settings-speech-panel").getByText("Settings saved", { exact: true });
   const pairs = fieldset.getByLabel("Maximum previous exchanges", { exact: true });
   const budget = fieldset.getByLabel("Dialogue history budget, UTF-8 bytes", { exact: true });
   const recent = fieldset.getByLabel("Maximum recent chat messages", { exact: true });
@@ -116,7 +116,7 @@ test("AI settings save incomplete setup and protect unsaved changes", async ({
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page
-      .getByRole("tabpanel", { name: "Settings" })
+      .locator("#settings-speech-panel")
       .getByText("Settings saved", { exact: true }),
   ).toBeVisible();
   await page.reload();
@@ -126,16 +126,15 @@ test("AI settings save incomplete setup and protect unsaved changes", async ({
   await page
     .getByLabel("Stream context", { exact: true })
     .fill("Unsaved context");
-  await page.locator("#interactive-queue-tab").click();
+  await page.locator('[data-workspace-nav=live]:visible').click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
   await expect(page.getByLabel("Stream context", { exact: true })).toHaveValue(
     "Unsaved context",
   );
-  await page.locator("#interactive-queue-tab").click();
+  await page.locator('[data-workspace-nav=live]:visible').click();
   await page.locator("#discard-changes-confirm").click();
-  await page.goto(runtime.url + "/#/settings/experimental");
-  await page.locator("#interactive-queue-tab").click();
+  await page.goto(runtime.url + "/#/interactive/queue");
   await expect(
     page.getByText("No messages yet.", { exact: false }),
   ).toBeVisible();
@@ -195,8 +194,7 @@ test("AI review keeps exact content visible after stale approval and allows retr
     }
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(runtime.url + "/#/settings/experimental");
-  await page.locator("#interactive-queue-tab").click();
+  await page.goto(runtime.url + "/#/interactive/queue");
   await page.getByRole("button", { name: "Viewer · Needs review" }).click();
   const dialog = page.locator("#ai-review");
   await expect(dialog).toContainText("Саша, опять руку оторвало?");
@@ -229,10 +227,9 @@ test("AI built-in speech is visible without setup and stop persists", async ({ p
 
 test("AI settings use shared panels and keyboard tabs at desktop and narrow widths", async ({ page, runtime }, info) => {
   await page.goto(runtime.url + "/#/settings/experimental");
-  const tabs = page.getByRole("tablist", {name:"Interactive", exact:true});
-  const speech = tabs.getByRole("tab", {name:"Settings"});
-  await speech.focus();
-  await speech.press("ArrowRight");
+  await page.locator("[data-workspace-nav=interactive]:visible").click();
+  await page.locator("#interactive-commands-tab").press("ArrowRight");
+  await page.locator("#interactive-reactions-tab").press("ArrowRight");
   await expect(page.locator("#interactive-characters-panel")).toBeVisible();
   await page.getByRole("button", { name: "Add character", exact: true }).click();
   await page.getByRole("button", { name: "Add image", exact: true }).click();
@@ -320,9 +317,7 @@ for (const width of [390, 1280]) {
       Object.assign(job, { state: "queued", retryable: false, error_code: "", revision: 8 });
       return route.fulfill({ json: job });
     });
-    await page.goto(runtime.url + "/#/settings/experimental");
-    await page.locator("#interactive-queue-tab").click();
-    await page.locator("#ai-recent-tab").click();
+    await page.goto(runtime.url + "/#/interactive/history");
     await expect(page.getByText(/Verifying.*output token limit.*queue continued/)).toBeVisible();
     const retry = page.getByRole("button", { name: /retry processing/i });
     await retry.focus();
@@ -417,13 +412,13 @@ test("long interactive forms scroll with the wheel in the desktop shell", async 
       await page.getByRole("button",{name:"Add character",exact:true}).click();
       await page.getByRole("button",{name:"Add image",exact:true}).click();
     }
-    const panel = page.locator("#interactive-" + section + "-panel");
+    const panel = page.locator(section === "settings" ? "#settings-speech-panel .ai-fields" : "#interactive-characters-panel");
     const bounds = await panel.boundingBox();
     await page.mouse.move(bounds!.x + 20, bounds!.y + 40);
     await page.mouse.wheel(0,8000);
     await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-    await expect(panel.getByRole("button",{name:"Save",exact:true})).toBeInViewport();
-    await expect(page.locator("#interactive-" + section + "-tab")).toBeInViewport();
+    await expect(page.getByRole("button",{name:"Save",exact:true})).toBeInViewport();
+    await expect(page.locator(section === "settings" ? "#settings-speech-tab" : "#interactive-characters-tab")).toBeInViewport();
   }
 });
 
@@ -489,7 +484,7 @@ test("paid LLM test shows progress and results in the dialog", async ({ page, ru
   }
   await expect(status).toHaveText("Подключение работает. Время ответа — 20 мс.");
   await expect(dialog.getByText(/приём запросов пока приостановлен/i)).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Очередь и история" })).toHaveAttribute("href", /interactive\/queue$/);
+  await expect(dialog.getByRole("link", { name: "Подтверждения" })).toHaveAttribute("href", /interactive\/queue$/);
   await expect(confirm).toHaveCount(0);
   await expect(close).toBeFocused();
   await dialog.screenshot({ path: info.outputPath("provider-test-success.png") });
@@ -584,7 +579,7 @@ test("saved desktop API key stays visible until an explicit replacement", async 
   await llm.getByLabel("API base URL", { exact: true }).fill("https://example.com/v1");
   await expect(llm.getByText("Save the endpoint before updating the key.", { exact: true })).toBeVisible();
   await expect(replace).toHaveCount(0);
-  await expect(page.locator('input[type="password"]')).toHaveCount(1); // TTS only.
+  await expect(page.locator('input[type="password"]')).toHaveCount(0); // TTS has a separate settings page.
   state = "missing";
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(llm.getByText("Save the endpoint before updating the key.", { exact: true })).toHaveCount(0);
@@ -616,8 +611,7 @@ test("service key is explicitly bound to the saved endpoint", { tag: "@provider-
 });
 
 test("detailed capture toggles in admin history without a provider connection", async ({page, runtime}) => {
-  await page.goto(runtime.url + "/#/interactive/queue");
-  await page.locator("#ai-recent-tab").click();
+  await page.goto(runtime.url + "/#/interactive/history");
   const toggle = page.getByRole("checkbox", { name: /record detailed requests/i });
   await expect(toggle).not.toBeChecked();
   await toggle.check();

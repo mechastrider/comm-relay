@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 test("recap captures level badges for admin, OBS and history", async ({ page, runtime }) => {
   const level = { id: "recruit", title: "Pilot", min_xp: 0, like_quota: 1, buff_quota: 1, announce: false, emblem: "star" };
@@ -7,6 +7,8 @@ test("recap captures level badges for admin, OBS and history", async ({ page, ru
     data: { platform: "twitch", user_id: "e2e-viewer-0", award_id: "like" },
   })).ok()).toBe(true);
   await page.goto(runtime.url + "/#/live");
+  await selectWorkspaceTab(page, "live", "recap");
+  await expect(page.locator(".pult-recap p")).toBeVisible();
   await page.locator("#live-recap-button").click();
   await expect(page.locator(".live-recap-ranking .viewer-level-badge--star").first()).toBeVisible();
   await page.locator("#live-recap-show").click();

@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 // Chromium normally hides native scrollbars in headless mode.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
@@ -145,7 +145,7 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   expect(requests).toBe(0);
   await page.locator("#character-paid-preview").getByRole("button", { name: /Run|Confirm|test/i }).click();
   const recovery = page.getByRole("alert").filter({ hasText: "Admission paused after a provider error" });
-  await expect(recovery.getByRole("link", { name: "Queue and history" })).toHaveAttribute("href", /interactive\/queue$/);
+  await expect(recovery.getByRole("link", { name: "Approvals" })).toHaveAttribute("href", /interactive\/queue$/);
   await page.getByRole("button", { name: "Test reply", exact: true }).click();
   await page.locator("#character-paid-preview").getByRole("button", { name: "Run paid test" }).click();
   await expect(page.getByText("Almost ready, commander.")).toBeVisible();
@@ -196,7 +196,7 @@ test("character gallery separates inspection, dirty editing and confirmed local 
     await page.screenshot({ path: info.outputPath(`editor-${width}.png`) });
   }
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.locator("#interactive-reactions-tab").click();
+  await selectWorkspaceTab(page, "interactive", "reactions");
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
     await page.screenshot({ path: info.outputPath(`reference-catalog-${width}.png`) });
