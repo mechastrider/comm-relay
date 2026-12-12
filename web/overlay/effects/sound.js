@@ -1,18 +1,40 @@
 let context;
 
-// Generate a short, bounded cue for the first burst or the spreading frost.
-export async function playEffectAudio(kind, volume, span) {
-  if (!(volume > 0 && volume <= 100) || !window.AudioContext) return;
-  context ??= new AudioContext();
-  if (context.state !== "running") {
-    const started = performance.now();
-    try { await context.resume(); } catch { return; }
-    if (performance.now() - started > 150) return;
+// Studio supplies a context unlocked by the operator's Play gesture.
+export function effectAudio(volume, preview) {
+  if (!(volume > 0 && volume <= 100)) {
+    preview?.report("muted");
+    return () => {};
   }
+  let audio;
+  let resuming;
+  try {
+    audio = preview ? preview.context : (context ??= new AudioContext());
+    if (!audio) throw new Error("Audio unavailable");
+    if (audio.state === "suspended") resuming = audio.resume().catch(() => {});
+  } catch {
+    preview?.report("blocked");
+    return () => {};
+  }
+  return async (kind, span) => {
+    if (resuming && audio.state === "suspended") {
+      preview?.report("blocked");
+      const started = performance.now();
+      await resuming;
+      if (performance.now() - started > 100) return;
+    }
+    if (audio.state !== "running") {
+      preview?.report("blocked");
+      return;
+    }
+    playCue(audio, kind, volume / 100, span);
+    preview?.report("playing");
+  };
+}
+
+function playCue(context, kind, level, span) {
   const now = context.currentTime;
-  const level = volume / 100;
-  const fireworks = kind === "fireworks";
-  if (fireworks) {
+  if (kind === "whistle") {
     const whistle = context.createOscillator();
     const envelope = context.createGain();
     whistle.frequency.setValueAtTime(420, now);
@@ -22,8 +44,10 @@ export async function playEffectAudio(kind, volume, span) {
     whistle.connect(envelope).connect(context.destination);
     whistle.start(now);
     whistle.stop(now + span);
+    return;
   }
-  const length = fireworks ? 0.32 : span;
+  const fireworks = kind === "burst";
+  const length = fireworks ? 0.24 : span;
   const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * length), context.sampleRate);
   const samples = buffer.getChannelData(0);
   let crack = 0;
@@ -37,5 +61,5 @@ export async function playEffectAudio(kind, volume, span) {
   const noise = context.createBufferSource();
   noise.buffer = buffer;
   noise.connect(context.destination);
-  noise.start(now + (fireworks ? span : 0));
+  noise.start(now);
 }

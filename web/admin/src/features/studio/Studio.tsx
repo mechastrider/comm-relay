@@ -459,7 +459,7 @@ export function Studio() {
             period={period}
           />
         }
-        inspector={source === "effects" ? <EffectInspector volume={volume} setVolume={setVolume} density={density} setDensity={setDensity} effect={effect} seconds={seconds} setEffect={setEffect} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
+        inspector={source === "effects" ? <EffectInspector status={rehearsal.status} volume={volume} setVolume={setVolume} density={density} setDensity={setDensity} effect={effect} seconds={seconds} setEffect={value => { rehearsal.clear(); setEffect(value); }} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
           <>
             <Presets
               presets={presets}

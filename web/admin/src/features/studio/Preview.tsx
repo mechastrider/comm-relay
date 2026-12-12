@@ -17,7 +17,7 @@ export function Preview({
   pinned,
   period,
 }: {
-  effectPreview?: { url: string; revision: number; play: () => void; canPlay: boolean };
+  effectPreview?: { loaded: (frame: HTMLIFrameElement) => void; url: string; revision: number; play: () => void; canPlay: boolean };
   preset: Preset;
   surface: Surface;
   follow: string;
@@ -148,6 +148,7 @@ export function Preview({
       frameKey={identity}
       loaded={(event) => {
         setReadyURL(identity);
+        effectPreview?.loaded(event.currentTarget);
         if (achievement && settings.data && url.includes("scenario=achievement")) {
           event.currentTarget.contentWindow?.postMessage({type: "studio_achievement_preview",
             frame: {...settings.data, type: "viewer_progression", display_name: t("studio.sampleViewer"), achievements: [achievement]}}, location.origin);
