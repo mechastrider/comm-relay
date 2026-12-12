@@ -26,6 +26,17 @@ type cooldownKey struct {
 	commandID string
 }
 
+// ResetSimulatorCooldowns releases a test actor's commands, or all actors' on full reset.
+func (m *Matcher) ResetSimulatorCooldowns(actor string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for key := range m.cooldown {
+		if key.platform == "simulator" && (actor == "" || key.userID == actor) {
+			delete(m.cooldown, key)
+		}
+	}
+}
+
 // NewMatcher creates a matcher backed by the viewer store command catalog.
 func NewMatcher(s *store.Store) *Matcher {
 	return &Matcher{

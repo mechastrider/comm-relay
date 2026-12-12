@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="sim.title">Тестовый чат</title>
-  <link rel="stylesheet" href="chat.css">
-  <script type="module" src="chat.js"></script>
+  <link rel="stylesheet" href="chat.css?v=2">
+  <script type="module" src="chat.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -17,11 +17,14 @@
     </nav>
     <form method="post" action="/api/simulator/send">
       <label for="actor" data-i18n="sim.actor">Зритель</label>
-      <select id="actor" name="actor">
-        <option value="alice">Alice</option>
-        <option value="boris">Boris</option>
-        <option value="sam">Sam</option>
-      </select>
+      <div class="actor-row">
+        <select id="actor" name="actor">
+          <option value="alice">Alice</option>
+          <option value="boris">Boris</option>
+          <option value="sam">Sam</option>
+        </select>
+        <button type="button" id="reset-viewer" data-i18n="sim.resetViewer">Сбросить зрителя</button>
+      </div>
       <label for="nickname" data-i18n="sim.nickname">Ник зрителя (необязательно)</label>
       <input id="nickname" name="nickname" autocomplete="off" spellcheck="false" dir="auto">
       <label for="message" data-i18n="sim.message">Сообщение или команда</label>
@@ -34,6 +37,9 @@
       <button type="submit" data-i18n="sim.unlock">Открыть достижение</button>
     </form>
     <p role="status"></p>
+    <footer>
+      <button type="button" id="reset-all" data-i18n="sim.resetAll">Сбросить всю симуляцию</button>
+    </footer>
   </main>
 </body>
 </html>

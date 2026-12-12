@@ -2,7 +2,9 @@
 
 Gate the HTTP source and page at startup. Publish ChatMessageReceived with platform simulator and a fresh per-message ID. Existing subscribers own commands, activity, moderation, history and OBS delivery. Real connectors and platform emoji refresh workers are omitted. This exercises the same binary without falsifying provider protocol coverage.
 
-Use port 17879 so the live server and Vite can coexist. Put profile locking, SQLite, logs, media and desktop credential namespace under the selected profile's chat-simulator child. A separate Wails instance identifier lets the simulator coexist with the operator's regular window. Startup readiness checks the instance ID before opening the browser.
+Use the parent profile's port on loopback. Hold the profile lock while simulating. Refresh only public settings and operator catalogs from read-only SQLite plus referenced media at startup. Keep viewer activity, logs, credentials and session outcomes in the child profile. No portable pack changes. Readiness checks the instance ID before opening the browser.
+
+Serialize the simulator reset with viewer ingestion. Drop older queued lines for the affected actors. Reject an unconfirmed, ambiguous or unknown scope before mutation. Commit a single SQLite transaction, then clear the affected recent messages, publish removals and rankings, and release the contract display on a full reset. The simulator page owns these test actions outside live operator workflows.
 
 ## Alternatives
 

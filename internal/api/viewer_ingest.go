@@ -83,13 +83,24 @@ func (v *ViewerIngest) Run(ctx context.Context, b *bus.Bus) {
 			if ev.Type != bus.EventChatMessageReceived {
 				continue
 			}
-			if v.history != nil {
-				v.history.record(ev.Message)
-			}
-			if !ev.Message.Hidden {
-				v.handleMessage(ctx, ev.Message)
+			v.ingestMessage(ctx, ev.Message)
+		}
+	}
+}
+
+func (v *ViewerIngest) ingestMessage(ctx context.Context, msg bus.ChatMessage) {
+	if v.history != nil {
+		if msg.Platform == "simulator" {
+			v.history.simulationMu.Lock()
+			defer v.history.simulationMu.Unlock()
+			if msg.Timestamp.Before(v.history.resetAt[msg.UserID]) {
+				return
 			}
 		}
+		v.history.record(msg)
+	}
+	if !msg.Hidden {
+		v.handleMessage(ctx, msg)
 	}
 }
 

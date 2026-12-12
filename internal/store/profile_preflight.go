@@ -49,21 +49,25 @@ func inspectProfile(path string, backup bool) error {
 	return nil
 }
 
-func readOnlyDatabase(path string) (*sql.DB, error) {
+func readOnlyURI(path string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	uriPath := filepath.ToSlash(abs)
 	if runtime.GOOS == "windows" && !strings.HasPrefix(uriPath, "/") {
 		uriPath = "/" + uriPath
 	}
 	u := url.URL{Scheme: "file", Path: uriPath, RawQuery: "mode=ro"}
-	db, err := sql.Open("sqlite", u.String())
+	return u.String(), nil
+}
+
+func readOnlyDatabase(path string) (*sql.DB, error) {
+	uri, err := readOnlyURI(path)
 	if err != nil {
 		return nil, err
 	}
-	return db, nil
+	return sql.Open("sqlite", uri)
 }
 
 // OpenReadOnly opens an existing profile for queries without running migrations or seeding data.

@@ -5,7 +5,9 @@ applyDomTranslations(document);
 
 const form = document.querySelector("form");
 const { actor, nickname, message } = form.elements;
-const send = form.querySelector("button");
+const send = form.querySelector('button[type="submit"]');
+const resetViewer = document.getElementById("reset-viewer");
+const resetAll = document.getElementById("reset-all");
 const status = document.querySelector('[role="status"]');
 
 const nicknames = new Map();
@@ -37,10 +39,7 @@ form.addEventListener("submit", async (event) => {
     return;
   }
 
-  nickname.readOnly = true;
-  send.disabled = true;
-  message.readOnly = true;
-  actor.disabled = true;
+  setBusy(true);
   status.textContent = "";
   try {
     const response = await fetch(form.action, {
@@ -54,10 +53,7 @@ form.addEventListener("submit", async (event) => {
   } catch {
     status.textContent = t("sim.error");
   } finally {
-    nickname.readOnly = false;
-    send.disabled = false;
-    message.readOnly = false;
-    actor.disabled = false;
+    setBusy(false);
     message.focus();
   }
 });
@@ -81,7 +77,7 @@ window.addEventListener("focus", loadAchievements);
 unlockForm.addEventListener("submit", async event => {
   event.preventDefault();
   if (unlockButton.disabled || !achievement.value) return;
-  unlockButton.disabled = true;
+  setBusy(true);
   try {
     const response = await fetch("/api/simulator/unlock", {
       method: "POST", headers: {"Content-Type": "application/json"},
@@ -92,6 +88,49 @@ unlockForm.addEventListener("submit", async event => {
   } catch {
     status.textContent = t("sim.error");
   } finally {
-    unlockButton.disabled = false;
+    setBusy(false);
   }
 });
+
+function setBusy(busy) {
+  nickname.readOnly = message.readOnly = busy;
+  for (const control of [actor, send, achievement, unlockButton, resetViewer, resetAll]) {
+    control.disabled = busy;
+  }
+}
+
+async function resetSimulation(all) {
+  if (send.disabled) return;
+  const name = actor.selectedOptions[0].text;
+  const prompt = all ? t("sim.confirmAll") : t("sim.confirmViewer", { actor: name });
+  if (!window.confirm(prompt)) return;
+  setBusy(true);
+  status.textContent = "";
+  try {
+    const response = await fetch("/api/simulator/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(all
+        ? { scope: "all", confirmed: true }
+        : { scope: "viewer", actor: actor.value, confirmed: true }),
+    });
+    if (response.status === 409) {
+      status.textContent = t("sim.resetMerged");
+      return;
+    }
+    if (!response.ok || !(await response.json()).reset) throw new Error(String(response.status));
+    if (all) {
+      nicknames.clear();
+      selectActor();
+    }
+    status.textContent = all ? t("sim.resetAllDone") : t("sim.resetViewerDone", { actor: name });
+  } catch {
+    status.textContent = t("sim.resetError");
+  } finally {
+    setBusy(false);
+    (all ? resetAll : resetViewer).focus();
+  }
+}
+
+resetViewer.addEventListener("click", () => resetSimulation(false));
+resetAll.addEventListener("click", () => resetSimulation(true));

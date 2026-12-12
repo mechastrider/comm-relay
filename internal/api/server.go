@@ -117,6 +117,7 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux := http.NewServeMux()
 	if opts.SimulatorBus != nil {
 		mux.Handle("GET /simulator/", http.StripPrefix("/simulator/", http.FileServer(http.FS(static.simulator))))
+		mux.HandleFunc("POST /api/simulator/reset", resetSimulator(opts, viewerContractsHandler))
 		mux.HandleFunc("POST /api/simulator/unlock", progressionHandler.simulateUnlock)
 		mux.Handle("POST /api/simulator/send", sendSimulatedMessage(opts.SimulatorBus))
 	}

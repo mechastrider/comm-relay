@@ -89,9 +89,13 @@ By default CommRelay listens on `127.0.0.1:17877`. The admin panel is available 
 
 ### Manual chat testing
 
-Launch `comm-relay-desktop -simulate-chat` to open the [test chat](http://127.0.0.1:17879/simulator/) in your browser. With `comm-relay-server -simulate-chat`, open the URL manually. Choose Alice, Boris or Sam, type a message or a command configured in the test admin, and press Enter. The optional viewer nickname accepts up to 64 Unicode characters, including spaces and emoji. Renaming a viewer preserves their ID and rewards.
+Close the normal instance and run `comm-relay-desktop -simulate` to open the [test chat](http://127.0.0.1:17877/simulator/). For headless use, run `comm-relay-server -simulate` with the same data directory and open the logged URL. Simulation uses the profile's usual port (17877 by default). Keep your existing local OBS sources and docks.
 
-Point an OBS messages dock at `http://127.0.0.1:17879/dock/messages` and a Browser Source at `http://127.0.0.1:17879/overlay`. Submitted lines use the ordinary chat pipeline with platform `simulator`. Session history, viewers and awards persist in the `chat-simulator/` child of the usual data directory. As in a live instance, the dock keeps recent chat lines until restart. Real chat connectors stay off in this mode. The live instance can run alongside it.
+Choose Alice, Boris or Sam, type a message or command, and press Enter. The optional nickname accepts up to 64 Unicode characters, including spaces and emoji. Renaming a viewer preserves their ID and rewards. Messages use the ordinary pipeline with platform `simulator`. Real chat connectors stay off.
+
+Choose “Reset viewer” next to the actor selector to clear their progress and messages while keeping their nickname. Merged viewers cannot be reset individually. “Reset entire simulation” below the achievement form clears all test viewers, session history and contracts and starts a fresh session. Both actions require confirmation and leave the ordinary profile intact.
+
+Each launch refreshes settings, catalogs and referenced media from the ordinary profile. Simulator edits to settings and catalogs are temporary. Test viewers, XP, achievements, history and contract outcomes persist separately in `chat-simulator/`. Before the first refresh of an existing test database, a backup named `before-simulation-refresh-*.db` is saved alongside it. Close the simulator and restart without the flag to go live.
 
 ## OBS Browser Source
 

@@ -8,13 +8,34 @@ Exercise viewer and operator workflows locally with real chat processing in an i
 
 ### Requirement: Launch an isolated local chat instance
 
-Both launchers SHALL support an opt-in simulator with a dedicated persistent profile, loopback listener and no real chat connectors. The desktop launcher SHALL open the chat in the system browser after startup; the server SHALL report its URL.
+Both launchers SHALL accept `-simulate` and use the ordinary profile's server port on loopback with real chat connectors disabled. Desktop SHALL open the simulator in the browser after readiness and the server SHALL report its URL.
 
-#### Scenario: Operator runs both instances
+#### Scenario: Reuse the OBS scene
 
-- **WHEN** the operator launches the simulator while the ordinary instance is running on its default port
-- **THEN** the simulator listens on 127.0.0.1:17879, owns the chat-simulator child profile and exposes its chat page and send action only in that instance
-- **AND** ordinary OBS sources and viewer records remain isolated
+- **WHEN** the operator closes the ordinary instance and starts simulation
+- **THEN** existing local OBS sources and docks use their unchanged URLs and the simulator page is available at /simulator/
+- **AND** public settings, catalogs and referenced media are refreshed from the ordinary profile at launch without importing credentials, viewers, sessions or contract results
+- **AND** simulation writes stay in the persistent chat-simulator child profile
+
+#### Scenario: Live instance still running
+
+- **WHEN** the ordinary profile is in use
+- **THEN** simulation fails without opening a browser or selecting another port
+
+### Requirement: Reset test activity in the simulator
+
+Only the simulator SHALL offer confirmed resets on its chat page and accept same-origin loopback JSON reset actions. Resets SHALL preserve ordinary profile data, simulation settings, catalogs and media. The page SHALL show success or a recoverable error without a restart.
+
+#### Scenario: Reset a selected viewer
+- **WHEN** the operator confirms the action beside the actor selector
+- **THEN** the selected actor keeps their identity but loses their XP, activity statistics, award and achievement history, command cooldowns and recent messages
+- **AND** other actors keep their progress and the current session continues
+- **AND** an actor sharing a merged viewer record is rejected without changing any data
+
+#### Scenario: Reset all test activity
+- **WHEN** the operator confirms the separate destructive action below the achievement form
+- **THEN** all test viewers, recent messages, sessions, recaps and contract outcomes are cleared and a fresh session starts
+- **AND** cancelling either confirmation sends no reset request
 
 ### Requirement: Test messages follow the full chat pipeline
 
