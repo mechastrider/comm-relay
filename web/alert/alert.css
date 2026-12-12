@@ -1040,11 +1040,11 @@ body .alert-splash--progression .alert-achievement-artwork > :is(.alert-avatar, 
 
 @media (prefers-reduced-motion: no-preference) {
   .alert-splash--visible:not(.alert-splash--reduced) .alert-achievement-frame::after {
-    box-shadow: inset 0 0 20px 3px #ffb23fc9;
     animation: alert-achievement-pulse 1.8s ease-in-out infinite;
   }
 }
 
 @keyframes alert-achievement-pulse {
+  from, to { box-shadow: inset 0 0 20px 3px #ffb23fc9; }
   50% { opacity: 0.15; }
 }
