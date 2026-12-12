@@ -1,6 +1,10 @@
 package store
 
-import "time"
+import (
+	"time"
+
+	"github.com/mechastrider/comm-relay/internal/config"
+)
 
 // ChatIdentity is the stable chat identity passed into the viewer store.
 type ChatIdentity struct {
@@ -42,6 +46,8 @@ type Command struct {
 	SplashTemplate  string
 	Sound           string
 	DurationMs      int
+	DensityPct      *int
+	PhraseRule      *PhraseRule
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int
@@ -169,6 +175,7 @@ type Viewer struct {
 	ID                        string
 	CustomAvatar              string
 	LeaderboardHidden         bool
+	Pronunciation             string
 	GreetingsDisabled         bool
 	ProgressionAlertsDisabled bool
 	DisplayName               string
@@ -200,6 +207,10 @@ const (
 	ProgressionMetricCommandCount ProgressionMetric = "command_count"
 	// ProgressionMetricSessionCount counts distinct participating sessions.
 	ProgressionMetricSessionCount ProgressionMetric = "session_count"
+	// ProgressionMetricAIResponseCount counts filtered published AI responses.
+	ProgressionMetricAIResponseCount ProgressionMetric = "ai_response_count"
+	// ProgressionMetricCharacterReplyCount counts dispatched addressed replies.
+	ProgressionMetricCharacterReplyCount ProgressionMetric = "character_reply_count"
 	// ProgressionMetricContractWinCount counts awarded viewer contracts.
 	ProgressionMetricContractWinCount ProgressionMetric = "contract_win_count"
 )
@@ -219,9 +230,11 @@ type ProgressionLevel struct {
 
 // AchievementRevision is the immutable fact condition for an achievement.
 type AchievementRevision struct {
+	config.ReactionFilter
 	AchievementID string
 	Revision      int
 	Metric        ProgressionMetric
+	SubjectIDs    []string
 	SubjectID     string
 	SubjectLabel  string
 	Target        int
@@ -231,6 +244,7 @@ type AchievementRevision struct {
 
 // AchievementDefinition is an operator-authored achievement and its active condition.
 type AchievementDefinition struct {
+	IconAsset      string
 	ID             string
 	Name           string
 	Description    string
@@ -246,6 +260,7 @@ type AchievementDefinition struct {
 
 // AchievementUnlock preserves the condition and display text observed at an unlock.
 type AchievementUnlock struct {
+	IconAsset     string
 	ID            string
 	ViewerID      string
 	SessionID     string
@@ -330,6 +345,7 @@ type SessionDetail struct {
 // ProgressionAlertSettings controls shared unlock-alert presentation.
 type ProgressionAlertSettings struct {
 	AchievementEnabled bool
+	HostVoice          bool
 	LevelEnabled       bool
 	Layout             string
 	Sound              string

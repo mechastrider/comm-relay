@@ -1,0 +1,1 @@
+Interactive → Reactions → Viewer actions exposes phrase groups, typo allowance and pause for screen effects. Use the character keyword editor syntax and isolated animation preview. The messages dock identifies the effect beside its ordinary source message.

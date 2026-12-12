@@ -5,6 +5,40 @@ import { test, expect } from "./fixtures";
 // Exercise the real scrollbar gutter in headless Chromium.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
+test("host voice arriving after MVP plays with the level in the app and overlay", async ({ page, runtime }) => {
+  const overlay = await page.context().newPage();
+  const sockets: WebSocketRoute[] = [];
+  for (const target of [page, overlay]) {
+    await target.routeWebSocket("**/ws", socket => { sockets.push(socket); });
+    await target.route("**/overlay/assets/host.wav*", route => route.fulfill({
+      contentType: "audio/wav", body: Buffer.from(silentWave(), "base64"),
+    }));
+    await target.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = async function () {
+        await play.call(this);
+        if (this.src.includes("host.wav")) performance.mark("host-played");
+      };
+    });
+  }
+  await page.reload();
+  await page.locator("#live-contracts-tab").click();
+  await overlay.goto(runtime.url + "/overlay/alert");
+  await expect.poll(() => sockets.length).toBe(2);
+  const send = (frame: object) => sockets.forEach(socket => socket.send(JSON.stringify(frame)));
+  send({ type: "alert", source: "award", award_id: "mvp", award_name: "MVP",
+    name: "Alice", text: "MVP", points: 100, duration_ms: 1000 });
+  send({ type: "viewer_progression", event_id: "promotion", viewer_id: "alice",
+    display_name: "Alice", level: { title: "Regular" }, sound_volume: 70, duration_ms: 4000 });
+  await expect(overlay.locator(".alert-splash--award")).toBeVisible();
+  await expect(overlay.locator(".alert-progression-level")).toHaveText("Regular");
+  send({ type: "level_voice", event_id: "promotion", job_id: "host", sound_file: "host.wav",
+    duration_ms: 1000, expires_at: new Date(Date.now() + 3500).toISOString() });
+  for (const target of [page, overlay]) {
+    await expect.poll(() => target.evaluate(() => performance.getEntriesByName("host-played").length)).toBe(1);
+  }
+});
+
 test("public AI rows bypass command hiding and preserve safe source on reload", async ({page,runtime})=>{
  const cfg=await (await page.request.get(runtime.url+"/api/config")).json();
  cfg.hide_command_messages=true;
@@ -39,13 +73,15 @@ test("attributed AI banner fits long dialogue across OBS rectangles @visual",asy
  await page.request.post(runtime.url+"/api/config/update",{data:cfg});
  await page.goto(runtime.url+"/overlay/alert");
  await expect.poll(()=>!!socket).toBeTruthy();
+ await page.route("**/portrait.png", route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="45" fill="cyan"/></svg>' }));
  for (const [width,height] of [[1100,360],[390,600],[600,600],[1000,200]]) {
   await page.setViewportSize({width,height});
-  socket!.send(JSON.stringify({type:"alert",source:"ai_message",points:0,kind:"character_reply",job_id:`${width}-${height}`,name:"Alice",character_name:"Jake Mason",viewer_text:"Report the situation! ".repeat(12),response_text:"Holding the channel open. ".repeat(20),text:"Fallback",layout:"banner",duration_ms:30000,expires_at:new Date(Date.now()+60000).toISOString()}));
+  socket!.send(JSON.stringify({type:"alert",source:"ai_message",points:0,kind:"character_reply",job_id:`${width}-${height}`,name:"Alice",character_name:"Jake Mason",image_asset:"portrait.png",viewer_text:"Report the situation! ".repeat(12),response_text:"Holding the channel open. ".repeat(20),text:"Fallback",layout:"banner",duration_ms:30000,expires_at:new Date(Date.now()+60000).toISOString()}));
   const banner=page.locator(".alert-splash--dialogue");
   await expect(banner).toBeVisible();
-  await expect(banner.locator(".alert-ai-question")).toContainText("Alice → Jake Mason");
-  await expect(banner.locator(".alert-content .alert-ai-label")).toHaveText("Jake Mason");
+  await expect(banner.locator(".alert-ai-question")).toContainText("↳ Alice");
+  await expect(banner.locator(".alert-content > .alert-ai-label")).toHaveText("Jake Mason");
+  await expect(banner.locator(".alert-ai-quote")).toHaveCSS("-webkit-line-clamp", "2");
   await expect.poll(async()=>banner.evaluate(el=>{
    const bounds=el.getBoundingClientRect();
    return [...el.querySelectorAll(".alert-ai-question,.alert-content")].every(node=>node.getBoundingClientRect().bottom<=bounds.bottom+1 && node.scrollHeight<=node.clientHeight+1);
@@ -56,34 +92,16 @@ test("attributed AI banner fits long dialogue across OBS rectangles @visual",asy
  }
 });
 
-test("command panes use the full workspace width", async ({ page, runtime }) => {
-  await page.setViewportSize({ width: 1100, height: 620 });
-  await page.goto(runtime.url + "/#/interactive/commands");
-  const outer = page.locator("#interactive-commands-panel");
-  const catalog = outer.locator(".audience-catalog-layout");
-  await expect(catalog.getByRole("option", { name: /^!say / })).toBeVisible();
-  await expect.poll(() => catalog.evaluate((element) => {
-    const wrapper = element.closest("#interactive-commands-panel")!;
-    return Math.abs(wrapper.getBoundingClientRect().right - element.getBoundingClientRect().right);
-  })).toBeLessThanOrEqual(1);
-  await page.getByRole("tab", { name: "Character reply", exact: true }).click();
-  const direct = page.getByRole("tabpanel", { name: "Character reply", exact: true });
-  await expect(direct).toBeVisible();
-  await expect.poll(() => direct.evaluate((element) => {
-    const wrapper = element.closest("#interactive-commands-panel")!;
-    return Math.abs(wrapper.getBoundingClientRect().right - element.getBoundingClientRect().right);
-  })).toBeLessThanOrEqual(1);
-});
-
-test("built-in speech follows catalog styling on desktop and narrow screens @visual",async({page,runtime},info)=>{
+test("viewer actions and host reactions fit desktop and narrow screens @visual",async({page,runtime},info)=>{
  for(const width of [1100,390]) {
   await page.setViewportSize({width,height:760});
   await page.goto(runtime.url+"/#/interactive/commands");
-  await expect(page.getByRole("option",{name:/^!say /})).toBeVisible();
+  await expect(page.getByRole("option",{name:/^!like /})).toBeVisible();
   await expect.poll(()=>page.locator("#workspace-interactive").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-  await page.screenshot({path:info.outputPath(`commands-${width}.png`)});
-  await page.goto(runtime.url+"/#/settings/providers");
-  await page.screenshot({path:info.outputPath(`reference-providers-${width}.png`)});
+  await page.screenshot({path:info.outputPath(`viewer-actions-${width}.png`)});
+  await page.getByRole("tab",{name:"Host reaction",exact:true}).click();
+  await expect(page.getByRole("button",{name:"GG reaction",exact:true})).toBeVisible();
+  await page.screenshot({path:info.outputPath(`host-reactions-${width}.png`)});
  }
 });
 
@@ -107,8 +125,11 @@ test("Studio rehearses a sample and replays a saved reply without another paid r
   await page.goto(runtime.url + "/#/studio");
   await page.locator('[data-studio-add-to-obs-action="done"]').click();
   await page.locator("#studio-surface-alerts").click();
+  const preview = page.frameLocator("#overlay-preview-frame");
+  await expect(preview.locator(".alert-splash--progression.alert-splash--layout-card")).toBeVisible();
   await page.getByLabel("Alert scenario").selectOption("reply");
-  const banner = page.frameLocator("#overlay-preview-frame").locator(".alert-splash--dialogue");
+  const banner = preview.locator(".alert-splash--dialogue");
+  await expect(banner).toHaveClass(/alert-splash--layout-banner/);
   await expect(banner).toContainText("Watching the left flank.");
   expect(requests).toBe(0);
   await page.route("**/api/config", async route => {

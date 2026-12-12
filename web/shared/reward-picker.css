@@ -183,6 +183,12 @@
   color: #8fd4a8;
 }
 
+.message-list__command-outcome--phrase {
+  width: auto;
+  grid-auto-flow: column;
+  gap: 4px;
+}
+
 .message-list__command-outcome--frozen {
   width: auto;
   min-width: 28px;

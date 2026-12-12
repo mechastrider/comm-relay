@@ -42,7 +42,7 @@ API mutations SHALL use `POST /api/<resource>/<action>` with identifiers in the 
 - **THEN** the client calls `POST /api/viewers/avatar/clear` with JSON `id`
 
 ### Requirement: Reads, health, static, WebSocket, and OAuth callbacks may use GET
-The following GET routes SHALL remain available: `/`, `/overlay`, `/overlay/leaderboard`, `/overlay/alert`, `/overlay/recap`, `/overlay/test/chat`, `/overlay/test/leaderboard`, `/overlay/test/alert`, `/dock/messages`, `/shared/`, `/health`, `/ws`, `/ws/overlay-debug`, `/api/config`, `/api/status`, `/api/diagnostics`, `/api/messages/recent`, `/api/viewers`, `/api/viewers/get`, `/api/sessions`, `/api/sessions/get`, `/api/sessions/title-suggestion`, `/api/stream-recaps/current`, `/api/leaderboard`, `/api/commands`, `/api/awards`, `/api/reward-history`, `/overlay/assets/{filename}`, `/oauth/youtube/start`, and `/oauth/youtube/callback`.
+The following GET routes SHALL remain available: `/`, `/overlay`, `/overlay/leaderboard`, `/overlay/alert`, `/overlay/recap`, `/dock/messages`, `/shared/`, `/health`, `/ws`, `/api/config`, `/api/status`, `/api/diagnostics`, `/api/messages/recent`, `/api/viewers`, `/api/viewers/get`, `/api/sessions`, `/api/sessions/get`, `/api/sessions/title-suggestion`, `/api/stream-recaps/current`, `/api/leaderboard`, `/api/commands`, `/api/awards`, `/api/reward-history`, `/overlay/assets/{filename}`, `/oauth/youtube/start`, and `/oauth/youtube/callback`.
 
 #### Scenario: Status poll
 - **WHEN** the admin polls connector state
@@ -64,13 +64,9 @@ The following GET routes SHALL remain available: `/`, `/overlay`, `/overlay/lead
 - **WHEN** OBS loads the banners Browser Source
 - **THEN** it uses `GET /overlay/alert`
 
-#### Scenario: Dedicated test chat page
-- **WHEN** OBS loads a Browser Source at `/overlay/test/chat`
-- **THEN** the page is served over GET and uses only the debug WebSocket route
-
-#### Scenario: Debug WebSocket upgrade
-- **WHEN** a test overlay client upgrades `/ws/overlay-debug`
-- **THEN** the connection is accepted separately from production `/ws`
+#### Scenario: Retired overlay sources
+- **WHEN** a client requests a retired `/overlay/test/*` page or `/ws/overlay-debug`
+- **THEN** the server MUST return 404 without falling back to an on-air source
 
 ### Requirement: JSON uses snake_case
 Request and response objects SHALL use snake_case field names (`server_port`, `display_name`, `avatar_url`, `max_messages`).
@@ -183,17 +179,6 @@ The API SHALL provide `POST /api/leaderboard/show`, `/api/leaderboard/hide`, `/a
 - **WHEN** an update contains an absolute path or URL as `image_asset`
 - **THEN** the server rejects the field and preserves the previous definition
 
-### Requirement: Greeting preview is isolated from production
-`POST /api/greetings/preview` SHALL accept a known greeting id plus a complete bounded draft presentation and optional bounded sample `viewer` and `message`. It MUST emit only a test alert frame to the existing overlay-debug audience and return `delivered_clients`. It MUST NOT persist the draft, publish to production `/ws`, create or update a viewer, mutate counters or greeting markers, or append interaction history.
-
-#### Scenario: Preview draft
-- **WHEN** a valid preview request is posted with one connected debug receiver
-- **THEN** the response reports one delivered client and only the debug receiver receives the greeting frame
-
-#### Scenario: Invalid preview
-- **WHEN** preview text or presentation values exceed their bounds
-- **THEN** the server returns a safe validation error and broadcasts no frame
-
 ### Requirement: Viewer update accepts greeting exclusion
 `POST /api/viewers/update` SHALL accept optional boolean `greetings_disabled` alongside existing editable viewer fields. Viewer list and detail responses SHALL include `greetings_disabled` as a boolean defaulting to false.
 
@@ -236,13 +221,6 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 #### Scenario: Existing leaderboard reader
 - **WHEN** a client ignores the new `level` member
 - **THEN** it can continue reading rank, display name, portrait, XP, and message count unchanged
-
-### Requirement: Progression preview is isolated from production
-`POST /api/progression/preview` SHALL accept `kind` `achievement` or `level`, a complete bounded draft presentation, and optional bounded sample viewer data. It MUST publish only a test frame to the existing overlay-debug audience and return `delivered_clients`. It MUST NOT persist catalogs or settings, alter progression, append history, or publish to production `/ws`.
-
-#### Scenario: Preview an unsaved achievement
-- **WHEN** a valid achievement preview is posted with one debug receiver connected
-- **THEN** the response reports one delivered client and production clients receive nothing
 
 ### Requirement: Session history uses bounded GET reads
 `GET /api/sessions` SHALL accept an optional limit from 1 through 50 and opaque cursor and return newest-first session summaries plus optional `next_cursor`. `GET /api/sessions/get` SHALL require `id` as a query parameter and return one session detail or HTTP 404. Each summary and detail SHALL include `title` when the operator saved one. Responses SHALL use snake_case, bounded ranking and achievement arrays, RFC3339 timestamps, and MUST NOT expose raw chat, source-message identifiers, filesystem paths, or hidden achievement definitions.
@@ -308,30 +286,6 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 #### Scenario: Open recap page
 - **WHEN** OBS requests `/overlay/recap`
 - **THEN** the server returns the recap document rather than the chat or alert page
-
-### Requirement: Overlay debug actions use typed POST-action routes
-
-The server SHALL expose `POST /api/overlay-debug/scenario/fire` and `POST /api/overlay-debug/session/reset` as local action routes. Fire JSON MUST use snake_case, require one of `message`, `rewarded_message`, `command_alert`, `leaderboard_update`, or `alert_burst` as `scenario`, and MAY include applicable `display_name`, `message`, `label`, and `points` overrides. `display_name` MUST be at most 64 characters, `message` at most 500, `label` at most 80, and `points` an integer from 1 through 1000. Neither action accepts a routing key. Unknown scenarios or invalid optional fields MUST return the standard UI-safe error envelope and broadcast no frame. Alert display durations and scenario timing are server-controlled implementation constants.
-
-#### Scenario: Fire a valid scenario
-- **WHEN** a client posts a supported `scenario` and valid optional fields
-- **THEN** the server returns HTTP 200 with `{"status":"started","run_id":"…","delivered_clients":N}` after the initial reset and immediate frames are enqueued and any delayed steps are scheduled
-- **AND** `delivered_clients` is the number of unique currently connected debug sockets whose send queues accepted the initial reset/immediate delivery
-
-#### Scenario: Reject arbitrary input
-- **WHEN** a client posts an unknown scenario or an over-limit sample string
-- **THEN** the server returns a UI-safe validation error
-- **AND** broadcasts no frame
-
-#### Scenario: Reset the global test channel
-- **WHEN** a client posts to the reset action
-- **THEN** the server globally cancels pending test steps, enqueues `debug_reset`, and returns HTTP 200 `{"status":"reset","delivered_clients":N}`
-- **AND** `delivered_clients` counts unique connected debug sockets whose send queues accepted the reset
-
-#### Scenario: Fire with no connected debug socket
-- **WHEN** a client posts a valid scenario while no debug socket is connected
-- **THEN** the server returns HTTP 200 with status `started`, a run ID, and `delivered_clients` equal to zero
-- **AND** schedules no delayed scenario step
 
 ### Requirement: Command catalog exposes social action fields
 `GET /api/commands` and successful `POST /api/commands/create` and `POST /api/commands/update` SHALL include `action` values `alert`, `show_leaderboard`, `like`, and `buff`. Like requests MUST include `award_id`; omitted or unknown ids SHALL return HTTP 400 with a field error on `award_id`. Buff requests MUST include `points` as an integer from 1 through 1000; omitted or out-of-range values SHALL return HTTP 400 with a field error on `points`. Alert and show-leaderboard saves MUST ignore or clear those social fields. Routes stay POST-action.

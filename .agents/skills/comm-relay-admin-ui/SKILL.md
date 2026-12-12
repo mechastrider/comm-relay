@@ -69,6 +69,24 @@ permission to copy a whole page and fork its reusable controls.
   linked messages and focus/scroll recovery. For sticky actions, verify that the
   final field and its error remain reachable and unobscured.
 
+## Conditional checkbox groups
+
+Use the shared section and checkbox treatment for a visible multi-select group. Put long option text in a span so it can wrap beside its checkbox.
+
+```tsx
+<FormSection title={t("keywords.emotions")}>
+  {images.map(image => (
+    <label key={image.id} className="checkbox">
+      <input type="checkbox" checked={selected.includes(image.id)}
+        onChange={event => selectImage(image.id, event.target.checked)} />
+      <span>{image.description}</span>
+    </label>
+  ))}
+</FormSection>
+```
+
+A technical fieldset that disables a whole form uses a declared borderless class such as `.ai-fields`. Run admin ESLint to catch bare JSX fieldsets and inputs missing a type. For a conditional group, populate the prerequisite data and expand it before visual acceptance. Use a character with several long emotion descriptions, reach the last option with the keyboard, compare the computed border with the shared section treatment, and check that the dialog footer remains visible at 390px. Exercise light and dark system preferences with the palette the application actually ships.
+
 ## Verify appearance as well as behavior
 
 Typecheck, lint, build and passing request tests do **not** prove visual consistency.

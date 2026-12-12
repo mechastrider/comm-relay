@@ -44,11 +44,18 @@ Overlay look SHALL come from `overlay.presets` and `active_preset_id` (theme, di
 - **THEN** the overlay keeps the configured theme
 
 ### Requirement: Supported themes are explicit
-The overlay SHALL support themes `default`, `dashboard`, `cockpit_panel`, `cockpit_popups`, and `g_rebels_popups`, and display modes `normal` and `compact`.
+The overlay SHALL support themes `default`, `dashboard`, `cockpit_panel`, `cockpit_popups`, `polar_night`, and `g_rebels_popups`, and display modes `normal` and `compact`.
 
 #### Scenario: Cockpit popups
 - **WHEN** theme is `cockpit_popups`
 - **THEN** messages render as separate HUD popups rather than a single shared panel
+
+#### Scenario: Seasonal MW5 popup preset
+- **WHEN** the operator selects `polar_night` in Studio
+- **THEN** chat, leaderboard panels and chips, alerts and recap show blue, frosted MW5 chrome
+- **AND** seasonal entry effects on chat and alerts finish once, respect reduced motion and leave empty sources clear
+- **AND** visible rank badges use seasonal artwork for the existing emblem ID and retain their accessible title
+- **AND** switching themes restores the selected theme's artwork without modifying levels, awards, viewer data or content packs
 
 ### Requirement: Fragments render without HTML injection
 Text fragments SHALL become text nodes. Emote and image-link fragments SHALL become constrained `<img>` elements with safe URLs. Unsupported or unsafe fragments SHALL fall back to text. The overlay MUST NOT assign untrusted strings to `innerHTML`.
@@ -135,7 +142,7 @@ Studio SHALL offer an unpinned URL that follows the active preset as the primary
 - **THEN** the copied URL omits `preset` and uses the `/overlay/alert` path for the current listen address
 
 ### Requirement: Overlay themes are the on-stream visual language
-Registered overlay themes (`default`, `dashboard`, `cockpit_panel`, `cockpit_popups`, `g_rebels_popups`) SHALL define the visual language for every on-stream Browser Source that honors `preset`, not only the chat queue. Chat `/overlay` SHALL keep its existing per-theme message layout (panel versus popups). Other surfaces MUST use the same theme tokens and chrome language and MUST NOT ship an unthemed one-off look.
+Registered overlay themes (`default`, `dashboard`, `cockpit_panel`, `cockpit_popups`, `polar_night`, `g_rebels_popups`) SHALL define the visual language for every on-stream Browser Source that honors `preset`, not only the chat queue. Chat `/overlay` SHALL keep its existing per-theme message layout (panel versus popups). Other surfaces MUST use the same theme tokens and chrome language and MUST NOT ship an unthemed one-off look.
 
 #### Scenario: Chat theme still selects message layout
 - **WHEN** `/overlay?preset=<id>` loads a preset whose theme is `cockpit_popups`
@@ -221,12 +228,3 @@ When `/overlay` receives `command_outcome` with `status` `cooldown` or `rejected
 - **WHEN** `/overlay` receives `command_outcome` status `rejected` reason `ambiguous` and the hide flag is false
 - **THEN** `/overlay` shows a frozen row for 5 seconds including the clarify label
 - **AND** no alert splash is enqueued
-
-### Requirement: Dedicated chat test page uses the production frame renderer
-
-`GET /overlay/test/chat` MUST connect only to `/ws/overlay-debug`, MUST NOT subscribe to production content, and MUST render compatible test frames through the production message and award-feedback paths. On `debug_reset` it MUST clear test rows, reward feedback, transient timers, and dedupe state. Normal `/overlay` behavior MUST remain unchanged.
-
-#### Scenario: Test a rewarded message
-- **WHEN** a `rewarded_message` sequence arrives
-- **THEN** the message appears and receives the same transient reward feedback as a visible production message
-- **AND** no live message is shown in the test source

@@ -1,6 +1,6 @@
 import { safeStoredSoundAssetFilename } from "./alert-render.js";
 
-const ALERT_SOUND_TYPES = new Set(["chime", "ping", "soft", "alert"]);
+const ALERT_SOUND_TYPES = new Set(["chime", "ping", "soft", "alert", "achievement"]);
 
 let activeCustomAlertAudio = null;
 
@@ -35,6 +35,12 @@ export function playAlertTone(ctx, soundType, start, volumePercent) {
   const peak = 0.18;
   const volumeScale = normalizeAlertVolume(volumePercent) / 100;
 
+  if (!volumeScale) return;
+  if (soundType === "achievement") {
+    [523, 659, 784].forEach((freq, index) => playTone(ctx, start + index * 0.095,
+      {freq, duration: 0.19, peak: peak * 0.7, volumeScale}));
+    return;
+  }
   if (soundType === "ping") {
     playTone(ctx, start, { freq: 1200, duration: 0.1, peak: peak, volumeScale });
     return;

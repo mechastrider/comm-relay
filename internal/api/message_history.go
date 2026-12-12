@@ -1,7 +1,7 @@
 package api
 
 import (
-	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -16,11 +16,16 @@ const defaultRecentMessageCapacity = 100
 
 // MessageHistory keeps the most recent chat messages for admin and OBS dock clients.
 type MessageHistory struct {
-	mu          sync.RWMutex
-	messages    []bus.ChatMessage
-	capacity    int
-	viewerStore *store.Store
-	cfgStore    *config.Store
+	// Serialize simulator ingestion with resets, including queued messages.
+	simulationMu   sync.Mutex
+	resetAt        map[string]time.Time
+	mu             sync.RWMutex
+	OnHidden       func()
+	hiddenMessages []bus.ChatMessage
+	messages       []bus.ChatMessage
+	capacity       int
+	viewerStore    *store.Store
+	cfgStore       *config.Store
 }
 
 // NewMessageHistory creates a bounded in-memory message buffer.
@@ -45,30 +50,25 @@ func (h *MessageHistory) SetConfigStore(cfgStore *config.Store) {
 	h.cfgStore = cfgStore
 }
 
-// Run subscribes to chat events until the context is cancelled.
-func (h *MessageHistory) Run(ctx context.Context, b *bus.Bus) {
-	events, unsub := b.Subscribe("message-history")
-	defer unsub()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case ev, ok := <-events:
-			if !ok {
-				return
-			}
-			if ev.Type != bus.EventChatMessageReceived {
-				continue
-			}
-			h.append(ev.Message)
-		}
+func (h *MessageHistory) record(msg bus.ChatMessage) {
+	h.append(msg)
+	if msg.Hidden && h.OnHidden != nil {
+		h.OnHidden()
 	}
 }
 
 func (h *MessageHistory) append(msg bus.ChatMessage) {
+	if msg.Hidden {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.hiddenMessages = append(h.hiddenMessages, msg)
+		if len(h.hiddenMessages) > h.capacity {
+			h.hiddenMessages = h.hiddenMessages[1:]
+		}
+		return
+	}
 	if h.cfgStore != nil {
-		_, _, msg.IsAIMessage = parseAIInteraction(msg.Message, h.cfgStore.Snapshot(), h.viewerStore)
+		_, _, msg.IsAIMessage = parseChatAIInteraction(msg, h.cfgStore.Snapshot(), h.viewerStore)
 	}
 	msg = fillChatMessageAvatar(h.viewerStore, h.cfgStore, msg)
 
@@ -81,6 +81,19 @@ func (h *MessageHistory) append(msg bus.ChatMessage) {
 	}
 }
 
+// chatBefore returns the retained trigger and its preceding visible messages.
+func (h *MessageHistory) chatBefore(platform, id string) (bus.ChatMessage, []bus.ChatMessage, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for i := len(h.messages) - 1; i >= 0; i-- {
+		msg := h.messages[i]
+		if msg.Platform == platform && msg.ID == id {
+			return msg, slices.Clone(h.messages[:i]), true
+		}
+	}
+	return bus.ChatMessage{}, nil, false
+}
+
 // Delete removes a message identified by its platform and source message ID.
 func (h *MessageHistory) Delete(platform, id string) bool {
 	if platform == "" || id == "" {
@@ -90,15 +103,13 @@ func (h *MessageHistory) Delete(platform, id string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	for index, msg := range h.messages {
-		if msg.Platform != platform || msg.ID != id {
-			continue
+	for _, buffer := range []*[]bus.ChatMessage{&h.messages, &h.hiddenMessages} {
+		for index, msg := range *buffer {
+			if msg.Platform == platform && msg.ID == id {
+				*buffer = slices.Delete(*buffer, index, index+1)
+				return true
+			}
 		}
-
-		copy(h.messages[index:], h.messages[index+1:])
-		h.messages[len(h.messages)-1] = bus.ChatMessage{}
-		h.messages = h.messages[:len(h.messages)-1]
-		return true
 	}
 
 	return false
@@ -126,6 +137,16 @@ func (h *MessageHistory) Recent(limit int) []adminMessage {
 	return out
 }
 
+func (h *MessageHistory) recentHidden() []adminMessage {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	out := make([]adminMessage, 0, len(h.hiddenMessages))
+	for _, m := range h.hiddenMessages {
+		out = append(out, adminMessageFromChat(m))
+	}
+	return out
+}
+
 type commandOutcomeJSON struct {
 	Trigger             string `json:"trigger"`
 	Status              string `json:"status"`
@@ -135,6 +156,7 @@ type commandOutcomeJSON struct {
 }
 
 type adminMessage struct {
+	Hidden          bool                    `json:"hidden,omitempty"`
 	AIStatus        *aimessage.PublicStatus `json:"ai_status,omitempty"`
 	AIDisplayText   string                  `json:"ai_display_text,omitempty"`
 	AIState         string                  `json:"ai_state,omitempty"`
@@ -160,7 +182,7 @@ func adminMessageFromChat(msg bus.ChatMessage) adminMessage {
 	}
 
 	return adminMessage{
-		IsAIMessage: msg.IsAIMessage,
+		Hidden: msg.Hidden, IsAIMessage: msg.IsAIMessage,
 		ID:          msg.ID,
 		Platform:    msg.Platform,
 		UserID:      msg.UserID,

@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/muonsoft/clog"
 
@@ -14,12 +17,17 @@ import (
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/leaderboard"
 	"github.com/mechastrider/comm-relay/internal/observability"
+	"github.com/mechastrider/comm-relay/internal/recap"
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 // ViewerIngest applies chat messages to the viewer store and schedules leaderboard updates.
 type ViewerIngest struct {
+	phraseUntil  map[string]time.Time // Shared across viewers, keyed by effect kind.
+	effectsUntil map[string]time.Time // Owned by the serial ingest loop.
+	recap        *recap.Controller
 	ai           *aimessage.Service
+	history      *MessageHistory
 	viewerStore  *store.Store
 	cfgStore     *config.Store
 	publisher    *LeaderboardPublisher
@@ -75,14 +83,79 @@ func (v *ViewerIngest) Run(ctx context.Context, b *bus.Bus) {
 			if ev.Type != bus.EventChatMessageReceived {
 				continue
 			}
-			v.handleMessage(ctx, ev.Message)
+			v.ingestMessage(ctx, ev.Message)
 		}
 	}
 }
 
+func (v *ViewerIngest) ingestMessage(ctx context.Context, msg bus.ChatMessage) {
+	if v.history != nil {
+		if msg.Platform == "simulator" {
+			v.history.simulationMu.Lock()
+			defer v.history.simulationMu.Unlock()
+			if msg.Timestamp.Before(v.history.resetAt[msg.UserID]) {
+				return
+			}
+		}
+		v.history.record(msg)
+	}
+	if !msg.Hidden {
+		v.handleMessage(ctx, msg)
+	}
+}
+
+func eligibleStreamActivity(msg bus.ChatMessage) bool {
+	return !msg.Hidden && !msg.ServiceMessage && !msg.IsAIMessage && !hasBotBadge(msg.Badges) &&
+		strings.TrimSpace(msg.Platform) != "" && strings.TrimSpace(msg.UserID) != ""
+}
+
+func hasBotBadge(badges []string) bool {
+	return slices.ContainsFunc(badges, func(b string) bool { return strings.EqualFold(strings.SplitN(b, "/", 2)[0], "bot") })
+}
+
+// SetRecapController connects automatic stream changes to recap visibility.
+func (v *ViewerIngest) SetRecapController(controller *recap.Controller) { v.recap = controller }
+
+func (v *ViewerIngest) startStreamOnNewDay(ctx context.Context, now time.Time, resetHour int) error {
+	var started bool
+	start := func() (bool, error) {
+		var err error
+		started, err = v.viewerStore.StartSessionOnNewDay(now, resetHour)
+		return started, err
+	}
+	var err error
+	if v.recap != nil {
+		_, err = v.recap.HideIfAfter(start)
+	} else {
+		_, err = start()
+	}
+	if started {
+		clog.Info(ctx, "stream started on first activity of new stats day", slog.String("stats_day", store.DayKey(now, resetHour)))
+		if v.ai != nil {
+			v.ai.CancelAll(ctx, "new_stream")
+		}
+		if v.publisher != nil {
+			v.publisher.FlushNow()
+		}
+	}
+	return err
+}
+
 func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
-	if v.ai != nil {
-		if text, target, ok := parseAIInteraction(msg.Message, v.cfgStore.Snapshot(), v.viewerStore); ok {
+	cfg := v.cfgStore.Snapshot()
+	now := msg.Timestamp.Local()
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if cfg.AutoStartStream && eligibleStreamActivity(msg) {
+		if err := v.startStreamOnNewDay(ctx, now, cfg.DayResetHour); err != nil {
+			clog.Errorf(ctx, "start stream on new stats day: %w", err)
+			return
+		}
+	}
+	event := hostCommand(msg.Message, cfg)
+	if v.ai != nil && event == "" {
+		if text, target, ok := parseChatAIInteraction(msg, cfg, v.viewerStore); ok {
 			viewerID := ""
 			if msg.Platform != "" && msg.UserID != "" {
 				viewerID = msg.Platform + ":" + msg.UserID
@@ -91,7 +164,11 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 				}
 			}
 			if _, err := v.ai.AdmitInteraction(ctx, msg.Platform, msg.ID, viewerID, command.DisplayName(msg.Username, msg.DisplayName), text, target); err != nil {
-				v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, command.DisplayName(msg.Username, msg.DisplayName), target, err)
+				kind := "speech"
+				if target != "" {
+					kind = "character_reply"
+				}
+				v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, command.DisplayName(msg.Username, msg.DisplayName), kind, err)
 			}
 			return
 		}
@@ -125,16 +202,10 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		return
 	}
 
-	cfg := v.cfgStore.Snapshot()
 	activity := store.ActivitySettings{
 		IntervalSeconds: cfg.ActivityIntervalSeconds,
 		SessionLimit:    cfg.ActivitySessionLimit,
 		XP:              cfg.ActivityXP,
-	}
-
-	now := msg.Timestamp
-	if now.IsZero() {
-		now = time.Now()
 	}
 
 	result, err := v.viewerStore.ApplyClassifiedChatMutationResult(store.ChatIdentity{
@@ -143,7 +214,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		Username:    msg.Username,
 		DisplayName: msg.DisplayName,
 		AvatarURL:   msg.AvatarURL,
-	}, activity, cfg.DayResetHour, now, matchedCmd == nil)
+	}, activity, cfg.DayResetHour, now, matchedCmd == nil && !fixedHostCommand(msg.Message))
 	if err != nil {
 		clog.Errorf(ctx, "apply chat to viewer store: %w", err)
 		return
@@ -179,40 +250,37 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		}
 	}
 
-	if result.GreetingKind != "" {
-		if result.GreetingSuppressed != "" {
-			observability.Default.RecordGreetingSuppressed(result.GreetingSuppressed)
-			clog.Debug(ctx, "greeting suppressed",
-				slog.String("greeting_kind", string(result.GreetingKind)),
-				slog.String("platform", msg.Platform),
-				slog.String("user_id", msg.UserID),
-				slog.String("reason", result.GreetingSuppressed),
-			)
-		} else if v.hub != nil {
-			greeting, greetingErr := v.viewerStore.GetGreeting(result.GreetingKind)
-			if greetingErr != nil {
-				clog.Errorf(ctx, "load greeting definition: %w", greetingErr)
-			} else {
-				name := command.DisplayName(msg.Username, msg.DisplayName)
-				text := command.SubstituteTemplate(greeting.SplashTemplate, command.TemplateVars{Viewer: name, Streamer: cfg.StreamerDisplayName, Message: msg.Message})
-				alertMsg := fillChatMessageAvatar(v.viewerStore, v.cfgStore, msg)
-				payload, payloadErr := greetingAlertWirePayload(*greeting, name, alertMsg.AvatarURL, text, now)
-				if payloadErr != nil {
-					clog.Errorf(ctx, "greeting wire payload: %w", payloadErr)
-				} else {
-					v.hub.Broadcast(payload)
-					observability.Default.RecordGreetingFired(string(result.GreetingKind))
-					clog.Info(ctx, "greeting fired", slog.String("greeting_kind", string(result.GreetingKind)), slog.String("platform", msg.Platform), slog.String("user_id", msg.UserID))
-				}
-			}
+	if event == "" && result.GreetingKind != "" && result.GreetingSuppressed != "excluded" && cfg.AIMessages.Reactions[string(result.GreetingKind)].Enabled {
+		event = string(result.GreetingKind)
+	}
+	if event != "" && v.ai != nil {
+		name := command.DisplayName(msg.Username, msg.DisplayName)
+		if _, admitErr := v.ai.AdmitReaction(ctx, msg.Platform, msg.ID, chatViewerID, name, msg.Message, event, result.SessionID); admitErr != nil {
+			v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, name, event, admitErr)
 		}
 	}
-	v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour)
+	if event == "" && matchedCmd == nil && v.ai != nil && cfg.AIEnabled() && len(cfg.AIMessages.KeywordRules) > 0 {
+		v.tryKeywordReaction(ctx, msg, cfg.AIMessages, chatViewerID, result.SessionID)
+	}
+	v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour, 0)
 
+	if matchedCmd == nil && v.matcher != nil && eligibleStreamActivity(msg) && !strings.HasPrefix(strings.TrimSpace(msg.Message), "!") {
+		v.tryPhraseEffect(ctx, msg)
+	}
 	if matchedCmd == nil || v.matcher == nil {
 		return
 	}
 
+	if store.IsScreenEffect(matchedCmd.Action) && time.Now().Before(v.effectsUntil[matchedCmd.Action]) {
+		label := "effect active"
+		if strings.HasPrefix(strings.ToLower(cfg.Admin.TimeLocale), "ru") {
+			label = "эффект уже идёт"
+		}
+		outcome := v.matcher.RecordRejectedOutcome(msg.Platform, msg.ID, msg.Platform, msg.UserID, matchedCmd, "effect_active", label)
+		v.broadcastCommandOutcome(ctx, msg, outcome)
+		observability.Default.RecordCommandSuppressed("effect_active")
+		return
+	}
 	passedCooldown := v.matcher.TryFire(msg.Platform, msg.UserID, matchedCmd)
 	if !passedCooldown {
 		outcome := v.matcher.RecordMessageOutcome(
@@ -260,7 +328,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		return
 	}
 
-	event := store.AppendInteractionEventInput{
+	interaction := store.AppendInteractionEventInput{
 		Kind:           store.InteractionEventCommand,
 		ViewerID:       viewerID,
 		CommandID:      matchedCmd.ID,
@@ -268,9 +336,14 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		Points:         0,
 		Now:            now,
 	}
-	commandProgression, err := v.viewerStore.AppendInteractionEventResult(event)
+	commandProgression, err := v.viewerStore.AppendInteractionEventResult(interaction)
 	if err != nil {
 		clog.Errorf(ctx, "append command interaction event: %w", err)
+	}
+	if store.IsScreenEffect(matchedCmd.Action) {
+		v.playEffect(ctx, matchedCmd)
+		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour, 0)
+		return
 	}
 	if matchedCmd.Action == store.CommandActionShowLeaderboard {
 		if v.visibility == nil {
@@ -280,27 +353,10 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		if _, err := v.visibility.Request(ctx, leaderboard.ReasonCommand); err != nil {
 			clog.Errorf(ctx, "show leaderboard command: %w", err)
 		}
-		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour)
+		v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour, 0)
 		return
 	}
 
-	if v.hub != nil {
-		name := command.DisplayName(msg.Username, msg.DisplayName)
-		text := command.SubstituteTemplate(matchedCmd.SplashTemplate, command.TemplateVars{
-			Viewer:   name,
-			Streamer: cfg.StreamerDisplayName,
-			Points:   0,
-			Message:  msg.Message,
-		})
-		alertMsg := fillChatMessageAvatar(v.viewerStore, v.cfgStore, msg)
-		alertPayload, alertErr := alertWirePayload(matchedCmd, alertMsg, text, 0)
-		if alertErr != nil {
-			clog.Errorf(ctx, "alert wire payload: %w", alertErr)
-			return
-		}
-		v.hub.Broadcast(alertPayload)
-	}
-	v.publishProgression(ctx, commandProgression, viewerID, cfg.DayResetHour)
 }
 
 func (v *ViewerIngest) handleSocialCommand(
@@ -381,6 +437,7 @@ func (v *ViewerIngest) handleSocialCommand(
 		v.visibility.MarkDirty()
 	}
 
+	var precedingAwardMs int
 	if matchedCmd.Action == store.CommandActionLike && v.hub != nil && result.LikeGrant != nil {
 		award, awardErr := v.viewerStore.GetAward(matchedCmd.AwardID)
 		if awardErr != nil {
@@ -401,14 +458,15 @@ func (v *ViewerIngest) handleSocialCommand(
 				clog.Errorf(ctx, "like award alert wire payload: %w", alertErr)
 			} else {
 				v.hub.Broadcast(alertPayload)
+				precedingAwardMs = award.DurationMs
 				observability.Default.RecordAwardGranted()
 			}
 		}
 	}
 
-	v.publishProgression(ctx, result.GiverProgression, giverID, cfg.DayResetHour)
+	v.publishProgression(ctx, result.GiverProgression, giverID, cfg.DayResetHour, precedingAwardMs)
 	if result.RecipientViewerID != "" {
-		v.publishProgression(ctx, result.RecipientProgression, result.RecipientViewerID, cfg.DayResetHour)
+		v.publishProgression(ctx, result.RecipientProgression, result.RecipientViewerID, cfg.DayResetHour, precedingAwardMs)
 	}
 }
 
@@ -434,7 +492,7 @@ func (v *ViewerIngest) broadcastCommandOutcome(ctx context.Context, msg bus.Chat
 	v.hub.Broadcast(payload)
 }
 
-func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.ProgressionResultBundle, viewerID string, dayResetHour int) {
+func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.ProgressionResultBundle, viewerID string, dayResetHour, precedingAwardMs int) {
 	if v.hub == nil {
 		return
 	}
@@ -445,16 +503,94 @@ func (v *ViewerIngest) publishProgression(ctx context.Context, bundle store.Prog
 	if v.cfgStore != nil {
 		customAvatarsEnabled = v.cfgStore.Snapshot().CustomAvatarsEnabled
 	}
-	payload, ok, err := progressionLivePayload(v.viewerStore, viewerID, dayResetHour, customAvatarsEnabled, bundle)
-	if err != nil {
-		clog.Errorf(ctx, "build viewer progression frame: %w", err)
-		return
+	if err := publishLiveProgression(ctx, v.hub, v.ai, v.viewerStore, viewerID, dayResetHour, customAvatarsEnabled, bundle, precedingAwardMs); err != nil {
+		clog.Errorf(ctx, "publish viewer progression: %w", err)
 	}
-	if ok {
-		v.hub.Broadcast(payload)
-		observability.Default.RecordProgressionPublished()
+}
+
+// PublishReplyProgression announces committed reply unlocks. A reply cannot
+// cause a level transition, so this path never calls back into the AI worker.
+func (v *ViewerIngest) PublishReplyProgression(ctx context.Context, result store.ReplyProgression) {
+	cfg := v.cfgStore.Snapshot()
+	if err := publishLiveProgression(ctx, v.hub, nil, v.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Bundle, 0); err != nil {
+		clog.Errorf(ctx, "publish character reply progression: %w", err)
 	}
 }
 
 // SetAIMessages connects experimental command admission before ordinary chat effects.
 func (v *ViewerIngest) SetAIMessages(service *aimessage.Service) { v.ai = service }
+
+// SetMessageHistory records chat before it can trigger AI work.
+func (v *ViewerIngest) SetMessageHistory(history *MessageHistory) { v.history = history }
+
+// tryKeywordReaction leaves ordinary chat and activity intact when the background job is skipped.
+func (v *ViewerIngest) tryKeywordReaction(ctx context.Context, msg bus.ChatMessage, c config.AIMessages, viewer, session string) {
+	if msg.Hidden || msg.IsAIMessage || hasBotBadge(msg.Badges) || utf8.RuneCountInString(msg.Message) > c.Limits.InputMaxChars {
+		return
+	}
+	if len(c.KeywordRules) == 0 {
+		return
+	}
+	if len(aimessage.MatchKeywords(msg.Message, c.KeywordRules, c.HostID)) == 0 {
+		observability.Default.RecordAIMessage("keyword_no_match")
+		return
+	}
+	_, err := v.ai.AdmitKeyword(ctx, msg.Platform, msg.ID, viewer, command.DisplayName(msg.Username, msg.DisplayName), msg.Message, session)
+	if err != nil {
+		clog.Debug(ctx, "keyword reaction skipped", "reason", err)
+	}
+}
+
+func (v *ViewerIngest) playEffect(ctx context.Context, cmd *store.Command) {
+	if v.effectsUntil == nil {
+		v.effectsUntil = make(map[string]time.Time)
+	}
+	started := time.Now()
+	v.effectsUntil[cmd.Action] = started.Add(time.Duration(cmd.DurationMs) * time.Millisecond)
+	if v.hub != nil {
+		payload, err := json.Marshal(struct {
+			Type       string `json:"type"`
+			Effect     string `json:"effect"`
+			DurationMs int    `json:"duration_ms"`
+			DensityPct *int   `json:"effect_density_pct,omitempty"`
+			TimingSeed int64  `json:"timing_seed"`
+		}{"screen_effect", cmd.Action, cmd.DurationMs, cmd.DensityPct, started.UnixMilli()})
+		if err != nil {
+			clog.Errorf(ctx, "encode screen effect: %w", err)
+		} else {
+			v.hub.Broadcast(payload)
+		}
+	}
+}
+
+func (v *ViewerIngest) tryPhraseEffect(ctx context.Context, msg bus.ChatMessage) {
+	commands, err := v.viewerStore.ListPhraseEffects()
+	if err != nil {
+		clog.Errorf(ctx, "list phrase effects: %w", err)
+		return
+	}
+	if len(commands) == 0 {
+		return
+	}
+	message := aimessage.ParsePhraseMessage(msg.Message)
+	now := time.Now()
+	for _, cmd := range commands {
+		rule := cmd.PhraseRule
+		if message.Match(rule.Groups, rule.AllowTypo) == nil {
+			continue
+		}
+		if now.Before(v.effectsUntil[cmd.Action]) || now.Before(v.phraseUntil[cmd.Action]) {
+			observability.Default.RecordCommandSuppressed("phrase_effect_busy")
+			continue
+		}
+		v.playEffect(ctx, &cmd)
+		if v.phraseUntil == nil {
+			v.phraseUntil = make(map[string]time.Time)
+		}
+		v.phraseUntil[cmd.Action] = now.Add(time.Duration(rule.Pause()) * time.Second)
+		v.broadcastCommandOutcome(ctx, msg, v.matcher.RecordPhraseEffect(msg.Platform, msg.ID, &cmd))
+		observability.Default.RecordCommandFired()
+		clog.Info(ctx, "phrase effect fired", "action", cmd.Action, "trigger", cmd.Trigger, "message_id", msg.ID, "platform", msg.Platform)
+		return
+	}
+}

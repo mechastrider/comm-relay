@@ -13,11 +13,12 @@ export function CommandAudio() {
     const audio = createCommandAudio(setStatus);
     monitor.current = audio;
     const unlock = () => { void audio.unlock(); };
-    document.addEventListener("pointerdown", unlock);
+    // A blocked-audio banner must not move the target between pointerdown and click.
+    document.addEventListener("click", unlock);
     document.addEventListener("keydown", unlock);
     window.addEventListener("pagehide", audio.dispose);
     return () => {
-      document.removeEventListener("pointerdown", unlock);
+      document.removeEventListener("click", unlock);
       document.removeEventListener("keydown", unlock);
       window.removeEventListener("pagehide", audio.dispose);
       audio.dispose();

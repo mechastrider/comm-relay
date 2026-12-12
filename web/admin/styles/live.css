@@ -279,3 +279,38 @@
     height: clamp(24rem, 75dvh, 42rem);
   }
 }
+
+.live-message-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--primitive-space-2);
+  min-inline-size: calc(2 * var(--control-min-height) + var(--primitive-space-2));
+}
+
+@media (max-width: 620px) {
+  .live-work-area .console-actions.live-toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: center;
+  }
+
+  .live-toolbar-actions > .settings-state {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .live-toolbar-actions #live-recap-button > .ui-tooltip {
+    left: 0;
+    right: auto;
+  }
+  .live-toolbar-actions #new-stream-button > .ui-tooltip {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}

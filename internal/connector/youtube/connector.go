@@ -274,14 +274,15 @@ func (c *Connector) runPageSession(ctx context.Context, videoID string, proxyCfg
 	c.setStatus(status.StateConnected, "", "")
 
 	return client.RunSession(ctx, videoID, func(items []innertube.LiveChatItem) error {
-		c.publishPageChatItems(ctx, items)
+		c.publishPageChatItems(ctx, videoID, items)
 		return nil
 	})
 }
 
-func (c *Connector) publishPageChatItems(ctx context.Context, items []innertube.LiveChatItem) {
+func (c *Connector) publishPageChatItems(ctx context.Context, videoID string, items []innertube.LiveChatItem) {
 	for _, item := range items {
 		chatMsg := MapPageChatMessage(item)
+		chatMsg.Room = videoID
 		messageText := item.MessageText
 		if messageText == "" {
 			messageText = chatMsg.Message

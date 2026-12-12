@@ -21,13 +21,11 @@ export function isValidAlertEnvelope(alert) {
   if (alert.source === "ai_message") {
     return alert.points === 0 && nonBlankString(alert.job_id) && Number.isFinite(Date.parse(alert.expires_at));
   }
-  if (alert.source === "award") {
-    return alert.points > 0 && nonBlankString(alert.award_id) && nonBlankString(alert.award_name);
-  }
-  if (alert.source === "contract") {
-    return alert.points > 0 && nonBlankString(alert.contract_id) &&
-      nonBlankString(alert.contract_title) && nonBlankString(alert.contract_objective) &&
-      nonBlankString(alert.award_id) && nonBlankString(alert.award_name);
+  if (alert.source === "award" || alert.source === "contract") {
+    const contract = nonBlankString(alert.contract_id) && nonBlankString(alert.contract_title) &&
+      nonBlankString(alert.contract_objective);
+    return alert.points > 0 && nonBlankString(alert.award_name) &&
+      (contract || (alert.source === "award" && nonBlankString(alert.award_id)));
   }
   if (alert.source === "greeting") {
     return alert.points === 0 &&
@@ -156,11 +154,24 @@ export function createAlertScheduler(options = {}) {
 
     cancelAI(frame) {
       const matches = (item) => item?.alert.source === "ai_message" && (frame.all === true || (Array.isArray(frame.job_ids) && frame.job_ids.includes(item.alert.job_id)));
+      const cancelVoice = item => item?.alert.voice && (frame.all === true || frame.job_ids?.includes(item.alert.voice.job_id));
+      const stopVoice = !!cancelVoice(visible);
+      for (const item of [visible, ...awards]) {
+        if (cancelVoice(item)) delete item.alert.voice;
+      }
       const remaining = commands.filter((item) => !matches(item));
       commands.splice(0, commands.length, ...remaining);
       const canceledVisible = matches(visible);
       if (canceledVisible) visible = null;
-      return { canceledVisible, next: canceledVisible ? takeNext() : null };
+      return { ...(stopVoice ? {stopVoice:true} : {}), canceledVisible, next: canceledVisible ? takeNext() : null };
+    },
+
+    attachLevelVoice(frame) {
+      if (!nonBlankString(frame.event_id) || !(Date.parse(frame.expires_at) > now())) return null;
+      const item = [visible, ...awards].find(entry => entry?.alert.source === "progression" && entry.alert.event_id === frame.event_id);
+      if (!item || item.alert.voice) return null;
+      item.alert.voice = frame;
+      return item === visible ? item.alert : null;
     },
 
     completeVisible() {

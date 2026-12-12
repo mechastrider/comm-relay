@@ -23,6 +23,7 @@ test("progression guards catalog, record and route changes and retains filters",
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, runtime.url);
   const title = page.locator("#progression-level-title");
+  await expect(title).toHaveValue(/\S/);
   const original = await title.inputValue();
   await title.fill("Unsaved level");
   await page.locator("#progression-achievement-tab").click();
@@ -35,7 +36,7 @@ test("progression guards catalog, record and route changes and retains filters",
   await page.locator("#progression-level-new").click();
   await page.keyboard.press("Escape");
   await expect(title).toHaveValue("Unsaved level");
-  await page.locator("#audience-greetings-tab").click();
+  await page.locator("#audience-awards-tab").click();
   await page.locator("#discard-changes-cancel").click();
   await expect(title).toHaveValue("Unsaved level");
   await page.locator("#progression-achievement-tab").click();
@@ -70,7 +71,8 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
   const dialog = page.locator("#progression-alerts-dialog");
   const sound = page.locator("#progression-alert-sound");
   const original = await sound.inputValue();
-  await sound.fill("chime");
+  await sound.focus();
+  await sound.selectOption("chime");
   await page.keyboard.press("Escape");
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
@@ -88,6 +90,10 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
   );
   await page.locator("#progression-alerts-open").click();
   await expect(sound).toHaveValue(original);
+  await page.locator("#progression-level-alert-enabled").check();
+  const voice = page.getByLabel("Congratulate in the host’s voice");
+  await expect(voice).not.toBeChecked();
+  await voice.check();
   await page.locator("#progression-level-alert-enabled").uncheck();
   await page.locator("#progression-submit-8").click();
   await expect(page.locator("#progression-settings-status")).toContainText(
@@ -101,11 +107,15 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
     await page.request.get(runtime.url + "/api/progression/settings")
   ).json();
   expect(settings.level_enabled).toBe(false);
+  expect(settings.host_voice).toBe(true);
   await page.locator("#progression-achievement-tab").click();
   await page.locator("#discard-changes-confirm").click();
   await page.locator("#progression-level-tab").click();
   await page.locator("#progression-level-test").click();
-  await expect(page.locator("#progression-status")).toContainText(/preview/i);
+  await expect(page.frameLocator("#progression-preview iframe").locator(".alert-progression-level")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#progression-preview")).not.toBeVisible();
+  await expect(page.locator("#progression-level-test")).toBeFocused();
 });
 
 test("progression errors stay local and retry preserves the settings draft", async ({
@@ -117,7 +127,7 @@ test("progression errors stay local and retry preserves the settings draft", asy
     route.fulfill({ status: 503, json: { error: "Settings unavailable" } }),
   );
   await page.locator("#progression-alerts-open").click();
-  await page.locator("#progression-alert-sound").fill("chime");
+  await page.locator("#progression-alert-sound").selectOption("chime");
   await page.locator("#progression-submit-8").click();
   await expect(page.locator("#progression-settings-status")).toContainText(
     "Settings unavailable",
@@ -234,3 +244,211 @@ test("progression long catalog scrolls independently and load failure can be ret
   await expect(page.locator("#progression-maintenance-status")).not.toBeEmpty();
   await expect(page.locator("#progression-status")).toHaveCount(0);
 });
+
+test("streamer copies a character achievement and retains its vector icon @browser", async ({
+  page,
+  runtime,
+}) => {
+  await open(page, runtime.url);
+  await page.locator("#progression-achievement-tab").click();
+  await page.locator("#progression-achievement-new").click();
+  const name = page.locator("#progression-achievement-name");
+  await name.fill("Frequent visitor");
+  await page
+    .locator("#progression-achievement-metric")
+    .selectOption("character_reply_count");
+  await expect(
+    page.locator("#progression-achievement-condition"),
+  ).toContainText("Any character");
+  await page.locator("#progression-achievement-icon").setInputFiles({
+    name: "badge.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="gold"/></svg>',
+    ),
+  });
+  await expect(page.locator(".achievement-icon-previews img")).toHaveCount(2);
+  await page.locator("#progression-submit-5").click();
+  await expect(page.locator("#progression-achievement-list")).toContainText(
+    "Frequent visitor",
+  );
+  await page.getByRole("button", { name: "Create a copy" }).click();
+  await name.fill("Frequent visitor II");
+  await page.locator("#progression-achievement-target").fill("10");
+  await page.locator("#progression-submit-5").click();
+  await expect(page.locator("#progression-achievement-list")).toContainText(
+    "Frequent visitor II",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator("#progression-achievement-tab").click();
+  await page.getByRole("option", { name: /Frequent visitor II/ }).click();
+  await expect(
+    page.locator(".achievement-icon-previews img").first(),
+  ).toBeVisible();
+  await expect(name).toHaveValue("Frequent visitor II");
+  await page.getByRole("button", { name: "Remove icon" }).click();
+  await page.locator("#progression-submit-5").click();
+  const response = await page.request.get(
+    runtime.url + "/api/progression/achievements",
+  );
+  const { achievements } = await response.json();
+  expect(
+    achievements.find((a: { name: string }) => a.name === "Frequent visitor")
+      .icon_asset,
+  ).toMatch(/\.svg$/);
+  expect(
+    achievements.find((a: { name: string }) => a.name === "Frequent visitor II")
+      .icon_asset,
+  ).toBeFalsy();
+});
+
+test("operator saves a fixed cast and sees current character names @browser", async ({
+  page,
+  runtime,
+}) => {
+  const config = await (
+    await page.request.get(runtime.url + "/api/config")
+  ).json();
+  const cast = ["jake", "ryana", "fahad", "malthus", "bounty_hunter", "rom"];
+  config.ai_messages.characters = cast.map((id) => ({
+    id,
+    label: id.toUpperCase(),
+    voice_id: "voice",
+    default_delivery: "neutral",
+    images: [{ id: "portrait", asset: "asset_test.png" }],
+  }));
+  const saveCatalog = async () => {
+    const response = await page.request.post(
+      runtime.url + "/api/config/update?ai_section=characters",
+      { data: config },
+    );
+    expect(response.ok(), await response.text()).toBeTruthy();
+  };
+  await saveCatalog();
+  await page.reload();
+  await open(page, runtime.url);
+  await page.locator("#progression-achievement-tab").click();
+  await page.locator("#progression-achievement-new").click();
+  await page.locator("#progression-achievement-name").fill("На всех частотах");
+  await page
+    .locator("#progression-achievement-metric")
+    .selectOption("character_reply_list");
+  const subjects = page.locator("#progression-achievement-subjects");
+  await expect(subjects.getByRole("option", { name: "FAHAD" })).toHaveCount(1);
+  await subjects.selectOption(cast);
+  await expect(page.locator("#progression-achievement-target")).toHaveValue(
+    "6",
+  );
+  await page.locator("#progression-submit-5").click();
+  const rule = page.getByRole("option", { name: /На всех частотах/ });
+  await expect(rule).toContainText("FAHAD");
+  config.ai_messages.characters[2].label = "Engineer";
+  config.ai_messages.characters.push({
+    ...config.ai_messages.characters[0],
+    id: "extra",
+    label: "Seventh",
+  });
+  await saveCatalog();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator("#progression-achievement-tab").click();
+  await expect(rule).toContainText("Engineer");
+  await rule.click();
+  await expect(subjects).toHaveValues(cast);
+  await expect(page.locator("#progression-achievement-target")).toHaveValue(
+    "6",
+  );
+});
+
+test("operator saves an AI response condition with a character-scoped image @browser", async ({
+  page,
+  runtime,
+}) => {
+  const cfg = await (
+    await page.request.get(runtime.url + "/api/config")
+  ).json();
+  cfg.ai_messages.characters = ["pilot", "engineer"].map((id) => ({
+    id,
+    label: id.toUpperCase(),
+    voice_id: "voice",
+    default_delivery: "neutral",
+    images: [
+      {
+        id: id + "-image",
+        description: id + " portrait",
+        asset: "asset_test.png",
+      },
+    ],
+  }));
+  const saved = await page.request.post(
+    runtime.url + "/api/config/update?ai_section=characters",
+    { data: cfg },
+  );
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await page.reload();
+  await open(page, runtime.url);
+  await page.locator("#progression-achievement-tab").click();
+  await page.locator("#progression-achievement-new").click();
+  await page.locator("#progression-achievement-name").fill("Repair invoice");
+  await page
+    .locator("#progression-achievement-metric")
+    .selectOption("ai_response_count");
+  const character = page.getByLabel("Character", { exact: true });
+  const image = page.getByLabel("Character image", { exact: true });
+  await character.selectOption("pilot");
+  await image.selectOption("pilot-image");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await character.selectOption("engineer");
+  await expect(image).toHaveValue("");
+  await expect(image.locator("option")).toHaveText([
+    "Any",
+    "engineer portrait",
+  ]);
+  await image.selectOption("engineer-image");
+  // Reload only after the save-triggered status refresh has finished.
+  const refreshed = page.waitForResponse(response => response.url().endsWith("/api/progression/status"));
+  const created = page.waitForResponse(response => response.url().endsWith("/api/progression/achievements/create"));
+  await page.locator("#progression-submit-5").click();
+  expect((await created).ok()).toBeTruthy();
+  await (await refreshed).finished();
+  const rule = page.getByRole("option", { name: /Repair invoice/ });
+  await page.reload();
+  await page.locator("#progression-achievement-tab").click();
+  await expect(rule).toContainText("engineer portrait");
+  await rule.click();
+  await expect(image).toHaveValue("engineer-image");
+});
+
+for (const width of [390, 1440]) {
+  test("unsaved progression checks stay local at width " + width, async ({page, runtime}, info) => {
+    await page.setViewportSize({width, height: 760});
+    await open(page, runtime.url);
+    const traffic: string[] = [];
+    page.on("websocket", socket => traffic.push(socket.url()));
+    page.on("request", request => {
+      if (request.method() === "POST" && request.url().includes("/api/progression/")) traffic.push(request.url());
+    });
+    const dialog = page.locator("#progression-preview");
+    const card = page.frameLocator("#progression-preview iframe");
+    for (const kind of ["level", "achievement"]) {
+      if (kind === "achievement") {
+        await page.locator("#progression-achievement-tab").click();
+        await page.locator("#discard-changes-confirm").click();
+      }
+      await page.locator("#progression-" + kind + "-new").click();
+      const input = page.locator(kind === "level" ? "#progression-level-title" : "#progression-achievement-name");
+      await input.fill("Draft " + kind);
+      await page.locator("#progression-" + kind + "-test").click();
+      await expect(card.getByText("Draft " + kind)).toBeVisible();
+      await contained(page, "#progression-preview");
+      await contained(page, "#progression-preview iframe");
+      await dialog.screenshot({path: info.outputPath(kind + "-preview.png")});
+      await dialog.locator("footer button").first().click();
+      await expect(card.locator(".alert-splash")).toHaveCount(1);
+      await dialog.locator("footer button").last().click();
+      await expect(input).toHaveValue("Draft " + kind);
+    }
+    expect(traffic).toEqual([]);
+  });
+}

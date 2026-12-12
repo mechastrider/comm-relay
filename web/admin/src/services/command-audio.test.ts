@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { fireworkSchedule, scheduleEffectAudio } from "../../../overlay/effects/sound.js";
 import { createCommandAudio } from "./command-audio";
 import { scheduleAlertSound } from "../../../alert/alert-sound.js";
 
@@ -68,15 +69,15 @@ test("silent and zero-volume events do not create audio, and invalid asset paths
   audio.dispose();
 });
 
-test("non-command slots stay silent and retain award priority before queued commands", () => {
+test("award audio plays before queued commands", () => {
   const audio = createCommandAudio(vi.fn());
   audio.setEnabled(true);
   audio.receive(frame());
   audio.receive(frame({ sound_file: "next.wav" }));
-  audio.receive(frame({ source: "award", points: 1, award_id: "a", award_name: "Award" }));
+  audio.receive(frame({ source: "award", points: 1, award_id: "a", award_name: "Award", sound: "soft" }));
   vi.advanceTimersByTime(1000);
   expect(players).toHaveLength(0);
-  expect(scheduleAlertSound).toHaveBeenCalledTimes(1);
+  expect(scheduleAlertSound).toHaveBeenLastCalledWith(contexts[0], "soft", 40);
   vi.advanceTimersByTime(1000);
   expect(players).toHaveLength(1);
   audio.dispose();
@@ -124,15 +125,16 @@ test("asset failures are reported and do not prevent the next command", async ()
   audio.dispose();
 });
 
-test("progression events share queue timing without producing app audio", () => {
+test("level audio plays before the next queued command", () => {
   const audio = createCommandAudio(vi.fn());
   audio.setEnabled(true);
   audio.receive({ type: "viewer_progression", viewer_id: "v", display_name: "Viewer", level: { title: "New level" }, duration_ms: 2000, sound: "chime" });
   audio.receive(frame());
   vi.advanceTimersByTime(1999);
-  expect(scheduleAlertSound).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(1);
   expect(scheduleAlertSound).toHaveBeenCalledOnce();
+  expect(scheduleAlertSound).toHaveBeenCalledWith(contexts[0], "chime", 100);
+  vi.advanceTimersByTime(1);
+  expect(scheduleAlertSound).toHaveBeenLastCalledWith(contexts[0], "ping", 40);
   audio.dispose();
 });
 
@@ -152,7 +154,7 @@ test("autoplay recovery plays future events without replaying the blocked comman
   audio.dispose();
 });
 
-test("legacy command sources and greetings play but other sources and history never do", () => {
+test("accepted live alert sources play without replaying history", () => {
   const audio = createCommandAudio(vi.fn());
   audio.receive(frame());
   expect(contexts).toHaveLength(0);
@@ -169,11 +171,12 @@ test("legacy command sources and greetings play but other sources and history ne
     }));
     vi.advanceTimersByTime(1000);
   }
-  expect(players).toHaveLength(1);
+  expect(players).toHaveLength(4);
   audio.receive({ type: "reconnected" });
   audio.receive({ type: "message", message: "!hello" });
   audio.receive(frame({ source: undefined }));
   expect(scheduleAlertSound).toHaveBeenCalledOnce();
+  expect(players).toHaveLength(4);
   audio.dispose();
 });
 
@@ -187,5 +190,66 @@ test("expired queued commands are not played and recordings do not overlap", () 
   expect(players).toHaveLength(1);
   audio.receive(frame({ sound_file: "fresh.wav" }));
   expect(players).toHaveLength(2);
+  audio.dispose();
+});
+
+test.each([true, false])("level voice follows its promotion and respects cancellation (queued=%s)", queued => {
+  const audio = createCommandAudio(vi.fn());
+  audio.setEnabled(true);
+  if (queued) audio.receive(frame({ sound: "" }));
+  audio.receive({ type: "viewer_progression", viewer_id: "v", event_id: "level", level: { title: "Elite" },
+    duration_ms: 1000, sound: "achievement", sound_volume: 35 });
+  audio.receive({ type: "level_voice", event_id: "level", job_id: "host", sound_file: "host.wav",
+    duration_ms: 2000, expires_at: new Date(Date.now() + 5000).toISOString() });
+  if (queued) {
+    expect(players).toHaveLength(0);
+    vi.advanceTimersByTime(1000);
+  }
+  expect(players[0].volume).toBe(0.35);
+  expect(players[0].src).toContain("host.wav");
+  expect(scheduleAlertSound).toHaveBeenCalledTimes(queued ? 0 : 1);
+  audio.receive(frame());
+  vi.advanceTimersByTime(1100);
+  expect(players[0].pause).not.toHaveBeenCalled();
+  audio.receive({ type: "ai_message_cancel", job_ids: ["host"] });
+  expect(players[0].pause).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(900);
+  expect(scheduleAlertSound).toHaveBeenLastCalledWith(contexts[0], "ping", 40);
+  audio.dispose();
+});
+
+test("long firework shows use a shared burst sample and the overlay launch schedule", () => {
+  const launches: number[] = [];
+  const pops: number[] = [];
+  const param = { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
+  const ctx = {
+    currentTime: 1, sampleRate: 48000,
+    createBuffer: vi.fn(() => ({ getChannelData: () => new Float32Array(11520) })),
+    createBufferSource: () => ({ connect() {}, start: (at: number) => pops.push(at) }),
+    createGain: () => ({ gain: param, connect() {} }),
+    createOscillator: () => ({
+      frequency: param, connect: (gain: unknown) => gain, start: (at: number) => launches.push(at), stop() {},
+    }),
+  };
+  scheduleEffectAudio(ctx, {effect: "effect_fireworks", duration_ms: 120000, effect_density_pct: 300, timing_seed: 123}, 70);
+  const bursts = fireworkSchedule(3, 120000, 123);
+  expect(launches).toHaveLength(360);
+  expect(pops).toHaveLength(360);
+  expect(ctx.createBuffer).toHaveBeenCalledOnce();
+  bursts.forEach(({start, span}, index) => {
+    expect(launches[index]).toBeCloseTo(1 + start * 120);
+    expect(pops[index]).toBeCloseTo(1 + (start + span * 0.24) * 120);
+  });
+});
+
+test("snow, muted effects and malformed durations stay silent", () => {
+  vi.stubGlobal("localStorage", { getItem: () => "0" });
+  const audio = createCommandAudio(vi.fn());
+  audio.setEnabled(true);
+  audio.receive({type: "screen_effect", effect: "effect_frost", duration_ms: 2000});
+  vi.stubGlobal("localStorage", { getItem: () => "70" });
+  audio.receive({type: "screen_effect", effect: "effect_snow", duration_ms: 2000});
+  audio.receive({type: "screen_effect", effect: "effect_fireworks", duration_ms: 120001});
+  expect(contexts).toHaveLength(0);
   audio.dispose();
 });

@@ -218,6 +218,7 @@ func TestValidate_WhenOverlayThemeKnown_ExpectValid(t *testing.T) {
 		OverlayThemeDashboard,
 		OverlayThemeCockpitPanel,
 		OverlayThemeCockpitPopups,
+		OverlayThemePolarNight,
 		OverlayThemeGRebelsPopups,
 	}
 
@@ -325,4 +326,13 @@ func TestPublic_WhenStreamerDisplayNameDefault_ExpectEmptyString(t *testing.T) {
 
 	public := Default().Public()
 	require.Equal(t, "", public.StreamerDisplayName)
+}
+
+func TestLegacyPerRuleLimitsDoNotOverrideSharedDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"ai_messages":{"limits":{"keyword_interval_seconds":180,"keyword_attempts_per_hour":2}}}`), 0600))
+	cfg, err := Load(path)
+	require.NoError(t, err)
+	require.Equal(t, 30, cfg.AIMessages.Limits.KeywordAirPauseSeconds)
+	require.Equal(t, 20, cfg.AIMessages.Limits.KeywordRequestsPerHour)
 }

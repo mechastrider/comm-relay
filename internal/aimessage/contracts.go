@@ -5,12 +5,20 @@ import (
 	"encoding/json"
 
 	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 // Utterance tells the provider whether to voice viewer text or answer an address.
 type Utterance struct {
-	Text     string
-	TargetID string
+	Candidates    []KeywordCandidate
+	ViewerContext *store.GreetingContext
+	Kind          string
+	ExactName     bool
+	ViewerName    string
+	Instruction   string
+	Dialogue      *Dialogue
+	Text          string
+	TargetID      string
 }
 
 // LanguageModel prepares a candidate and returns an independent final verdict.
@@ -31,6 +39,8 @@ var _ SpeechEngine = (*Provider)(nil)
 
 // Adapters optionally replaces either provider contract at bootstrap.
 type Adapters struct {
-	LLM LanguageModel
-	TTS SpeechEngine
+	ReplyProgression func(context.Context, store.ReplyProgression)
+	LLM              LanguageModel
+	TTS              SpeechEngine
+	ChatContext      func(ctx context.Context, platform, messageID, sessionID string, settings config.AIChatContext) ChatContext
 }

@@ -8,6 +8,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/shared/ai-review.css?v=1">
     <link rel="stylesheet" href="/shared/reward-picker.css?v=4">
+    <link rel="stylesheet" href="/shared/message-visibility.css">
     <link rel="stylesheet" href="/shared/tooltip.css?v=21">
     <link rel="stylesheet" href="/dock/messages/messages.css?v=25">
     <script>
@@ -28,7 +29,17 @@
       <header class="leaderboard-toolbar" aria-labelledby="leaderboard-toolbar-title">
         <div class="leaderboard-toolbar__topline">
           <strong id="leaderboard-toolbar-title" data-i18n="dock.leaderboard">Leaderboard</strong>
+          <button id="open-contracts" type="button" data-i18n="contracts.dock">Contracts</button>
           <button id="open-queue" type="button"><span data-i18n="ai.review">Queue</span> <span id="queue-count"></span></button>
+          <label class="message-visibility" data-i18n-title="chat.visibilityFilter">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg>
+            <select id="chat-visibility-filter" aria-label="Message visibility" data-i18n-aria-label="chat.visibilityFilter">
+              <optgroup label="Message visibility">
+                <option value="ordinary" data-i18n="chat.ordinary">Ordinary messages</option>
+                <option value="all" data-i18n="chat.includingHidden">Including hidden messages</option>
+              </optgroup>
+            </select>
+          </label>
           <span class="leaderboard-toolbar__state">
             <span id="leaderboard-visibility-status" class="leaderboard-toolbar__status" role="status" aria-live="polite"></span>
             <span id="leaderboard-visibility-countdown" class="leaderboard-toolbar__countdown" role="timer" aria-live="off"></span>
@@ -89,6 +100,6 @@
       <form method="dialog"><button data-i18n="ai.close">Close</button></form></header>
       <iframe title="Queue" id="queue-frame"></iframe>
     </dialog>
-    <script type="module" src="/dock/messages/messages.js?v=29"></script>
+    <script type="module" src="/dock/messages/messages.js?v=30"></script>
   </body>
 </html>

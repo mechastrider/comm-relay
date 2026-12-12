@@ -7,12 +7,15 @@ export interface AIProvider {
   timeout_seconds: number;
 }
 export interface AIImage {
+  voice_id?: string;
+  delivery?: string;
   asset?: string;
   id: string;
   command_id: string;
   description: string;
 }
 export interface AICharacter {
+  chat_name?: string;
   use_when?: string;
   speech_disabled?: boolean;
   id: string;
@@ -22,7 +25,24 @@ export interface AICharacter {
   default_delivery: string;
   images: AIImage[];
 }
+export interface KeywordRule {
+ id:string; name:string; groups:string[][]; enabled:boolean; instruction:string;
+ character_id?:string; image_ids?:string[]; allow_typo:boolean;
+}
+export interface AIChatContextSettings {
+  dialogue_pairs: number;
+  dialogue_bytes: number;
+  twitch_quote: boolean;
+  recent_messages: number;
+  recent_window_seconds: number;
+}
+export interface DictionaryArticle { id:string; dictionary_id:string; title:string; aliases:string[]; text:string }
 export interface AISettings {
+ dictionaries?:{ id:string; name:string; enabled:boolean }[];
+ articles?:DictionaryArticle[];
+ keyword_rules?:KeywordRule[];
+  host_id?: string;
+  reactions?: Record<string, {enabled: boolean; instruction: string; use_history?:boolean}>;
   paused?: boolean;
   commands?: { trigger: string; character_id: string; enabled: boolean }[];
   llm: AIProvider;
@@ -30,9 +50,14 @@ export interface AISettings {
   stream_context: string;
   denylist: string[];
   limits: Record<string, number>;
+  chat_context?: AIChatContextSettings;
   characters: AICharacter[];
 }
 export interface AIJob {
+ keyword?:KeywordRule;
+  reaction?: string;
+  character_name?: string;
+  updated_at?: string;
   kind?: string;
   target_id?: string;
   id: string;
@@ -58,6 +83,7 @@ export interface AIJob {
   presentation: { image_asset: string };
 }
 export interface AIPage {
+  capture?: boolean;
   items: AIJob[];
   next_cursor?: string;
   service_state: string;

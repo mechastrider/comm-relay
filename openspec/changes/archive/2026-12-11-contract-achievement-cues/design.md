@@ -1,0 +1,1 @@
+Use the existing atomic contract settlement and snapshot storage. An empty reward id identifies a direct payout. Render a completion variant inside the normal protected award lane. Generate effect cues locally. Studio sends selected presentation data only to its own sample iframe. Simulator actions write an unlock in a single transaction using the active rule revision.

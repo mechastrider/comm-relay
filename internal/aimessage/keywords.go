@@ -1,0 +1,183 @@
+package aimessage
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/mechastrider/comm-relay/internal/config"
+)
+
+var keywordToken = regexp.MustCompile(`[\p{L}\p{N}]+`)
+
+// KeywordCandidate describes one locally eligible rule in operator order.
+type KeywordCandidate struct {
+	RuleID      string   `json:"rule_id"`
+	Name        string   `json:"name"`
+	Words       []string `json:"words"`
+	Approximate bool     `json:"approximate"`
+	CharacterID string   `json:"character_id"`
+	Instruction string   `json:"instruction"`
+	ImageIDs    []string `json:"image_ids"`
+}
+
+func normalized(word string) string { return strings.ReplaceAll(strings.ToLower(word), "ё", "е") }
+
+// MatchKeywords keeps all matching rules, including overlapping approximate matches.
+func MatchKeywords(text string, rules []config.KeywordRule, host string) []KeywordCandidate {
+	if strings.HasPrefix(strings.TrimSpace(text), "!") {
+		return []KeywordCandidate{}
+	}
+	message := ParsePhraseMessage(text)
+	matches := []KeywordCandidate{}
+	for _, rule := range rules {
+		if !rule.Enabled {
+			continue
+		}
+		match := KeywordCandidate{RuleID: rule.ID, Name: rule.Name, CharacterID: rule.CharacterID, Instruction: rule.Instruction, ImageIDs: rule.ImageIDs}
+		if match.CharacterID == "" {
+			match.CharacterID = host
+		}
+		result := message.Match(rule.Groups, rule.AllowTypo)
+		if result == nil {
+			continue
+		}
+		match.Words = result.Words
+		match.Approximate = result.Approximate
+		matches = append(matches, match)
+	}
+	return matches
+}
+
+// PhraseMessage tokenizes ordinary chat once for all candidate rules.
+type PhraseMessage struct{ words, tokens []string }
+
+// PhraseMatch preserves the matched viewer spelling and marks approximate matches.
+type PhraseMatch struct {
+	Words       []string `json:"words"`
+	Approximate bool     `json:"approximate"`
+}
+
+// ParsePhraseMessage prepares ordinary chat for local matching.
+func ParsePhraseMessage(text string) PhraseMessage {
+	if strings.HasPrefix(strings.TrimSpace(text), "!") {
+		return PhraseMessage{}
+	}
+	words := keywordToken.FindAllString(text, -1)
+	tokens := make([]string, len(words))
+	for i, w := range words {
+		tokens[i] = normalized(w)
+	}
+	return PhraseMessage{words, tokens}
+}
+
+// Match requires an alternative from every group.
+func (m PhraseMessage) Match(groups [][]string, allowTypo bool) *PhraseMatch {
+	if len(m.tokens) == 0 || len(groups) == 0 {
+		return nil
+	}
+	var result PhraseMatch
+	for _, group := range groups {
+		start, end, cost := matchGroup(m.tokens, group, allowTypo)
+		if cost > 1 {
+			return nil
+		}
+		result.Approximate = result.Approximate || cost == 1
+		result.Words = append(result.Words, strings.Join(m.words[start:end], " "))
+	}
+	return &result
+}
+
+func matchGroup(words, phrases []string, fuzzy bool) (start, end, best int) {
+	best = 2
+	for _, phrase := range phrases {
+		p := keywordToken.FindAllString(normalized(phrase), -1)
+		if len(p) == 0 {
+			continue
+		}
+		for i := 0; i+len(p) <= len(words); i++ {
+			cost := 0
+			for j, w := range p {
+				if w == words[i+j] {
+					continue
+				}
+				if cost != 0 || !fuzzy || utf8.RuneCountInString(w) < 5 || !oneEdit([]rune(w), []rune(words[i+j])) {
+					cost = 2
+					break
+				}
+				cost++
+			}
+			if cost < best {
+				start, end, best = i, i+len(p), cost
+			}
+			if best == 0 {
+				return
+			}
+		}
+	}
+	return
+}
+
+func oneEdit(a, b []rune) bool {
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	if len(b)-len(a) > 1 {
+		return false
+	}
+	for i := range a {
+		if a[i] == b[i] {
+			continue
+		}
+		if len(a) != len(b) {
+			return slices.Equal(a[i:], b[i+1:])
+		}
+		if slices.Equal(a[i+1:], b[i+1:]) {
+			return true
+		}
+		return i+1 < len(a) && a[i] == b[i+1] && a[i+1] == b[i] && slices.Equal(a[i+2:], b[i+2:])
+	}
+	return true
+}
+
+// candidateCatalog limits provider-visible characters and emotions to the union of eligible rules.
+func candidateCatalog(chars []config.AICharacter, candidates []KeywordCandidate) []config.AICharacter {
+	var out []config.AICharacter
+	for _, ch := range chars {
+		var images []config.AIImage
+		for _, im := range ch.Images {
+			for _, candidate := range candidates {
+				if candidate.CharacterID == ch.ID && (len(candidate.ImageIDs) == 0 || slices.Contains(candidate.ImageIDs, im.ID)) {
+					images = append(images, im)
+					break
+				}
+			}
+		}
+		if len(images) > 0 {
+			ch.Images = images
+			out = append(out, ch)
+		}
+	}
+	return out
+}
+
+func validateSelection(p Prepared, c config.AIMessages, request Utterance) error {
+	if request.Kind == "keyword_reaction" {
+		found := false
+		if p.InputDecision == "skip" || p.InputDecision == "reject" {
+			found = p.RuleID == ""
+		} else {
+			for _, candidate := range request.Candidates {
+				if candidate.RuleID == p.RuleID && candidate.CharacterID == p.CharacterID && (len(candidate.ImageIDs) == 0 || slices.Contains(candidate.ImageIDs, p.ImageID)) {
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			return &ProviderError{Code: "schema_mismatch", Field: "rule_id", Rule: "invalid_selection"}
+		}
+	}
+	return validateCandidate(p, c, request.Kind)
+}

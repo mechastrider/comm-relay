@@ -1,0 +1,4 @@
+- [x] Add default-on profile setting and Settings field.
+- [x] Advance the session on eligible input and refresh live state.
+- [x] Cover boundary behavior and settings persistence.
+- [x] Update operator documentation and changelog.

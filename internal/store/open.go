@@ -12,21 +12,49 @@ import (
 	"github.com/muonsoft/errors"
 	"github.com/pressly/goose/v3"
 
+	_ "github.com/mechastrider/comm-relay/internal/store/migrations" // register Go migrations
+
 	_ "modernc.org/sqlite" // register pure-Go SQLite driver
 )
 
 //go:embed migrations/*.sql
 var embedMigrations embed.FS
 
-var gooseInit sync.Once
+// Legacy Goose mutates registered Go migrations while collecting them.
+var migrationMu sync.Mutex
+
+func migrateStore(db *sql.DB, version int) error {
+	migrationMu.Lock()
+	defer migrationMu.Unlock()
+	goose.SetBaseFS(embedMigrations)
+	if err := goose.SetDialect("sqlite3"); err != nil {
+		return err
+	}
+	if version == 35 || version == 36 {
+		// Early effects builds used these numbers before the dev migrations landed.
+		// Remove only markers whose canonical schema is missing, so Goose replays them.
+		_, err := db.Exec(`DELETE FROM goose_db_version
+ WHERE EXISTS (SELECT 1 FROM pragma_table_info('commands') WHERE name = 'effect_density_pct')
+ AND ((version_id = 35 AND NOT EXISTS (SELECT 1 FROM pragma_table_info('achievement_revisions') WHERE name = 'subject_ids'))
+ OR (version_id = 36 AND NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'ai_response_facts')))`)
+		if err != nil {
+			return errors.Errorf("reconcile effects branch migration history: %w", err)
+		}
+	}
+	return goose.Up(db, "migrations")
+}
 
 // Store is the local SQLite viewer stats database.
 type Store struct {
+	visibilityMu               sync.Mutex
+	hiddenAccounts             map[[2]string]bool
 	profileRevision            int64
+	simulation                 bool
 	mu                         sync.Mutex
 	db                         *sql.DB
 	path                       string
 	openSessionID              string
+	openSessionStartedAt       time.Time
 	interactionEventInsertHook func() error
 	mergeHook                  func() error
 	recapCaptureHook           func()
@@ -94,20 +122,7 @@ func Open(path string, opts OpenOptions) (*Store, error) {
 		return nil, errors.Errorf("prepare store bootstrap: %w", err)
 	}
 
-	var gooseDialectErr error
-	gooseInit.Do(func() {
-		goose.SetBaseFS(embedMigrations)
-		gooseDialectErr = goose.SetDialect("sqlite3")
-	})
-	if gooseDialectErr != nil {
-		closeErr := db.Close()
-		if closeErr != nil {
-			return nil, errors.Errorf("set goose dialect: %w (close database: %w)", gooseDialectErr, closeErr)
-		}
-		return nil, errors.Errorf("set goose dialect: %w", gooseDialectErr)
-	}
-
-	if err := goose.Up(db, "migrations"); err != nil {
+	if err := migrateStore(db, gooseVersionBefore); err != nil {
 		closeErr := db.Close()
 		if closeErr != nil {
 			return nil, errors.Errorf("run migrations: %w (close database: %w)", err, closeErr)
@@ -291,6 +306,7 @@ func (s *Store) insertOpenSessionLocked(now time.Time, title string) error {
 	}
 
 	s.openSessionID = sessionID
+	s.openSessionStartedAt = now
 	return nil
 }
 
@@ -318,18 +334,53 @@ func (s *Store) StartNamedSession(now time.Time, title string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	sessionID, err := s.openSessionLocked()
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return s.insertOpenSessionLocked(now, title)
-		}
-		return errors.Errorf("lookup open session: %w", err)
-	}
+	return s.startSessionLocked(now, title)
+}
 
-	endedAt := formatTime(now)
-	if _, err := s.db.Exec(`UPDATE stream_sessions SET ended_at = ? WHERE id = ?`, endedAt, sessionID); err != nil {
+// StartSessionOnNewDay opens one untitled session when activity advances the stats day.
+func (s *Store) StartSessionOnNewDay(now time.Time, resetHour int) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.openSessionStartedAt.IsZero() {
+		var raw string
+		if err := s.db.QueryRow(`SELECT started_at FROM stream_sessions WHERE ended_at IS NULL`).Scan(&raw); err != nil {
+			return false, errors.Errorf("read open session start: %w", err)
+		}
+		started, err := parseTime(raw)
+		if err != nil {
+			return false, err
+		}
+		s.openSessionStartedAt = started
+	}
+	if DayKey(now.Local(), resetHour) <= DayKey(s.openSessionStartedAt.Local(), resetHour) {
+		return false, nil
+	}
+	if err := s.startSessionLocked(now, ""); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (s *Store) startSessionLocked(now time.Time, title string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return errors.Errorf("begin session transition: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	at := formatTime(now)
+	if _, err := tx.Exec(`UPDATE stream_sessions SET ended_at = ? WHERE ended_at IS NULL`, at); err != nil {
 		return errors.Errorf("end current session: %w", err)
 	}
-
-	return s.insertOpenSessionLocked(now, title)
+	id := uuid.NewString()
+	if _, err := tx.Exec(`INSERT INTO stream_sessions (id, started_at, title) VALUES (?, ?, ?)`, id, at, title); err != nil {
+		return errors.Errorf("insert open session: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.Errorf("commit session transition: %w", err)
+	}
+	s.openSessionID = id
+	s.openSessionStartedAt = now
+	return nil
 }

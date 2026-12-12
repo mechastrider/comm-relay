@@ -12,163 +12,32 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/mechastrider/comm-relay/internal/bus"
+	"github.com/mechastrider/comm-relay/internal/command"
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/leaderboard"
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
-func TestCommandFire_WhenBangGG_ExpectAlertAndIsCommand(t *testing.T) {
-	b := bus.New(0)
-	env := newTestEnv(t, b)
-	srv := httptest.NewServer(env.Handler)
-	t.Cleanup(srv.Close)
-
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+func installLeaderboardCommand(t *testing.T, db *store.Store) {
+	t.Helper()
+	_, err := db.CreateCommand(store.CreateCommandInput{Trigger: "scores", Action: store.CommandActionShowLeaderboard, Enabled: true, CooldownSeconds: 30})
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
-
-	time.Sleep(50 * time.Millisecond)
-
-	require.NoError(t, b.Publish(bus.ChatMessageReceived(bus.ChatMessage{
-		ID:          "cmd-1",
-		Platform:    "twitch",
-		UserID:      "42",
-		Username:    "alice",
-		DisplayName: "Alice",
-		Message:     "  !GG  ",
-	})))
-
-	var sawMessage bool
-	var sawAlert bool
-	deadline := time.Now().Add(2 * time.Second)
-	require.NoError(t, conn.SetReadDeadline(deadline))
-	for time.Now().Before(deadline) {
-		_, data, readErr := conn.ReadMessage()
-		if readErr != nil {
-			break
-		}
-		var frame map[string]any
-		if json.Unmarshal(data, &frame) != nil {
-			continue
-		}
-		switch frame["type"] {
-		case "message":
-			sawMessage = true
-			require.Equal(t, true, frame["is_command"])
-			require.Equal(t, "  !GG  ", frame["message"])
-		case "alert":
-			sawAlert = true
-			require.Equal(t, "command", frame["source"])
-			require.Equal(t, "gg", frame["trigger"])
-			require.Equal(t, "Alice", frame["name"])
-			require.Equal(t, "Good game, Alice!", frame["text"])
-			require.Equal(t, float64(0), frame["points"])
-			require.Equal(t, "chime", frame["sound"])
-			require.NotEmpty(t, frame["created_at"])
-			require.NotContains(t, frame, "award_id")
-			require.NotContains(t, frame, "message_text")
-		}
-		if sawMessage && sawAlert {
-			return
-		}
-	}
-
-	require.True(t, sawMessage, "expected message frame with is_command")
-	require.True(t, sawAlert, "expected alert frame")
 }
 
-func TestCommandFire_WhenCooldown_ExpectOneAlert(t *testing.T) {
-	b := bus.New(0)
-	env := newTestEnv(t, b)
-	srv := httptest.NewServer(env.Handler)
-	t.Cleanup(srv.Close)
-
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+func TestLegacyAlertDoesNotMatchChat(t *testing.T) {
+	env := newTestEnv(t, bus.New(0))
+	cmd, err := env.ViewerStore.GetCommand("gg")
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
-
-	time.Sleep(50 * time.Millisecond)
-
-	alerts := make(chan struct{}, 4)
-	outcomes := make(chan map[string]any, 8)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for {
-			_, data, readErr := conn.ReadMessage()
-			if readErr != nil {
-				return
-			}
-			var frame map[string]any
-			if json.Unmarshal(data, &frame) != nil {
-				continue
-			}
-			switch frame["type"] {
-			case "alert":
-				alerts <- struct{}{}
-			case "command_outcome":
-				outcomes <- frame
-			}
-		}
-	}()
-	t.Cleanup(func() {
-		_ = conn.Close()
-		<-done
-	})
-
-	publish := func(id string) {
-		require.NoError(t, b.Publish(bus.ChatMessageReceived(bus.ChatMessage{
-			ID:       id,
-			Platform: "twitch",
-			UserID:   "42",
-			Username: "alice",
-			Message:  "!gg",
-		})))
-	}
-
-	publish("cmd-1")
-	publish("cmd-2")
-
-	select {
-	case <-alerts:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected first alert")
-	}
-
-	select {
-	case <-alerts:
-		t.Fatal("unexpected second alert within cooldown")
-	case <-time.After(300 * time.Millisecond):
-	}
-
-	var cooldownOutcome map[string]any
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		select {
-		case frame := <-outcomes:
-			if frame["message_id"] == "cmd-2" && frame["status"] == "cooldown" {
-				cooldownOutcome = frame
-			}
-		default:
-			time.Sleep(10 * time.Millisecond)
-		}
-		if cooldownOutcome != nil {
-			break
-		}
-	}
-	require.NotNil(t, cooldownOutcome)
-	require.Equal(t, "twitch", cooldownOutcome["message_platform"])
-	require.Equal(t, "cmd-2", cooldownOutcome["message_id"])
-	require.Equal(t, "gg", cooldownOutcome["trigger"])
-	require.Equal(t, "cooldown", cooldownOutcome["status"])
-	require.Greater(t, cooldownOutcome["cooldown_remaining_ms"], float64(0))
+	require.True(t, cmd.Enabled)
+	m := command.NewMatcher(env.ViewerStore)
+	_, ok := m.Lookup("!gg")
+	require.False(t, ok)
 }
 
 func TestViewerIngest_WhenCommand_ExpectMessageCountWithoutXP(t *testing.T) {
 	b := bus.New(0)
 	env := newTestEnv(t, b)
+	installLeaderboardCommand(t, env.ViewerStore)
 
 	cfg := env.ConfigStore.Snapshot()
 	cfg.ActivityXP = 5
@@ -196,7 +65,7 @@ func TestViewerIngest_WhenCommand_ExpectMessageCountWithoutXP(t *testing.T) {
 		Platform: "twitch",
 		UserID:   "42",
 		Username: "alice",
-		Message:  "!gg",
+		Message:  "!scores",
 	})))
 
 	require.Eventually(t, func() bool {
@@ -372,6 +241,7 @@ func TestConfig_WhenHideCommandCooldownOverlayInvalid_ExpectFieldError(t *testin
 func TestRecentMessages_WhenCommandCooldown_ExpectCommandOutcomeRestore(t *testing.T) {
 	b := bus.New(0)
 	env := newTestEnv(t, b)
+	installLeaderboardCommand(t, env.ViewerStore)
 
 	publish := func(id string) {
 		require.NoError(t, b.Publish(bus.ChatMessageReceived(bus.ChatMessage{
@@ -379,7 +249,7 @@ func TestRecentMessages_WhenCommandCooldown_ExpectCommandOutcomeRestore(t *testi
 			Platform: "twitch",
 			UserID:   "42",
 			Username: "alice",
-			Message:  "!gg",
+			Message:  "!scores",
 		})))
 	}
 	publish("cmd-restore-1")
@@ -486,71 +356,12 @@ func TestConfig_WhenStreamerDisplayNameOverlong_ExpectFieldError(t *testing.T) {
 	require.Contains(t, fields, "streamer_display_name")
 }
 
-func TestCommandFire_WhenTemplateHasStreamerAndMessage_ExpectResolved(t *testing.T) {
-	b := bus.New(0)
-	env := newTestEnv(t, b)
-
-	cfg := env.ConfigStore.Snapshot()
-	cfg.StreamerDisplayName = "Jake"
-	require.NoError(t, env.ConfigStore.Replace(cfg))
-
-	_, err := env.ViewerStore.UpdateCommand(store.UpdateCommandInput{
-		ID:             "gg",
-		Trigger:        "gg",
-		Enabled:        true,
-		SplashTemplate: "Hi {viewer} from {streamer}: {message}",
-		Sound:          "chime",
-		DurationMs:     5000,
-	})
-	require.NoError(t, err)
-
-	srv := httptest.NewServer(env.Handler)
-	t.Cleanup(srv.Close)
-
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
-
-	time.Sleep(50 * time.Millisecond)
-
-	require.NoError(t, b.Publish(bus.ChatMessageReceived(bus.ChatMessage{
-		ID:          "cmd-template-1",
-		Platform:    "twitch",
-		UserID:      "42",
-		Username:    "alice",
-		DisplayName: "Alice",
-		Message:     "  !GG  ",
-	})))
-
-	var sawAlert bool
-	deadline := time.Now().Add(2 * time.Second)
-	require.NoError(t, conn.SetReadDeadline(deadline))
-	for time.Now().Before(deadline) {
-		_, data, readErr := conn.ReadMessage()
-		if readErr != nil {
-			break
-		}
-		var frame map[string]any
-		if json.Unmarshal(data, &frame) != nil {
-			continue
-		}
-		if frame["type"] != "alert" {
-			continue
-		}
-		sawAlert = true
-		require.Equal(t, "Hi Alice from Jake:   !GG  ", frame["text"])
-		break
-	}
-	require.True(t, sawAlert, "expected alert frame with resolved template")
-}
-
 func TestCommandFire_WhenAliasHeate_ExpectCanonicalOutcomeAndCooldown(t *testing.T) {
 	b := bus.New(0)
 	env := newTestEnv(t, b)
 
 	heat, err := env.ViewerStore.CreateCommand(store.CreateCommandInput{
-		Trigger:         "heat",
+		Action: store.CommandActionShowLeaderboard, Trigger: "heat",
 		Aliases:         []string{"heate"},
 		Enabled:         true,
 		CooldownSeconds: 300,
@@ -618,7 +429,7 @@ func TestCommandFire_WhenUniqueTypoHeate_ExpectIsCommandAndCanonicalTrigger(t *t
 	env := newTestEnv(t, b)
 
 	_, err := env.ViewerStore.CreateCommand(store.CreateCommandInput{
-		Trigger:        "heat",
+		Action: store.CommandActionShowLeaderboard, Trigger: "heat",
 		Enabled:        true,
 		SplashTemplate: "Hot!",
 		Sound:          "chime",
@@ -680,7 +491,7 @@ func TestCommandFire_WhenGoOrAmbiguousTypo_ExpectOrdinaryChat(t *testing.T) {
 	env := newTestEnv(t, b)
 
 	_, err := env.ViewerStore.CreateCommand(store.CreateCommandInput{
-		Trigger:        "heat",
+		Action: store.CommandActionShowLeaderboard, Trigger: "heat",
 		Enabled:        true,
 		SplashTemplate: "Hot!",
 		Sound:          "chime",
@@ -688,7 +499,7 @@ func TestCommandFire_WhenGoOrAmbiguousTypo_ExpectOrdinaryChat(t *testing.T) {
 	})
 	require.NoError(t, err)
 	_, err = env.ViewerStore.CreateCommand(store.CreateCommandInput{
-		Trigger:        "heal",
+		Action: store.CommandActionShowLeaderboard, Trigger: "heal",
 		Enabled:        true,
 		SplashTemplate: "Heal!",
 		Sound:          "chime",
@@ -742,6 +553,7 @@ func TestCommandFire_WhenGoOrAmbiguousTypo_ExpectOrdinaryChat(t *testing.T) {
 func TestRecentMessages_WhenHideCommandMessages_ExpectIsCommandOnRecent(t *testing.T) {
 	b := bus.New(0)
 	env := newTestEnv(t, b)
+	installLeaderboardCommand(t, env.ViewerStore)
 
 	cfg := env.ConfigStore.Snapshot()
 	cfg.HideCommandMessages = true
@@ -761,7 +573,7 @@ func TestRecentMessages_WhenHideCommandMessages_ExpectIsCommandOnRecent(t *testi
 		Platform: "twitch",
 		UserID:   "2",
 		Username: "bob",
-		Message:  "!gg",
+		Message:  "!scores",
 	})))
 
 	require.Eventually(t, func() bool {
@@ -800,4 +612,88 @@ func TestRecentMessages_WhenHideCommandMessages_ExpectIsCommandOnRecent(t *testi
 		return helloMsg != nil && ggMsg != nil &&
 			!helloMsg.IsCommand && ggMsg.IsCommand
 	}, 2*time.Second, 25*time.Millisecond)
+}
+
+func TestScreenEffectCommandsOverlapAndSuppressActiveRepeats(t *testing.T) {
+	b := bus.New(0)
+	env := newTestEnv(t, b)
+	density := 215
+	for _, item := range []struct{ trigger, action string }{{"snow", store.CommandActionSnow}, {"frost", store.CommandActionFrost}} {
+		_, err := env.ViewerStore.CreateCommand(store.CreateCommandInput{Trigger: item.trigger, Action: item.action, Enabled: true, DurationMs: 5000, DensityPct: &density})
+		require.NoError(t, err)
+	}
+	client := &wsClient{hub: env.Hub, send: make(chan []byte, ClientSendBuffer)}
+	env.Hub.register(client)
+	t.Cleanup(func() { env.Hub.unregister(client) })
+	for _, msg := range []struct{ id, user, command string }{{"1", "a", "!snow"}, {"2", "b", "!snow"}, {"3", "b", "!frost"}} {
+		require.NoError(t, b.Publish(bus.ChatMessageReceived(bus.ChatMessage{ID: msg.id, Platform: "twitch", UserID: msg.user, Username: msg.user, Message: msg.command})))
+	}
+	var effects []string
+	var reason string
+	timeout := time.After(4 * time.Second)
+	for {
+		select {
+		case data := <-client.send:
+			var frame struct {
+				Type, Effect, Reason string
+				Duration             int   `json:"duration_ms"`
+				Density              int   `json:"effect_density_pct"`
+				TimingSeed           int64 `json:"timing_seed"`
+			}
+			require.NoError(t, json.Unmarshal(data, &frame))
+			if frame.Reason != "" {
+				reason = frame.Reason
+			}
+			if frame.Type == "screen_effect" {
+				require.Positive(t, frame.TimingSeed)
+				effects = append(effects, frame.Effect)
+				require.Equal(t, 5000, frame.Duration)
+				require.Equal(t, density, frame.Density)
+				if frame.Effect == store.CommandActionFrost {
+					require.Equal(t, []string{store.CommandActionSnow, store.CommandActionFrost}, effects)
+					require.Equal(t, "effect_active", reason)
+					return
+				}
+			}
+		case <-timeout:
+			t.Fatal("missing screen effect")
+		}
+	}
+}
+
+func TestPhraseEffectUsesOrdinaryChatAndSharedPause(t *testing.T) {
+	db := testViewerStore(t)
+	cfg := testConfigStore(t)
+	matcher := command.NewMatcher(db)
+	v := NewViewerIngest(db, cfg, nil, matcher, nil, nil, nil)
+	_, err := db.CreateCommand(store.CreateCommandInput{Trigger: "ny", Action: store.CommandActionFireworks, Enabled: true, DurationMs: 5000,
+		PhraseRule: &store.PhraseRule{Enabled: true, AllowTypo: true, Groups: [][]string{{"с новым годом", "с наступающим"}, {"друзья"}}}})
+	require.NoError(t, err)
+	msg := bus.ChatMessage{Platform: "twitch", UserID: "alice", Username: "Alice", ID: "1", Message: "Друзья, с новым гоодм!"}
+	for _, excluded := range []bus.ChatMessage{
+		{Hidden: true}, {IsAIMessage: true}, {ServiceMessage: true}, {Badges: []string{"bot/1"}},
+	} {
+		excluded.Platform, excluded.UserID, excluded.Message, excluded.ID = msg.Platform, msg.UserID, msg.Message, msg.ID
+		v.handleMessage(t.Context(), excluded)
+		require.Empty(t, v.effectsUntil)
+	}
+	for _, text := range []string{"С новым годом!", "!x друзья с новым годом"} {
+		other := msg
+		other.Message = text
+		v.handleMessage(t.Context(), other)
+		require.Empty(t, v.effectsUntil)
+	}
+	v.handleMessage(t.Context(), msg)
+	outcome, ok := matcher.MessageOutcome("twitch", "1")
+	require.True(t, ok)
+	require.Equal(t, "phrase_effect", outcome.Reason)
+	require.Equal(t, store.CommandActionFireworks, outcome.ReasonLabel)
+	require.False(t, v.effectsUntil[store.CommandActionFireworks].IsZero())
+	delete(v.effectsUntil, store.CommandActionFireworks)
+	msg.ID, msg.UserID = "2", "bob"
+	v.handleMessage(t.Context(), msg)
+	require.Empty(t, v.effectsUntil)
+	msg.ID, msg.Message = "3", "!ny"
+	v.handleMessage(t.Context(), msg)
+	require.False(t, v.effectsUntil[store.CommandActionFireworks].IsZero())
 }

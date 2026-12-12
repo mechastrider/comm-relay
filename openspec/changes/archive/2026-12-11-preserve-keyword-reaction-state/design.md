@@ -1,0 +1,1 @@
+Use the enabled boolean already stored in each keyword rule. Include its real value in the profile snapshot used for export and conflict comparison, and retain the incoming value when applying a host record. Preserve the existing merge policy when an older host omits the rule list. Previously exported false flags cannot reveal the original choices.

@@ -51,8 +51,62 @@ export function createAIReview(platform, messageID, t, state = "review_pending")
       const display = document.createElement("p");
       display.textContent = job.prepared.display_text;
       const character = document.createElement("p");
-      character.textContent = [job.prepared.character_id, job.prepared.image_id].join(" / ");
+      character.textContent = [job.keyword?.name || t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech"),job.name,job.character_name || job.prepared.character_id, job.prepared.image_id].join(" / ");
       details.append(summary, display, character);
+      if (job.kind === "character_reply") {
+        const memory = document.createElement("details");
+        const title = document.createElement("summary");
+        title.textContent = t("ai.memory");
+        const content = document.createElement("div");
+        content.setAttribute("role", "status");
+        memory.append(title, content);
+        let loaded = false;
+        memory.addEventListener("toggle", async () => {
+          if (!memory.open || loaded) return;
+          loaded = true;
+          content.textContent = t("state.loading");
+          try {
+            const response = await fetch("/api/ai-messages/detail?id=" + encodeURIComponent(job.id), {cache: "no-store"});
+            if (!response.ok) throw new Error("job detail unavailable");
+            const {dialogue} = await response.json();
+            content.replaceChildren();
+            if (!dialogue) {
+              content.textContent = t("ai.auditUnavailable");
+              return;
+            }
+            if (!dialogue.history.length && !dialogue.omitted) content.textContent = t("ai.noMemory");
+            for (const pair of dialogue.history) {
+              const question = document.createElement("p");
+              const answer = document.createElement("p");
+              question.textContent = pair.question;
+              answer.textContent = pair.answer;
+              content.append(question, answer);
+            }
+            if (dialogue.omitted) content.append(t("ai.omitted") + " " + dialogue.omitted);
+            for (const ref of dialogue.references || []) {
+              const line = document.createElement("p");
+              line.textContent = ref.dictionary + " · " + ref.title + " (" + (ref.match || t("dict.previous")) + ") — " + ref.text;
+              content.append(line);
+            }
+            const quote = dialogue.chat?.quote;
+            const recent = dialogue.chat?.recent;
+            if (quote || recent?.length) {
+              const label = document.createElement("strong");
+              label.textContent = t(quote ? "ai.chatContext.quote" : "ai.chatContext.recent");
+              content.append(label);
+              for (const line of quote ? [quote] : recent) {
+                const text = document.createElement("p");
+                text.textContent = line.author + " · " + line.text;
+                content.append(text);
+              }
+            }
+          } catch {
+            content.textContent = t("ai.auditError");
+            loaded = false;
+          }
+        });
+        details.append(memory);
+      }
       if (job.presentation?.image_asset) {
         const image = document.createElement("img");
         image.src = "/overlay/assets/" + encodeURIComponent(job.presentation.image_asset);

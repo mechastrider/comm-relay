@@ -14,6 +14,8 @@ export interface Fragment {
 }
 export interface ChatMessage {
  is_ai_message?: boolean;
+ hidden?: boolean;
+ ai_status?: { state?: string; kind?: string; cooldown_until_ms?: number };
  ai_state?: string;
   id: string;
   platform: string;

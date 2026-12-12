@@ -51,16 +51,6 @@ func connectOverlayWS(t *testing.T, srv *httptest.Server) *websocket.Conn {
 	return conn
 }
 
-func connectDebugOverlayWS(t *testing.T, srv *httptest.Server) *websocket.Conn {
-	t.Helper()
-
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws/overlay-debug"
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
-	return conn
-}
-
 // Read the known initial snapshots without poisoning the connection with a timeout.
 func readInitialOverlayFrames(t *testing.T, conn *websocket.Conn) {
 	t.Helper()
@@ -232,7 +222,7 @@ func TestOverlayActivate_WhenValid_ExpectOverlaySettingsBroadcastToTwoClients(t 
 	require.Equal(t, "stream-main", overlay2["active_preset_id"])
 }
 
-func TestOverlayActivate_WhenValid_ExpectSettingsOnProductionAndDebugAudiencesOnly(t *testing.T) {
+func TestOverlayActivate_WhenValid_ExpectLiveSettingsAndChatWithoutReload(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -242,25 +232,15 @@ func TestOverlayActivate_WhenValid_ExpectSettingsOnProductionAndDebugAudiencesOn
 	t.Cleanup(srv.Close)
 	production := connectOverlayWS(t, srv)
 	readInitialOverlayFrames(t, production)
-	debug := connectDebugOverlayWS(t, srv)
-	initialDebugSettings := readWebSocketFrame(t, debug)
-	require.Equal(t, wireOverlaySettingsType, initialDebugSettings["type"])
-
 	// Act
 	resp := postOverlayActivateURL(t, srv.URL+"/api/overlay/activate", `{"preset_id":"stream-main"}`)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
-	// Assert: both sockets receive the same active-preset appearance without reload.
-	productionSettings := readOverlaySettingsEventually(t, production, "stream-main")
-	debugSettings := readOverlaySettingsEventually(t, debug, "stream-main")
-	require.Equal(t, productionSettings, debugSettings)
-
-	// Preserve content isolation while settings remain shared.
+	readOverlaySettingsEventually(t, production, "stream-main")
 	require.NoError(t, env.Bus.Publish(bus.ChatMessageReceived(bus.ChatMessage{
 		ID: "live-after-activate", Platform: "twitch", Username: "Live", Message: "production only",
 	})))
 	require.Equal(t, wireMessageType, readWebSocketFrameSkippingLeaderboard(t, production)["type"])
-	assertNoWebSocketFrame(t, debug)
 }
 
 func TestOverlayActivate_WhenSaveFails_ExpectServerErrorAndNoBroadcast(t *testing.T) {

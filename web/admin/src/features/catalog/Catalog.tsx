@@ -1,4 +1,3 @@
-import { BuiltinSpeech } from "../ai-messages/BuiltinSpeech";
 import { Button } from "../../components/Button";
 import { useReportSaveStatus } from "../../app/save-status";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,13 +14,12 @@ import {
   validateAwardPoints,
   formatCommandAliasesForEditor,
 } from "../audience/viewer-model";
-import { buildCommandPayload, normalizeCommandAction } from "./command-model";
+import { buildCommandPayload, phraseRuleFromDraft, normalizeCommandAction, screenEffects } from "./command-model";
 import { readCatalogMediaFromRecord } from "./media-model";
 import { CommandFields, AwardFields } from "./Fields";
 import { useMedia } from "./useMedia";
 import type { CatalogRecord, CatalogDraft } from "./types";
 type Kind = "commands" | "awards";
-const speechCommand: CatalogRecord = { id: "__builtin_speech__", trigger: "say", aliases: ["m"] };
 const fresh = { id: "" };
 export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
   const media = readCatalogMediaFromRecord(record);
@@ -30,13 +28,18 @@ export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
     points: String(record.points ?? (kind === "commands" ? 25 : 10)),
     trigger: record.trigger || "",
     aliases: formatCommandAliasesForEditor(record.aliases),
-    action: normalizeCommandAction(record.action),
+    action: normalizeCommandAction(record.id ? record.action : "show_leaderboard"),
     enabled: record.enabled ?? true,
     cooldown_seconds: String(record.cooldown_seconds ?? 30),
     award_id: record.award_id || "",
     splash_template: record.splash_template || "",
     sound: record.sound || "",
     duration_ms: String(record.duration_ms ?? 5000),
+    phrase_enabled: record.phrase_rule?.enabled ?? false,
+    phrase_groups: record.phrase_rule?.groups?.map(group => group.join("|")).join("\n") ?? "",
+    phrase_typo: record.phrase_rule?.allow_typo ?? false,
+    phrase_pause: String(record.phrase_rule?.pause_seconds ?? 30),
+    effect_density_pct: String(record.effect_density_pct ?? 100),
     image_asset: media.imageAsset,
     sound_file: media.soundFile,
     sound_volume: String(media.soundVolume),
@@ -50,7 +53,7 @@ export function Catalog({ kind }: { kind: Kind }) {
   const resource = useResource<Record<Kind, CatalogRecord[]>>("/api/" + kind);
   const catalog = resource.data?.[kind] ?? [];
   const rows = kind === "commands" && resource.data
-    ? [...catalog, speechCommand].sort((a, b) => (a.trigger || "").localeCompare(b.trigger || ""))
+    ? catalog.filter(item=>item.action && item.action!=="alert").sort((a, b) => (a.trigger || "").localeCompare(b.trigger || ""))
     : catalog;
   const [selected, setSelected] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -227,7 +230,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                       )}
                     </div>
                     <span className="audience-catalog-items__meta">
-                      {item === speechCommand ? t("ai.builtin") : <>{t(
+                      {item.action && screenEffects.includes(item.action) ? t("effects." + item.action) : t(
                         "commands.action" +
                           ({
                             show_leaderboard: "Leaderboard",
@@ -242,7 +245,7 @@ export function Catalog({ kind }: { kind: Kind }) {
                         item.enabled
                           ? "commands.enabledShort"
                           : "commands.disabledShort",
-                      )}</>}
+                      )}
                     </span>
                   </>
                 ) : (
@@ -294,9 +297,7 @@ export function Catalog({ kind }: { kind: Kind }) {
           )}
         </div>
       </section>
-      {activeID === speechCommand.id && kind === "commands" ? (
-        <BuiltinSpeech onDirtyChange={setDirty} />
-      ) : record ? (
+      {record ? (
         <Editor
           key={`${activeID}:${revision}`}
           kind={kind}
@@ -460,6 +461,8 @@ function Editor({
               aliases: parseCommandAliasesText(draft.aliases),
               enabled: draft.enabled,
               action: draft.action,
+              phrase_rule: draft.phrase_enabled || record.phrase_rule || draft.phrase_groups ? phraseRuleFromDraft(draft) : undefined,
+              effect_density_pct: Number(draft.effect_density_pct),
               cooldown_seconds: Number(draft.cooldown_seconds),
               award_id: draft.award_id,
               points: Number(draft.points),

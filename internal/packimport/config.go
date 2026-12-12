@@ -16,8 +16,8 @@ func ResolveConfigDir(flagValue string) string {
 	if dir := strings.TrimSpace(os.Getenv("COMM_RELAY_CONFIG_DIR")); dir != "" {
 		return dir
 	}
-	if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
-		return filepath.Join(appData, "comm-relay")
+	if dir, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(dir, "comm-relay")
 	}
 	return ""
 }

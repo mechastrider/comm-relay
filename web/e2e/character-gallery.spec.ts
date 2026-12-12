@@ -5,6 +5,56 @@ test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 import { silentWave } from "./silent-wave";
 
+test("deleting a character removes its saved command aliases", async ({ page, runtime }) => {
+  const configURL = runtime.url + "/api/config";
+  const config = await (await page.request.get(configURL)).json();
+  const otherBinding = { trigger: "host", character_id: "host", enabled: true };
+  const uploaded = await page.request.post(runtime.url + "/api/overlay/assets/upload", { multipart: {
+    kind: "alert_image", file: { name: "portrait.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFO0AAAAASUVORK5CYII=", "base64") },
+  } });
+  expect(uploaded.ok()).toBeTruthy();
+  const asset = (await uploaded.json()).filename;
+  config.ai_messages.characters = ["pilot", "host"].map((id) => ({
+    id, label: id === "pilot" ? "Pilot" : "Host", voice_id: "voice", default_delivery: "neutral",
+    images: [{ id: "portrait", asset, description: "Default portrait" }],
+  }));
+  config.ai_messages.host_id = "host";
+  config.ai_messages.commands = [
+    { trigger: "pilot", character_id: "pilot", enabled: true },
+    { trigger: "old-pilot", character_id: "pilot", enabled: false },
+    otherBinding,
+  ];
+  const saved = await page.request.post(configURL + "/update", { data: config });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+
+  await page.goto(runtime.url + "/#/interactive/characters");
+  await page.reload();
+  const pilot = page.getByRole("button", { name: /^Pilot/ });
+  await expect(pilot).toBeVisible();
+  await pilot.click();
+  const remove = page.getByRole("button", { name: "Remove character" });
+  const dialog = page.getByRole("dialog", { name: "Remove character" });
+  await expect(remove).toBeEnabled();
+  await remove.click();
+  await expect(dialog.getByText("!pilot, !old-pilot", { exact: false })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  expect((await (await page.request.get(configURL)).json()).ai_messages.commands).toHaveLength(3);
+
+  await page.setViewportSize({ width: 390, height: 760 });
+  await remove.click();
+  await expect(dialog.getByText("!pilot, !old-pilot", { exact: false })).toBeInViewport();
+  await dialog.getByRole("button", { name: "Remove character" }).click();
+  await expect(pilot).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Host/ })).toBeVisible();
+
+  await runtime.restart();
+  const persisted = (await (await page.request.get(configURL)).json()).ai_messages;
+  expect(persisted.characters.map((character: { id: string }) => character.id)).toEqual(["host"]);
+  expect(persisted.commands).toEqual([otherBinding]);
+  expect(persisted.host_id).toBe("host");
+});
+
 
 test("character gallery keeps equal insets with visible and hidden scrollbars", async ({ browserName, page, runtime }, info) => {
   const config = await (await page.request.get(runtime.url + "/api/config")).json();
@@ -73,8 +123,12 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   let requests = 0;
   await page.route("**/api/ai-messages/preview", async route => {
     requests++;
+    if (requests === 1) {
+      await route.fulfill({ status: 503, json: { error: "Provider failure paused admission", code: "provider_paused" } });
+      return;
+    }
     expect(route.request().postDataJSON()).toEqual({ character_id: "jake", text: "How is the repair?" });
-    await route.fulfill({ json: { prepared: { input_decision: requests === 1 ? "review" : "allow", display_text: "Almost ready, commander.", reason: requests === 1 ? "Check context" : "" }, presentation: {}, ...(requests > 1 ? { audio: silentWave(), audio_mime: "audio/wav" } : {}) } });
+    await route.fulfill({ json: { prepared: { input_decision: requests === 2 ? "review" : "allow", display_text: "Almost ready, commander.", reason: requests === 2 ? "Check context" : "" }, presentation: {}, ...(requests > 2 ? { audio: silentWave(), audio_mime: "audio/wav" } : {}) } });
   });
   await page.goto(runtime.url + "/#/interactive/characters");
   await page.reload();
@@ -90,8 +144,12 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   await page.getByRole("button", { name: "Test reply", exact: true }).click();
   expect(requests).toBe(0);
   await page.locator("#character-paid-preview").getByRole("button", { name: /Run|Confirm|test/i }).click();
+  const recovery = page.getByRole("alert").filter({ hasText: "Admission paused after a provider error" });
+  await expect(recovery.getByRole("link", { name: "Queue and history" })).toHaveAttribute("href", /interactive\/queue$/);
+  await page.getByRole("button", { name: "Test reply", exact: true }).click();
+  await page.locator("#character-paid-preview").getByRole("button", { name: "Run paid test" }).click();
   await expect(page.getByText("Almost ready, commander.")).toBeVisible();
-  expect(requests).toBe(1);
+  expect(requests).toBe(2);
   await expect(page.locator("audio")).toHaveCount(0);
   await page.getByRole("button", { name: "Test reply", exact: true }).click();
   await page.locator("#character-paid-preview").getByRole("button", { name: "Run paid test" }).click();
@@ -107,7 +165,7 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   await expect(page.locator("#character-discard")).toBeVisible();
   await page.locator("#character-discard").getByRole("button", { name: "Keep editing" }).click();
   let saves = 0;
-  await page.route("**/api/config/update?ai_section=characters", async route => {
+  await page.route("**/api/config/update?ai_section=cast", async route => {
     if (++saves === 1) await route.fulfill({ status: 400, json: { error: "Check the highlighted fields.", fields: { "ai_messages.characters": "Choose a supported default delivery." } } });
     else await route.fallback();
   });
@@ -138,7 +196,7 @@ test("character gallery separates inspection, dirty editing and confirmed local 
     await page.screenshot({ path: info.outputPath(`editor-${width}.png`) });
   }
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.locator("#interactive-commands-tab").click();
+  await page.locator("#interactive-reactions-tab").click();
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
     await page.screenshot({ path: info.outputPath(`reference-catalog-${width}.png`) });

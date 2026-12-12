@@ -7,7 +7,7 @@ Define the bounded operator-controlled lifecycle for one active viewer contract 
 ## Requirements
 
 ### Requirement: The operator can open one viewer contract
-`POST /api/viewer-contracts/open` SHALL accept snake_case JSON fields `title`, `objective`, and `reward_id`. The server MUST trim text, require a title of 1–80 Unicode code points and an objective of 1–280 Unicode code points, require an existing reward, persist the contract before responding, and reject the request with HTTP 409 while another contract is active. Success SHALL return the active contract and enqueue its announcement.
+`POST /api/viewer-contracts/open` SHALL trim and validate title (1–80 code points) and objective (1–280). The caller SHALL select an existing `reward_id` or integer `points` (1–2147483647). The server SHALL reject a second active contract with HTTP 409. Success SHALL persist and return the active contract and enqueue its announcement.
 
 #### Scenario: Open a contract
 - **WHEN** the operator opens `Find Loot` with a valid objective and existing `spotter` reward while no contract is active

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -311,29 +310,6 @@ func TestStreamRecaps_WebSocket_WhenShowAndReconnect_ExpectVisibleState(t *testi
 	require.NotNil(t, reconnectFrame["snapshot"])
 }
 
-func TestStreamRecaps_WebSocket_WhenDebugClient_ExpectNoRecapFrames(t *testing.T) {
-	env := newTestEnv(t, bus.New(0))
-	server := httptest.NewServer(env.Handler)
-	t.Cleanup(server.Close)
-
-	wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "/ws/overlay-debug"
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
-
-	settings := readWSJSON(t, conn)
-	require.Equal(t, "overlay_settings", settings["type"])
-
-	sessionID, err := env.ViewerStore.CurrentSessionID()
-	require.NoError(t, err)
-	showResp, err := http.Post(server.URL+"/api/stream-recaps/show", "application/json", strings.NewReader(`{"session_id":"`+sessionID+`"}`))
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, showResp.StatusCode)
-	_ = showResp.Body.Close()
-
-	requireNoWSFrameWithin(t, conn, 150*time.Millisecond)
-}
-
 func TestStreamRecaps_NewStream_WhenRecapVisible_ExpectHidden(t *testing.T) {
 	env := newTestEnv(t, bus.New(0))
 	sessionID, err := env.ViewerStore.CurrentSessionID()
@@ -509,24 +485,6 @@ func extractSnapshotJSON(t *testing.T, body []byte) string {
 	}
 	require.NoError(t, json.Unmarshal(body, &payload))
 	return string(payload.Snapshot)
-}
-
-func readWSJSON(t *testing.T, conn *websocket.Conn) map[string]any {
-	t.Helper()
-	require.NoError(t, conn.SetReadDeadline(time.Now().Add(time.Second)))
-	var frame map[string]any
-	require.NoError(t, conn.ReadJSON(&frame))
-	return frame
-}
-
-func requireNoWSFrameWithin(t *testing.T, conn *websocket.Conn, wait time.Duration) {
-	t.Helper()
-	require.NoError(t, conn.SetReadDeadline(time.Now().Add(wait)))
-	var frame map[string]any
-	err := conn.ReadJSON(&frame)
-	var timeout net.Error
-	require.ErrorAs(t, err, &timeout)
-	require.True(t, timeout.Timeout(), "expected no WebSocket frame before deadline")
 }
 
 func TestStreamRecaps_ShowAll_WhenNoCapture_ExpectNoRecapRow(t *testing.T) {

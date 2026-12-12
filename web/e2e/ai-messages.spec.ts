@@ -14,8 +14,10 @@ test("local admission refusals appear below the message on " + surface, async ({
   const row = page.getByRole("listitem").filter({ hasText: "!say Hello" });
   await expect(row).toContainText("Speech queue is full");
   await expect.poll(() => !!socket).toBeTruthy();
-  socket!.send(JSON.stringify({ type: "ai_message_status", message_platform: "twitch", message_id: "declined", state: "global_interval" }));
-  await expect(row).toContainText("Requests from all viewers share a minimum interval");
+  socket!.send(JSON.stringify({ type: "ai_message_status", message_platform: "twitch", message_id: "declined", state: "global_interval", kind:"speech", cooldown_until_ms:Date.now()+60000 }));
+  await expect(row).toContainText("Skipped · global interval");
+  await expect(row.getByRole("button",{name:"Speak now"})).toBeVisible();
+  await expect(row).toContainText(/\d+s left/);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
     const fitsBelow = await row.evaluate(el => {
@@ -28,6 +30,13 @@ test("local admission refusals appear below the message on " + surface, async ({
     expect(fitsBelow).toBe(true);
     await row.screenshot({ path: info.outputPath("ai-status-" + width + ".png") });
   }
+  await page.route("**/api/ai-messages/force", async route=>{
+    expect(route.request().postDataJSON()).toEqual({platform:"twitch",id:"declined"});
+    await route.fulfill({json:{state:"queued"}});
+  });
+  await row.getByRole("button",{name:"Speak now"}).click();
+  await expect(row).toContainText("Queued");
+
 });
 }
 
@@ -37,9 +46,58 @@ test("banner hold can be disabled and survives reload", async ({ page, runtime }
   await expect(delay).toHaveValue("4");
   await delay.fill("0");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("tabpanel", { name: "Viewer speech" }).getByText("Settings saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Settings" }).getByText("Settings saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(delay).toHaveValue("0");
+});
+
+test("character context controls save independently and fit Speech settings", async ({ page, runtime }, info) => {
+  await page.goto(runtime.url + "/#/interactive/speech");
+  const fieldset = page.getByRole("region", { name: "Context for character replies" });
+  const saved = page.getByRole("tabpanel", { name: "Settings" }).getByText("Settings saved", { exact: true });
+  const pairs = fieldset.getByLabel("Maximum previous exchanges", { exact: true });
+  const budget = fieldset.getByLabel("Dialogue history budget, UTF-8 bytes", { exact: true });
+  const recent = fieldset.getByLabel("Maximum recent chat messages", { exact: true });
+  const lookback = fieldset.getByLabel("Recent chat window, seconds", { exact: true });
+  const quote = fieldset.getByRole("checkbox");
+  await expect(pairs).toHaveValue("3");
+  await expect(budget).toHaveValue("3000");
+  await expect(recent).toHaveValue("0");
+  await expect(lookback).toHaveValue("60");
+  await expect(quote).not.toBeChecked();
+  await pairs.fill("0");
+  await budget.fill("9000");
+  await recent.fill("5");
+  await lookback.fill("180");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await expect(pairs).toHaveValue("0");
+  await expect(budget).toHaveValue("9000");
+  await expect(recent).toHaveValue("5");
+  await expect(lookback).toHaveValue("180");
+  await expect(quote).not.toBeChecked();
+  await quote.check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await expect(quote).toBeChecked();
+  await expect(recent).toHaveValue("5");
+  const sibling = page.getByLabel("Keep banner after speech, seconds");
+  for (const width of [1100, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await lookback.focus();
+    await expect(lookback).toBeFocused();
+    const style = (el: HTMLElement) => {
+      const { backgroundColor, borderRadius, borderWidth, height } = getComputedStyle(el);
+      return { backgroundColor, borderRadius, borderWidth, height };
+    };
+    expect(await lookback.evaluate(style)).toEqual(await sibling.evaluate(style));
+    const bounds = await fieldset.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    await fieldset.screenshot({ path: info.outputPath("character-context-" + width + ".png") });
+  }
 });
 
 test("AI settings save incomplete setup and protect unsaved changes", async ({
@@ -58,7 +116,7 @@ test("AI settings save incomplete setup and protect unsaved changes", async ({
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page
-      .getByRole("tabpanel", { name: "Viewer speech" })
+      .getByRole("tabpanel", { name: "Settings" })
       .getByText("Settings saved", { exact: true }),
   ).toBeVisible();
   await page.reload();
@@ -115,6 +173,10 @@ test("AI review keeps exact content visible after stale approval and allows retr
       },
     }),
   );
+  await page.route("**/api/ai-messages/detail?*", route => route.fulfill({ json: {
+    dialogue: { history: [{question:"Which gate?",answer:"North gate."}], role:"Scout", stream:"Campaign", omitted:0,
+      chat: { recent: [{ author: "Another viewer", text: "I'm at the gate." }] } }
+  } }));
   let attempts = 0;
   await page.route("**/api/ai-messages/approve", async (route) => {
     expect(route.request().postDataJSON()).toEqual({
@@ -138,6 +200,8 @@ test("AI review keeps exact content visible after stale approval and allows retr
   await page.getByRole("button", { name: "Viewer · Needs review" }).click();
   const dialog = page.locator("#ai-review");
   await expect(dialog).toContainText("Саша, опять руку оторвало?");
+  await expect(dialog).toContainText("North gate.");
+  await expect(dialog).toContainText("Another viewer · I'm at the gate.");
   await expect(dialog).toContainText("The target might be a real person.");
   await expect(dialog.getByRole("button", { name: "Approve speech" })).toBeInViewport();
   await dialog.getByRole("button", { name: "Approve speech" }).click();
@@ -149,9 +213,7 @@ test("AI review keeps exact content visible after stale approval and allows retr
 });
 
 test("AI built-in speech is visible without setup and stop persists", async ({ page, runtime }) => {
-  await page.goto(runtime.url + "/#/interactive/commands");
-  await page.getByRole("option", {name:/^!say /}).click();
-  await expect(page.getByRole("heading", {name: "Edit command", exact: true})).toBeVisible();
+  await page.goto(runtime.url + "/#/interactive/settings");
   await expect(page.getByText(/Text provider not configured/)).toBeVisible();
   await page.goto(runtime.url + "/#/interactive/queue");
   await page.getByRole("button",{name:"Stop speech",exact:true}).click();
@@ -168,7 +230,7 @@ test("AI built-in speech is visible without setup and stop persists", async ({ p
 test("AI settings use shared panels and keyboard tabs at desktop and narrow widths", async ({ page, runtime }, info) => {
   await page.goto(runtime.url + "/#/settings/experimental");
   const tabs = page.getByRole("tablist", {name:"Interactive", exact:true});
-  const speech = tabs.getByRole("tab", {name:"Viewer speech"});
+  const speech = tabs.getByRole("tab", {name:"Settings"});
   await speech.focus();
   await speech.press("ArrowRight");
   await expect(page.locator("#interactive-characters-panel")).toBeVisible();
@@ -185,16 +247,17 @@ test("AI settings use shared panels and keyboard tabs at desktop and narrow widt
   }
 });
 
-for (const [path, action] of [["/", "approve"], ["/dock/messages", "reject"]]) {
-  test("operator can " + action + " the displayed speech inline on " + path, async ({ page, runtime }) => {
+for (const [path, action, keyword] of [["/", "approve", false], ["/dock/messages", "reject", false], ["/dock/messages", "approve", true]] as const) {
+  test("operator can " + action + (keyword ? " a keyword reaction inline on " : " the displayed speech inline on ") + path, async ({ page, runtime }) => {
     const message = {
       platform: "twitch", id: "source", user_id: "viewer", username: "Viewer", display_name: "Viewer",
-      timestamp: new Date().toISOString(), message: "!say 24", is_ai_message: true, ai_state: "review_pending",
+      timestamp: new Date().toISOString(), message: keyword ? "Джейк, сколько тебе лет?" : "!say 24", is_ai_message: true, ai_state: "review_pending",
     };
     let socket: WebSocketRoute | undefined;
-    const live = action === "approve";
+    const live = path === "/";
     await page.routeWebSocket("**/ws", route => { socket = route; });
     const job = {
+      ...(keyword ? {keyword:{name:"Возраст Джейка"}, kind:"keyword_reaction", character_name:"Джейк"} : {}),
       platform: message.platform, message_id: message.id, id: "review-id", revision: 7,
       prepared: { display_text: "24", character_id: "mason", image_id: "repair", segments: [{ text: "Двадцать четыре.", delivery: "warm" }] }, reason: "Check context",
     };
@@ -211,7 +274,7 @@ for (const [path, action] of [["/", "approve"], ["/dock/messages", "reject"]]) {
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(runtime.url + path);
-    const row = page.getByRole("listitem").filter({ hasText: "!say 24" });
+    const row = page.getByRole("listitem").filter({ hasText: message.message });
     if (live) {
       await expect(row).toContainText("Queued");
       await expect.poll(() => !!socket).toBeTruthy();
@@ -219,6 +282,10 @@ for (const [path, action] of [["/", "approve"], ["/dock/messages", "reject"]]) {
     }
     await expect(row).toContainText("Двадцать четыре.");
     await expect(row).toContainText(job.reason);
+    if (keyword) {
+      await row.locator("summary").filter({hasText:"Banner text"}).click();
+      await expect(row.getByText(/Возраст Джейка/)).toBeVisible();
+    }
     const approve = row.getByRole("button", { name: "Approve speech" });
     const reject = row.getByRole("button", { name: "Reject", exact: true });
     await expect(approve).toBeInViewport();
@@ -283,6 +350,12 @@ test("OBS queue can approve an offscreen character request and return to chat", 
     job.state="synthesizing";
     return route.fulfill({json:job});
   });
+  await page.route("**/api/ai-messages/detail?*", route => {
+    expect(new URL(route.request().url()).searchParams.has("traces")).toBe(false);
+    return route.fulfill({json:{dialogue:{history:[{question:"Heading?",answer:"North gate."}], omitted:0,role:"Scout",stream:"Campaign",
+      references:[{id:"mad",title:"Marauder",dictionary:"Mechs",match:"MAD",text:"Field reference"}],
+      chat:{quote:{author:"Other viewer",text:"Contact on the left."}}}}});
+  });
   await page.setViewportSize({width:340,height:440});
   await page.goto(runtime.url+"/dock/messages");
   await expect(page.locator("#queue-count")).toHaveText("1");
@@ -290,6 +363,10 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   const frame=page.frameLocator("#queue-frame");
   await frame.getByRole("button",{name:/Viewer/}).click();
   const detail=frame.locator("#ai-review");
+  await expect(detail).toContainText("North gate.");
+  await expect(detail).toContainText("Field reference");
+  await expect(detail).toContainText("MAD");
+  await expect(detail).toContainText("Other viewer · Contact on the left.");
   await expect(detail).toContainText("Contact left!");
   await expect(detail).toContainText("Thanks!");
   await detail.getByRole("button",{name:"Approve speech"}).press("Enter");
@@ -313,22 +390,16 @@ test("character artwork and direct command persist independently of provider set
   await expect(page.locator(".ai-image-binding img")).toBeVisible();
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
-  await page.locator("#interactive-commands-tab").click();
-  const prepared = page.getByRole("tab", { name: "Prepared reactions" });
-  const direct = page.getByRole("tab", { name: "Character reply" });
-  await expect(prepared).toHaveAttribute("aria-selected", "true");
-  await prepared.focus();
-  await prepared.press("ArrowRight");
-  await expect(direct).toBeFocused();
-  await expect(direct).toHaveAttribute("aria-selected", "true");
-  await expect(direct).toHaveCSS("background-image", /linear-gradient/);
-  await page.getByRole("button",{name:"Add character command"}).click();
-  await page.getByLabel("Trigger",{exact:true}).fill("jake");
+  await page.getByRole("button",{name:"Configure",exact:true}).click();
+  await page.getByLabel("Chat name",{exact:true}).fill("jake");
+  await page.getByLabel("Reply when addressed by name").check();
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Trigger",{exact:true})).toHaveValue("jake");
-  await expect(page.getByLabel("Enabled",{exact:true})).not.toBeChecked();
+  await page.getByRole("button",{name:/Jake.*!jake/}).click();
+  await page.getByRole("button",{name:"Configure",exact:true}).click();
+  await expect(page.getByLabel("Chat name",{exact:true})).toHaveValue("jake");
+  await expect(page.getByLabel("Reply when addressed by name")).toBeChecked();
   stale.ai_messages.llm.model = "secondary-client-model";
   const saved = await page.request.post(runtime.url+"/api/config/update?ai_section=providers",{data:stale});
   expect(saved.ok()).toBeTruthy();
@@ -340,7 +411,7 @@ test("character artwork and direct command persist independently of provider set
 
 test("long interactive forms scroll with the wheel in the desktop shell", async ({page,runtime}) => {
   await page.setViewportSize({width:1100,height:600});
-  for (const section of ["speech", "characters"]) {
+  for (const section of ["settings", "characters"]) {
     await page.goto(runtime.url + "/#/interactive/" + section);
     if (section === "characters") {
       await page.getByRole("button",{name:"Add character",exact:true}).click();
@@ -377,7 +448,7 @@ test("paid LLM test shows progress and results in the dialog", async ({ page, ru
       return;
     }
     await secondResponse;
-    await route.fulfill({ json: { profile: "llm", elapsed_ms: 20 } });
+    await route.fulfill({ json: { profile: "llm", elapsed_ms: 20, resume_required: true } });
   });
   await page.goto(runtime.url + "/?provider-test#/settings/providers");
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
@@ -417,6 +488,8 @@ test("paid LLM test shows progress and results in the dialog", async ({ page, ru
     finishSecondResponse();
   }
   await expect(status).toHaveText("Подключение работает. Время ответа — 20 мс.");
+  await expect(dialog.getByText(/приём запросов пока приостановлен/i)).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Очередь и история" })).toHaveAttribute("href", /interactive\/queue$/);
   await expect(confirm).toHaveCount(0);
   await expect(close).toBeFocused();
   await dialog.screenshot({ path: info.outputPath("provider-test-success.png") });
@@ -448,7 +521,8 @@ test("saved desktop API key stays visible until an explicit replacement", async 
     await route.fulfill({ json: { source: "desktop", state } });
   });
   await page.goto(runtime.url + "/#/settings/providers");
-  const saved = page.getByRole("group", { name: "API key", exact: true })
+  const llm = page.getByRole("region", { name: "Text processing (LLM)", exact: true });
+  const saved = llm.getByRole("group", { name: "API key", exact: true })
     .filter({ has: page.getByRole("button", { name: "Replace", exact: true }) });
   const replace = saved.getByRole("button", { name: "Replace", exact: true });
   const remove = saved.getByRole("button", { name: "Delete", exact: true });
@@ -476,7 +550,7 @@ test("saved desktop API key stays visible until an explicit replacement", async 
     await keyHelp.click();
     await expect(saved.locator(".credential-help-text")).toBeHidden();
     await replace.click();
-    const editor = page.getByRole("group", { name: "New API key", exact: true });
+    const editor = llm.getByRole("group", { name: "New API key", exact: true });
     const draft = editor.getByLabel("New API key", { exact: true });
     await expect(draft).toBeFocused();
     await expect(draft).toHaveValue("");
@@ -489,7 +563,7 @@ test("saved desktop API key stays visible until an explicit replacement", async 
   }
   expect(mutations).toEqual([]);
   await replace.click();
-  const editor = page.getByRole("group", { name: "New API key", exact: true });
+  const editor = llm.getByRole("group", { name: "New API key", exact: true });
   const draft = editor.getByLabel("New API key", { exact: true });
   const save = editor.getByRole("button", { name: "Save", exact: true });
   await draft.fill("rejected-value");
@@ -501,13 +575,23 @@ test("saved desktop API key stays visible until an explicit replacement", async 
   await expect(replace).toBeFocused();
   await expect(saved.getByRole("status")).toContainText("Saved");
   await remove.click();
-  const empty = page.getByRole("group", { name: "API key", exact: true }).first();
+  const empty = llm.getByRole("group", { name: "API key", exact: true });
   const input = empty.getByLabel("API key", { exact: true });
   await expect(input).toBeFocused();
   await input.fill("new-test-value");
   await empty.getByRole("button", { name: "Save key", exact: true }).click();
   await expect(saved.getByRole("status")).toContainText("Saved");
-  expect(mutations).toEqual(["replace", "replace", "delete", "replace"]);
+  await llm.getByLabel("API base URL", { exact: true }).fill("https://example.com/v1");
+  await expect(llm.getByText("Save the endpoint before updating the key.", { exact: true })).toBeVisible();
+  await expect(replace).toHaveCount(0);
+  await expect(page.locator('input[type="password"]')).toHaveCount(1); // TTS only.
+  state = "missing";
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(llm.getByText("Save the endpoint before updating the key.", { exact: true })).toHaveCount(0);
+  await input.fill("new-test-value");
+  await empty.getByRole("button", { name: "Save key", exact: true }).click();
+  await expect(saved.getByRole("status")).toContainText("Saved");
+  expect(mutations).toEqual(["replace", "replace", "delete", "replace", "replace"]);
 });
 
 test("service key is explicitly bound to the saved endpoint", { tag: "@provider-key" }, async ({ page, runtime }) => {
@@ -529,4 +613,32 @@ test("service key is explicitly bound to the saved endpoint", { tag: "@provider-
   await runtime.restart();
   await page.reload();
   await expect(page.getByText("Endpoint binding required", { exact: true })).toBeVisible();
+});
+
+test("detailed capture toggles in admin history without a provider connection", async ({page, runtime}) => {
+  await page.goto(runtime.url + "/#/interactive/queue");
+  await page.locator("#ai-recent-tab").click();
+  const toggle = page.getByRole("checkbox", { name: /record detailed requests/i });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect.poll(async () => (await (await page.request.get(runtime.url + "/api/ai-messages")).json()).capture).toBe(true);
+  await toggle.uncheck();
+  await expect.poll(async () => (await (await page.request.get(runtime.url + "/api/ai-messages")).json()).capture).toBe(false);
+});
+
+test("provider setup opens application Settings and Back restores Interactive", async ({ page, runtime }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto(runtime.url + "/#/interactive/settings");
+  const link = page.getByRole("link", { name: "Configure providers" });
+  await expect(link).toBeInViewport();
+  await link.click();
+  await expect(page).toHaveURL(/#\/settings\/providers$/);
+  await expect(page.locator("#settings-providers-panel")).toBeVisible();
+  await expect(page.locator('[data-workspace-nav="settings"]').first()).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(link).toBeVisible();
+  await page.goto(runtime.url + "/#/interactive/settings/providers");
+  await expect(page).toHaveURL(/#\/settings\/providers$/);
+  await page.goBack();
+  await expect(link).toBeVisible();
 });

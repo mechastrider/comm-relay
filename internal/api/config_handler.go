@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
@@ -40,18 +41,31 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	defer aiConfigurationMu.Unlock()
 	ctx := r.Context()
 
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	prev := h.store.Snapshot()
+	// Existing settings may contain a large imported dictionary. Clients can
+	// submit the whole public snapshot even when changing a single setting.
+	current, err := json.Marshal(prev.Public())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "cannot encode current settings")
+		return
+	}
+	limit := int64(len(current)) + 1<<20
+	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if int64(len(body)) > limit {
+		writeError(w, http.StatusRequestEntityTooLarge, "configuration update too large")
+		return
+	}
 	if err != nil {
 		clog.Errorf(ctx, "read config body: %w", err)
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
-	prev := h.store.Snapshot()
 	incoming := config.Config{
-		GoodGame:   prev.GoodGame,
-		Features:   prev.Features,
-		AIMessages: config.DefaultAIMessages(),
+		AutoStartStream: prev.AutoStartStream,
+		GoodGame:        prev.GoodGame,
+		Features:        prev.Features,
+		AIMessages:      config.DefaultAIMessages(),
 	}
 	if prev.AIMessages.LLM.BaseURL != "" {
 		incoming.AIMessages = prev.AIMessages.Clone()
@@ -64,6 +78,7 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
 		return
 	}
+	incoming.AIMessages = incoming.AIMessages.Clone()
 	if err := json.Unmarshal(body, &incoming); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON")
 		return
@@ -74,24 +89,43 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	if section := r.URL.Query().Get("ai_section"); section != "" {
 		submitted := incoming
 		incoming = prev
-		switch section {
-		case "providers":
-			incoming.AIMessages.LLM, incoming.AIMessages.TTS = submitted.AIMessages.LLM, submitted.AIMessages.TTS
-		case "commands":
-			incoming.AIMessages.Commands = submitted.AIMessages.Commands
-		case "characters":
-			incoming.AIMessages.Characters = submitted.AIMessages.Characters
-			mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
-		case "speech":
-			incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
-			incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
-			incoming.AIMessages.Limits = submitted.AIMessages.Limits
-			mergeSpeechEligibility(incoming.AIMessages.Characters, submitted.AIMessages.Characters)
-		case "stop":
-			incoming.AIMessages.Paused = true
-		default:
-			writeError(w, http.StatusBadRequest, "unknown interactive settings section")
-			return
+		if kind, ok := strings.CutPrefix(section, "reaction-"); ok && config.ValidReaction(kind) {
+			if incoming.AIMessages.Reactions == nil {
+				incoming.AIMessages.Reactions = map[string]config.AIReaction{}
+			}
+			incoming.AIMessages.Reactions[kind] = submitted.AIMessages.Reactions[kind]
+		} else {
+			switch section {
+			case "dictionaries":
+				incoming.AIMessages.Dictionaries = submitted.AIMessages.Dictionaries
+				incoming.AIMessages.Articles = submitted.AIMessages.Articles
+			case "keyword-rules":
+				incoming.AIMessages.KeywordRules = submitted.AIMessages.KeywordRules
+			case "providers":
+				incoming.AIMessages.LLM, incoming.AIMessages.TTS = submitted.AIMessages.LLM, submitted.AIMessages.TTS
+			case "host":
+				incoming.AIMessages.HostID = submitted.AIMessages.HostID
+			case "reactions":
+				incoming.AIMessages.Reactions = submitted.AIMessages.Reactions
+			case "cast":
+				incoming.AIMessages.Characters = submitted.AIMessages.Characters
+				incoming.AIMessages.Commands = submitted.AIMessages.Commands
+			case "commands":
+				incoming.AIMessages.Commands = submitted.AIMessages.Commands
+			case "characters":
+				incoming.AIMessages.Characters = submitted.AIMessages.Characters
+				mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
+			case "speech":
+				incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
+				incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
+				incoming.AIMessages.Limits = submitted.AIMessages.Limits
+				incoming.AIMessages.ChatContext = submitted.AIMessages.ChatContext
+			case "stop":
+				incoming.AIMessages.Paused = true
+			default:
+				writeError(w, http.StatusBadRequest, "unknown interactive settings section")
+				return
+			}
 		}
 	}
 
@@ -110,6 +144,7 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		incoming.Logging = prev.Logging
 	}
 	incoming.ApplyDefaults()
+	incoming.AIMessages.SetCharacterChatNames()
 
 	if h.ai != nil {
 		if err := h.ai.ValidateConfig(incoming); err != nil {
@@ -165,7 +200,6 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 			clog.Errorf(ctx, "overlay settings wire payload: %w", err)
 		} else {
 			h.hub.broadcast(payload)
-			h.hub.BroadcastDebug(payload)
 		}
 	}
 	if h.leaderboardPublisher != nil {

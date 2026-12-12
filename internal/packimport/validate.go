@@ -41,7 +41,7 @@ func ValidatePack(pack *Pack) error {
 		}
 	}
 
-	return nil
+	return validateCharacterPack(pack)
 }
 
 func validateResolvedGreeting(index int, greeting ResolvedGreeting) error {
@@ -107,6 +107,12 @@ func validateResolvedCommand(index int, cmd ResolvedCommand) error {
 		return fmt.Errorf("%s: %w", prefix, err)
 	}
 
+	if err := cmd.PhraseRule.Validate(action); err != nil {
+		return err
+	}
+	if cmd.DensityPct != nil && (!store.IsScreenEffect(action) || *cmd.DensityPct < 10 || *cmd.DensityPct > 300) {
+		return fmt.Errorf("%s: effect_density_pct must be between 10 and 300 for screen effects", prefix)
+	}
 	if action == store.CommandActionAlert {
 		if cmd.SplashTemplate == "" {
 			return fmt.Errorf("%s: splash is required for alert commands", prefix)
@@ -199,7 +205,7 @@ func normalizeAction(action string) (string, error) {
 		return store.CommandActionAlert, nil
 	}
 	switch action {
-	case store.CommandActionAlert, store.CommandActionShowLeaderboard:
+	case store.CommandActionSnow, store.CommandActionFrost, store.CommandActionFireworks, store.CommandActionAlert, store.CommandActionShowLeaderboard:
 		return action, nil
 	default:
 		return "", fmt.Errorf("invalid action %q", action)

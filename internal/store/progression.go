@@ -2,12 +2,16 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/muonsoft/errors"
+
+	"github.com/mechastrider/comm-relay/internal/config"
 )
 
 const (
@@ -47,10 +51,12 @@ func validateProgressionMetric(metric ProgressionMetric, subjectID string, targe
 	}
 	subjectID = strings.TrimSpace(subjectID)
 	switch metric {
-	case ProgressionMetricMessageCount, ProgressionMetricXP, ProgressionMetricSessionCount, ProgressionMetricContractWinCount:
+	case ProgressionMetricMessageCount, ProgressionMetricXP, ProgressionMetricAIResponseCount, ProgressionMetricSessionCount, ProgressionMetricContractWinCount:
 		if subjectID != "" {
 			return ErrProgressionValidation
 		}
+	case ProgressionMetricCharacterReplyCount:
+		// An empty subject includes every character.
 	case ProgressionMetricAwardCount, ProgressionMetricCommandCount:
 		if subjectID == "" {
 			return ErrProgressionValidation
@@ -77,11 +83,23 @@ func (s *Store) ProgressionMetricValue(viewerID string, metric ProgressionMetric
 	if err := loadVisibleViewer(s.db, viewerID); err != nil {
 		return 0, err
 	}
-	return progressionMetricValue(s.db, viewerID, metric, strings.TrimSpace(subjectID))
+	return progressionMetricValue(s.db, viewerID, metric, strings.TrimSpace(subjectID), nil, config.ReactionFilter{})
 }
 
-func progressionMetricValue(q rowQuerier, viewerID string, metric ProgressionMetric, subjectID string) (int, error) {
+func progressionMetricValue(q rowQuerier, viewerID string, metric ProgressionMetric, subjectID string, subjectIDs []string, f config.ReactionFilter) (int, error) {
 	query, args := progressionMetricQuery(viewerID, metric, subjectID)
+	if metric == ProgressionMetricAIResponseCount {
+		query = `SELECT COUNT(*) FROM ai_response_facts WHERE viewer_id=? AND (?='' OR response_type=?) AND (?='' OR character_id=?) AND (?='' OR image_id=?) AND (?='' OR rule_id=?)`
+		args = []any{viewerID, f.ResponseType, f.ResponseType, f.CharacterID, f.CharacterID, f.ImageID, f.ImageID, f.RuleID, f.RuleID}
+	}
+	if subjectIDs != nil {
+		ids, err := json.Marshal(subjectIDs)
+		if err != nil {
+			return 0, err
+		}
+		query = `SELECT COUNT(DISTINCT character_id) FROM character_reply_facts WHERE viewer_id=? AND character_id IN (SELECT value FROM json_each(?))`
+		args = []any{viewerID, string(ids)}
+	}
 	var value int
 	if err := q.QueryRow(query, args...).Scan(&value); err != nil {
 		return 0, errors.Errorf("read progression metric %q: %w", metric, err)
@@ -101,6 +119,11 @@ func progressionMetricQuery(viewerID string, metric ProgressionMetric, subjectID
 		return `SELECT COUNT(*) FROM interaction_events WHERE viewer_id = ? AND kind = 'command' AND command_id = ?`, []any{viewerID, subjectID}
 	case ProgressionMetricSessionCount:
 		return participatingSessionCountMetricQuery(viewerID)
+	case ProgressionMetricCharacterReplyCount:
+		if subjectID == "" {
+			return `SELECT COUNT(*) FROM character_reply_facts WHERE viewer_id=?`, []any{viewerID}
+		}
+		return `SELECT COUNT(*) FROM character_reply_facts WHERE viewer_id=? AND character_id=?`, []any{viewerID, subjectID}
 	case ProgressionMetricContractWinCount:
 		return `SELECT COUNT(*) FROM viewer_contracts WHERE winner_viewer_id = ? AND status = 'awarded'`, []any{viewerID}
 	default:
@@ -180,7 +203,7 @@ func (s *Store) GetViewerProgression(viewerID string) (*ViewerProgression, error
 		return nil, err
 	}
 	for _, definition := range achievements {
-		value, metricErr := progressionMetricValue(s.db, viewerID, definition.Revision.Metric, definition.Revision.SubjectID)
+		value, metricErr := progressionMetricValue(s.db, viewerID, definition.Revision.Metric, definition.Revision.SubjectID, definition.Revision.SubjectIDs, definition.Revision.ReactionFilter)
 		if metricErr != nil {
 			return nil, metricErr
 		}
@@ -364,9 +387,12 @@ func scanProgressionLevel(scanner interface{ Scan(...any) error }) (ProgressionL
 
 // CreateAchievementInput includes both presentation and the first immutable revision.
 type CreateAchievementInput struct {
+	config.ReactionFilter
+	IconAsset                             *string
 	ID, Name, Description                 string
 	Enabled, Secret, Announce, Repeatable bool
 	Metric                                ProgressionMetric
+	SubjectIDs                            []string
 	SubjectID, SubjectLabel               string
 	Target                                int
 	Now                                   time.Time
@@ -401,7 +427,7 @@ func (s *Store) listAchievementsLocked(includeDeleted bool) ([]AchievementDefini
 	if includeDeleted {
 		where = ""
 	}
-	rows, err := s.db.Query(`SELECT d.id, d.name, d.description, d.enabled, d.secret, d.announce, d.active_revision, d.deleted_at, d.created_at, d.updated_at, r.metric, r.subject_id, r.subject_label, r.target, r.repeatable, r.created_at FROM achievement_definitions d JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision ` + where + ` ORDER BY d.name, d.id`)
+	rows, err := s.db.Query(`SELECT d.id, d.name, d.icon_asset, d.description, d.enabled, d.secret, d.announce, d.active_revision, d.deleted_at, d.created_at, d.updated_at, r.metric, r.response_type, r.character_id, r.image_id, r.rule_id, r.subject_ids, r.subject_id, r.subject_label, r.target, r.repeatable, r.created_at FROM achievement_definitions d JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision ` + where + ` ORDER BY d.name, d.id`)
 	if err != nil {
 		return nil, errors.Errorf("list achievements: %w", err)
 	}
@@ -443,6 +469,31 @@ func (s *Store) saveAchievement(input CreateAchievementInput, create bool) (*Ach
 	if err != nil {
 		return nil, err
 	}
+	if (input.ReactionFilter != (config.ReactionFilter{}) && input.Metric != ProgressionMetricAIResponseCount) ||
+		(input.ResponseType != "" && input.ResponseType != "keyword_reaction" && input.ResponseType != "character_reply") ||
+		(input.RuleID != "" && input.ResponseType == "character_reply") || (input.ImageID != "" && input.CharacterID == "") {
+		return nil, ErrProgressionValidation
+	}
+	var encodedIDs any
+	if input.SubjectIDs != nil {
+		ids := slices.Clone(input.SubjectIDs)
+		slices.Sort(ids)
+		if input.Metric != ProgressionMetricCharacterReplyCount || input.SubjectID != "" || input.Repeatable || len(ids) == 0 || (input.Target != 0 && input.Target != len(ids)) {
+			return nil, ErrProgressionValidation
+		}
+		for i, id := range ids {
+			if id == "" || strings.TrimSpace(id) != id || (i > 0 && id == ids[i-1]) {
+				return nil, ErrProgressionValidation
+			}
+		}
+		input.SubjectIDs = ids
+		input.Target = len(ids)
+		data, marshalErr := json.Marshal(ids)
+		if marshalErr != nil {
+			return nil, marshalErr
+		}
+		encodedIDs = string(data)
+	}
 	if metricErr := validateProgressionMetric(input.Metric, input.SubjectID, input.Target); metricErr != nil {
 		return nil, metricErr
 	}
@@ -470,7 +521,7 @@ func (s *Store) saveAchievement(input CreateAchievementInput, create bool) (*Ach
 		}
 		_, err = tx.Exec(`INSERT INTO achievement_definitions (id, name, description, enabled, secret, announce, active_revision, deleted_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, NULL, ?, ?)`, input.ID, name, description, boolInt(input.Enabled), boolInt(input.Secret), boolInt(input.Announce), formatTime(now), formatTime(now))
 		if err == nil {
-			_, err = tx.Exec(`INSERT INTO achievement_revisions (achievement_id, revision, metric, subject_id, subject_label, target, repeatable, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?)`, input.ID, input.Metric, nullString(input.SubjectID), strings.TrimSpace(input.SubjectLabel), input.Target, boolInt(input.Repeatable), formatTime(now))
+			_, err = tx.Exec(`INSERT INTO achievement_revisions (achievement_id, revision, metric, subject_id, subject_label, subject_ids, response_type, character_id, image_id, rule_id, target, repeatable, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, input.ID, input.Metric, nullString(input.SubjectID), strings.TrimSpace(input.SubjectLabel), encodedIDs, input.ResponseType, input.CharacterID, input.ImageID, input.RuleID, input.Target, boolInt(input.Repeatable), formatTime(now))
 		}
 		if err != nil {
 			return nil, errors.Errorf("insert achievement: %w", err)
@@ -486,13 +537,13 @@ func (s *Store) saveAchievement(input CreateAchievementInput, create bool) (*Ach
 		if !current.DeletedAt.IsZero() {
 			return nil, ErrAchievementNotFound
 		}
-		conditionChanged := current.Revision.Metric != input.Metric || current.Revision.SubjectID != strings.TrimSpace(input.SubjectID) || current.Revision.Target != input.Target || current.Revision.Repeatable != input.Repeatable
+		conditionChanged := current.Revision.ReactionFilter != input.ReactionFilter || !slices.Equal(current.Revision.SubjectIDs, input.SubjectIDs) || current.Revision.Metric != input.Metric || current.Revision.SubjectID != strings.TrimSpace(input.SubjectID) || current.Revision.Target != input.Target || current.Revision.Repeatable != input.Repeatable
 		if conditionChanged {
 			if err := validateAchievementSubject(tx, input.Metric, input.SubjectID); err != nil {
 				return nil, err
 			}
 			next := current.ActiveRevision + 1
-			if _, err := tx.Exec(`INSERT INTO achievement_revisions (achievement_id, revision, metric, subject_id, subject_label, target, repeatable, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, input.ID, next, input.Metric, nullString(input.SubjectID), strings.TrimSpace(input.SubjectLabel), input.Target, boolInt(input.Repeatable), formatTime(now)); err != nil {
+			if _, err := tx.Exec(`INSERT INTO achievement_revisions (achievement_id, revision, metric, subject_id, subject_label, subject_ids, response_type, character_id, image_id, rule_id, target, repeatable, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, input.ID, next, input.Metric, nullString(input.SubjectID), strings.TrimSpace(input.SubjectLabel), encodedIDs, input.ResponseType, input.CharacterID, input.ImageID, input.RuleID, input.Target, boolInt(input.Repeatable), formatTime(now)); err != nil {
 				return nil, errors.Errorf("insert achievement revision: %w", err)
 			}
 			if _, err := tx.Exec(`UPDATE achievement_definitions SET name = ?, description = ?, enabled = ?, secret = ?, announce = ?, active_revision = ?, updated_at = ? WHERE id = ?`, name, description, boolInt(input.Enabled), boolInt(input.Secret), boolInt(input.Announce), next, formatTime(now), input.ID); err != nil {
@@ -500,6 +551,11 @@ func (s *Store) saveAchievement(input CreateAchievementInput, create bool) (*Ach
 			}
 		} else if _, err := tx.Exec(`UPDATE achievement_definitions SET name = ?, description = ?, enabled = ?, secret = ?, announce = ?, updated_at = ? WHERE id = ?`, name, description, boolInt(input.Enabled), boolInt(input.Secret), boolInt(input.Announce), formatTime(now), input.ID); err != nil {
 			return nil, errors.Errorf("update achievement: %w", err)
+		}
+	}
+	if input.IconAsset != nil {
+		if _, err := tx.Exec("UPDATE achievement_definitions SET icon_asset=? WHERE id=?", *input.IconAsset, input.ID); err != nil {
+			return nil, errors.Errorf("save achievement icon: %w", err)
 		}
 	}
 	if err := requestProgressionReconciliationLocked(tx, now); err != nil {
@@ -561,7 +617,7 @@ func (s *Store) getAchievementLocked(id string) (*AchievementDefinition, error) 
 }
 
 func getAchievement(q rowQuerier, id string) (*AchievementDefinition, error) {
-	item, err := scanAchievement(q.QueryRow(`SELECT d.id, d.name, d.description, d.enabled, d.secret, d.announce, d.active_revision, d.deleted_at, d.created_at, d.updated_at, r.metric, r.subject_id, r.subject_label, r.target, r.repeatable, r.created_at FROM achievement_definitions d JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision WHERE d.id = ?`, id))
+	item, err := scanAchievement(q.QueryRow(`SELECT d.id, d.name, d.icon_asset, d.description, d.enabled, d.secret, d.announce, d.active_revision, d.deleted_at, d.created_at, d.updated_at, r.metric, r.response_type, r.character_id, r.image_id, r.rule_id, r.subject_ids, r.subject_id, r.subject_label, r.target, r.repeatable, r.created_at FROM achievement_definitions d JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision WHERE d.id = ?`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -573,13 +629,18 @@ func scanAchievement(scanner interface{ Scan(...any) error }) (AchievementDefini
 	var enabled, secret, announce, repeatable int
 	var deleted sql.NullString
 	var created, updated, revisionCreated string
-	var subject sql.NullString
-	err := scanner.Scan(&item.ID, &item.Name, &item.Description, &enabled, &secret, &announce, &item.ActiveRevision, &deleted, &created, &updated, &item.Revision.Metric, &subject, &item.Revision.SubjectLabel, &item.Revision.Target, &repeatable, &revisionCreated)
+	var subject, encodedIDs sql.NullString
+	err := scanner.Scan(&item.ID, &item.Name, &item.IconAsset, &item.Description, &enabled, &secret, &announce, &item.ActiveRevision, &deleted, &created, &updated, &item.Revision.Metric, &item.Revision.ResponseType, &item.Revision.CharacterID, &item.Revision.ImageID, &item.Revision.RuleID, &encodedIDs, &subject, &item.Revision.SubjectLabel, &item.Revision.Target, &repeatable, &revisionCreated)
 	if err != nil {
 		return AchievementDefinition{}, err
 	}
 	item.Enabled, item.Secret, item.Announce = enabled != 0, secret != 0, announce != 0
 	item.Revision.AchievementID, item.Revision.Revision, item.Revision.Repeatable = item.ID, item.ActiveRevision, repeatable != 0
+	if encodedIDs.Valid {
+		if err := json.Unmarshal([]byte(encodedIDs.String), &item.Revision.SubjectIDs); err != nil {
+			return AchievementDefinition{}, err
+		}
+	}
 	if subject.Valid {
 		item.Revision.SubjectID = subject.String
 	}
@@ -710,7 +771,7 @@ func (s *Store) GetProgressionAlertSettings() (*ProgressionAlertSettings, error)
 }
 
 func (s *Store) getProgressionAlertSettingsLocked() (*ProgressionAlertSettings, error) {
-	settings, err := scanProgressionAlertSettings(s.db.QueryRow(`SELECT achievement_enabled, level_enabled, layout, sound, sound_volume, duration_ms, created_at, updated_at FROM progression_alert_settings WHERE id = 1`))
+	settings, err := scanProgressionAlertSettings(s.db.QueryRow(`SELECT achievement_enabled, level_enabled, host_voice, layout, sound, sound_volume, duration_ms, created_at, updated_at FROM progression_alert_settings WHERE id = 1`))
 	if errors.Is(err, sql.ErrNoRows) {
 		return &ProgressionAlertSettings{Layout: "card", SoundVolume: 70, DurationMs: 5000}, nil
 	}
@@ -730,7 +791,7 @@ func (s *Store) UpdateProgressionAlertSettings(settings ProgressionAlertSettings
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.Exec(`INSERT INTO progression_alert_settings (id, achievement_enabled, level_enabled, layout, sound, sound_volume, duration_ms, created_at, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET achievement_enabled = excluded.achievement_enabled, level_enabled = excluded.level_enabled, layout = excluded.layout, sound = excluded.sound, sound_volume = excluded.sound_volume, duration_ms = excluded.duration_ms, updated_at = excluded.updated_at`, boolInt(settings.AchievementEnabled), boolInt(settings.LevelEnabled), strings.TrimSpace(strings.ToLower(settings.Layout)), strings.TrimSpace(settings.Sound), settings.SoundVolume, settings.DurationMs, formatTime(now), formatTime(now))
+	_, err := s.db.Exec(`INSERT INTO progression_alert_settings (id, achievement_enabled, level_enabled, host_voice, layout, sound, sound_volume, duration_ms, created_at, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET achievement_enabled = excluded.achievement_enabled, level_enabled = excluded.level_enabled, host_voice = excluded.host_voice, layout = excluded.layout, sound = excluded.sound, sound_volume = excluded.sound_volume, duration_ms = excluded.duration_ms, updated_at = excluded.updated_at`, boolInt(settings.AchievementEnabled), boolInt(settings.LevelEnabled), boolInt(settings.HostVoice), strings.TrimSpace(strings.ToLower(settings.Layout)), strings.TrimSpace(settings.Sound), settings.SoundVolume, settings.DurationMs, formatTime(now), formatTime(now))
 	if err != nil {
 		return nil, errors.Errorf("save progression alert settings: %w", err)
 	}
@@ -742,7 +803,7 @@ func ValidateProgressionAlertSettings(settings ProgressionAlertSettings) error {
 	if !allowedCatalogLayouts[strings.TrimSpace(strings.ToLower(settings.Layout))] || settings.SoundVolume < 0 || settings.SoundVolume > 100 || settings.DurationMs < 1 {
 		return ErrProgressionValidation
 	}
-	if err := validateCatalogSound(settings.Sound); err != nil {
+	if err := validateCatalogSound(settings.Sound); err != nil && settings.Sound != "achievement" {
 		return ErrProgressionValidation
 	}
 	return nil
@@ -752,7 +813,7 @@ func scanProgressionAlertSettings(scanner interface{ Scan(...any) error }) (Prog
 	var settings ProgressionAlertSettings
 	var achievements, level int
 	var created, updated string
-	if err := scanner.Scan(&achievements, &level, &settings.Layout, &settings.Sound, &settings.SoundVolume, &settings.DurationMs, &created, &updated); err != nil {
+	if err := scanner.Scan(&achievements, &level, &settings.HostVoice, &settings.Layout, &settings.Sound, &settings.SoundVolume, &settings.DurationMs, &created, &updated); err != nil {
 		return ProgressionAlertSettings{}, err
 	}
 	var err error

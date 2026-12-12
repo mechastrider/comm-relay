@@ -92,14 +92,14 @@ export function alertRenderModel(alert) {
   };
   if (alert && alert.source === "ai_message" && alert.character_name) {
     return {...base, kind:"ai", name, characterName:text(alert.character_name), viewerText:text(alert.viewer_text),
-      reply:alert.kind === "character_reply", text:text(alert.response_text || alert.text)};
+      reply:alert.kind === "character_reply" || alert.kind === "keyword_reaction", text:text(alert.response_text || alert.text)};
   }
   if (alert && alert.source === "progression") {
     const level = alert.level && typeof alert.level === "object" ? alert.level : null;
     const achievements = Array.isArray(alert.achievements) ? alert.achievements : [];
-    const names = achievements
-      .map(function (item) { return text(item && item.name); })
-      .filter(Boolean)
+    const items = achievements
+      .map(item => ({ name: text(item?.name), icon: safeStoredFilename(item?.icon_asset, /^[a-z0-9][a-z0-9._-]{0,127}\.(svg|png|jpe?g)$/i) }))
+      .filter(item => item.name)
       .slice(0, 3);
     return Object.assign(base, {
       kind: "progression",
@@ -107,8 +107,8 @@ export function alertRenderModel(alert) {
       identifier: "progression",
       emblemLabel: "progression",
       name,
-      levelTitle: level ? text(level.title) : "",
-      achievementNames: names,
+      level: text(level?.title) ? { title: text(level.title), emblem: level.emblem } : null,
+      achievements: items,
       avatarURL: safeImageURL(alert.avatar_url),
     });
   }
@@ -131,6 +131,8 @@ export function alertRenderModel(alert) {
       identifier: text(alert.award_id),
       emblemLabel: text(alert.award_name),
       awardName: text(alert.award_name) || "Award",
+      contractTitle: text(alert.contract_title),
+      objective: text(alert.contract_objective),
       name,
       points: Number.isFinite(points) && points > 0 ? "+" + String(points) : "",
       quote: text(alert.message_text),
@@ -244,13 +246,23 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     splash.style.setProperty("--message-accent", options.userAccent(model.name));
   }
 
-  const portraitURL =
-    model.imageAsset && typeof options.overlayAssetURL === "function"
+  if (model.achievements?.length) {
+    const artwork = documentRef.createElement("div");
+    artwork.className = "alert-achievement-artwork";
+    artwork.setAttribute("aria-hidden", "true");
+    for (const item of model.achievements) {
+      const url = item.icon && options.overlayAssetURL?.(item.icon);
+      artwork.append(renderAlertPortrait(documentRef, model, url, options.createEmblem));
+    }
+    splash.append(artwork);
+  } else if (model.level && options.createLevelBadge) {
+    splash.append(options.createLevelBadge(model.level));
+  } else {
+    const portraitURL = model.imageAsset && options.overlayAssetURL
       ? options.overlayAssetURL(model.imageAsset)
       : model.avatarURL;
-  splash.append(
-    renderAlertPortrait(documentRef, model, portraitURL, options.createEmblem)
-  );
+    splash.append(renderAlertPortrait(documentRef, model, portraitURL, options.createEmblem));
+  }
   const accent = documentRef.createElement("span");
   accent.className = "alert-accent";
   accent.setAttribute("aria-hidden", "true");
@@ -263,9 +275,9 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     if (model.reply) {
       const question = documentRef.createElement("div");
       question.className = "alert-ai-question";
-      appendTextElement(documentRef, question, "p", "alert-ai-label", translate("ai.banner.viewer") + " · " + model.name + " → " + model.characterName);
+      appendTextElement(documentRef, question, "p", "alert-ai-label", "↳ " + model.name);
       appendTextElement(documentRef, question, "blockquote", "alert-ai-quote", model.viewerText);
-      splash.append(question);
+      content.append(question);
       appendTextElement(documentRef, content, "p", "alert-ai-label", model.characterName);
     } else {
       appendTextElement(documentRef, content, "p", "alert-ai-label", model.name + " · " + translate("ai.banner.voicedBy") + " " + model.characterName);
@@ -274,18 +286,26 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     appendTextElement(documentRef, content, "p", "alert-text", model.text);
   } else if (model.kind === "progression") {
     appendTextElement(documentRef, content, "p", "alert-progression-name", model.name);
-    if (model.levelTitle) {
-      appendTextElement(documentRef, content, "p", "alert-progression-level", model.levelTitle);
+    if (model.level) {
+      appendTextElement(documentRef, content, "p", "alert-progression-level", model.level.title);
     }
-    if (model.achievementNames.length > 0) {
-      appendTextElement(documentRef, content, "p", "alert-progression-achievements", model.achievementNames.join(" · "));
+    if (model.achievements.length > 0) {
+      const frame = documentRef.createElement("span");
+      frame.className = "alert-achievement-frame";
+      frame.setAttribute("aria-hidden", "true");
+      splash.append(frame);
+      const list = appendTextElement(documentRef, content, "div", "alert-progression-achievements", "");
+      for (const item of model.achievements) {
+        appendTextElement(documentRef, list, "span", "alert-achievement-name", item.name);
+      }
     }
   } else if (model.kind === "award") {
-    appendTextElement(documentRef, content, "p", "alert-award-name", model.awardName);
+    appendTextElement(documentRef, content, "p", "alert-award-name", model.contractTitle ? (options.t?.("contracts.completed") || "Contract completed") + " — " + model.contractTitle : model.awardName);
     const viewer = appendTextElement(documentRef, content, "p", "alert-award-viewer", model.name);
     if (model.points) {
-      appendTextElement(documentRef, viewer, "span", "alert-points", model.points);
+      appendTextElement(documentRef, viewer, "span", "alert-points", model.points + (model.contractTitle ? " XP" : ""));
     }
+    if (model.objective) appendTextElement(documentRef, content, "p", "alert-contract-objective", model.objective);
     if (model.quote) {
       appendTextElement(documentRef, content, "blockquote", "alert-quote", model.quote);
     }

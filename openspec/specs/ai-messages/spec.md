@@ -126,7 +126,7 @@ An enabled exact character command SHALL generate one moderated answer from its 
 - **AND** both input and output pass moderation before speech synthesis
 
 ### Requirement: Character reply previews are isolated and bounded
-The system SHALL support explicit paid previews for a saved character, including while chat participation is disabled. Previews MUST target that character before preparation, independently verify the result, enforce existing text, denylist and audio limits, and synthesize only an allowed reply. Previews SHALL share the single provider-work slot and respect backoff. They MUST NOT enqueue production jobs, broadcast alerts, persist audio or consume viewer cooldowns.
+Saved-character previews SHALL independently verify and synthesize an allowed reply or phrase, even with chat participation disabled. They SHALL enforce live text, denylist and audio limits, share the provider slot and respect backoff. Previews MUST NOT enqueue production jobs, broadcast, persist audio or consume cooldowns. Selecting an emotion SHALL constrain the catalog and resolve its voice locally.
 
 #### Scenario: Rehearse a reply in Studio
 - **WHEN** the operator selects the character reply sample in the Studio alert preview
@@ -148,11 +148,11 @@ The system SHALL support explicit paid previews for a saved character, including
 - **THEN** stale results are not returned and the provider slot is released
 
 ### Requirement: Built-in speech readiness and persistent stop
-Commands SHALL list built-in !say with alias !m and its readiness. Paid admission requires configured providers and eligible media. Incomplete setup SHALL allow unrelated saves. Existing conflicts with either trigger keep their route until renamed, and new conflicts MUST be rejected. Stop SHALL persist and cancel pending work and playback while retaining character bindings. Resume SHALL validate readiness.
+Interactive Settings SHALL show speech readiness. Paid admission requires configured providers and eligible media. Incomplete setup SHALL allow unrelated saves. Existing conflicts with either trigger keep their route until renamed, and new conflicts MUST be rejected. Stop SHALL persist and cancel pending work and playback while retaining character bindings. Resume SHALL validate readiness.
 
 #### Scenario: Discover viewer speech in the command catalog
-- **WHEN** an operator selects the built-in speech command on a clean profile
-- **THEN** the catalog identifies `!say` and its alias `!m`, shows readiness in the standard command editor, and provides a link to provider settings
+- **WHEN** an operator opens Interactive Settings on a clean profile
+- **THEN** the page shows readiness and provides access to provider settings
 
 #### Scenario: Stop across restart
 - **WHEN** the operator stops speech in admin or the OBS dock and restarts
@@ -161,6 +161,12 @@ Commands SHALL list built-in !say with alias !m and its readiness. Paid admissio
 
 ### Requirement: Attributed banners and public request lifecycle
 AI banners SHALL identify the viewer and speaker, showing the quote alongside the named response for replies. Public chat SHALL show one lifecycle row independent of command hiding. Pending and rejected rows SHALL hide unchecked text. Approved viewer text SHALL survive TTS failure and history restoration. Rejections and errors SHALL have distinct text and styling. Operators retain original text and recovery actions.
+
+#### Scenario: A long viewer message receives a character reply
+
+- **WHEN** a reply banner presents the dialogue
+- **THEN** the portrait occupies the left column beside both messages, with the viewer name and quote above the named answer on the right
+- **AND** the quote shows up to two visual lines with an ellipsis on overflow while the answer uses the existing text fitting behavior
 
 #### Scenario: Moderation then synthesis failure
 - **WHEN** a request passes moderation but synthesis fails
@@ -176,7 +182,7 @@ AI banners SHALL identify the viewer and speaker, showing the quote alongside th
 - **THEN** one row is updated without duplicate final delivery or TTL extension
 
 ### Requirement: Configurable time to read voiced banners
-The operator SHALL be able to set a shared 0–60 second hold for viewer speech and character reply banners in Interactive → Speech. Missing configuration defaults to four seconds.
+The operator SHALL be able to set a shared 0–60 second hold for viewer speech and character reply banners in Interactive → Settings. Missing configuration defaults to four seconds.
 
 #### Scenario: Character finishes speaking
 - **WHEN** a two-second reply is dispatched with a seven-second hold
@@ -193,3 +199,117 @@ Viewer chat and operator message rows SHALL distinguish a viewer cooldown, a sha
 - **WHEN** another viewer submits a request during the shared interval
 - **THEN** the dock and viewer chat identify the shared interval
 - **AND** the session log identifies the message and remaining wait without debug mode
+
+### Requirement: Addressed dialogue memory
+
+The system SHALL select up to the configured count and UTF-8 byte budget of prior dispatched exchanges for the same stable viewer, character ID and stream session. It SHALL preserve chronological order and remove oldest whole pairs to respect the budget. Defaults SHALL be three pairs and 3,000 bytes including the per-pair allowance. A count of zero SHALL turn dialogue memory off.
+
+#### Scenario: Viewer follows up through an alias
+- **WHEN** a viewer addresses the same character through another trigger during the stream
+- **THEN** preparation and independent verification use the same selected exchanges
+- **AND** the job records the selection
+
+#### Scenario: Session changes or history is cleared
+- **WHEN** the operator starts a new stream or clears completed history
+- **THEN** subsequent requests exclude the previous conversation, while restarting within the same stream preserves retained exchanges
+
+### Requirement: Optional chat context for addressed replies
+
+The system SHALL offer independent controls for exact Twitch quotes and recent chat. Both SHALL default to disabled. The recent message lookback SHALL be configurable and SHALL default to 60 seconds. Both forms of chat context SHALL use a separate byte budget from dialogue memory. Context SHALL include authors and text of eligible messages from the same chat and stream session before the triggering message. Hidden, deleted, command and service messages SHALL be ineligible.
+
+#### Scenario: A Twitch viewer replies to a retained message
+- **WHEN** exact quoting is enabled and Twitch identifies an eligible message still available locally
+- **THEN** preparation and independent verification include that quote
+- **AND** the recent chat excerpt is omitted
+
+#### Scenario: The exact quote is unavailable or disabled
+- **WHEN** recent chat is enabled and the character request has no eligible exact quote
+- **THEN** preparation and independent verification include up to the configured number of eligible recent messages in chronological order within the saved lookback and separate byte budget
+
+#### Scenario: Inspect context in the OBS Messages dock
+- **WHEN** the operator opens the context for an addressed reply in the existing OBS Messages dock
+- **THEN** the dock shows selected exchanges and any exact quote or recent messages with authors
+- **AND** any load failure can be retried from the same disclosure
+
+### Requirement: Private job inspection
+The operator SHALL be able to inspect historical context and call metrics in job details. Recording of provider request bodies SHALL require explicit activation, reset on restart, expire after 24 hours and omit HTTP credentials and binary audio.
+
+#### Scenario: Review in the OBS Messages dock
+- **WHEN** the operator opens a pending job in the dock
+- **THEN** the immutable conversation and candidate are available before approval or rejection, with existing status and failure recovery
+
+#### Scenario: Inspect paid calls
+- **WHEN** the operator opens a recorded job in admin history
+- **THEN** provider calls display their stage, model, timing, outcome, available usage and captured bodies without repeating paid work
+
+### Requirement: Portable AI character packs
+
+The content-pack CLI SHALL export a saved character catalog, its visual assets and presentation, command bindings, and optional host reactions and context without provider settings, credentials or runtime history in v2. The CLI SHALL continue to accept existing packs that contain commands and greetings.
+
+#### Scenario: Restore a character catalog on another PC
+- **WHEN** an operator applies a pack with portable characters to a new profile
+- **THEN** the CLI restores the character catalog, referenced portraits, command bindings, and explicitly selected host content
+- **AND** applying the pack again updates matching IDs without duplicates
+
+#### Scenario: Preview an import into an existing profile
+- **WHEN** an operator dry-runs a pack import into an existing profile
+- **THEN** the CLI reports the character decisions and detects missing assets and character command conflicts without modifying that profile
+- **AND** an actual import preserves shared AI settings and imports v1 shared settings only when explicitly requested
+
+### Requirement: Provider pause recovery during setup
+The admin SHALL distinguish a successful provider connection from a pause requiring operator resume.
+
+#### Scenario: Provider is reachable after a credential failure
+- **WHEN** a paid connection test succeeds while admission requires explicit resume
+- **THEN** the result reports the pause and links to the queue
+- **AND** a character preview blocked by a provider pause explains how to resume and links to the queue without contacting a provider
+
+#### Scenario: Operator resumes from the messages dock
+- **WHEN** the operator opens the existing queue in the OBS messages dock after fixing the provider
+- **THEN** the queue displays its state and offers explicit resume with success or failure feedback.
+
+### Requirement: Operator recovery for cooldown refusals
+
+The service SHALL expose the end time of a personal or global cooldown refusal. Live and the messages dock SHALL show the reason and countdown and keep the skipped status after expiry. Operators MAY submit a recent refused speech or addressed reply through POST /api/ai-messages/force. The service SHALL bypass only the cooldown checks and admit at most one job per source.
+
+#### Scenario: Operator workflow
+
+- **WHEN** a viewer speech request is refused by the global interval
+- **THEN** the dock identifies the interval, counts down and offers Speak now
+- **AND** a successful operator submission reserves a single ordinary moderated job
+
+### Requirement: Viewer name pronunciation
+
+The system SHALL keep the display name intact, normalize the speech candidate, omit unsafe names and instruct the model to skip uncertain pronunciations. The viewer editor SHALL support a local pronunciation override and isolated audio preview.
+
+#### Scenario: Operator workflow
+
+- **WHEN** an operator saves a pronunciation for a viewer with linked identities
+- **THEN** speech preparation uses the operator form for that viewer
+- **AND** preview plays privately without creating a live job
+
+### Requirement: Shared character dictionaries
+
+Operators SHALL be able to edit shared dictionaries, their enabled state and articles with aliases. Addressed replies SHALL use bounded local lexical retrieval from enabled dictionaries, tolerating typos in long names. Preparation and verification SHALL share a reference snapshot visible in private job details and the messages dock.
+
+#### Scenario: Shared character dictionaries
+- **WHEN** a viewer asks a follow-up about a previous subject with dialogue memory enabled
+- **THEN** the most recent dispatched exchange for that viewer, character and session can contribute articles that still exist in enabled dictionaries
+
+#### Scenario: An alias has several meanings
+- **WHEN** enabled articles match the same token span equally well
+- **THEN** the reply receives each distinct matching article within the shared reference budget and uses context to distinguish possible meanings
+- **AND** an exact full name suppresses a shorter alias contained within it
+
+### Requirement: Readable historical message details
+
+Admin history SHALL identify the selected job by time, final status and available character identity and portrait, compare original and banner text, and show distinct spoken text. It SHALL present provider attempts in recorded order with stage, model, timing and outcome. Saved LLM messages SHALL be readable in role order alongside the recorded result and original JSON.
+
+#### Scenario: Inspect a completed reply
+- **WHEN** an operator opens a completed character reply in history
+- **THEN** its selected portrait and available texts appear above expandable provider calls
+- **AND** opening a captured call shows its saved request and result without another provider request
+
+#### Scenario: Inspect an incomplete record
+- **WHEN** a historical record lacks a portrait or a capture, or contains a failed attempt
+- **THEN** available message content and metrics remain readable and recorded failure information is prominent

@@ -39,20 +39,24 @@ export const test = base.extend<{
     const bin = join(tmpdir(), "comm-relay-e2e-bin");
     const ext = process.platform === "win32" ? ".exe" : "";
     const config = join(dir, "config.json");
+    const port = await unusedPort();
+    let simulate = false;
     await writeFile(
       config,
       JSON.stringify({
+        ...(info.tags.includes("@simulator") ? { server_port: port } : {}),
         twitch: { enabled: false },
         youtube: { enabled: false },
         vk: { enabled: false },
         admin: { time_locale: "en-GB" },
       }),
     );
-    const port = await unusedPort();
     const url = "http://127.0.0.1:" + port;
     let logs = "";
     const start = async () => {
-      const args = ["-config", config, "-addr", "127.0.0.1:" + port];
+      const args = ["-config", config];
+      if (simulate) args.push("-simulate");
+      else args.push("-addr", "127.0.0.1:" + port);
       if (info.tags.includes("@provider-key")) args.push("-secret-env", "llm-api-key=COMM_RELAY_E2E_PROVIDER_KEY");
       if (process.env.COMM_RELAY_E2E_DISK) args.push("-web", "./web");
       const child = spawn(
@@ -110,6 +114,11 @@ export const test = base.extend<{
       } finally {
         db.close();
       }
+      if (info.tags.includes("@simulator")) {
+        await stop(child);
+        simulate = true;
+        child = await start();
+      }
       await use({
         url,
         restart: async () => {
@@ -124,7 +133,8 @@ export const test = base.extend<{
           body: logs,
           contentType: "text/plain",
         });
-      await rm(dir, { recursive: true, force: true });
+      // Windows can briefly retain SQLite files after the server exits.
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 });
     }
   },
   page: async ({ page, runtime }, use, info) => {

@@ -66,6 +66,12 @@ func (s *Store) Merge(fromID, intoID string, dayResetHour int, now time.Time) er
 	if _, err := tx.Exec(`UPDATE viewer_level_events SET viewer_id = ? WHERE viewer_id = ?`, intoID, fromID); err != nil {
 		return errors.Errorf("merge level events: %w", err)
 	}
+	if _, err := tx.Exec("UPDATE ai_response_facts SET viewer_id=? WHERE viewer_id=?", intoID, fromID); err != nil {
+		return errors.Errorf("merge AI response facts: %w", err)
+	}
+	if _, err := tx.Exec("UPDATE character_reply_facts SET viewer_id=? WHERE viewer_id=?", intoID, fromID); err != nil {
+		return errors.Errorf("merge character reply facts: %w", err)
+	}
 	if s.mergeHook != nil {
 		if err := s.mergeHook(); err != nil {
 			return errors.Errorf("run merge test hook: %w", err)
@@ -102,6 +108,8 @@ func (s *Store) Merge(fromID, intoID string, dayResetHour int, now time.Time) er
 		ProgressionMetricAwardCount,
 		ProgressionMetricCommandCount,
 		ProgressionMetricSessionCount,
+		ProgressionMetricCharacterReplyCount,
+		ProgressionMetricAIResponseCount,
 		ProgressionMetricContractWinCount,
 	} {
 		if _, err := s.evaluateProgressionLocked(tx, ProgressionEvaluationInput{ViewerID: intoID, CauseMetric: metric, Backfilled: true, Now: now}); err != nil {
@@ -124,6 +132,18 @@ func (s *Store) SetMergeHookForTest(hook func() error) {
 }
 
 func (s *Store) mergeGreetingStateLocked(tx *sql.Tx, fromID, intoID string) error {
+	// A delivered greeting takes precedence over a pending one on either identity.
+	if _, err := tx.Exec(`DELETE FROM host_greetings WHERE viewer_id=? AND dispatched=0 AND session_id IN (SELECT session_id FROM host_greetings WHERE viewer_id=? AND dispatched=1)`, intoID, fromID); err != nil {
+		return errors.Errorf("merge dispatched greetings: %w", err)
+	}
+	if _, err := tx.Exec(`UPDATE OR IGNORE host_greetings SET viewer_id=? WHERE viewer_id=?`, intoID, fromID); err != nil {
+		return errors.Errorf("merge host greetings: %w", err)
+	}
+
+	if _, err := tx.Exec("DELETE FROM host_greetings WHERE viewer_id=?", fromID); err != nil {
+		return errors.Errorf("remove superseded host greetings: %w", err)
+	}
+
 	var fromDisabled, intoDisabled, fromProgressionDisabled, intoProgressionDisabled int
 	var fromFirst, intoFirst sql.NullString
 	if err := tx.QueryRow(`SELECT greetings_disabled, progression_alerts_disabled, first_ordinary_message_at FROM viewers WHERE id = ?`, fromID).Scan(&fromDisabled, &fromProgressionDisabled, &fromFirst); err != nil {
@@ -131,6 +151,9 @@ func (s *Store) mergeGreetingStateLocked(tx *sql.Tx, fromID, intoID string) erro
 	}
 	if err := tx.QueryRow(`SELECT greetings_disabled, progression_alerts_disabled, first_ordinary_message_at FROM viewers WHERE id = ?`, intoID).Scan(&intoDisabled, &intoProgressionDisabled, &intoFirst); err != nil {
 		return errors.Errorf("load destination greeting state: %w", err)
+	}
+	if _, err := tx.Exec("UPDATE viewers SET pronunciation=(SELECT pronunciation FROM viewers WHERE id=?) WHERE id=? AND pronunciation=''", fromID, intoID); err != nil {
+		return errors.Errorf("merge pronunciation: %w", err)
 	}
 	mergedFirst := earlierTimestamp(fromFirst, intoFirst)
 	if _, err := tx.Exec(`UPDATE viewers SET greetings_disabled = ?, progression_alerts_disabled = ?, first_ordinary_message_at = ? WHERE id = ?`, boolInt(fromDisabled != 0 || intoDisabled != 0), boolInt(fromProgressionDisabled != 0 || intoProgressionDisabled != 0), mergedFirst, intoID); err != nil {

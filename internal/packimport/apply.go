@@ -3,6 +3,7 @@ package packimport
 import (
 	"fmt"
 	"os"
+	"reflect"
 
 	"github.com/muonsoft/errors"
 
@@ -32,8 +33,9 @@ type PlannedAction struct {
 
 // ApplyOptions controls pack import behavior.
 type ApplyOptions struct {
-	DryRun        bool
-	DurationsOnly bool
+	DryRun            bool
+	DurationsOnly     bool
+	ReplaceAISettings bool
 }
 
 // PlanApply compares pack commands with the current store catalog.
@@ -107,10 +109,12 @@ func PlanApply(pack *Pack, existing []store.Command, opts ApplyOptions) []Planne
 
 // ApplyResult summarizes one import run.
 type ApplyResult struct {
-	Planned          []PlannedAction
-	PlannedGreetings []PlannedGreetingAction
-	Applied          int
-	AppliedGreetings int
+	Planned           []PlannedAction
+	PlannedGreetings  []PlannedGreetingAction
+	Applied           int
+	AppliedGreetings  int
+	PlannedCharacters []PlannedCharacter
+	ApplyAISettings   bool
 }
 
 // Apply imports a validated pack into the store and overlay assets directory.
@@ -126,8 +130,21 @@ func Apply(pack *Pack, s *store.Store, assetsDir string, opts ApplyOptions) (*Ap
 
 	planned := PlanApply(pack, existing, opts)
 	result := &ApplyResult{Planned: planned}
+	characters, err := planCharacters(pack, s, existing, opts)
+	if err != nil {
+		return nil, err
+	}
+	if characters != nil {
+		result.PlannedCharacters = characters.planned
+		result.ApplyAISettings = characters.sharedSettings
+	}
 
 	if opts.DryRun {
+		greetings, listErr := s.ListGreetings()
+		if listErr != nil {
+			return nil, listErr
+		}
+		result.PlannedGreetings = PlanGreetingApply(pack, greetings, opts)
 		return result, nil
 	}
 
@@ -156,6 +173,11 @@ func Apply(pack *Pack, s *store.Store, assetsDir string, opts ApplyOptions) (*Ap
 	}
 	result.PlannedGreetings = plannedGreetings
 	result.AppliedGreetings = appliedGreetings
+	if characters != nil {
+		if err := characters.apply(pack, s, assetsDir); err != nil {
+			return result, err
+		}
+	}
 
 	return result, nil
 }
@@ -226,6 +248,8 @@ type commandInput struct {
 	SplashTemplate  string
 	Sound           string
 	DurationMs      int
+	DensityPct      *int
+	PhraseRule      *store.PhraseRule
 	ImageAsset      string
 	SoundFile       string
 	SoundVolume     int
@@ -245,6 +269,8 @@ func (c commandInput) toCreate() store.CreateCommandInput {
 		SplashTemplate:  c.SplashTemplate,
 		Sound:           c.Sound,
 		DurationMs:      c.DurationMs,
+		DensityPct:      c.DensityPct,
+		PhraseRule:      c.PhraseRule,
 		ImageAsset:      c.ImageAsset,
 		SoundFile:       c.SoundFile,
 		SoundVolume:     c.SoundVolume,
@@ -265,6 +291,8 @@ func (c commandInput) toUpdate() store.UpdateCommandInput {
 		SplashTemplate:  c.SplashTemplate,
 		Sound:           c.Sound,
 		DurationMs:      c.DurationMs,
+		DensityPct:      c.DensityPct,
+		PhraseRule:      c.PhraseRule,
 		ImageAsset:      c.ImageAsset,
 		SoundFile:       c.SoundFile,
 		SoundVolume:     c.SoundVolume,
@@ -285,6 +313,8 @@ func buildCommandInput(assetsDir string, cmd ResolvedCommand, action string) (co
 		SplashTemplate:  cmd.SplashTemplate,
 		Sound:           cmd.Sound,
 		DurationMs:      normalizeDurationMs(cmd.DurationMs),
+		DensityPct:      cmd.DensityPct,
+		PhraseRule:      cmd.PhraseRule,
 		SoundFile:       cmd.SoundFile,
 		SoundVolume:     store.NormalizeCatalogSoundVolume(cmd.SoundVolume),
 		Layout:          store.NormalizeCatalogLayout(cmd.Layout),
@@ -325,14 +355,18 @@ func commandMatchesPack(current store.Command, cmd ResolvedCommand) bool {
 		return false
 	}
 
-	return current.Trigger == cmd.Trigger &&
+	common := current.Trigger == cmd.Trigger &&
 		aliasesMatchPack(current.Aliases, cmd.Aliases) &&
 		current.Enabled == cmd.Enabled &&
 		current.Action == action &&
 		current.CooldownSeconds == cmd.CooldownSeconds &&
+		current.DurationMs == normalizeDurationMs(cmd.DurationMs)
+	if store.IsScreenEffect(action) {
+		return common && (cmd.PhraseRule == nil || reflect.DeepEqual(cmd.PhraseRule, current.PhraseRule)) && (cmd.DensityPct == nil || (current.DensityPct != nil && *current.DensityPct == *cmd.DensityPct))
+	}
+	return common &&
 		current.SplashTemplate == cmd.SplashTemplate &&
 		current.Sound == cmd.Sound &&
-		current.DurationMs == normalizeDurationMs(cmd.DurationMs) &&
 		soundMatchesPack(current.SoundFile, cmd) &&
 		current.SoundVolume == store.NormalizeCatalogSoundVolume(cmd.SoundVolume) &&
 		current.Layout == store.NormalizeCatalogLayout(cmd.Layout) &&

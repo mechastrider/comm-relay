@@ -1,0 +1,3 @@
+- [x] Add historical identity, portrait, status and text comparison.
+- [x] Render recorded provider attempts, role messages and raw captures.
+- [x] Verify desktop and narrow history inspection and live-review compatibility.

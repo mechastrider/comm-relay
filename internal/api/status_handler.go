@@ -31,10 +31,11 @@ func newStatusHandler(store *config.Store, registry *status.Registry) *statusHan
 }
 
 type statusResponse struct {
-	Twitch   platformStatusResponse `json:"twitch"`
-	YouTube  platformStatusResponse `json:"youtube"`
-	GoodGame platformStatusResponse `json:"goodgame"`
-	VK       platformStatusResponse `json:"vk"`
+	Simulator *platformStatusResponse `json:"simulator,omitempty"`
+	Twitch    platformStatusResponse  `json:"twitch"`
+	YouTube   platformStatusResponse  `json:"youtube"`
+	GoodGame  platformStatusResponse  `json:"goodgame"`
+	VK        platformStatusResponse  `json:"vk"`
 }
 
 type platformStatusResponse struct {
@@ -52,12 +53,26 @@ type platformStatusResponse struct {
 func (h *statusHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 	cfg := h.store.Snapshot()
 
-	writeJSON(w, http.StatusOK, statusResponse{
-		Twitch:   twitchStatusResponse(cfg, h.registry),
-		YouTube:  youtubeStatusResponse(cfg, h.registry),
-		GoodGame: goodGameStatusResponse(cfg, h.registry),
-		VK:       vkStatusResponse(cfg, h.registry),
-	})
+	writeJSON(w, http.StatusOK, connectorStatuses(cfg, h.registry))
+}
+
+func connectorStatuses(cfg config.Config, registry *status.Registry) statusResponse {
+	if snap, ok := registrySnapshot(registry, "simulator"); ok {
+		disabled := platformStatusResponse{State: connectorStateDisabled}
+		return statusResponse{
+			Simulator: &platformStatusResponse{Enabled: true, State: connectorStateConnected, MessageCount: snap.MessageCount},
+			Twitch:    disabled,
+			YouTube:   disabled,
+			GoodGame:  disabled,
+			VK:        disabled,
+		}
+	}
+	return statusResponse{
+		Twitch:   twitchStatusResponse(cfg, registry),
+		YouTube:  youtubeStatusResponse(cfg, registry),
+		GoodGame: goodGameStatusResponse(cfg, registry),
+		VK:       vkStatusResponse(cfg, registry),
+	}
 }
 
 func twitchStatusResponse(cfg config.Config, registry *status.Registry) platformStatusResponse {

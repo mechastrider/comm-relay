@@ -2,6 +2,7 @@
 
 import { createLevelBadge } from "/shared/viewer-visual-status.js";
 import {
+  applyThemeClasses,
   fontStack,
   panelBackground,
   leaderboardViewFromConfig,
@@ -9,8 +10,7 @@ import {
   normalizePanelImageScope,
   normalizePreviewBackground,
   overlayAssetURL,
-} from "../overlay-settings.js?v=9";
-import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.js?v=1";
+} from "../overlay-settings.js?v=10";
 import { setLocale, t } from "/shared/i18n.js?v=18";
 import {
   CONTRACT_CONTENT,
@@ -26,7 +26,6 @@ import {
   shouldRenderMessageCount,
 } from "./leaderboard-fit.js?v=1";
 import {
-  isProductionLeaderboard,
   parseLeaderboardVisibility,
 } from "./leaderboard-visibility.js?v=1";
 
@@ -35,13 +34,6 @@ const MAX_RECONNECT_MS = 30000;
 const LEADERBOARD_PERIODS = new Set(["session", "day", "all"]);
 const OVERLAY_FONT_SIZE_MIN = 12;
 const OVERLAY_FONT_SIZE_MAX = 48;
-const THEME_CLASSES = [
-  "overlay-theme--default",
-  "overlay-theme--dashboard",
-  "overlay-theme--cockpit-panel",
-  "overlay-theme--cockpit-popups",
-  "overlay-theme--g-rebels-popups",
-];
 const PREVIEW_BACKGROUND_CLASSES = [
   "overlay-preview--white",
   "overlay-preview--checker",
@@ -62,8 +54,7 @@ const root = document.getElementById("leaderboard");
 const params = new URLSearchParams(window.location.search);
 const previewEnabled = params.has("preview");
 const samplePreviewEnabled = isLeaderboardSamplePreview(params);
-const debugTestEnabled = isOverlayDebugPage(window.location);
-const productionVisibilityEnabled = isProductionLeaderboard({ previewEnabled, debugTestEnabled });
+const productionVisibilityEnabled = !previewEnabled;
 
 function maxEntriesCap() {
   const cap = overlayView.max_entries;
@@ -151,7 +142,7 @@ function applyEffectiveVisibility() {
 }
 
 function wsURL() {
-  return overlayWebSocketURL(window.location);
+  return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
 }
 
 function escapeText(value) {
@@ -194,10 +185,7 @@ function applyAppearance() {
     String(style.border_radius || 0) + "px"
   );
   document.body.style.fontFamily = fontStack(style.font_family);
-  THEME_CLASSES.forEach(function (cls) {
-    document.body.classList.remove(cls);
-  });
-  document.body.classList.add("overlay-theme--" + String(overlayView.theme || "default").replace(/_/g, "-"));
+  applyThemeClasses(document.body, overlayView.theme);
   document.body.classList.remove("leaderboard-layout--panel", "leaderboard-layout--chips");
   document.body.classList.add(
     overlayView.layout === "chips" ? "leaderboard-layout--chips" : "leaderboard-layout--panel"
@@ -555,7 +543,7 @@ function handleSocketMessage(event) {
     }
     return;
   }
-  if (frame.type === "viewer_status_changed" && !samplePreviewEnabled && !debugTestEnabled) {
+  if (frame.type === "viewer_status_changed" && !samplePreviewEnabled) {
     void loadSnapshot();
     return;
   }
@@ -573,10 +561,6 @@ function handleSocketMessage(event) {
     return;
   }
   if (samplePreviewEnabled) {
-    return;
-  }
-  if (debugTestEnabled && frame.type === "debug_reset") {
-    renderEntries([]);
     return;
   }
   if (frame.type !== "leaderboard" || frame.period !== period) {
@@ -650,9 +634,7 @@ async function start() {
     renderEntries(sampleEntriesForCap(overlayView.max_entries));
     return;
   }
-  if (!debugTestEnabled) {
-    await loadSnapshot();
-  }
+  await loadSnapshot();
   connect();
 }
 

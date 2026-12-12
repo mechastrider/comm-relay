@@ -15,6 +15,7 @@ var ErrInvalidConfig = errors.New("invalid config")
 
 // Config holds application settings persisted in config.json.
 type Config struct {
+	DesktopWindow              DesktopWindow               `json:"desktop_window,omitzero"`
 	Features                   Features                    `json:"features"`
 	AIMessages                 AIMessages                  `json:"ai_messages"`
 	ServerPort                 int                         `json:"server_port"`
@@ -22,6 +23,7 @@ type Config struct {
 	ActivityIntervalSeconds    int                         `json:"activity_interval_seconds"`
 	ActivitySessionLimit       int                         `json:"activity_session_limit"`
 	ActivityXP                 int                         `json:"activity_xp"`
+	AutoStartStream            bool                        `json:"auto_start_stream"`
 	DayResetHour               int                         `json:"day_reset_hour"`
 	HideCommandMessages        bool                        `json:"hide_command_messages"`
 	HideCommandCooldownOverlay bool                        `json:"hide_command_cooldown_overlay"`
@@ -106,6 +108,7 @@ const (
 	OverlayThemeDashboard     = "dashboard"
 	OverlayThemeCockpitPanel  = "cockpit_panel"
 	OverlayThemeCockpitPopups = "cockpit_popups"
+	OverlayThemePolarNight    = "polar_night"
 	OverlayThemeGRebelsPopups = "g_rebels_popups"
 )
 
@@ -138,6 +141,7 @@ func Default() *Config {
 		ActivityIntervalSeconds: 300,
 		ActivitySessionLimit:    10,
 		ActivityXP:              1,
+		AutoStartStream:         true,
 		DayResetHour:            6,
 		BuffsPerAwardPerViewer:  BuffsPerAwardPerViewerDefault,
 		BuffMaxUniqueViewers:    BuffMaxUniqueViewersDefault,

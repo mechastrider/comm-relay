@@ -87,6 +87,16 @@ Do not move the `CommRelay` folder after installing the shortcut without running
 
 By default CommRelay listens on `127.0.0.1:17877`. The admin panel is available at `http://127.0.0.1:17877/`, and the overlay at `http://127.0.0.1:17877/overlay`.
 
+### Manual chat testing
+
+Close the normal instance and run `comm-relay-desktop -simulate` to open the [test chat](http://127.0.0.1:17877/simulator/). For headless use, run `comm-relay-server -simulate` with the same data directory and open the logged URL. Simulation uses the profile's usual port (17877 by default). Keep your existing local OBS sources and docks.
+
+Choose Alice, Boris or Sam, type a message or command, and press Enter. The optional nickname accepts up to 64 Unicode characters, including spaces and emoji. Renaming a viewer preserves their ID and rewards. Messages use the ordinary pipeline with platform `simulator`. Real chat connectors stay off.
+
+Choose “Reset viewer” next to the actor selector to clear their progress and messages while keeping their nickname. Merged viewers cannot be reset individually. “Reset entire simulation” below the achievement form clears all test viewers, session history and contracts and starts a fresh session. Both actions require confirmation and leave the ordinary profile intact.
+
+Each launch refreshes settings, catalogs and referenced media from the ordinary profile. Simulator edits to settings and catalogs are temporary. Test viewers, XP, achievements, history and contract outcomes persist separately in `chat-simulator/`. Before the first refresh of an existing test database, a backup named `before-simulation-refresh-*.db` is saved alongside it. Close the simulator and restart without the flag to go live.
+
 ## OBS Browser Source
 
 1. In CommRelay open **Studio**: on the left, the on-stream surface list (chat, leaderboard, alerts, recap). **Add to OBS** opens Browser Source steps and all copyable URLs.
@@ -131,7 +141,7 @@ Open **Studio** in the CommRelay control panel.
 | **Message TTL** | How long a message stays on screen: chips **8 s**, **20 s**, or **Until replaced** (0 — do not remove by time). A custom value is in **Advanced**. |
 | **Font size** | Text size in the overlay, from **12 to 48 px**. |
 | **Spacing** | **Comfortable** — normal padding. **Compact** — denser when many lines are on screen. |
-| **Theme** | **Default** — cards with a semi-transparent background. **Text only** — text only, no background. **Cockpit panel** — shared HUD panel. **Cockpit popups** — separate MW5 HUD pop-up messages. **G-Rebels Cockpit popups** — pop-up messages in a gold aviation HUD style. The same theme styles chat and the leaderboard. |
+| **Theme** | **Default** — cards with a semi-transparent background. **Text only** — text only, no background. **MW5 Mercs** — separate MW5 HUD pop-up messages. **G-Rebels** — pop-up messages in a gold aviation HUD style. **Polar Night** — blue frosted cards, entry snow and icy rank emblems. The selected theme styles chat, leaderboards, alerts and the stream recap. |
 | **Presets** | A named look for a scene or game: theme, limit, TTL, density, text edge, platform marker, panel, plus leaderboard automatic/fixed sizing, title, layout (`panel` / `chips`), and rank cap. An older `config.json` without presets becomes the **Default** preset. |
 | **Follow / Pinned URL** | On the selected surface — **Follow active preset** (no `?preset=`). A pinned URL with `?preset=` is in **Add to OBS** or **Preview options** (⋯). Existing sources that already include `preset` keep working. |
 | **Preview** | The surface list on the left switches the preview (**Chat / Leaderboard / Alerts / Recap**); the leaderboard uses a fictitious top-5, and Recap uses an isolated sample that never changes production. Preview backdrop (white, checkerboard, game footage, black) is in **Preview options** (⋯). |
@@ -160,7 +170,7 @@ If published changes do not appear, check the selected preset and URL overrides,
 
 **Tip:** to compare themes, wait for several chat messages — the difference is not visible on an empty screen.
 
-For **Cockpit panel**, **Cockpit popups**, and **G-Rebels Cockpit popups** themes, panel size is set by the Browser Source size in OBS. Place the source over the desired scene area and the theme stretches to that rectangle.
+For **MW5 Mercs**, and **G-Rebels** themes, panel size is set by the Browser Source size in OBS. Place the source over the desired scene area and the theme stretches to that rectangle.
 
 **Chat should look like your stream, not a generic widget.** Need a message theme for your brand, game, or HUD style? I can make OBS styling for you. Write in [Telegram](https://t.me/mechastrider_apps/2).
 
@@ -217,6 +227,23 @@ Operator settings and characters live in `comm-relay.db`. Media stays in `overla
 
 Do not publish `config.pre-migration.json` if it contains an OAuth client secret or tokens.
 
+## Content packs in Git
+
+Open **Settings → Data → Content packs** to preview and transfer commands, greetings, characters and media, host reactions, award types, levels and achievements. Select the host section explicitly to switch the active host. Provider configuration, credentials and viewer history stay in the profile.
+
+Close CommRelay before using its installed executable against the profile. Start a v2 export in a new or empty directory. Commit the entire directory, including `pack.yaml`, the section directories with one JSON document per ID, and `media/`.
+
+```sh
+comm-relay-desktop pack export ./packs/my-stream --data-dir ./profile
+comm-relay-desktop pack validate ./packs/my-stream
+comm-relay-desktop pack import ./packs/my-stream --data-dir ./profile --dry-run
+comm-relay-desktop pack import ./packs/my-stream --data-dir ./profile --apply-host
+```
+
+Edits on both sides produce a per-record conflict. Unrelated records continue. Review both versions before choosing the source with `--resolve awards/clutch`. Removing a file keeps the profile entry. Use `--section achievements --id achievement_on_point` to include one achievement and its subject, or `--external-dependencies` to export the reference alone. Use `pack inspect`, `--json` or `pack --help` for automation. Exit 3 reports skipped conflicts or invalid records. Import v1 directly and export v2 into a separate directory. On macOS invoke the executable under `Contents/MacOS/`. The server executable also supports `pack`.
+
+To take the pack version for all selected records, enable **Import with replacement** before previewing or pass `--replace-existing` to the import command. Profile-only records are kept. `pack validate` checks the pack in a temporary profile and reports fields that need correction.
+
 ## Updating
 
 **Before launching the new version**, close CommRelay and copy the entire user-data directory, including `config.json`, `comm-relay.db`, any companion database files, and `overlay-assets`. The database holds viewers, XP, catalogs, and history; the assets folder holds images, audio, and portraits.
@@ -255,11 +282,11 @@ More on typical overlay and OBS issues on Linux: [`docs/FAQ.en.md`](docs/FAQ.en.
 
 - **Questions, suggestions, and feedback** — [Telegram support chat](https://t.me/mechastrider_apps/2).
 - **Source code and issues** — [GitHub](https://github.com/mechastrider/comm-relay).
-- In the admin panel: **Settings → About** (version and support links).
+- In the admin panel: **About** (version and support links).
 
 ### A message theme for your stream
 
-Built-in themes are only a starting point. If you want chat **in the style of your channel**, game, or scene, I can make an **OBS message theme** for you: colors, fonts, HUD, popups. Write in [Telegram](https://t.me/mechastrider_apps/2) — we can discuss references and what should appear on stream.
+Want your chat and alerts to match your channel or a favorite game? Get in touch on [Telegram](https://t.me/mechastrider_apps/2) or [GitHub](https://github.com/mechastrider/comm-relay/issues) to discuss colors, fonts and message styles for OBS, or a custom version of CommRelay with features for your stream. If you have a scene screenshot or design reference, include it.
 
 ## Support the author
 

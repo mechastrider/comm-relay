@@ -69,7 +69,16 @@ On first on-point catalog initialization of a database that does not already con
 - **THEN** a process restart MUST NOT recreate it
 
 ### Requirement: Achievement rules use bounded durable metrics
-Each achievement SHALL have a stable id, localized name and description, `enabled`, `secret`, `announce`, and repeat mode. Its active rule revision SHALL select exactly one metric from all-time messages, all-time XP, count of one award id, successful count of one command id, stream participation count, or contract-win count, plus a positive target. Award and command subjects MUST reference a currently existing catalog item when saved. Achievements MUST NOT grant XP or recursively contribute to any metric. Successful like and buff fires SHALL count toward the command-id metric. Rejected and cooldown social matches MUST NOT. Received `viewer_like` grants SHALL count toward the award-id metric. Buff XP MUST NOT count as an extra grant of the original operator award id.
+Each achievement SHALL have a stable ID, localized name and description, flags for enabled, secret and announce, and a repeat mode. Its rule SHALL select one metric and a positive target. Metrics are all-time messages, XP, grants of one award, successful uses of one command, stream participation, contract wins, or dispatched replies counted across any character, for one selected ID, or once per member of a fixed list. Unlocks MUST NOT grant XP or recursively contribute to a metric.
+
+#### Scenario: Save an award or command rule
+- **WHEN** a new condition refers to an award or command
+- **THEN** its subject must exist in the current catalog
+
+#### Scenario: Social command accounting
+- **WHEN** a like or buff command succeeds
+- **THEN** it counts toward its command metric, and a received viewer_like grant counts toward its award metric
+- **AND** rejected or cooldown matches do not count
 
 #### Scenario: Award-specific progress
 - **WHEN** an enabled achievement targets 10 grants of award `spotter` and a viewer receives the tenth successful grant
@@ -97,6 +106,11 @@ Each achievement SHALL have a stable id, localized name and description, `enable
 #### Scenario: Buff does not inflate Spotter
 - **WHEN** an achievement targets 10 grants of award `spotter` and Alice's Spotter is buffed five times
 - **THEN** the spotter grant count remains 1
+
+#### Scenario: Count a dispatched reply
+- **WHEN** a production addressed reply is dispatched to an identified viewer
+- **THEN** the viewer earns one count for its character and one towards any-character conditions
+- **AND** replay, audit cleanup, rejected requests, previews and unsolicited keyword reactions produce no extra count
 
 ### Requirement: Achievements support one-time and repeatable unlocks
 A one-time achievement SHALL unlock at most once per canonical viewer and rule revision. A repeatable achievement with target `N` SHALL unlock occurrences at `N`, `2N`, `3N`, and subsequent integer multiples, while preserving every occurrence. One committed cause MAY unlock multiple achievements and a level together.
@@ -205,3 +219,74 @@ Merging viewers SHALL preserve the `session_id` of every attributed unlock while
 #### Scenario: Duplicate occurrence from different sessions
 - **WHEN** both viewers hold the same occurrence and the earlier unlock belongs to an older session
 - **THEN** the surviving occurrence retains the older unlock time and that older session id
+
+### Requirement: Optional host voice for live level promotions
+The operator SHALL be able to enable a moderated host congratulation for an eligible live upward level change. The progression banner SHALL be published independently of voice generation. A voice clip SHALL play only alongside the matching promotion and only if ready before its deadline.
+
+#### Scenario: Live promotion with a host
+- **WHEN** an eligible promotion occurs with level alerts and host voice enabled
+- **THEN** the progression banner appears immediately and the host may congratulate the viewer by the new level title using the configured review policy
+- **AND** the OBS messages dock supports reviewing the candidate, identifying its viewer and performer, and approving or rejecting it
+
+#### Scenario: Promotion queued behind a reward
+- **WHEN** an award, contract payout or social award immediately precedes its promotion
+- **THEN** the host preparation deadline SHALL include both banner durations, capped by the AI job lifetime
+- **AND** a promotion without a preceding reward retains its own banner window
+
+#### Scenario: Late or ineligible congratulations
+- **WHEN** the clip misses its deadline, the banner is excluded, or the progression change is historical
+- **THEN** no congratulation is played
+
+### Requirement: Achievement artwork and catalog copies
+The operator SHALL be able to create an unsaved copy with its own identity, change its threshold, upload or remove a static SVG, JPEG or PNG icon up to 512 KiB, and preview the icon against light and dark backgrounds. Icons SHALL be presentation metadata. A locked secret achievement MUST conceal its icon in viewer detail.
+
+#### Scenario: Customize an existing achievement
+- **WHEN** the operator changes only its icon
+- **THEN** its revision and previously earned occurrences remain intact
+- **AND** clearing the icon restores the standard emblem
+
+#### Scenario: Copy a condition
+- **WHEN** the operator saves a copy with a different target
+- **THEN** both independent definitions retain their respective targets
+
+### Requirement: Fixed character reply list
+A `character_reply_count` revision MAY specify `subject_ids`. The system SHALL reject an empty list, blank or duplicate IDs, a simultaneous `subject_id`, and repeatable mode. Its target SHALL equal the list size. It SHALL count distinct listed responders in dispatched reply facts for the viewer. Order and catalog labels SHALL be irrelevant to revision identity.
+
+#### Scenario: Complete a fixed list
+- **WHEN** a viewer receives repeated replies from one of six selected characters
+- **THEN** progress is 1/6
+- **AND** the last missing responder triggers one ordinary live unlock or a silent historical unlock during reconciliation
+
+#### Scenario: Preserve progress as the character catalog evolves
+- **WHEN** a listed character is renamed or another character is added to the catalog
+- **THEN** the rule retains its selected IDs, target and progress
+- **AND** changing list membership in the editor creates a new revision while reordering IDs preserves the current revision
+
+### Requirement: Published AI response progress
+The system SHALL count each dispatched addressed reply or keyword reaction once for its originating viewer against all specified response type, character, character-scoped image and selected rule filters.
+
+#### Scenario: Published AI response progress
+- **WHEN** a published keyword reaction satisfies two enabled achievements
+- **THEN** both unlocks share one progression bundle and addressed reply counts are unchanged
+
+#### Scenario: Set a dispatch condition
+- **WHEN** an operator selects `ai_response_count` in Audience or posts an achievement
+- **THEN** optional `response_type` accepts `character_reply` or `keyword_reaction`, `character_id` identifies the final speaker, `image_id` identifies an image owned by that speaker, and `rule_id` identifies the selected keyword rule
+- **AND** an omitted filter accepts all values, changing a filter creates a revision, and the usual target, repeatable and secret settings apply
+
+#### Scenario: Publish after review
+- **WHEN** a queued or approved job reaches the committed dispatch transition
+- **THEN** its final prepared result supplies the stable IDs and the originating viewer owns the fact across restart and viewer merges
+- **AND** replay cannot produce another increment, and preview, greeting, speech, skip, reject or cancellation before dispatch cannot insert a fact
+
+#### Scenario: Upgrade and reconcile
+- **WHEN** a profile upgrades or new definitions are reconciled
+- **THEN** the durable addressed history supplies response type and character, and retained dispatched audits can additionally supply image and selected rule for a resolved viewer
+- **AND** missing evidence never satisfies a specific filter, historical unlocks are silent, and a live response only announces a threshold crossed by that response
+
+### Requirement: Progression recognition has a selectable rising motif
+New progression settings SHALL use the achievement motif and preserve the existing opt-in for announcements. Existing sound preferences SHALL survive upgrade.
+
+#### Scenario: Several simultaneous achievements
+- **WHEN** a single award unlocks two announced achievements
+- **THEN** the queued progression card plays its selected sound once after the award card

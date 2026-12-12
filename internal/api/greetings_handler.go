@@ -5,25 +5,20 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
-	"github.com/mechastrider/comm-relay/internal/command"
-	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 type greetingsHandler struct {
 	viewerStore *store.Store
-	cfgStore    *config.Store
-	hub         *Hub
 }
 
-func newGreetingsHandler(viewerStore *store.Store, cfgStore *config.Store, hub *Hub) *greetingsHandler {
-	return &greetingsHandler{viewerStore: viewerStore, cfgStore: cfgStore, hub: hub}
+func newGreetingsHandler(viewerStore *store.Store) *greetingsHandler {
+	return &greetingsHandler{viewerStore: viewerStore}
 }
 
 type greetingResponse struct {
@@ -78,8 +73,6 @@ type greetingRequest struct {
 	Layout         string `json:"layout"`
 	ImageFit       string `json:"image_fit"`
 	ImageSizePct   *int   `json:"image_size_pct"`
-	Viewer         string `json:"viewer"`
-	Message        string `json:"message"`
 }
 
 func greetingInput(request greetingRequest) store.Greeting {
@@ -119,7 +112,7 @@ func (h *greetingsHandler) handleUpdate(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if fields := greetingRequestFields(request, false); len(fields) > 0 {
+	if fields := greetingRequestFields(request); len(fields) > 0 {
 		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
 		return
 	}
@@ -131,51 +124,7 @@ func (h *greetingsHandler) handleUpdate(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, greetingFromStore(*greeting))
 }
 
-type greetingPreviewResponse struct {
-	DeliveredClients int `json:"delivered_clients"`
-}
-
-func (h *greetingsHandler) handlePreview(w http.ResponseWriter, r *http.Request) {
-	if h.hub == nil || h.cfgStore == nil {
-		writeError(w, http.StatusServiceUnavailable, "greeting preview unavailable")
-		return
-	}
-	request, ok := decodeGreetingRequest(w, r)
-	if !ok {
-		return
-	}
-	greeting := greetingInput(request)
-	if !validPreviewGreeting(greeting) {
-		writeError(w, http.StatusNotFound, "greeting not found")
-		return
-	}
-	if fields := greetingRequestFields(request, true); len(fields) > 0 {
-		writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
-		return
-	}
-	if err := validateGreetingPreview(greeting); err != nil {
-		writeGreetingError(w, r, "preview", err)
-		return
-	}
-	viewer := strings.TrimSpace(request.Viewer)
-	if viewer == "" {
-		viewer = "Studio Tester"
-	}
-	message := strings.TrimSpace(request.Message)
-	if message == "" {
-		message = "Hello from chat"
-	}
-	text := command.SubstituteTemplate(greeting.SplashTemplate, command.TemplateVars{Viewer: viewer, Streamer: h.cfgStore.Snapshot().StreamerDisplayName, Message: message})
-	payload, err := greetingAlertWirePayload(greeting, viewer, "", text, time.Now())
-	if err != nil {
-		clog.Errorf(r.Context(), "build greeting preview: %w", err)
-		writeError(w, http.StatusInternalServerError, "failed to preview greeting")
-		return
-	}
-	writeJSON(w, http.StatusOK, greetingPreviewResponse{DeliveredClients: h.hub.BroadcastDebug(payload)})
-}
-
-func greetingRequestFields(request greetingRequest, preview bool) map[string]string {
+func greetingRequestFields(request greetingRequest) map[string]string {
 	fields := map[string]string{}
 	if strings.TrimSpace(request.SplashTemplate) == "" {
 		fields["splash_template"] = "splash template is required"
@@ -186,21 +135,5 @@ func greetingRequestFields(request greetingRequest, preview bool) map[string]str
 	if request.DurationMs < 1 {
 		fields["duration_ms"] = "duration must be positive"
 	}
-	if preview {
-		if utf8.RuneCountInString(request.Viewer) > 64 {
-			fields["viewer"] = "must be 64 characters or fewer"
-		}
-		if utf8.RuneCountInString(request.Message) > 500 {
-			fields["message"] = "must be 500 characters or fewer"
-		}
-	}
 	return fields
-}
-
-func validPreviewGreeting(greeting store.Greeting) bool {
-	return greeting.ID == store.GreetingNewViewer || greeting.ID == store.GreetingReturningViewer
-}
-
-func validateGreetingPreview(greeting store.Greeting) error {
-	return store.ValidateGreetingPresentation(greeting)
 }
