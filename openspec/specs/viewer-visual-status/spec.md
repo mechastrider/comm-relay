@@ -38,7 +38,7 @@ Chat, leaderboard and Audience detail SHALL use the same built-in SVG emblem for
 - **AND** absent feedback MUST NOT reserve an empty row; present feedback MAY increase card height but MUST NOT change text width or its offset within the card
 
 ### Requirement: Authoritative bounded snapshots
-The server SHALL expose a read-only bounded status lookup for up to 100 platform/user-id pairs, returning their canonical viewer, current level and session id and remaining/capacity values. No lookup SHALL grant XP or create identities. Remaining uses SHALL reuse committed social-use accounting. Clients SHALL refresh after messages and command outcomes, on restoration/reconnect, and at least every five seconds while displaying known identities. Repeated identities MUST share state. Preview and debug surfaces MUST use synthetic data without live status lookup.
+The server SHALL expose a read-only bounded status lookup for up to 100 platform/user-id pairs, returning their canonical viewer, current level and session id and remaining/capacity values. No lookup SHALL grant XP or create identities. Remaining uses SHALL reuse committed social-use accounting. Clients SHALL refresh after messages and command outcomes, on restoration/reconnect, and at least every five seconds while displaying known identities. Repeated identities MUST share state. Sample preview surfaces MUST use synthetic data without live status lookup.
 
 #### Scenario: Session reset and level edit
 - **WHEN** a new stream starts or level quotas change

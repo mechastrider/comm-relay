@@ -16,6 +16,9 @@ const defaultRecentMessageCapacity = 100
 
 // MessageHistory keeps the most recent chat messages for admin and OBS dock clients.
 type MessageHistory struct {
+	// Serialize simulator ingestion with resets, including queued messages.
+	simulationMu   sync.Mutex
+	resetAt        map[string]time.Time
 	mu             sync.RWMutex
 	OnHidden       func()
 	hiddenMessages []bus.ChatMessage

@@ -21,13 +21,11 @@ export function isValidAlertEnvelope(alert) {
   if (alert.source === "ai_message") {
     return alert.points === 0 && nonBlankString(alert.job_id) && Number.isFinite(Date.parse(alert.expires_at));
   }
-  if (alert.source === "award") {
-    return alert.points > 0 && nonBlankString(alert.award_id) && nonBlankString(alert.award_name);
-  }
-  if (alert.source === "contract") {
-    return alert.points > 0 && nonBlankString(alert.contract_id) &&
-      nonBlankString(alert.contract_title) && nonBlankString(alert.contract_objective) &&
-      nonBlankString(alert.award_id) && nonBlankString(alert.award_name);
+  if (alert.source === "award" || alert.source === "contract") {
+    const contract = nonBlankString(alert.contract_id) && nonBlankString(alert.contract_title) &&
+      nonBlankString(alert.contract_objective);
+    return alert.points > 0 && nonBlankString(alert.award_name) &&
+      (contract || (alert.source === "award" && nonBlankString(alert.award_id)));
   }
   if (alert.source === "greeting") {
     return alert.points === 0 &&

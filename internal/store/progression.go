@@ -803,7 +803,7 @@ func ValidateProgressionAlertSettings(settings ProgressionAlertSettings) error {
 	if !allowedCatalogLayouts[strings.TrimSpace(strings.ToLower(settings.Layout))] || settings.SoundVolume < 0 || settings.SoundVolume > 100 || settings.DurationMs < 1 {
 		return ErrProgressionValidation
 	}
-	if err := validateCatalogSound(settings.Sound); err != nil {
+	if err := validateCatalogSound(settings.Sound); err != nil && settings.Sound != "achievement" {
 		return ErrProgressionValidation
 	}
 	return nil

@@ -169,7 +169,7 @@ func TestLivePromotionVoiceFollowsBannerAndOptIn(t *testing.T) {
 	client := &wsClient{send: make(chan []byte, 4)}
 	hub := &Hub{clients: map[*wsClient]struct{}{client: {}}}
 	publish := func() {
-		require.NoError(t, publishLiveProgression(ctx, hub, ai, db, result.ViewerID, 0, false, result.Progression))
+		require.NoError(t, publishLiveProgression(ctx, hub, ai, db, result.ViewerID, 0, false, result.Progression, 0))
 	}
 	publish()
 	require.NotContains(t, string(<-client.send), "event_id")
@@ -183,6 +183,7 @@ func TestLivePromotionVoiceFollowsBannerAndOptIn(t *testing.T) {
 	require.Len(t, jobs, 1)
 	require.Equal(t, result.Progression.LevelEventID, jobs[0].MessageID)
 	require.Equal(t, "level_up", jobs[0].Reaction)
+	require.LessOrEqual(t, jobs[0].ExpiresAt.Sub(jobs[0].CreatedAt), time.Duration(settings.DurationMs)*time.Millisecond)
 	require.NoError(t, db.UpdateProgressionAlertsDisabled(result.ViewerID, true))
 	publish()
 	require.Empty(t, client.send)
@@ -210,4 +211,38 @@ func TestOrdinaryChatRoutesOnlyEligibleKeywordMatches(t *testing.T) {
 	require.Equal(t, msg.Message, jobs[0].OriginalText)
 	_, ok := db.ViewerIDForIdentity(msg.Platform, msg.UserID)
 	require.True(t, ok)
+}
+
+func TestAwardGrant_WhenSimulationPromotesViewer_ExpectBothBannerDurationsForHost(t *testing.T) {
+	_, ai, cfg, db := testAIIngest(t)
+	ctx := t.Context()
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error { c.AIMessages.HostID = "mason"; return nil }))
+	settings, err := db.GetProgressionAlertSettings()
+	require.NoError(t, err)
+	settings.LevelEnabled, settings.HostVoice, settings.DurationMs = true, true, 5000
+	_, err = db.UpdateProgressionAlertSettings(*settings, time.Now())
+	require.NoError(t, err)
+	client := &wsClient{send: make(chan []byte, 8)}
+	hub := &Hub{clients: map[*wsClient]struct{}{client: {}}}
+	handler := newAwardsHandler(db, hub, nil, cfg, nil)
+	handler.ai = ai
+
+	before := time.Now()
+	rec := postAwardGrant(t, http.HandlerFunc(handler.handleGrant), `{"platform":"simulator","user_id":"alice","award_id":"mvp"}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.GreaterOrEqual(t, len(client.send), 2)
+	var award wireAlert
+	var promotion wireViewerProgression
+	require.NoError(t, json.Unmarshal(<-client.send, &award))
+	require.NoError(t, json.Unmarshal(<-client.send, &promotion))
+	require.Equal(t, "award", award.Source)
+	require.Positive(t, award.DurationMs)
+	require.NotEmpty(t, promotion.EventID)
+	require.Equal(t, settings.DurationMs, promotion.DurationMs)
+	jobs := ai.List(ctx, "", "", 10).Items
+	require.Len(t, jobs, 1)
+	require.Equal(t, promotion.EventID, jobs[0].MessageID)
+	window := time.Duration(award.DurationMs+promotion.DurationMs) * time.Millisecond
+	require.False(t, jobs[0].ExpiresAt.Before(before.Add(window)))
+	require.False(t, jobs[0].ExpiresAt.After(time.Now().Add(window)))
 }

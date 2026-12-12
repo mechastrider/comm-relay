@@ -49,6 +49,7 @@ type Store struct {
 	visibilityMu               sync.Mutex
 	hiddenAccounts             map[[2]string]bool
 	profileRevision            int64
+	simulation                 bool
 	mu                         sync.Mutex
 	db                         *sql.DB
 	path                       string

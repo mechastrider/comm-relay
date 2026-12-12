@@ -12,7 +12,11 @@ Any viewer SHALL be able to invoke an enabled snow, frost or fireworks command s
 - **THEN** the original end time is preserved and the dock receives the suppressed outcome
 
 ### Requirement: Transparent composition
-The `/overlay/effects/` Browser Source SHALL use the full source rectangle, leave the underlying live scene moving, and become fully transparent by the configured duration (1000–120000 milliseconds). The server SHALL broadcast a live `screen_effect` frame with `effect` (the command action) and `duration_ms`, plus `effect_density_pct` when configured, after accepting the command.
+The `/overlay/effects/` Browser Source SHALL use the full source rectangle, leave the underlying live scene moving, and become fully transparent by the configured duration (1000–120000 milliseconds). The server SHALL broadcast a live `screen_effect` frame with `effect` (the command action) and `duration_ms`, plus `effect_density_pct` when configured, after accepting the command. The server SHALL include `timing_seed` so clients can reproduce the same firework launch schedule.
+
+#### Scenario: Shared firework timing
+- **WHEN** the app and OBS receive the same seeded effect
+- **THEN** both compute the same relative whistle and burst times while artwork remains randomized
 
 #### Scenario: Frost finishes
 - **WHEN** the duration elapses
@@ -54,3 +58,15 @@ An enabled effect action SHALL optionally listen to ordinary viewer messages usi
 #### Scenario: Several actions match
 - **WHEN** several enabled actions match a single ordinary message
 - **THEN** the first available action in trigger order starts, skipping active or cooling effects
+
+### Requirement: Fireworks and frost have independent audio levels
+The effects source SHALL play a launch whistle and one pop per visible firework burst and a short crackle for frost. Studio SHALL preview levels from 0 to 100 and include the selected levels in the OBS source URL.
+
+#### Scenario: Mute frost
+- **WHEN** frost volume is zero and fireworks volume is positive
+- **THEN** both animations remain visible and only fireworks plays audio
+
+#### Scenario: Rehearse successive bursts
+- **WHEN** the operator plays fireworks in Studio
+- **THEN** each pop begins on the first frame showing that burst's sparks, using the same timing as the OBS source
+- **AND** Studio indicates playback, mute or unavailable audio based on the preview audio context

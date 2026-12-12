@@ -5,6 +5,40 @@ import { test, expect } from "./fixtures";
 // Exercise the real scrollbar gutter in headless Chromium.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
+test("host voice arriving after MVP plays with the level in the app and overlay", async ({ page, runtime }) => {
+  const overlay = await page.context().newPage();
+  const sockets: WebSocketRoute[] = [];
+  for (const target of [page, overlay]) {
+    await target.routeWebSocket("**/ws", socket => { sockets.push(socket); });
+    await target.route("**/overlay/assets/host.wav*", route => route.fulfill({
+      contentType: "audio/wav", body: Buffer.from(silentWave(), "base64"),
+    }));
+    await target.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = async function () {
+        await play.call(this);
+        if (this.src.includes("host.wav")) performance.mark("host-played");
+      };
+    });
+  }
+  await page.reload();
+  await page.locator("#live-contracts-tab").click();
+  await overlay.goto(runtime.url + "/overlay/alert");
+  await expect.poll(() => sockets.length).toBe(2);
+  const send = (frame: object) => sockets.forEach(socket => socket.send(JSON.stringify(frame)));
+  send({ type: "alert", source: "award", award_id: "mvp", award_name: "MVP",
+    name: "Alice", text: "MVP", points: 100, duration_ms: 1000 });
+  send({ type: "viewer_progression", event_id: "promotion", viewer_id: "alice",
+    display_name: "Alice", level: { title: "Regular" }, sound_volume: 70, duration_ms: 4000 });
+  await expect(overlay.locator(".alert-splash--award")).toBeVisible();
+  await expect(overlay.locator(".alert-progression-level")).toHaveText("Regular");
+  send({ type: "level_voice", event_id: "promotion", job_id: "host", sound_file: "host.wav",
+    duration_ms: 1000, expires_at: new Date(Date.now() + 3500).toISOString() });
+  for (const target of [page, overlay]) {
+    await expect.poll(() => target.evaluate(() => performance.getEntriesByName("host-played").length)).toBe(1);
+  }
+});
+
 test("public AI rows bypass command hiding and preserve safe source on reload", async ({page,runtime})=>{
  const cfg=await (await page.request.get(runtime.url+"/api/config")).json();
  cfg.hide_command_messages=true;
@@ -92,7 +126,7 @@ test("Studio rehearses a sample and replays a saved reply without another paid r
   await page.locator('[data-studio-add-to-obs-action="done"]').click();
   await page.locator("#studio-surface-alerts").click();
   const preview = page.frameLocator("#overlay-preview-frame");
-  await expect(preview.locator(".alert-splash--progression.alert-splash--layout-banner")).toBeVisible();
+  await expect(preview.locator(".alert-splash--progression.alert-splash--layout-card")).toBeVisible();
   await page.getByLabel("Alert scenario").selectOption("reply");
   const banner = preview.locator(".alert-splash--dialogue");
   await expect(banner).toHaveClass(/alert-splash--layout-banner/);

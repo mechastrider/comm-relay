@@ -30,11 +30,14 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
   const queueDialog = document.getElementById("interactive-queue");
   const queueFrame = document.getElementById("queue-frame");
-  document.getElementById("open-queue").addEventListener("click", () => {
-    queueFrame.title = t("interactive.queue");
-    queueFrame.src = "/#/dock-queue";
+  function openDockPanel(route, title) {
+    document.getElementById("queue-title").textContent = title;
+    queueFrame.title = title;
+    queueFrame.src = "/#/" + route;
     queueDialog.showModal();
-  });
+  }
+  document.getElementById("open-queue").addEventListener("click", () => openDockPanel("dock-queue", t("interactive.queue")));
+  document.getElementById("open-contracts").addEventListener("click", () => openDockPanel("dock-contracts", t("contracts.dock")));
   queueDialog.addEventListener("close", () => queueFrame.removeAttribute("src"));
   async function refreshQueueCount() {
     const count = document.getElementById("queue-count");

@@ -216,7 +216,7 @@ test("schedules unknown sources as commands and starts empty after reload", func
   assert.deepEqual(reloadedPage.snapshot(), { visible: null, awards: [], commands: [] });
 });
 
-test("clears the visible alert and both pending lanes for a global debug reset", function () {
+test("clears the visible alert and both pending lanes when monitoring resets", function () {
   const scheduler = createAlertScheduler({ now: () => 0 });
   scheduler.enqueue(alert("visible"));
   scheduler.enqueue(alert("award", "award"));
@@ -227,7 +227,7 @@ test("clears the visible alert and both pending lanes for a global debug reset",
   assert.deepEqual(scheduler.snapshot(), { visible: null, awards: [], commands: [] });
 });
 
-test("keeps the complete compact debug alert burst through command, award, command lifecycle", function () {
+test("preserves command, award, command order during a short burst", function () {
   let clock = 0;
   const burstDurationMs = 1_200;
   const scheduler = createAlertScheduler({ now: () => clock });

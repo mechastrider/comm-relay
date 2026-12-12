@@ -516,6 +516,13 @@
   transform-origin: center;
 }
 
+#progression-preview iframe {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 42dvh, 400px);
+  border: 0;
+}
+
 .overlay-preview-viewport iframe {
   display: block;
   width: 100%;

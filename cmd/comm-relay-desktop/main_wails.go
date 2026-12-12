@@ -157,12 +157,10 @@ func (a *desktopApp) startup(ctx context.Context) {
 	a.relay = app
 	a.adminURL = app.AdminURL()
 	a.navMu.Unlock()
-	addr := cfg.ListenAddr()
 	if simulateChatFlag {
-		addr = opts.Addr
 		runtime.BrowserOpenURL(ctx, app.AdminURL()+"simulator/")
 	}
-	app.LogStartup(ctx, addr, opts.ConfigPath, a.webRoot(), logSession.FilePath())
+	app.LogStartup(ctx, opts.ConfigPath, a.webRoot(), logSession.FilePath())
 	clog.Info(ctx, "comm-relay desktop ready", slog.String("admin_url", a.adminURL))
 	a.tryNavigateAdmin()
 }
@@ -279,7 +277,7 @@ func main() {
 	flag.StringVar(&webRootFlag, "web", "", "path to web static assets on disk (default: embedded)")
 	flag.BoolVar(&debugFlag, "debug", false, "enable debug logging")
 	dataDir := flag.String("data-dir", "", "profile directory")
-	flag.BoolVar(&simulateChatFlag, "simulate-chat", false, "open a local test chat with its own profile")
+	flag.BoolVar(&simulateChatFlag, "simulate", false, "open test chat on the normal port with isolated activity")
 	flag.Parse()
 	if *dataDir != "" {
 		if configPathFlag != "" {

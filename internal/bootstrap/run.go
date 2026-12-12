@@ -18,21 +18,24 @@ import (
 
 // Options configures process startup.
 type Options struct {
-	simulateChat bool
-	ConfigPath   string
-	Desktop      bool
-	SecretsDir   string
-	SecretEnv    []string
-	Addr         string
-	WebRoot      string
-	Debug        bool
+	simulationSource string
+	ConfigPath       string
+	Desktop          bool
+	SecretsDir       string
+	SecretEnv        []string
+	Addr             string
+	WebRoot          string
+	Debug            bool
 }
 
-// WithChatSimulator selects a persistent child profile and a dedicated loopback listener.
+// WithChatSimulator uses the normal port and a persistent child profile for test activity.
 func (opts Options) WithChatSimulator() Options {
-	opts.simulateChat = true
+	if opts.ConfigPath == "" {
+		opts.ConfigPath = "config.json"
+	}
+	opts.simulationSource = opts.ConfigPath
 	opts.ConfigPath = filepath.Join(filepath.Dir(opts.ConfigPath), "chat-simulator", "config.json")
-	opts.Addr = "127.0.0.1:17879"
+	opts.Addr = ""
 	opts.SecretsDir = ""
 	opts.SecretEnv = nil
 	return opts
@@ -62,11 +65,6 @@ func Run(opts Options) error {
 	logging.LogSessionStarted(context.Background(), logSession)
 	runnable.SetLogger(slog.Default())
 
-	addr := opts.Addr
-	if addr == "" {
-		addr = cfg.ListenAddr()
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -74,7 +72,7 @@ func Run(opts Options) error {
 		return errors.Errorf("start app: %w", err)
 	}
 
-	app.LogStartup(ctx, addr, opts.ConfigPath, opts.WebRoot, logSession.FilePath())
+	app.LogStartup(ctx, opts.ConfigPath, opts.WebRoot, logSession.FilePath())
 
 	<-ctx.Done()
 

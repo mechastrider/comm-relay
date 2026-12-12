@@ -1,3 +1,5 @@
 ## Local state
 
-The simulator uses the existing locked profile format in a dedicated chat-simulator child directory. Existing production retention applies: session history, viewer identities, XP and awards survive restart, while recent dock lines are a bounded in-memory feed. No new table, migration or content-pack section is needed. Operators can use existing pack import to supply commands and awards. The launch flag and simulated viewer activity are local to the instance.
+Back up an existing simulator database before its first catalog refresh. Track completion in store_bootstrap.
+
+Refresh public settings, catalogs and referenced media on launch from the locked ordinary profile. The simulator owns its SQLite database, media copies and credentials in chat-simulator. Test catalog edits are temporary. Viewer identities, session history, XP, unlocks and contract outcomes persist only in the child profile. Recent dock lines are in memory. No pack format or database schema change.

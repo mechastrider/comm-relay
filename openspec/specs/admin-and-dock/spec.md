@@ -15,21 +15,30 @@ The Live contract workflow SHALL be labelled “Зрительские нагр�
 - **AND** announcing, awarding, repeating, and closing a reward retain their existing behavior
 
 ### Requirement: Command audio monitoring in the application
-The admin SHALL expose one labelled, keyboard-accessible setting for playing command and automatic-greeting sounds in the app, default enabled and independent of message notifications. While enabled, live command and greeting alert events SHALL play their existing custom sound file or built-in tone at the event's volume, throughout admin navigation and without an OBS overlay being open. Safe custom files MUST take precedence over built-in tones; silence and zero volume MUST remain silent. Award, progression, and contract alerts MUST NOT acquire audible app playback from this setting. No speech synthesis SHALL be added. The setting MUST NOT be split into separate command and greeting controls.
+The admin SHALL mirror all live OBS sounds by default across navigation without requiring OBS. One accessible switch (`admin.command_sound_enabled`) controls monitoring independently of message notifications. The app SHALL respect event volume, silence, safe custom file priority, scheduling and cancellation. Isolated rehearsals MUST NOT trigger a second copy.
+
+#### Scenario: Live alert coverage
+- **WHEN** a command, greeting, award, contract, achievement, promotion or character alert has audio
+- **THEN** the app plays it in the same alert slot as the overlay
+- **AND** matching level speech follows the overlay rules for queued, visible, cancelled and expired events
+
+#### Scenario: Screen effect monitoring
+- **WHEN** an audible screen effect starts during an alert
+- **THEN** the app plays it independently at the local Studio level, default 70 percent
+- **AND** zero volume and snow stay silent
 
 #### Scenario: Command voice clip
-- **WHEN** a live command alert with a stored sound file arrives while app command audio is enabled
+- **WHEN** a live command alert with a stored sound file arrives while app monitoring is enabled
 - **THEN** the app plays that clip at its configured volume
 - **AND** the same command remains independently audible in the alert overlay
 
 #### Scenario: Greeting voice clip
 - **WHEN** a live automatic-greeting alert with a stored sound file arrives while the same setting is enabled
 - **THEN** the app plays that greeting clip at its configured volume
-- **AND** award, progression, and contract alerts stay silent in the app
 
 #### Scenario: Disable monitoring
 - **WHEN** the operator saves the setting as disabled
-- **THEN** active app command audio and pending playback stop
+- **THEN** active sounds and pending playback stop
 - **AND** overlay audio and message notification settings are unaffected
 
 #### Scenario: Playback recovery
@@ -773,7 +782,7 @@ The Journal tab and viewer-detail history SHALL appear only in the admin console
 - **THEN** the dock remains a messages-only log without reward history
 
 ### Requirement: Live provides a viewer contracts workspace
-Live SHALL include a localized Viewer rewards view. With no active contract it SHALL show labeled title and objective fields, an existing-reward selector that exposes reward name and XP, and an Announce action. With an active contract it SHALL show the snapshotted title, objective, reward, and announcement time plus actions to announce again, award a winner, or close without result. Loading, empty-catalog, validation, conflict, persistence-error, and retry states MUST be explicit and MUST NOT discard entered draft text after a failed open.
+Live SHALL offer a localized contract workspace with labeled title, objective, direct XP and optional catalog reward fields. An active contract SHALL show its frozen terms and announcement time with repeat, award and close actions. The form SHALL explain loading, validation and request failures, preserve failed drafts and permit retry.
 
 #### Scenario: Draft and announce
 - **WHEN** the operator enters valid contract text, selects an award, and activates Announce
@@ -781,11 +790,15 @@ Live SHALL include a localized Viewer rewards view. With no active contract it S
 
 #### Scenario: Reward catalog is empty
 - **WHEN** no award types exist
-- **THEN** Announce is unavailable and the UI explains that an award must first be created in Audience
+- **THEN** the operator can still announce a direct XP contract
 
 #### Scenario: Another client opened a contract
 - **WHEN** opening the draft returns HTTP 409
 - **THEN** the view reloads current state, preserves the draft locally, and explains the conflict
+
+#### Scenario: Confirm a winner inside the OBS messages dock
+- **WHEN** the operator opens Contracts from the messages dock and selects a viewer
+- **THEN** the embedded workspace shows the viewer, contract title, objective and payout before confirmation and reports success or a recoverable failure
 
 ### Requirement: Winner selection is deliberate and accessible
 Award winner SHALL open a labeled searchable canonical-viewer picker using current Audience data and distinguish duplicate display names with platform context. Activating a result SHALL visibly mark that option and name the selected viewer; continuing SHALL stay unavailable until a viewer is selected. The final award action and close-without-result action MUST each require confirmation naming the contract and consequence. Focus SHALL move into the confirmation surface and return to the invoking control on cancellation. Success SHALL clear the active view; failure SHALL keep it and allow retry.
@@ -827,16 +840,15 @@ The OBS messages dock SHALL present the ordinary Show for N seconds, Pin/Resume,
 - **THEN** contract controls disappear and ordinary leaderboard controls and visibility policy resume unchanged
 
 ### Requirement: Unsaved admin drafts use an application confirmation dialog
-The admin SHALL use its shared, styled `<dialog>` confirmation rather than a native browser confirmation for every action that discards unsaved changes. The Greeting catalog and editable Settings sections MUST use this dialog. It SHALL explain that the current draft will be lost, offer a safe cancel action and an explicit discard action, restore focus to the initiating control after cancel, and prevent the discarded navigation or reset when canceled.
+The admin SHALL use its shared, styled `<dialog>` confirmation rather than a native browser confirmation for every action that discards unsaved changes. The progression catalog and editable Settings sections MUST use this dialog. It SHALL explain that the current draft will be lost, offer a safe cancel action and an explicit discard action, restore focus to the initiating control after cancel, and prevent the discarded navigation or reset when canceled.
 
-#### Scenario: Keep greeting draft
-- **WHEN** the operator edits a greeting and selects another greeting, then chooses to keep editing
-- **THEN** the application dialog closes, focus returns to the selected catalog row, and the current greeting draft remains unchanged
+#### Scenario: Keep progression draft
+- **WHEN** the operator edits a level and selects another level, then chooses to keep editing
+- **THEN** the application dialog closes, focus returns to the selected catalog row, and the current level draft remains unchanged
 
 #### Scenario: Discard Settings section draft
 - **WHEN** the operator edits a Settings section and changes section or chooses Reset, then confirms discard
 - **THEN** the application dialog closes and the selected section or baseline reset proceeds without a native browser dialog
-
 
 ### Requirement: Viewer detail can suppress automatic greetings
 The Audience viewer inspector SHALL expose `Exclude from automatic greetings` beside the existing leaderboard visibility preference, with persistent helper text explaining that it affects both greeting types. Saving the control MUST update that canonical viewer and MUST NOT trigger a greeting immediately when exclusion is removed.
@@ -931,11 +943,11 @@ Selecting an archive row SHALL open that session's detail with aggregate totals,
 - **THEN** the body scrolls while Archive tabs, Back, and close-adjacent chrome remain reachable
 
 ### Requirement: Achievement administration uses the catalog editor pattern
-The Achievements section SHALL provide a searchable and filterable catalog list beside a detail editor. Rows SHALL summarize the condition and expose enabled, secret, and repeatable states. The editor SHALL group identity, condition, and behavior fields, show a readable condition preview, validate inline, and provide Save, Delete, and Test unlock actions. Changing a rule field MUST require confirmation that a new revision and silent reconciliation will be created. Test unlock MUST use only the isolated debug audience and MUST NOT save a dirty draft.
+The Achievements section SHALL provide a searchable and filterable catalog list beside a detail editor. Rows SHALL summarize the condition and expose enabled, secret, and repeatable states. The editor SHALL group identity, condition, and behavior fields, show a readable condition preview, validate inline, and provide Save, Delete, and Test unlock actions. Changing a rule field MUST require confirmation that a new revision and silent reconciliation will be created. Test unlock MUST show the current draft locally without saving it.
 
 #### Scenario: Test a dirty achievement draft
 - **WHEN** the operator edits an achievement presentation and chooses Test unlock
-- **THEN** the draft is previewed on connected debug alert overlays without persistence or production broadcast
+- **THEN** the dialog renders its current name and icon via the isolated alert renderer without persistence or production broadcast
 
 #### Scenario: Save a condition change
 - **WHEN** the operator confirms changing the metric or target
@@ -949,11 +961,12 @@ The Levels section SHALL use the same list-and-editor pattern, display rows auto
 - **THEN** an inline threshold error is shown and the catalog remains unchanged
 
 ### Requirement: Unlock alert settings are shared and testable
-The Unlock alerts section SHALL configure global achievement and level notification toggles plus shared layout, built-in sound or silence, volume, and duration. It SHALL provide separate isolated Test achievement and Test level-up actions. Per-achievement custom media MUST NOT be offered in this change.
+The Unlock alerts section SHALL configure global achievement and level notification toggles plus shared layout, built-in sound or silence, volume, and duration. The level and achievement editors SHALL offer local draft checks with replay and close controls.
 
 #### Scenario: Preview level alert settings
 - **WHEN** the operator changes sound and duration without saving and chooses Test level-up
-- **THEN** the complete bounded draft is sent only to the debug overlay audience
+- **THEN** the local preview renders the draft title and rank emblem with the current presentation settings without opening a WebSocket
+- **AND** closing the dialog returns focus to Test and retains the draft
 
 ### Requirement: Viewer surfaces summarize progression
 Viewer directory rows SHALL show the current title as a compact badge or secondary line without adding a table column or sort mode. Viewer detail SHALL show the current title, an accessible progress bar toward the next level, unlocked achievements with repeat counts, non-secret in-progress achievements, and a `Do not show progression alerts for this viewer` control. Live progression frames SHALL refresh the affected visible row and card without a full reload.
@@ -1020,28 +1033,14 @@ Every existing OBS setup surface that lists production Browser Sources SHALL inc
 - **WHEN** a recap becomes visible
 - **THEN** the message dock remains unchanged
 
-### Requirement: Dedicated overlay test surfaces work without Studio test panel
-
-Dedicated pages at `/overlay/test/chat`, `/overlay/test/leaderboard`, and `/overlay/test/alert` SHALL connect only to `/ws/overlay-debug` and MUST NOT subscribe to production `/ws`. The local actions `POST /api/overlay-debug/scenario/fire` and `POST /api/overlay-debug/session/reset` SHALL remain available with the typed validation defined in http-api. As of 2026-09-05 the Studio test-mode toggle, scenario panel, and in-Studio URL copy for debug scenarios are **not** present in admin markup; restoring them requires an explicit product decision under OQ-002. Operator documentation SHALL describe how to configure OBS Browser Sources on the dedicated test paths and invoke scenarios through the local API until Studio controls return.
-
-#### Scenario: Test alert surface is fail-closed
-- **WHEN** OBS loads `/overlay/test/alert` while production alert sources use `/overlay/alert`
-- **THEN** the test source receives only debug-channel frames and appearance settings
-- **AND** production sources receive no debug frames
-
-#### Scenario: API scenario without Studio UI
-- **WHEN** a client posts a valid scenario to `/api/overlay-debug/scenario/fire` with one connected debug socket
-- **THEN** the response reports `delivered_clients` of one
-- **AND** no product repository or config mutation occurs
-
 ### Requirement: Production OBS URL copy remains unchanged
 
-Existing Studio and setup copy actions for production `/overlay`, `/overlay/leaderboard`, `/overlay/alert`, `/overlay/recap`, and `/dock/messages` MUST remain available and MUST NOT be replaced by test-only URLs in those primary controls.
+Existing Studio and setup copy actions for production `/overlay`, `/overlay/leaderboard`, `/overlay/alert`, `/overlay/recap`, and `/dock/messages` MUST remain available in both ordinary and simulated sessions.
 
 #### Scenario: Production chat URL copy
 - **WHEN** the operator copies the primary chat Browser Source URL from Studio setup
 - **THEN** the URL uses `/overlay` or pinned `?preset=` forms
-- **AND** does not use `/overlay/test/chat`
+- **AND** the same source works with the isolated simulator after restarting with `-simulate`
 
 ### Requirement: Recap dialog switches session and all-time windows
 The Recap dialog Current stream view SHALL offer a keyboard-reachable window switch between session recap and all-time status. Choosing session SHALL use the existing Show recap confirmation and capture rules. Choosing all-time SHALL show all-time on `/overlay/recap` without a capture confirmation and MUST NOT claim that a snapshot was stored. While recap is visible, switching windows MUST NOT start a new stream. History view MUST NOT gain an on-air all-time replay action.
@@ -1142,7 +1141,6 @@ Russian diagnostics and hints SHALL use translated headings and actual localized
 #### Scenario: Russian settings copy
 - **WHEN** the operator reads diagnostics, proxy or activity settings in Russian
 - **THEN** no raw runtime translation key, English Network tab name or unexplained eligible term appears
-
 
 ### Requirement: Live Events navigation
 Live SHALL provide an Events tab beside Messages using the existing keyboard-accessible tab navigation. Events SHALL follow the live-events capability, including current-session filtering, durable reads and stable history browsing. The existing OBS dock MUST retain its messages view without a new mode or route.

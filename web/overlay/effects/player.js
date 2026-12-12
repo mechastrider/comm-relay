@@ -1,3 +1,5 @@
+import { effectAudio, fireworkSchedule, launchFraction, frostSpan } from "./sound.js?v=3";
+
 const canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
 const active = new Map();
@@ -68,7 +70,8 @@ function frostCorner(density) {
   return { layers, radius: between(100, 210) };
 }
 
-function frost(density) {
+function frost(density, durationMs, cue) {
+  cue("frost", frostSpan(durationMs));
   const corners = Array.from({ length: 4 }, () => frostCorner(density));
   return (p, _seconds, height) => {
     ctx.strokeStyle = "#cef6ff";
@@ -99,14 +102,9 @@ function frost(density) {
   };
 }
 
-function fireworks(density, durationMs) {
+function fireworks(density, durationMs, cue, seed) {
   const seconds = durationMs / 1000;
-  const count = Math.max(1, Math.round(Math.max(2, seconds) * density));
-  const typicalSpan = Math.min(0.55, 2.2 / seconds);
-  const bursts = Array.from({ length: count }, (_, i) => {
-    const slot = i === 0 || i === count - 1 ? i : i + between(-0.44, 0.44);
-    const start = slot / Math.max(1, count - 1) * (1 - typicalSpan);
-    const span = i === count - 1 ? 1 - start : Math.min(1 - start, typicalSpan * between(0.72, 1.22));
+  const bursts = fireworkSchedule(density, durationMs, seed).map(({start, span}) => {
     const radius = between(54, 138);
     const hue = between(0, 360);
     const rings = [0.46, 1].map((scale, ring) => {
@@ -120,7 +118,7 @@ function fireworks(density, durationMs) {
       });
       return { sparks, color };
     });
-    return { start, span, rings, x: between(80, 920), y: between(0.15, 0.53),
+    return { start, span, rings, launched: false, flashed: false, x: between(80, 920), y: between(0.15, 0.53),
       launchOffset: between(-105, 105), gravity: between(28, 82), width: between(1.25, 2.45) };
   });
   return (p, _seconds, height) => {
@@ -129,15 +127,23 @@ function fireworks(density, durationMs) {
       if (phase <= 0 || phase >= 1) continue;
       const y = height * b.y;
       ctx.lineWidth = b.width;
-      if (phase < 0.24) {
-        const remaining = (1 - phase / 0.24) ** 1.6;
+      if (phase < launchFraction) {
+        if (!b.launched) {
+          b.launched = true;
+          cue("whistle", (launchFraction - phase) * b.span * seconds);
+        }
+        const remaining = (1 - phase / launchFraction) ** 1.6;
         const x = b.x + b.launchOffset * remaining, top = y + (height - y) * remaining;
         ctx.globalAlpha = 0.9;
         ctx.strokeStyle = "#fff2c4";
         line(x, top, x + b.launchOffset * 0.015, top + 12);
         continue;
       }
-      const t = (phase - 0.24) / 0.76;
+      if (!b.flashed) {
+        b.flashed = true;
+        cue("burst");
+      }
+      const t = (phase - launchFraction) / (1 - launchFraction);
       ctx.globalAlpha = (1 - t) ** 0.75;
       const travel = 1 - (1 - t) ** 2, drop = b.gravity * t * t;
       for (const { sparks, color } of b.rings) {
@@ -173,7 +179,7 @@ function frame(now) {
   if (active.size) requestAnimationFrame(frame);
 }
 
-function play(key, duration, densityPct) {
+function play(key, duration, densityPct, preview, seed) {
   const create = renderers.get(key);
   if (!create || !Number.isInteger(duration) || duration < 1000 || duration > 120000) return;
   const now = performance.now();
@@ -181,7 +187,9 @@ function play(key, duration, densityPct) {
   // final frame delayed locally by rendering or WebSocket delivery.
   if (!active.size) requestAnimationFrame(frame);
   const density = Number.isInteger(densityPct) && densityPct >= 10 && densityPct <= 300 ? densityPct / 100 : 1;
-  active.set(key, { start: now, duration, draw: create(density, duration) });
+  const volume = Number(query.get(key + "_volume") ?? 70);
+  const cue = key === "effect_snow" ? null : effectAudio(volume, preview);
+  active.set(key, { start: now, duration, draw: create(density, duration, cue, seed) });
 }
 
 let retry = 500;
@@ -197,7 +205,7 @@ function connect() {
   socket.onmessage = ({ data }) => {
     let event;
     try { event = JSON.parse(data); } catch { return; }
-    if (event?.type === "screen_effect") play(event.effect, event.duration_ms, event.effect_density_pct);
+    if (event?.type === "screen_effect") play(event.effect, event.duration_ms, event.effect_density_pct, undefined, event.timing_seed);
   };
 }
 
@@ -207,5 +215,9 @@ if (query.has("preview")) {
   if (["white", "dark", "checker", "scene"].includes(background)) {
     document.documentElement.classList.add("overlay-preview--" + background);
   }
-  play(query.get("effect"), Number(query.get("duration_ms")), Number(query.get("effect_density_pct")));
+  const start = preview => play(query.get("effect"), Number(query.get("duration_ms")),
+    Number(query.get("effect_density_pct")), preview);
+  if (query.has("studio")) {
+    window.addEventListener("studio-play-effect", event => start(event.detail), {once: true});
+  } else start();
 } else connect();

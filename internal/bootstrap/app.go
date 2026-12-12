@@ -40,6 +40,8 @@ import (
 // App runs CommRelay HTTP services and connectors until stopped.
 type App struct {
 	simulateChat bool
+	listenAddr   string
+	sourceLock   *os.File
 	profileLock  *os.File
 	Config       *config.Store
 	eventBus     *bus.Bus
@@ -65,6 +67,19 @@ func New(opts Options) (*App, error) {
 			_ = lock.Close()
 		}
 	}()
+	simulate := opts.simulationSource != ""
+	var sourceLock *os.File
+	if simulate {
+		sourceLock, err = packlock.Profile(filepath.Dir(opts.simulationSource), false)
+		if err != nil {
+			return nil, errors.Errorf("close the live instance before simulation: %w", err)
+		}
+		defer func() {
+			if !owned {
+				_ = sourceLock.Close()
+			}
+		}()
+	}
 	viewerStore, cfgStore, err := openProfile(opts)
 	if err != nil {
 		return nil, errors.Errorf("open profile: %w", err)
@@ -88,6 +103,9 @@ func New(opts Options) (*App, error) {
 	addr := opts.Addr
 	if addr == "" {
 		addr = cfg.ListenAddr()
+		if simulate {
+			addr = "127.0.0.1" + addr
+		}
 	}
 
 	webRoot := opts.WebRoot
@@ -159,7 +177,7 @@ func New(opts Options) (*App, error) {
 	viewerIngest.SetAIMessages(aiMessages)
 	viewerIngest.SetMessageHistory(history)
 	var simulatorBus *bus.Bus
-	if opts.simulateChat {
+	if simulate {
 		simulatorBus = eventBus
 	}
 	handler, err := api.NewHandler(api.Options{
@@ -221,7 +239,7 @@ func New(opts Options) (*App, error) {
 		runnable.Func(progressionReconciler.Run).Name("progression-reconciliation"),
 	}
 
-	if !opts.simulateChat {
+	if !simulate {
 		mgr.RegisterService(
 			runnable.Func(func(ctx context.Context) error {
 				emoteRefresher.Run(ctx)
@@ -247,7 +265,7 @@ func New(opts Options) (*App, error) {
 
 	closeViewerStore = false
 	owned = true
-	return &App{simulateChat: opts.simulateChat, Config: cfgStore, profileLock: lock,
+	return &App{simulateChat: simulate, listenAddr: addr, sourceLock: sourceLock, Config: cfgStore, profileLock: lock,
 		eventBus:    eventBus,
 		runner:      mgr,
 		viewerStore: viewerStore,
@@ -311,6 +329,10 @@ func (a *App) Stop(ctx context.Context) error {
 		}
 		a.viewerStore = nil
 	}
+	if a.sourceLock != nil {
+		_ = a.sourceLock.Close()
+		a.sourceLock = nil
+	}
 	if a.profileLock != nil {
 		_ = a.profileLock.Close()
 		a.profileLock = nil
@@ -320,6 +342,6 @@ func (a *App) Stop(ctx context.Context) error {
 }
 
 // LogStartup logs listen address and connector list after Start succeeds.
-func (a *App) LogStartup(ctx context.Context, addr, configPath, webRoot, logFile string) {
-	logStartup(ctx, addr, configPath, webRoot, logFile, a.simulateChat)
+func (a *App) LogStartup(ctx context.Context, configPath, webRoot, logFile string) {
+	logStartup(ctx, a.listenAddr, configPath, webRoot, logFile, a.simulateChat)
 }

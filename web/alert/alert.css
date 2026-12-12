@@ -77,6 +77,12 @@ body {
   flex: 0 0 auto;
 }
 
+.alert-splash .viewer-level-badge svg {
+  width: 100%;
+  height: 100%;
+}
+
+.alert-splash .viewer-level-badge,
 .alert-splash .alert-emblem {
   grid-area: avatar;
   width: var(--alert-portrait-size);
@@ -982,8 +988,32 @@ body .alert-splash--dialogue .alert-avatar--custom {
 .alert-splash--ai .alert-text { font-size: calc(var(--overlay-font-size) * 1.05 * var(--ai-fit, 1)); }
 
 .alert-progression-achievements { display: flex; flex-wrap: wrap; justify-content: inherit; gap: .5em; }
-.alert-progression-achievement { display: inline-flex; align-items: center; gap: .25em; }
-.alert-progression-achievement > :first-child { width: 1.4em; height: 1.4em; object-fit: contain; flex: none; }
+
+.alert-achievement-artwork {
+  grid-area: avatar;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: var(--alert-portrait-size);
+  height: var(--alert-portrait-size);
+  flex: none;
+  gap: 3px;
+}
+
+body .alert-splash--progression .alert-achievement-artwork > :is(.alert-avatar, .alert-emblem) {
+  grid-area: auto;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
 
 .alert-achievement-frame {
   position: absolute;
@@ -1010,10 +1040,11 @@ body .alert-splash--dialogue .alert-avatar--custom {
 
 @media (prefers-reduced-motion: no-preference) {
   .alert-splash--visible:not(.alert-splash--reduced) .alert-achievement-frame::after {
-    animation: alert-achievement-shimmer 2.2s ease-in-out 2;
+    animation: alert-achievement-pulse 1.8s ease-in-out infinite;
   }
 }
 
-@keyframes alert-achievement-shimmer {
-  50% { opacity: 0.32; }
+@keyframes alert-achievement-pulse {
+  from, to { box-shadow: inset 0 0 20px 3px #ffb23fc9; }
+  50% { opacity: 0.15; }
 }

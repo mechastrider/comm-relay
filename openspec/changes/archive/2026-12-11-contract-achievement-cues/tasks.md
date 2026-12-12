@@ -1,0 +1,4 @@
+- [x] Support both contract payouts and objective-bearing completion.
+- [x] Expose the contract workspace in the messages dock.
+- [x] Add effect cues, volume controls and the progression motif.
+- [x] Add isolated catalog preview and simulator unlock history.

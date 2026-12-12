@@ -1,0 +1,1 @@
+POST /api/viewer-contracts/open accepts points or reward_id. Contract awards carry contract_id, contract_title and contract_objective. POST /api/simulator/unlock accepts actor, nickname and achievement_id only in the simulator, with the same local JSON guard as message submission.

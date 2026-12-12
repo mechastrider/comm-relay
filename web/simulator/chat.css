@@ -14,3 +14,12 @@ label:not(:first-child), button { margin-top: .75rem; }
 button { justify-self: start; padding-inline: 1.25rem; cursor: pointer; }
 :focus-visible { outline: 2px solid #a7c8ff; outline-offset: 3px; }
 [role="status"] { overflow-wrap: anywhere; }
+.actor-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.actor-row select { flex: 1 1 9rem; }
+.actor-row button { margin: 0; }
+footer { margin-top: 1.5rem; border-top: 1px solid #494d58; padding-top: .5rem; }
+#reset-viewer, #reset-all { background: transparent; border: 1px solid #737a87; }
+#reset-all { color: #ffaba8; border-color: #cf706e; }
+#reset-viewer:hover:enabled { background: #303440; }
+#reset-all:hover:enabled { background: #48262a; }
+button:disabled { cursor: wait; opacity: .6; }

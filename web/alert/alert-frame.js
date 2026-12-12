@@ -14,6 +14,7 @@ export function progressionAlertFromFrame(frame) {
     text: name,
     points: 0,
     created_at: typeof frame.created_at === "string" ? frame.created_at : new Date().toISOString(),
+    layout: frame.layout,
     level,
     achievements,
     sound: typeof frame.sound === "string" ? frame.sound : "",

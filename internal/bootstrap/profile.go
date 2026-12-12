@@ -67,9 +67,7 @@ func openProfile(opts Options) (*store.Store, *config.Store, error) {
 		return nil, nil, statErr
 	}
 	legacy := config.Default()
-	if opts.simulateChat {
-		legacy.ServerPort = 17879
-	}
+
 	if !initialized && exists {
 		legacy, err = config.ReadReleaseConfig(opts.ConfigPath)
 		if err != nil {
@@ -86,6 +84,14 @@ func openProfile(opts Options) (*store.Store, *config.Store, error) {
 			_ = db.Close()
 		}
 	}()
+	if opts.simulationSource != "" {
+		if err = db.PrepareSimulation(initialized); err != nil {
+			return nil, nil, err
+		}
+		if err = refreshSimulation(db, opts); err != nil {
+			return nil, nil, errors.Errorf("refresh simulation: %w", err)
+		}
+	}
 	cfg, err := db.LoadProfile()
 	if err != nil {
 		return nil, nil, err
@@ -93,6 +99,11 @@ func openProfile(opts Options) (*store.Store, *config.Store, error) {
 	if cfg == nil {
 		cfg = legacy
 		if err = db.SaveProfile(*cfg, exists); err != nil {
+			return nil, nil, err
+		}
+	}
+	if opts.simulationSource != "" {
+		if err = copySimulationMedia(db, cfg, opts); err != nil {
 			return nil, nil, err
 		}
 	}

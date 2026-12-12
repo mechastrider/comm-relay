@@ -88,7 +88,7 @@ func NewHandler(opts Options) (http.Handler, error) {
 	commandsHandler.ai = opts.AIMessages
 	viewersHandler.ai = opts.AIMessages
 	overlayAssets.ai = opts.AIMessages
-	greetingsHandler := newGreetingsHandler(opts.ViewerStore, opts.Store, opts.Hub)
+	greetingsHandler := newGreetingsHandler(opts.ViewerStore)
 	progressionHandler := newProgressionHandler(opts.ViewerStore, opts.Hub)
 	progressionHandler.cfg = opts.Store
 	awardsHandler := newAwardsHandler(opts.ViewerStore, opts.Hub, leaderboardPublisher, opts.Store, opts.LeaderboardVisibility)
@@ -111,12 +111,13 @@ func NewHandler(opts Options) (http.Handler, error) {
 	sessionsHandler := newSessionsHandler(opts.ViewerStore, opts.Store)
 	streamRecapsHandler := newStreamRecapsHandler(opts.ViewerStore, opts.Store, opts.StreamRecap)
 	opts.Hub.SetStreamRecapController(opts.StreamRecap)
-	overlayDebug := newOverlayDebugHandler(opts.Hub)
 	visibilityHandler := &leaderboardVisibilityHandler{controller: opts.LeaderboardVisibility, hub: opts.Hub}
 
 	mux := http.NewServeMux()
 	if opts.SimulatorBus != nil {
 		mux.Handle("GET /simulator/", http.StripPrefix("/simulator/", http.FileServer(http.FS(static.simulator))))
+		mux.HandleFunc("POST /api/simulator/reset", resetSimulator(opts, viewerContractsHandler))
+		mux.HandleFunc("POST /api/simulator/unlock", progressionHandler.simulateUnlock)
 		mux.Handle("POST /api/simulator/send", sendSimulatedMessage(opts.SimulatorBus))
 	}
 	mux.HandleFunc("POST /api/packs/import", packHandler(opts))
@@ -129,9 +130,6 @@ func NewHandler(opts Options) (http.Handler, error) {
 	}
 	mux.HandleFunc("GET /health", handleHealth(instanceID))
 	mux.HandleFunc("GET /ws", opts.Hub.serveWS)
-	mux.HandleFunc("GET /ws/overlay-debug", opts.Hub.serveDebugWS)
-	mux.HandleFunc("POST /api/overlay-debug/scenario/fire", overlayDebug.handleFire)
-	mux.HandleFunc("POST /api/overlay-debug/session/reset", overlayDebug.handleReset)
 	mux.HandleFunc("GET /api/config", configHandler.handleGet)
 	mux.HandleFunc("POST /api/config/update", configHandler.handleUpdate)
 	mux.HandleFunc("POST /api/credentials/provider", configHandler.providerCredential)
@@ -173,7 +171,6 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /api/commands", commandsHandler.handleList)
 	mux.HandleFunc("GET /api/greetings", greetingsHandler.handleList)
 	mux.HandleFunc("POST /api/greetings/update", greetingsHandler.handleUpdate)
-	mux.HandleFunc("POST /api/greetings/preview", greetingsHandler.handlePreview)
 	mux.HandleFunc("GET /api/progression/levels", progressionHandler.handleLevels)
 	mux.HandleFunc("GET /api/progression/achievements", progressionHandler.handleAchievements)
 	mux.HandleFunc("GET /api/progression/settings", progressionHandler.handleSettings)
@@ -187,7 +184,6 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("POST /api/progression/achievements/delete", progressionHandler.handleAchievementDelete)
 	mux.HandleFunc("POST /api/progression/settings/update", progressionHandler.handleSettingsUpdate)
 	mux.HandleFunc("POST /api/progression/reconcile", progressionHandler.handleReconcile)
-	mux.HandleFunc("POST /api/progression/preview", progressionHandler.handlePreview)
 	mux.HandleFunc("POST /api/commands/check-phrases", checkEffectPhrases)
 	mux.HandleFunc("POST /api/commands/create", commandsHandler.handleCreate)
 	mux.HandleFunc("POST /api/commands/update", commandsHandler.handleUpdate)
@@ -210,19 +206,6 @@ func NewHandler(opts Options) (http.Handler, error) {
 		serveFSFile(w, r, static.dock, "index.html")
 	})
 	mux.HandleFunc("GET /overlay/assets/{filename}", overlayAssets.handleGet)
-	// Test pages deliberately reuse each production surface's assets while the
-	// browser-side path check selects the isolated debug WebSocket audience.
-	// Keep these routes before the production directory handlers so old builds
-	// fail closed with 404 instead of ever falling through to a live overlay.
-	mux.HandleFunc("GET /overlay/test/chat", func(w http.ResponseWriter, r *http.Request) {
-		serveFSFile(w, r, static.overlay, "index.html")
-	})
-	mux.HandleFunc("GET /overlay/test/leaderboard", func(w http.ResponseWriter, r *http.Request) {
-		serveFSFile(w, r, static.leaderboard, "index.html")
-	})
-	mux.HandleFunc("GET /overlay/test/alert", func(w http.ResponseWriter, r *http.Request) {
-		serveFSFile(w, r, static.alert, "index.html")
-	})
 	mux.Handle("GET /overlay/leaderboard/", http.StripPrefix("/overlay/leaderboard/", http.FileServer(http.FS(static.leaderboard))))
 	mux.HandleFunc("GET /overlay/leaderboard", func(w http.ResponseWriter, r *http.Request) {
 		serveFSFile(w, r, static.leaderboard, "index.html")

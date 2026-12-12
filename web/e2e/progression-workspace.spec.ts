@@ -71,7 +71,8 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
   const dialog = page.locator("#progression-alerts-dialog");
   const sound = page.locator("#progression-alert-sound");
   const original = await sound.inputValue();
-  await sound.fill("chime");
+  await sound.focus();
+  await sound.selectOption("chime");
   await page.keyboard.press("Escape");
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
@@ -111,7 +112,10 @@ test("progression alerts protect drafts on Escape, backdrop and close and save i
   await page.locator("#discard-changes-confirm").click();
   await page.locator("#progression-level-tab").click();
   await page.locator("#progression-level-test").click();
-  await expect(page.locator("#progression-status")).toContainText(/preview/i);
+  await expect(page.frameLocator("#progression-preview iframe").locator(".alert-progression-level")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#progression-preview")).not.toBeVisible();
+  await expect(page.locator("#progression-level-test")).toBeFocused();
 });
 
 test("progression errors stay local and retry preserves the settings draft", async ({
@@ -123,7 +127,7 @@ test("progression errors stay local and retry preserves the settings draft", asy
     route.fulfill({ status: 503, json: { error: "Settings unavailable" } }),
   );
   await page.locator("#progression-alerts-open").click();
-  await page.locator("#progression-alert-sound").fill("chime");
+  await page.locator("#progression-alert-sound").selectOption("chime");
   await page.locator("#progression-submit-8").click();
   await expect(page.locator("#progression-settings-status")).toContainText(
     "Settings unavailable",
@@ -402,9 +406,12 @@ test("operator saves an AI response condition with a character-scoped image @bro
     "engineer portrait",
   ]);
   await image.selectOption("engineer-image");
+  // Reload only after the save-triggered status refresh has finished.
+  const refreshed = page.waitForResponse(response => response.url().endsWith("/api/progression/status"));
   const created = page.waitForResponse(response => response.url().endsWith("/api/progression/achievements/create"));
   await page.locator("#progression-submit-5").click();
   expect((await created).ok()).toBeTruthy();
+  await (await refreshed).finished();
   const rule = page.getByRole("option", { name: /Repair invoice/ });
   await page.reload();
   await page.locator("#progression-achievement-tab").click();
@@ -412,3 +419,36 @@ test("operator saves an AI response condition with a character-scoped image @bro
   await rule.click();
   await expect(image).toHaveValue("engineer-image");
 });
+
+for (const width of [390, 1440]) {
+  test("unsaved progression checks stay local at width " + width, async ({page, runtime}, info) => {
+    await page.setViewportSize({width, height: 760});
+    await open(page, runtime.url);
+    const traffic: string[] = [];
+    page.on("websocket", socket => traffic.push(socket.url()));
+    page.on("request", request => {
+      if (request.method() === "POST" && request.url().includes("/api/progression/")) traffic.push(request.url());
+    });
+    const dialog = page.locator("#progression-preview");
+    const card = page.frameLocator("#progression-preview iframe");
+    for (const kind of ["level", "achievement"]) {
+      if (kind === "achievement") {
+        await page.locator("#progression-achievement-tab").click();
+        await page.locator("#discard-changes-confirm").click();
+      }
+      await page.locator("#progression-" + kind + "-new").click();
+      const input = page.locator(kind === "level" ? "#progression-level-title" : "#progression-achievement-name");
+      await input.fill("Draft " + kind);
+      await page.locator("#progression-" + kind + "-test").click();
+      await expect(card.getByText("Draft " + kind)).toBeVisible();
+      await contained(page, "#progression-preview");
+      await contained(page, "#progression-preview iframe");
+      await dialog.screenshot({path: info.outputPath(kind + "-preview.png")});
+      await dialog.locator("footer button").first().click();
+      await expect(card.locator(".alert-splash")).toHaveCount(1);
+      await dialog.locator("footer button").last().click();
+      await expect(input).toHaveValue("Draft " + kind);
+    }
+    expect(traffic).toEqual([]);
+  });
+}

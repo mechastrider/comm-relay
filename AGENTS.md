@@ -34,7 +34,7 @@ comm-relay/
 │   ├── roadmap.md
 │   ├── open-questions.md   # unresolved product/UX questions (not a spec)
 │   ├── research/           # durable deep dives and dated archives
-│   └── task-tracker.md     # temporary legacy CR-023 delivery entry
+│   └── task-tracker.md     # archived CR delivery history
 └── .agents/skills/
 ```
 
@@ -48,6 +48,8 @@ comm-relay/
 6. **Changelog for user-visible work**: when a task changes **product behavior** a streamer or OBS operator would notice — config, API contract, admin/overlay/dock UX, connectors as experienced in the UI, or README/FAQ text that changes install, setup, or how to use the app — append concise Russian bullets to `CHANGELOG.md` under `## [Unreleased]` (skill `changelog`). **Skip** marketing and repo-only edits: promo/hero images, banners, screenshots, typos in README that do not change instructions, refactors, file/module splits, tests-only, lint, or internal agent/tooling — even if `web/admin`, `web/overlay`, or README files changed. Never erase or rewrite existing `## [X.Y.Z]` sections while editing Unreleased.
 
 7. **Content pack compatibility**: when a feature changes a content data structure, adds fields to existing content, or introduces a content section, discuss the impact on Git backups during design. Use the [content pack specification](openspec/specs/content-packs/spec.md) to identify what should travel with the pack and what stays in the profile. If the boundary is unclear, ask the operator and record the decision in the proposal.
+
+8. **Live audio**: Every sound played by a CommRelay OBS source must also play in the application by default, even with OBS closed. Respect the app monitoring switch, event volume, silence, timing and cancellation. Verify both playback paths and avoid duplicating isolated previews.
 
 For every new or changed live operator decision, the existing OBS messages dock must support discovery, full decision context, the action, and confirmation or failure recovery. Specify the dock scenario in OpenSpec and verify it in OBS.
 

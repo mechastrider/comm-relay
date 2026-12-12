@@ -76,7 +76,7 @@ func buildProgressionFrame(viewerID, displayName, avatarURL string, bundle store
 	return frame
 }
 
-func publishLiveProgression(ctx context.Context, hub *Hub, ai *aimessage.Service, viewerStore *store.Store, viewerID string, dayResetHour int, customAvatarsEnabled bool, bundle store.ProgressionResultBundle) error {
+func publishLiveProgression(ctx context.Context, hub *Hub, ai *aimessage.Service, viewerStore *store.Store, viewerID string, dayResetHour int, customAvatarsEnabled bool, bundle store.ProgressionResultBundle, precedingAwardMs int) error {
 	if viewerStore == nil {
 		return nil
 	}
@@ -126,9 +126,13 @@ func publishLiveProgression(ctx context.Context, hub *Hub, ai *aimessage.Service
 	hub.Broadcast(payload)
 	observability.Default.RecordProgressionPublished()
 	if frame.EventID != "" {
-		deadline := time.Now().Add(time.Duration(frame.DurationMs) * time.Millisecond)
-		if _, err := ai.AdmitLevelVoice(ctx, frame.EventID, viewerID, frame.DisplayName, frame.Level.Title, deadline); err != nil {
+		// Both frames are published together, but the award occupies the first display slot.
+		window := time.Duration(precedingAwardMs+frame.DurationMs) * time.Millisecond
+		deadline := time.Now().Add(window)
+		if job, err := ai.AdmitLevelVoice(ctx, frame.EventID, viewerID, frame.DisplayName, frame.Level.Title, deadline); err != nil {
 			clog.Debug(ctx, "level voice skipped", "event_id", frame.EventID, "reason", err.Error())
+		} else {
+			clog.Info(ctx, "level voice queued", "event_id", frame.EventID, "job_id", job.ID, "award_ms", precedingAwardMs, "banner_ms", frame.DurationMs, "expires_at", job.ExpiresAt)
 		}
 	}
 	return nil

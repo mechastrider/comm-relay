@@ -130,19 +130,11 @@ func TestNewHandlerRoutes(t *testing.T) {
 		require.Contains(t, jsRec.Body.String(), "visibleRecapFromFrame")
 	})
 
-	t.Run("dedicated test overlays reuse production pages", func(t *testing.T) {
-		for _, route := range []struct {
-			path string
-			id   string
-		}{
-			{path: "/overlay/test/chat", id: `id="messages"`},
-			{path: "/overlay/test/leaderboard", id: `id="leaderboard"`},
-			{path: "/overlay/test/alert", id: `id="alert-root"`},
-		} {
+	t.Run("retired overlay routes return no live content", func(t *testing.T) {
+		for _, path := range []string{"/overlay/test/chat", "/overlay/test/leaderboard", "/overlay/test/alert", "/ws/overlay-debug"} {
 			rec := httptest.NewRecorder()
-			handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, route.path, nil))
-			require.Equal(t, http.StatusOK, rec.Code, route.path)
-			require.Contains(t, rec.Body.String(), route.id, route.path)
+			handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			require.Equal(t, http.StatusNotFound, rec.Code, path)
 		}
 	})
 

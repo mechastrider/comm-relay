@@ -107,7 +107,7 @@ export function alertRenderModel(alert) {
       identifier: "progression",
       emblemLabel: "progression",
       name,
-      levelTitle: level ? text(level.title) : "",
+      level: text(level?.title) ? { title: text(level.title), emblem: level.emblem } : null,
       achievements: items,
       avatarURL: safeImageURL(alert.avatar_url),
     });
@@ -131,6 +131,8 @@ export function alertRenderModel(alert) {
       identifier: text(alert.award_id),
       emblemLabel: text(alert.award_name),
       awardName: text(alert.award_name) || "Award",
+      contractTitle: text(alert.contract_title),
+      objective: text(alert.contract_objective),
       name,
       points: Number.isFinite(points) && points > 0 ? "+" + String(points) : "",
       quote: text(alert.message_text),
@@ -244,13 +246,23 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     splash.style.setProperty("--message-accent", options.userAccent(model.name));
   }
 
-  const portraitURL =
-    model.imageAsset && typeof options.overlayAssetURL === "function"
+  if (model.achievements?.length) {
+    const artwork = documentRef.createElement("div");
+    artwork.className = "alert-achievement-artwork";
+    artwork.setAttribute("aria-hidden", "true");
+    for (const item of model.achievements) {
+      const url = item.icon && options.overlayAssetURL?.(item.icon);
+      artwork.append(renderAlertPortrait(documentRef, model, url, options.createEmblem));
+    }
+    splash.append(artwork);
+  } else if (model.level && options.createLevelBadge) {
+    splash.append(options.createLevelBadge(model.level));
+  } else {
+    const portraitURL = model.imageAsset && options.overlayAssetURL
       ? options.overlayAssetURL(model.imageAsset)
       : model.avatarURL;
-  splash.append(
-    renderAlertPortrait(documentRef, model, portraitURL, options.createEmblem)
-  );
+    splash.append(renderAlertPortrait(documentRef, model, portraitURL, options.createEmblem));
+  }
   const accent = documentRef.createElement("span");
   accent.className = "alert-accent";
   accent.setAttribute("aria-hidden", "true");
@@ -274,8 +286,8 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     appendTextElement(documentRef, content, "p", "alert-text", model.text);
   } else if (model.kind === "progression") {
     appendTextElement(documentRef, content, "p", "alert-progression-name", model.name);
-    if (model.levelTitle) {
-      appendTextElement(documentRef, content, "p", "alert-progression-level", model.levelTitle);
+    if (model.level) {
+      appendTextElement(documentRef, content, "p", "alert-progression-level", model.level.title);
     }
     if (model.achievements.length > 0) {
       const frame = documentRef.createElement("span");
@@ -284,28 +296,16 @@ export function createAlertSplash(documentRef, alert, options = {}) {
       splash.append(frame);
       const list = appendTextElement(documentRef, content, "div", "alert-progression-achievements", "");
       for (const item of model.achievements) {
-        const entry = documentRef.createElement("span");
-        entry.className = "alert-progression-achievement";
-        const iconURL = item.icon && options.overlayAssetURL?.(item.icon);
-        if (iconURL) {
-          const image = documentRef.createElement("img");
-          image.src = iconURL;
-          image.alt = "";
-          image.addEventListener("error", () => image.replaceWith(renderBuiltInGraphic(documentRef, model, options.createEmblem)), {once: true});
-          entry.append(image);
-        } else {
-          entry.append(renderBuiltInGraphic(documentRef, model, options.createEmblem));
-        }
-        appendTextElement(documentRef, entry, "span", "alert-achievement-name", item.name);
-        list.append(entry);
+        appendTextElement(documentRef, list, "span", "alert-achievement-name", item.name);
       }
     }
   } else if (model.kind === "award") {
-    appendTextElement(documentRef, content, "p", "alert-award-name", model.awardName);
+    appendTextElement(documentRef, content, "p", "alert-award-name", model.contractTitle ? (options.t?.("contracts.completed") || "Contract completed") + " — " + model.contractTitle : model.awardName);
     const viewer = appendTextElement(documentRef, content, "p", "alert-award-viewer", model.name);
     if (model.points) {
-      appendTextElement(documentRef, viewer, "span", "alert-points", model.points);
+      appendTextElement(documentRef, viewer, "span", "alert-points", model.points + (model.contractTitle ? " XP" : ""));
     }
+    if (model.objective) appendTextElement(documentRef, content, "p", "alert-contract-objective", model.objective);
     if (model.quote) {
       appendTextElement(documentRef, content, "blockquote", "alert-quote", model.quote);
     }

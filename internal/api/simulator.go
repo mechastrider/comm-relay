@@ -12,10 +12,13 @@ import (
 	"github.com/muonsoft/clog"
 
 	"github.com/mechastrider/comm-relay/internal/bus"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
+var simulatorActors = map[string]string{"alice": "Alice", "boris": "Boris", "sam": "Sam"}
+
 func sendSimulatedMessage(events *bus.Bus) http.HandlerFunc {
-	actors := map[string]string{"alice": "Alice", "boris": "Boris", "sam": "Sam"}
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !localJSONRequest(r) {
 			writeError(w, http.StatusForbidden, "local same-origin JSON request required")
@@ -32,7 +35,7 @@ func sendSimulatedMessage(events *bus.Bus) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid JSON")
 			return
 		}
-		name, ok := actors[input.Actor]
+		name, ok := simulatorActors[input.Actor]
 		message := strings.TrimSpace(input.Message)
 		if !ok || message == "" || utf8.RuneCountInString(message) > 500 {
 			writeError(w, http.StatusUnprocessableEntity, "select a viewer and enter 1 to 500 characters")
@@ -64,4 +67,49 @@ func sendSimulatedMessage(events *bus.Bus) http.HandlerFunc {
 		clog.Debug(r.Context(), "chat message published", slog.String("platform", msg.Platform), slog.String("message_id", msg.ID), slog.String("user_id", msg.UserID))
 		writeJSON(w, http.StatusAccepted, map[string]string{"id": msg.ID})
 	}
+}
+
+func (h *progressionHandler) simulateUnlock(w http.ResponseWriter, r *http.Request) {
+	if !localJSONRequest(r) {
+		writeError(w, http.StatusForbidden, "local same-origin JSON request required")
+		return
+	}
+	if !h.available(w) {
+		return
+	}
+	input, ok := decodeProgressionRequest[struct {
+		Actor         string `json:"actor"`
+		Nickname      string `json:"nickname"`
+		AchievementID string `json:"achievement_id"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	name, valid := simulatorActors[input.Actor]
+	nickname := strings.TrimSpace(input.Nickname)
+	if !valid || utf8.RuneCountInString(nickname) > 64 || input.AchievementID == "" {
+		writeError(w, http.StatusUnprocessableEntity, "invalid viewer or achievement")
+		return
+	}
+	if nickname != "" {
+		name = nickname
+	}
+	settings, err := h.viewerStore.GetProgressionAlertSettings()
+	if err != nil {
+		progressionServerError(w, r, "load simulator presentation", err)
+		return
+	}
+	unlock, err := h.viewerStore.SimulateAchievement(input.Actor, name, input.AchievementID, time.Now().UTC())
+	if err != nil {
+		progressionMutationError(w, r, "simulate achievement", err)
+		return
+	}
+	payload, _, err := viewerProgressionWirePayload(unlock.ViewerID, name, "", store.ProgressionResultBundle{}, false, []store.AchievementUnlock{*unlock}, settings)
+	if err != nil {
+		progressionServerError(w, r, "encode simulator unlock", err)
+		return
+	}
+	h.hub.Broadcast(payload)
+	clog.Info(r.Context(), "simulator achievement opened", "viewer_id", unlock.ViewerID, "achievement_id", unlock.AchievementID)
+	writeJSON(w, http.StatusOK, map[string]string{"viewer_id": unlock.ViewerID})
 }

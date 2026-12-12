@@ -11,7 +11,6 @@ import {
   normalizePreviewBackground,
   overlayAssetURL,
 } from "../overlay-settings.js?v=10";
-import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.js?v=1";
 import { setLocale, t } from "/shared/i18n.js?v=18";
 import {
   CONTRACT_CONTENT,
@@ -27,7 +26,6 @@ import {
   shouldRenderMessageCount,
 } from "./leaderboard-fit.js?v=1";
 import {
-  isProductionLeaderboard,
   parseLeaderboardVisibility,
 } from "./leaderboard-visibility.js?v=1";
 
@@ -56,8 +54,7 @@ const root = document.getElementById("leaderboard");
 const params = new URLSearchParams(window.location.search);
 const previewEnabled = params.has("preview");
 const samplePreviewEnabled = isLeaderboardSamplePreview(params);
-const debugTestEnabled = isOverlayDebugPage(window.location);
-const productionVisibilityEnabled = isProductionLeaderboard({ previewEnabled, debugTestEnabled });
+const productionVisibilityEnabled = !previewEnabled;
 
 function maxEntriesCap() {
   const cap = overlayView.max_entries;
@@ -145,7 +142,7 @@ function applyEffectiveVisibility() {
 }
 
 function wsURL() {
-  return overlayWebSocketURL(window.location);
+  return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
 }
 
 function escapeText(value) {
@@ -546,7 +543,7 @@ function handleSocketMessage(event) {
     }
     return;
   }
-  if (frame.type === "viewer_status_changed" && !samplePreviewEnabled && !debugTestEnabled) {
+  if (frame.type === "viewer_status_changed" && !samplePreviewEnabled) {
     void loadSnapshot();
     return;
   }
@@ -564,10 +561,6 @@ function handleSocketMessage(event) {
     return;
   }
   if (samplePreviewEnabled) {
-    return;
-  }
-  if (debugTestEnabled && frame.type === "debug_reset") {
-    renderEntries([]);
     return;
   }
   if (frame.type !== "leaderboard" || frame.period !== period) {
@@ -641,9 +634,7 @@ async function start() {
     renderEntries(sampleEntriesForCap(overlayView.max_entries));
     return;
   }
-  if (!debugTestEnabled) {
-    await loadSnapshot();
-  }
+  await loadSnapshot();
   connect();
 }
 

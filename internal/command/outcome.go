@@ -40,18 +40,6 @@ type MessageOutcome struct {
 	CooldownRemainingMs int
 }
 
-// CooldownRemainingMs returns milliseconds until the identity may fire the command again.
-func (m *Matcher) CooldownRemainingMs(platform, userID string, cmd *store.Command) int {
-	if m == nil || cmd == nil || cmd.CooldownSeconds <= 0 {
-		return 0
-	}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	return m.cooldownRemainingMsLocked(platform, userID, cmd.ID)
-}
-
 func (m *Matcher) cooldownRemainingMsLocked(platform, userID, commandID string) int {
 	key := cooldownKey{
 		platform:  strings.TrimSpace(platform),

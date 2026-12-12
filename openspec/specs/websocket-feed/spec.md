@@ -162,15 +162,11 @@ The production `/ws` feed SHALL broadcast `leaderboard_visibility` frames contai
 - **THEN** its existing message behavior remains functional
 
 ### Requirement: New production clients receive a visibility snapshot
-After a production `/ws` client connects, the server SHALL send the current visibility frame through the normal bounded client queue. Debug `/ws/overlay-debug` clients MUST NOT receive production visibility frames.
+After a production `/ws` client connects, the server SHALL send the current visibility frame through the normal bounded client queue.
 
 #### Scenario: Connect while pinned
 - **WHEN** a production client connects while state is pinned
 - **THEN** it receives pinned visible state without waiting for another control action
-
-#### Scenario: Debug isolation
-- **WHEN** a debug leaderboard client connects
-- **THEN** it receives no production visibility snapshot
 
 ### Requirement: Contract announcements use an alert envelope
 Opening or explicitly repeating an active contract SHALL broadcast one production `/ws` frame with `type` `alert`, `source` `contract`, `contract_id`, `contract_title`, `contract_objective`, `award_id`, `award_name`, positive `points`, RFC3339 `created_at`, and the snapshotted alert presentation fields. Existing clients that do not recognize `source` `contract` MUST continue processing chat, award, command, leaderboard, and settings frames. New connections MUST NOT replay an active or historical contract announcement automatically.
@@ -239,15 +235,11 @@ The production `/ws` feed SHALL use `type` `stream_recap_state` with boolean `vi
 - **THEN** its existing behavior remains functional
 
 ### Requirement: New production clients receive current recap state
-Every newly connected production `/ws` client SHALL receive the current recap state through its bounded client queue. A reconnect while the session window is visible SHALL receive the same stored snapshot. A reconnect while the all-time window is visible SHALL receive the same last-presented `all_time` payload. Startup after a process restart SHALL report hidden. Debug `/ws/overlay-debug` clients MUST NOT receive production recap frames.
+Every newly connected production `/ws` client SHALL receive the current recap state through its bounded client queue. A reconnect while the session window is visible SHALL receive the same stored snapshot. A reconnect while the all-time window is visible SHALL receive the same last-presented `all_time` payload. Startup after a process restart SHALL report hidden.
 
 #### Scenario: Recap overlay reconnects
 - **WHEN** the recap Browser Source reconnects while a recap remains visible
 - **THEN** it receives visible state with the unchanged snapshot without another operator action
-
-#### Scenario: Debug isolation
-- **WHEN** a dedicated overlay-debug client connects
-- **THEN** it receives no production recap state
 
 #### Scenario: Recap overlay reconnects on all-time
 - **WHEN** the recap Browser Source reconnects while all-time remains visible
@@ -260,35 +252,8 @@ Recap broadcasts SHALL use the existing bounded per-client delivery policy. A fu
 - **WHEN** one client queue is full as recap becomes visible
 - **THEN** storage and responsive clients succeed while the stalled client can recover the visible state after reconnecting
 
-### Requirement: Debug clients use a dedicated WebSocket route
-
-`GET /ws` SHALL continue to create a production subscription under its existing contract. `GET /ws/overlay-debug` SHALL create a subscription to the one process-global debug audience, while preserving the hub's slow-client protection and reconnect behavior. The two routes MUST NOT exchange content frames, and debug routing MUST NOT be activated by a query parameter on `/ws`.
-
-#### Scenario: Production client connects
-- **WHEN** a client upgrades `/ws`
-- **THEN** it receives production frames under the existing contract
-- **AND** never receives debug scenario content
-
-#### Scenario: Debug client connects
-- **WHEN** a client upgrades `/ws/overlay-debug`
-- **THEN** it receives current appearance settings and frames from the global debug channel
-- **AND** does not receive production content
-
-#### Scenario: Dedicated route is unavailable on an older build
-- **WHEN** a test page or client requests `/ws/overlay-debug` from a build that predates this feature
-- **THEN** the request returns 404 and cannot fall back to production `/ws`
-
-### Requirement: Debug reset is a generic surface event
-
-The feed SHALL expose a `debug_reset` event to connected debug clients so chat, leaderboard, and alert surfaces can clear transient test state without reloading. Production clients MUST never receive that event.
-
-#### Scenario: Global reset
-- **WHEN** Reset, Run, or Replay advances the global run generation
-- **THEN** every connected debug surface is eligible to receive `debug_reset`
-- **AND** production clients receive no reset frame
-
 ### Requirement: Recap state names the visible window
-Visible `stream_recap_state` frames SHALL include `window` `session` or `all`. Hidden frames SHALL set `visible` false, `window` null, `snapshot` null, and `all_time` null. When `window` is `session`, `snapshot` SHALL be the stored session recap and `all_time` SHALL be null. When `window` is `all`, `all_time` SHALL be the bounded all-time presentation and `snapshot` SHALL be null. Clients that ignore `window` and `all_time` MUST continue processing known frames. Debug `/ws/overlay-debug` clients MUST NOT receive production recap frames.
+Visible `stream_recap_state` frames SHALL include `window` `session` or `all`. Hidden frames SHALL set `visible` false, `window` null, `snapshot` null, and `all_time` null. When `window` is `session`, `snapshot` SHALL be the stored session recap and `all_time` SHALL be null. When `window` is `all`, `all_time` SHALL be the bounded all-time presentation and `snapshot` SHALL be null. Clients that ignore `window` and `all_time` MUST continue processing known frames.
 
 #### Scenario: Show all-time
 - **WHEN** all-time becomes visible

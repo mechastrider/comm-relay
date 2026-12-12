@@ -123,3 +123,34 @@ test("Density changes the rendered coverage and replay varies each effect", asyn
     expect(replay.signature, effect).not.toEqual(dense.signature);
   }
 });
+
+test("@browser Studio plays each firework burst and reports mute", async ({page, runtime}) => {
+  await page.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.context.state === "running") performance.mark("effect-noise");
+      return start.apply(this, args);
+    };
+  });
+  await page.goto(runtime.url + "/#/studio");
+  await page.locator('[data-studio-add-to-obs-action="done"]').click();
+  await page.locator("#studio-surface-effects").click();
+  await page.locator("#studio-effect").selectOption("effect_fireworks");
+  await page.locator("#studio-effect-seconds").fill("3");
+  const inspector = page.locator("#studio-inspector-mount");
+  const play = inspector.getByRole("button", {name: "Play preview"});
+  await play.click();
+  await expect(inspector.getByRole("status")).toHaveText("Preview with sound");
+  const count = () => page.evaluate(() => performance.getEntriesByName("effect-noise").length);
+  await expect.poll(count).toBe(3);
+  await page.locator("#studio-effect-volume").press("Home");
+  await play.click();
+  await expect(inspector.getByRole("status")).toHaveText("Sound muted");
+  await expect(page.locator("#overlay-preview-frame")).toHaveAttribute("src", /effect_fireworks_volume=0/);
+  expect(await count()).toBe(3);
+
+  await page.evaluate(() => { Object.defineProperty(window, "AudioContext", {value: undefined}); });
+  await page.locator("#studio-effect-volume").press("End");
+  await play.click();
+  await expect(inspector.getByRole("status")).toContainText("Audio unavailable");
+});

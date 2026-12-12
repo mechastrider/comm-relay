@@ -21,6 +21,7 @@ const Studio = lazy(() =>
     default: module.Studio,
   })),
 );
+import { Contracts } from "./features/live/Contracts";
 import { Live } from "./features/live/Live";
 import { LeaderboardProvider } from "./features/live/leaderboard-store";
 import { MessagesProvider } from "./features/live/MessagesProvider";
@@ -85,6 +86,7 @@ function DockQueue() {
 function ignoreDirty() { /* Queue has no editable configuration. */ }
 
 const router = createHashRouter([
+  { path: "/dock-contracts", element: <main style={{height:"100dvh",overflow:"auto",padding:"0.5rem"}}><Contracts /></main> },
   { path: "/dock-queue", element: <DockQueue /> },
   {
     element: <Shell />,

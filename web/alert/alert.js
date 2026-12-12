@@ -14,13 +14,13 @@ import {
   alertViewFromConfig,
 } from "/overlay/overlay-settings.js?v=10";
 import { createChatRender } from "/shared/chat-render.js?v=12";
+import { createLevelBadge } from "/shared/viewer-visual-status.js";
 import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
-import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js";
+import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js?v=2";
 import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
-import { createAlertSplash } from "./alert-render.js?v=8";
-import { createAlertScheduler } from "./alert-scheduler.js?v=4";
-import { progressionAlertFromFrame } from "./alert-frame.js";
-import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.js?v=1";
+import { createAlertSplash } from "./alert-render.js?v=10";
+import { createAlertScheduler } from "./alert-scheduler.js?v=5";
+import { progressionAlertFromFrame } from "./alert-frame.js?v=2";
 import {
   activeAlertLayoutFromRoot,
   alertFontSizeForWidth,
@@ -43,7 +43,6 @@ const PREVIEW_BACKGROUND_CLASSES = [
 const params = new URLSearchParams(window.location.search);
 const samplePreviewEnabled = params.get("preview") === "sample";
 const previewEnabled = params.has("preview");
-const debugTestEnabled = isOverlayDebugPage(window.location);
 
 const root = document.getElementById("alert-root");
 let overlayView = alertViewFromConfig({ overlay: null }, params);
@@ -77,7 +76,7 @@ const SAMPLE_ALERT = {
 const { userAccent } = createChatRender();
 
 function wsURL() {
-  return overlayWebSocketURL(window.location);
+  return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
 }
 
 function resolvedBaseFontSize() {
@@ -273,6 +272,7 @@ function showSplash(alert, previewAudio) {
       return userAccent(accentIdentity(name));
     },
     createEmblem: createAlertEmblem,
+    createLevelBadge,
   });
 
   root.append(splash);
@@ -333,11 +333,6 @@ function handleSocketMessage(event) {
       applyServerOverlayConfig(frame.overlay);
       applyAppearance();
     }
-    return;
-  }
-  if (debugTestEnabled && frame.type === "debug_reset") {
-    scheduler.reset();
-    clearSplash();
     return;
   }
   if (frame.type === "level_voice") {
@@ -418,7 +413,16 @@ if (responsiveSizingAvailable && root) {
 } else {
   window.addEventListener("resize", scheduleLayoutAlerts);
 }
-if (samplePreviewEnabled && params.get("scenario") === "character_reply") {
+if (samplePreviewEnabled && params.get("scenario") === "achievement") {
+  const configured = loadServerConfig();
+  window.addEventListener("message", async event => {
+    if (event.origin !== location.origin || event.source !== window.parent || window.parent === window ||
+      event.data?.type !== "studio_achievement_preview") return;
+    await configured;
+    const alert = progressionAlertFromFrame(event.data.frame);
+    if (alert) showSplash(alert);
+  });
+} else if (samplePreviewEnabled && params.get("scenario") === "character_reply") {
   const configured = loadServerConfig();
   window.addEventListener("message", async function (event) {
     if (event.origin !== location.origin || event.source !== window.parent || window.parent === window) return;

@@ -33,7 +33,6 @@ import {
   restartRewardHighlight,
   rewardLabelText,
 } from "/overlay/reward-highlight.js?v=2";
-import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.js?v=1";
 
 "use strict";
 
@@ -55,7 +54,6 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   const params = new URLSearchParams(window.location.search);
   const samplePreviewEnabled = params.get("preview") === "sample";
   const previewEnabled = params.has("preview");
-  const debugTestEnabled = isOverlayDebugPage(window.location);
 
   function readPositiveInt(name, fallback) {
     const raw = params.get(name);
@@ -439,7 +437,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     },
   });
   let viewerStatuses = new Map();
-  const statusClient = samplePreviewEnabled || debugTestEnabled ? null : createViewerStatusClient({
+  const statusClient = samplePreviewEnabled ? null : createViewerStatusClient({
     identities: () => overlayView.show_level_badges || overlayView.show_command_ammo ? entries.map(entry => entry.frame) : [],
     receive: (statuses) => {
       viewerStatuses = statuses;
@@ -458,7 +456,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   let shouldRun = true;
 
   function wsURL() {
-    return overlayWebSocketURL(window.location);
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
 
   function clearReconnectTimer() {
@@ -575,31 +573,6 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       removeEntryElement(entry.el, true);
     });
     renderedMessageIDs.delete(key);
-  }
-
-  function resetDebugSurface() {
-    entries.forEach(function (entry) {
-      if (entry.ttlTimer !== null) {
-        window.clearTimeout(entry.ttlTimer);
-      }
-      if (entry.rewardTimer !== null) {
-        window.clearTimeout(entry.rewardTimer);
-      }
-      if (entry.commandCooldownTimer !== null) {
-        window.clearTimeout(entry.commandCooldownTimer);
-      }
-      entry.el.remove();
-    });
-    entries.splice(0, entries.length);
-    renderedMessageIDs.clear();
-    pendingCommandCooldowns.clear();
-    pendingCommandMessages.forEach(function (held) {
-      if (held.waitTimer !== null) {
-        window.clearTimeout(held.waitTimer);
-      }
-    });
-    pendingCommandMessages.clear();
-    listEl.replaceChildren();
   }
 
   function messageTTLMilliseconds(frame) {
@@ -788,7 +761,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   function updateViewerVisuals(row, frame) {
     const identity = row.querySelector(".message__identity");
     if (!identity) return;
-    const status = samplePreviewEnabled || debugTestEnabled
+    const status = samplePreviewEnabled
       ? frame.visual_status || sampleVisualStatus(0)
       : viewerStatuses.get(visualIdentityKey(frame));
     const signature = JSON.stringify([status, overlayView.show_level_badges, overlayView.show_command_ammo]);
@@ -1100,10 +1073,6 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       restyleRenderedMessages();
       return;
     }
-    if (debugTestEnabled && frame.type === "debug_reset") {
-      resetDebugSurface();
-      return;
-    }
     if (frame.type === "message_deleted") {
       aiChat.remove(frame.platform,frame.id);
       removeMessage(frame);
@@ -1243,7 +1212,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     socket.addEventListener("open", function () {
       statusClient?.schedule();
       reconnectDelayMs = INITIAL_RECONNECT_MS;
-      if (!debugTestEnabled && historyBootstrapped) {
+      if (historyBootstrapped) {
         loadRecentMessages();
       }
     });
@@ -1267,9 +1236,6 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     loadServerConfig().finally(renderSamplePreview);
   } else {
     loadServerConfig().then(function () {
-      if (debugTestEnabled) {
-        return undefined;
-      }
       return loadRecentMessages().then(function () {
         historyBootstrapped = true;
       });

@@ -4,7 +4,7 @@ Operators need to exercise commands, viewer identity, messages and rewards offli
 
 ## What Changes
 
-Add an opt-in launch mode with a dedicated local listener and persistent child profile. A browser page submits messages from fixed viewers into the ordinary chat pipeline. The desktop launcher opens the page, and the server logs its URL.
+Add -simulate to reuse the existing local OBS URLs while isolating activity in a persistent child profile. Refresh settings and content from the ordinary profile on launch. Desktop opens the test chat and the server logs its URL.
 
 ## Capabilities
 
