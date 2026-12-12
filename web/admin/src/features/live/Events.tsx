@@ -1,11 +1,12 @@
-import { useRef, useState } from "react";
+import {useViewState} from "../../app/navigation";
+import { useRef } from "react";
 import { useLocale } from "../../app/locale";
 import { Button } from "../../components/Button";
 import { useLiveEvents, type EventCategory } from "./useLiveEvents";
 
 const categories: EventCategory[] = ["all", "reactions", "commands", "progress"];
 export function Events({ refreshVersion }: { refreshVersion: number }) {
-  const [category, setCategory] = useState<EventCategory>("all");
+  const [category, setCategory] = useViewState<EventCategory>("events.category","all");
   return <EventFeed key={category + refreshVersion} category={category} onCategory={setCategory} refreshVersion={refreshVersion} />;
 }
 

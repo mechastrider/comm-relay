@@ -1,14 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useDraftGuard } from "../../components/useDraftGuard";
+import { useReportSaveStatus } from "../../app/save-status";
+import {
+  useImperativeHandle,
+  type Ref,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useLocale } from "../../app/locale";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { ApiError } from "../../services/api";
 import { firstAIErrorTarget, focusAIError } from "./error-focus";
 
+export type ReactionGuard = { request: (next: () => void) => void };
 type Props = {
   title: string;
   dirty: boolean;
-  onDirtyChange: (dirty: boolean) => void;
+  guardRef: Ref<ReactionGuard>;
   onSave: () => Promise<void>;
   onClose: () => void;
   onSaved: () => void;
@@ -16,10 +26,10 @@ type Props = {
   children: (error: string) => ReactNode;
 };
 
-export function ReactionDialog({
+export function ReactionEditor({
   title,
   dirty,
-  onDirtyChange,
+  guardRef,
   onSave,
   onClose,
   onSaved,
@@ -29,30 +39,30 @@ export function ReactionDialog({
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [confirm, setConfirm] = useState<"discard" | "delete">();
+  const [confirm, setConfirm] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const errorSummary = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    onDirtyChange(dirty || busy);
-    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
-    if (dirty || busy) window.addEventListener("beforeunload", guard);
-    return () => {
-      window.removeEventListener("beforeunload", guard);
-      onDirtyChange(false);
-    };
-  }, [busy, dirty, onDirtyChange]);
+  useReportSaveStatus(dirty, busy);
+  const guard = useDraftGuard(dirty, busy, {
+    reset: onClose,
+    save: () => submit(onSave),
+  });
+  useImperativeHandle(guardRef, () => ({ request: guard.request }));
   useLayoutEffect(() => {
     if (!busy && error) {
       focusAIError(firstAIErrorTarget(form.current, errorSummary.current));
     }
   }, [busy, error]);
   async function submit(action: () => Promise<void>) {
-    setConfirm(undefined);
+    if (busy || (action === onSave && !form.current?.reportValidity()))
+      return false;
+    setConfirm(false);
     setBusy(true);
     setError("");
     try {
       await action();
       onSaved();
+      return true;
     } catch (e) {
       setError(
         e instanceof ApiError && e.fields["ai_messages.keyword_rules"]
@@ -61,51 +71,29 @@ export function ReactionDialog({
             ? e.message
             : t("ai.error.operation"),
       );
+      return false;
     } finally {
       setBusy(false);
     }
   }
-  function dismiss() {
-    if (!busy) {
-      if (dirty) setConfirm("discard");
-      else onClose();
-    }
-  }
   return (
     <>
-      <Dialog
+      <section
+        className="pult-page reaction-editor"
         id="reaction-editor"
-        open
-        title={title}
-        onClose={dismiss}
-        className="settings-dialog reaction-editor"
-        actions={
-          <>
-            {onDelete && (
-              <Button
-                className="reaction-delete"
-                variant="danger"
-                disabled={busy}
-                onClick={() => setConfirm("delete")}
-              >
-                {t("keywords.remove")}
-              </Button>
-            )}
-            <Button disabled={busy} onClick={onClose}>
-              {t("dialog.cancel")}
-            </Button>
-            <Button
-              type="submit"
-              form="reaction-form"
-              variant="primary"
-              disabled={busy || !dirty}
-            >
-              {t("ai.save")}
-            </Button>
-          </>
-        }
+        aria-label={title}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.defaultPrevented) {
+            event.preventDefault();
+            guard.request(onClose);
+          }
+        }}
       >
+        <header className="pult-title">
+          <h2>{title}</h2>
+        </header>
         <form
+          className="pult-scroll"
           id="reaction-form"
           aria-label={title}
           ref={form}
@@ -117,46 +105,68 @@ export function ReactionDialog({
           <fieldset className="ai-fields" disabled={busy}>
             {children(error)}
             {error && (
-              <p ref={errorSummary} role="alert" tabIndex={-1} className="field-error">
+              <p
+                ref={errorSummary}
+                role="alert"
+                tabIndex={-1}
+                className="field-error"
+              >
                 {error}
               </p>
             )}
           </fieldset>
         </form>
-      </Dialog>
+
+        <footer className="pult-actions">
+          {onDelete && (
+            <Button
+              className="reaction-delete"
+              variant="danger"
+              disabled={busy}
+              onClick={() => setConfirm(true)}
+            >
+              {t("keywords.remove")}
+            </Button>
+          )}
+          {dirty && <span className="pult-dirty">{t("pult.unsaved")}</span>}
+          <Button disabled={busy} onClick={() => guard.request(onClose)}>
+            {t("dialog.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="reaction-form"
+            variant="primary"
+            disabled={busy || !dirty}
+          >
+            {t("ai.save")}
+          </Button>
+        </footer>
+      </section>
+      {guard.dialog}
       {confirm && (
         <Dialog
           id="reaction-confirm"
           className="prompt-dialog"
           open
-          title={t(
-            confirm === "delete"
-              ? "keywords.remove"
-              : "dialog.discardUnsavedTitle",
-          )}
-          onClose={() => setConfirm(undefined)}
+          title={t("keywords.remove")}
+          onClose={() => setConfirm(false)}
           actions={
             <>
-              <Button onClick={() => setConfirm(undefined)}>
+              <Button onClick={() => setConfirm(false)}>
                 {t("dialog.keepEditing")}
               </Button>
               <Button
                 variant="danger"
                 onClick={() => {
-                  if (confirm === "delete" && onDelete) void submit(onDelete);
-                  else onClose();
+                  if (onDelete) void submit(onDelete);
                 }}
               >
-                {t(
-                  confirm === "delete"
-                    ? "catalog.deleteConfirm"
-                    : "dialog.discardChanges",
-                )}
+                {t("catalog.deleteConfirm")}
               </Button>
             </>
           }
         >
-          <p>{confirm === "delete" ? title : t("settings.discardConfirm")}</p>
+          <p>{title}</p>
         </Dialog>
       )}
     </>
@@ -169,6 +179,7 @@ export function ReactionRow({
   trigger,
   performer,
   enabled,
+  active,
   onEdit,
   children,
 }: {
@@ -177,6 +188,7 @@ export function ReactionRow({
   trigger: string;
   performer: string;
   enabled: boolean;
+  active: boolean;
   onEdit: () => void;
   children?: ReactNode;
 }) {
@@ -187,6 +199,7 @@ export function ReactionRow({
         id={id}
         type="button"
         className="reaction-row__open"
+        aria-current={active || undefined}
         onClick={onEdit}
         aria-label={name}
         aria-describedby={id + "-detail " + id + "-state"}

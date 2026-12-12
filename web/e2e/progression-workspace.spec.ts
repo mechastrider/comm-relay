@@ -155,12 +155,12 @@ test("progression compact editor returns to list with draft protection and keybo
   await expect(page.locator("#progression-level-title")).toBeFocused();
   await expect(page.locator("#progression-level-list")).not.toBeVisible();
   await page.locator("#progression-level-title").fill("Mobile draft");
-  await page.locator("#progression-back").click();
+  await page.locator(".progression-workspace .pult-back").click();
   await page.locator("#discard-changes-cancel").click();
   await expect(page.locator("#progression-level-title")).toHaveValue(
     "Mobile draft",
   );
-  await page.locator("#progression-back").click();
+  await page.locator(".progression-workspace .pult-back").click();
   await page.locator("#discard-changes-confirm").click();
   await expect(first).toBeFocused();
   await expect(page.locator("#progression-level-form")).not.toBeVisible();

@@ -1,3 +1,4 @@
+import {useToast} from "../../components/Toasts";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "../../app/locale";
 import { previewURL, type Preset, type Surface } from "./model";
@@ -24,6 +25,7 @@ export function Preview({
   pinned: string;
   period: string;
 }) {
+  const toast=useToast();
   const { t, locale } = useLocale();
   const ai = useRuntime().config?.ai_messages;
   const [scenario, setScenario] = useState("alert");
@@ -189,7 +191,7 @@ export function Preview({
       copy={(id) => {
         const input = document.getElementById(id) as HTMLInputElement | null;
         void copyText(input?.value ?? follow, input).then((ok) =>
-          setCopyStatus(t(ok ? "obs.copyCopied" : "obs.copyFailed")),
+          {setCopyStatus(ok?"":t("obs.copyFailed"));if(ok)toast(t("obs.copyCopied"))},
         );
       }}
     >

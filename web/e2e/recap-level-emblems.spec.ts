@@ -8,8 +8,6 @@ test("recap captures level badges for admin, OBS and history", async ({ page, ru
   })).ok()).toBe(true);
   await page.goto(runtime.url + "/#/live");
   await selectWorkspaceTab(page, "live", "recap");
-  await expect(page.locator(".pult-recap p")).toBeVisible();
-  await page.locator("#live-recap-button").click();
   await expect(page.locator(".live-recap-ranking .viewer-level-badge--star").first()).toBeVisible();
   await page.locator("#live-recap-show").click();
   await page.locator("#live-recap-confirm").click();

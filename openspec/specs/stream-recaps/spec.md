@@ -18,7 +18,7 @@ The system SHALL create at most one recap snapshot for the currently open stream
 - **THEN** the previously captured snapshot is shown unchanged
 
 #### Scenario: Stale dialog
-- **WHEN** another client starts a new session before an older recap dialog confirms its prior `session_id`
+- **WHEN** another client starts a new session before an older recap view confirms its prior `session_id`
 - **THEN** capture fails with a conflict and no recap becomes visible
 
 ### Requirement: Snapshot content is bounded and public-safe

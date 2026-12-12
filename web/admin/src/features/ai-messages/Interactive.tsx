@@ -1,9 +1,7 @@
-import { lazy, useState } from "react";
-import { useBlocker, useNavigate, useParams } from "react-router";
+import { lazy } from "react";
+import { useNavigate, useParams } from "react-router";
 import { useLocale } from "../../app/locale";
 import { Tabs } from "../../components/Tabs";
-import { Dialog } from "../../components/Dialog";
-import { Button } from "../../components/Button";
 const Catalog = lazy(() =>
   import("../catalog/Catalog").then((module) => ({ default: module.Catalog })),
 );
@@ -20,48 +18,6 @@ const sections = [
   "dictionaries",
   "history",
 ] as const;
-type Section = (typeof sections)[number];
-
-function InteractiveEditor({ surface }: { surface: Section }) {
-  const { t } = useLocale();
-  const [dirty, setDirty] = useState(false);
-  const blocker = useBlocker(dirty);
-  return (
-    <>
-      {surface === "characters" ? (
-        <Characters onDirtyChange={setDirty} />
-      ) : (
-        <Reactions onDirtyChange={setDirty} />
-      )}
-      <Dialog
-        id="discard-changes-dialog"
-        open={blocker.state === "blocked"}
-        title={t("dialog.discardUnsavedTitle")}
-        onClose={() => blocker.reset?.()}
-        actions={
-          <>
-            <Button
-              id="discard-changes-cancel"
-              onClick={() => blocker.reset?.()}
-            >
-              {t("dialog.keepEditing")}
-            </Button>
-            <Button
-              id="discard-changes-confirm"
-              variant="danger"
-              onClick={() => blocker.proceed?.()}
-            >
-              {t("dialog.discardChanges")}
-            </Button>
-          </>
-        }
-      >
-        <p>{t("settings.discardConfirm")}</p>
-      </Dialog>
-    </>
-  );
-}
-
 export function Interactive() {
   const { t } = useLocale();
   const navigate = useNavigate();
@@ -102,8 +58,10 @@ export function Interactive() {
               queueView="recent"
               onDirtyChange={ignoreDirty}
             />
+          ) : selected === "characters" ? (
+            <Characters />
           ) : (
-            <InteractiveEditor key={selected} surface={selected} />
+            <Reactions />
           )}
         </div>
       </div>

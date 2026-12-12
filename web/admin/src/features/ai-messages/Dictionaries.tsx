@@ -1,3 +1,6 @@
+import { Dialog } from "../../components/Dialog";
+import { SplitPane } from "../../components/SplitPane";
+import { useViewState } from "../../app/navigation";
 import { useDraftGuard } from "../../components/useDraftGuard";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useLocale } from "../../app/locale";
@@ -29,9 +32,14 @@ export function Dictionaries() {
   }, [saved]);
   const [draft, setDraft] = useState<Catalog | null>(null);
   const [base, setBase] = useState("");
-  const [id, select] = useState("");
+  const [id, select] = useViewState("dictionary.id", "");
   const [newArticleID, setNewArticleID] = useState("");
-  const [query, search] = useState("");
+  const [query, search] = useViewState("dictionary.search", "");
+  const [removal, confirmRemoval] = useState<{
+    name: string;
+    title: string;
+    apply: () => void;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -98,209 +106,280 @@ export function Dictionaries() {
     }
   }
   return (
-    <section className="characters-workspace">
-      <div className="character-toolbar">
-        <h2>{t("interactive.dictionaries")}</h2>
-        <Button
-          disabled={busy || !runtime.config}
-          variant="primary"
-          onClick={() =>
-            guard.request(() => {
-              const next = {
-                id: crypto.randomUUID(),
-                name: t("dict.new"),
-                enabled: true,
-              };
-              const source = latestCatalog.current;
-              setBase(JSON.stringify(source));
-              setDraft({
-                ...source,
-                dictionaries: [...source.dictionaries, next],
-              });
-              setFeedback("");
-              setError("");
-              select(next.id);
-              search("");
-            })
-          }
-        >
-          {t("dict.add")}
-        </Button>
-      </div>
-      <fieldset className="ai-fields" disabled={busy || !runtime.config}>
-        <AIField label={t("dict.select")}>
-          <select
-            value={dictionary?.id ?? ""}
-            onChange={(e) => {
-              const next = e.target.value;
-              guard.request(() => {
-                select(next);
-                search("");
-                setFeedback("");
-              });
-            }}
-          >
-            <option value="">{t("dict.select")}</option>
+    <>
+      <SplitPane
+        name="dictionaries"
+        detail={!!dictionary || !!draft}
+        onBack={() => guard.request(() => select(""))}
+        list={
+          <>
+            <div className="audience-catalog-list__header">
+              <h2 className="audience-catalog-list__title">
+                {t("interactive.dictionaries")}
+              </h2>
+              <Button
+                disabled={busy || !runtime.config}
+                variant="primary"
+                onClick={() =>
+                  guard.request(() => {
+                    const next = {
+                      id: crypto.randomUUID(),
+                      name: t("dict.new"),
+                      enabled: true,
+                    };
+                    const source = latestCatalog.current;
+                    setBase(JSON.stringify(source));
+                    setDraft({
+                      ...source,
+                      dictionaries: [...source.dictionaries, next],
+                    });
+                    setFeedback("");
+                    setError("");
+                    select(next.id);
+                    search("");
+                  })
+                }
+              >
+                {t("dict.add")}
+              </Button>
+            </div>
             {value.dictionaries.map((d) => (
-              <option key={d.id} value={d.id}>
+              <button
+                type="button"
+                className="pult-leaf"
+                key={d.id}
+                aria-current={d.id === dictionary?.id || undefined}
+                disabled={busy}
+                onClick={() => {
+                  if (d.id !== dictionary?.id)
+                    guard.request(() => {
+                      select(d.id);
+                      search("");
+                      setFeedback("");
+                    });
+                }}
+              >
                 {d.name} (
                 {value.articles.filter((a) => a.dictionary_id === d.id).length})
                 · {t(d.enabled ? "characters.enabled" : "characters.disabled")}
-              </option>
+              </button>
             ))}
-          </select>
-        </AIField>
-
-        {dictionary && (
-          <>
-            <AIField label={t("dict.name")}>
-              <input
-                type="text"
-                value={dictionary.name}
-                onChange={(e) =>
-                  edit({
-                    ...value,
-                    dictionaries: value.dictionaries.map((d) =>
-                      d.id === id ? { ...d, name: e.target.value } : d,
-                    ),
-                  })
-                }
-              />
-            </AIField>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={dictionary.enabled}
-                onChange={(e) =>
-                  edit({
-                    ...value,
-                    dictionaries: value.dictionaries.map((d) =>
-                      d.id === id ? { ...d, enabled: e.target.checked } : d,
-                    ),
-                  })
-                }
-              />
-              <span>{t("dict.enabled")}</span>
-            </label>
-            <Button
-              variant="danger"
-              onClick={() =>
-                edit({
-                  dictionaries: value.dictionaries.filter((d) => d.id !== id),
-                  articles: value.articles.filter(
-                    (a) => a.dictionary_id !== id,
-                  ),
-                })
-              }
-            >
-              {t("dict.remove")}
-            </Button>
-            <AIField label={t("dict.search")}>
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-            </AIField>
-            {value.articles
-              .filter(
-                (a) =>
-                  a.dictionary_id === id &&
-                  [a.title, ...a.aliases].some((s) =>
-                    s.toLowerCase().includes(query.toLowerCase()),
-                  ),
-              )
-              .map((a) => (
-                <details
-                  className="character-disclosure"
-                  key={a.id}
-                  open={a.id === newArticleID || undefined}
-                >
-                  <summary>{a.title || t("dict.newArticle")}</summary>
-                  <div className="ai-form">
-                    <AIField label={t("dict.title")}>
-                      <input
-                        type="text"
-                        value={a.title}
-                        onChange={(e) =>
-                          article({ ...a, title: e.target.value })
-                        }
-                      />
-                    </AIField>
-                    <AIField label={t("dict.aliases")}>
-                      <textarea
-                        value={a.aliases.join("\n")}
-                        onChange={(e) =>
-                          article({ ...a, aliases: e.target.value.split("\n") })
-                        }
-                      />
-                    </AIField>
-                    <AIField label={t("dict.text")}>
-                      <textarea
-                        value={a.text}
-                        onChange={(e) =>
-                          article({ ...a, text: e.target.value })
-                        }
-                      />
-                    </AIField>
-                    <Button
-                      variant="danger"
-                      onClick={() =>
-                        edit({
-                          ...value,
-                          articles: value.articles.filter((v) => v.id !== a.id),
-                        })
-                      }
-                    >
-                      {t("dict.deleteArticle")}
-                    </Button>
-                  </div>
-                </details>
-              ))}
-            <Button
-              onClick={() => {
-                search("");
-                const articleID = crypto.randomUUID();
-                setNewArticleID(articleID);
-                edit({
-                  ...value,
-                  articles: [
-                    ...value.articles,
-                    {
-                      id: articleID,
-                      dictionary_id: id,
-                      title: "",
-                      aliases: [],
-                      text: "",
-                    },
-                  ],
-                });
-              }}
-            >
-              {t("dict.newArticle")}
-            </Button>
           </>
-        )}
-        <div className="settings-section__actions ai-save">
-          <Button
-            variant="primary"
-            disabled={!draft}
-            onClick={() => void save()}
-          >
-            {t("dict.save")}
-          </Button>
-          <Button disabled={!draft} onClick={guard.cancel}>
-            {t("dict.cancel")}
-          </Button>
-        </div>
-        {error && (
-          <p role="alert" className="field-error">
-            {error}
+        }
+      >
+        {!dictionary && (
+          <p className="empty-state">
+            {t(draft ? "dict.pendingRemoval" : "dict.select")}
           </p>
         )}
-        {feedback && <p role="status">{feedback}</p>}
-      </fieldset>
+        {dictionary && (
+          <h2 className="pult-title">{dictionary.name || t("dict.new")}</h2>
+        )}
+        <fieldset
+          className="ai-fields pult-scroll"
+          disabled={busy || !runtime.config}
+        >
+          {dictionary && (
+            <>
+              <AIField label={t("dict.name")}>
+                <input
+                  type="text"
+                  value={dictionary.name}
+                  onChange={(e) =>
+                    edit({
+                      ...value,
+                      dictionaries: value.dictionaries.map((d) =>
+                        d.id === id ? { ...d, name: e.target.value } : d,
+                      ),
+                    })
+                  }
+                />
+              </AIField>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={dictionary.enabled}
+                  onChange={(e) =>
+                    edit({
+                      ...value,
+                      dictionaries: value.dictionaries.map((d) =>
+                        d.id === id ? { ...d, enabled: e.target.checked } : d,
+                      ),
+                    })
+                  }
+                />
+                <span>{t("dict.enabled")}</span>
+              </label>
+              <Button
+                variant="danger"
+                onClick={() =>
+                  confirmRemoval({
+                    name: dictionary.name,
+                    title: t("dict.remove"),
+                    apply: () =>
+                      edit({
+                        dictionaries: value.dictionaries.filter(
+                          (d) => d.id !== id,
+                        ),
+                        articles: value.articles.filter(
+                          (a) => a.dictionary_id !== id,
+                        ),
+                      }),
+                  })
+                }
+              >
+                {t("dict.remove")}
+              </Button>
+              <AIField label={t("dict.search")}>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </AIField>
+              {value.articles
+                .filter(
+                  (a) =>
+                    a.dictionary_id === id &&
+                    [a.title, ...a.aliases].some((s) =>
+                      s.toLowerCase().includes(query.toLowerCase()),
+                    ),
+                )
+                .map((a) => (
+                  <details
+                    className="character-disclosure"
+                    key={a.id}
+                    open={a.id === newArticleID || undefined}
+                  >
+                    <summary>{a.title || t("dict.newArticle")}</summary>
+                    <div className="ai-form">
+                      <AIField label={t("dict.title")}>
+                        <input
+                          type="text"
+                          value={a.title}
+                          onChange={(e) =>
+                            article({ ...a, title: e.target.value })
+                          }
+                        />
+                      </AIField>
+                      <AIField label={t("dict.aliases")}>
+                        <textarea
+                          value={a.aliases.join("\n")}
+                          onChange={(e) =>
+                            article({
+                              ...a,
+                              aliases: e.target.value.split("\n"),
+                            })
+                          }
+                        />
+                      </AIField>
+                      <AIField label={t("dict.text")}>
+                        <textarea
+                          value={a.text}
+                          onChange={(e) =>
+                            article({ ...a, text: e.target.value })
+                          }
+                        />
+                      </AIField>
+                      <Button
+                        variant="danger"
+                        onClick={() =>
+                          confirmRemoval({
+                            name: a.title,
+                            title: t("dict.deleteArticle"),
+                            apply: () =>
+                              edit({
+                                ...value,
+                                articles: value.articles.filter(
+                                  (v) => v.id !== a.id,
+                                ),
+                              }),
+                          })
+                        }
+                      >
+                        {t("dict.deleteArticle")}
+                      </Button>
+                    </div>
+                  </details>
+                ))}
+              <Button
+                onClick={() => {
+                  search("");
+                  const articleID = crypto.randomUUID();
+                  setNewArticleID(articleID);
+                  edit({
+                    ...value,
+                    articles: [
+                      ...value.articles,
+                      {
+                        id: articleID,
+                        dictionary_id: id,
+                        title: "",
+                        aliases: [],
+                        text: "",
+                      },
+                    ],
+                  });
+                }}
+              >
+                {t("dict.newArticle")}
+              </Button>
+            </>
+          )}
+        </fieldset>
+        {(dictionary || draft) && (
+          <footer className="pult-actions">
+            {error ? (
+              <p role="alert" className="field-error">
+                {error}
+              </p>
+            ) : (
+              <span
+                role="status"
+                className={draft ? "pult-dirty" : "pult-success"}
+              >
+                {draft ? t("pult.unsaved") : feedback}
+              </span>
+            )}
+            <Button disabled={busy || !draft} onClick={guard.cancel}>
+              {t("dict.cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={busy || !draft}
+              onClick={() => void save()}
+            >
+              {t("dict.save")}
+            </Button>
+          </footer>
+        )}
+      </SplitPane>
       {guard.dialog}
-    </section>
+      <Dialog
+        id="dictionary-remove"
+        open={!!removal}
+        title={removal?.title ?? ""}
+        onClose={() => confirmRemoval(null)}
+        actions={
+          <>
+            <Button onClick={() => confirmRemoval(null)}>
+              {t("dialog.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                removal?.apply();
+                confirmRemoval(null);
+              }}
+            >
+              {t("catalog.delete")}
+            </Button>
+          </>
+        }
+      >
+        <p>{removal?.name}</p>
+        <p>{t("dict.pendingRemoval")}</p>
+      </Dialog>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useCallback,
   useState,
   type ReactNode,
   type Dispatch,
@@ -18,7 +19,8 @@ interface Navigation {
   setContractDraft: Dispatch<SetStateAction<ContractDraft>>;
   period: Period;
   setPeriod: Dispatch<SetStateAction<Period>>;
-  lists: Map<string, {selection?: string; query?: string; top?: number}>;
+  views: Map<string, unknown>;
+  lists: Map<string, { selection?: string; query?: string; top?: number }>;
 }
 const Context = createContext<Navigation | null>(null);
 export function NavigationProvider({ children }: { children: ReactNode }) {
@@ -29,6 +31,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     points: "30",
   });
   const [period, setPeriod] = useState<Period>("session");
+  const [views] = useState(() => new Map<string, unknown>());
   const [lists] = useState<Navigation["lists"]>(() => new Map());
   return (
     <Context.Provider
@@ -37,6 +40,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         setContractDraft,
         period,
         setPeriod,
+        views,
         lists,
       }}
     >
@@ -48,4 +52,21 @@ export function useNavigation() {
   const context = useContext(Context);
   if (!context) throw new Error("NavigationProvider is missing");
   return context;
+}
+
+// Remember navigation context only until the shell is closed. Never store drafts here.
+export function useViewState<T>(key: string, initial: T) {
+  const context = useContext(Context);
+  const [value, setValue] = useState<T>(() =>
+    context?.views.has(key) ? (context.views.get(key) as T) : initial,
+  );
+  const views = context?.views;
+  const update = useCallback(
+    (next: T) => {
+      views?.set(key, next);
+      setValue(next);
+    },
+    [views, key],
+  );
+  return [value, update] as const;
 }

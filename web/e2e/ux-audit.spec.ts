@@ -125,7 +125,7 @@ test("inspector, progression lists and media previews expose valid accessible se
   await page.goto(runtime.url + "/#/audience/greetings");
   const name = "First-time viewer";
   await page.getByRole("button", { name, exact: true }).click();
-  const editor = page.getByRole("dialog", { name, exact: true });
+  const editor = page.getByRole("region", { name, exact: true });
   await expect(editor.getByRole("form", { name, exact: true })).toBeVisible();
 });
 

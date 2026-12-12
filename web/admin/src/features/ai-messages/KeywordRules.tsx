@@ -1,23 +1,31 @@
+import { useViewState } from "../../app/navigation";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
 import { KeywordEditor, type ChangeRules } from "./KeywordEditor";
-import { ReactionRow } from "./ReactionDialog";
+import { type Ref } from "react";
+import { ReactionRow, type ReactionGuard } from "./ReactionEditor";
 import type { AISettings, KeywordRule } from "./types";
 
-export function KeywordRules({
-  config,
-  onDirty,
-}: {
-  config: AISettings;
-  onDirty: (value: boolean) => void;
-}) {
+export function useKeywordRules(
+  config: AISettings,
+  guardRef: Ref<ReactionGuard>,
+  choose: (next: () => void) => void,
+) {
   const { t } = useLocale(),
     runtime = useRuntime();
   const rules = config.keyword_rules ?? [];
-  const [editor, setEditor] = useState<{ rule: KeywordRule; isNew: boolean }>();
+  const [selectedID, select] = useViewState("reactions.keyword", "");
+  const [editor, setEditor] = useState(() => {
+    const rule = rules.find(item => item.id === selectedID);
+    return rule ? { rule, isNew: false } : undefined;
+  });
+  function close() {
+    select("");
+    setEditor(undefined);
+  }
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -36,7 +44,10 @@ export function KeywordRules({
   function open(rule: KeywordRule, isNew = false) {
     setError("");
     setNotice("");
-    setEditor({ rule, isNew });
+    choose(() => {
+      if (!isNew) select(rule.id);
+      setEditor({ rule, isNew });
+    });
   }
   async function move(id: string, delta: number) {
     setMoving(true);
@@ -59,7 +70,7 @@ export function KeywordRules({
       setMoving(false);
     }
   }
-  return (
+  const list = (
     <section className="panel" aria-labelledby="keyword-rules-heading">
       <header className="audience-catalog-list__header">
         <h3 id="keyword-rules-heading" className="audience-catalog-list__title">
@@ -109,8 +120,11 @@ export function KeywordRules({
               name={r.name}
               trigger={trigger}
               performer={performer}
+              active={editor?.rule.id === r.id}
               enabled={r.enabled}
-              onEdit={() => open(r)}
+              onEdit={() => {
+                if (editor?.rule.id !== r.id) open(r);
+              }}
             >
               {rules.length > 1 && (
                 <div className="reaction-order">
@@ -158,27 +172,29 @@ export function KeywordRules({
           {error}
         </p>
       )}
-      {editor && (
-        <KeywordEditor
-          config={config}
-          initial={editor.rule}
-          isNew={editor.isNew}
-          update={update}
-          onDirty={onDirty}
-          onClose={() => setEditor(undefined)}
-          onSaved={() => {
-            const id = editor.rule.id;
-            setEditor(undefined);
-            setNotice(t("ai.saved"));
-            requestAnimationFrame(() =>
-              (
-                document.getElementById("keyword-" + id) ??
-                document.getElementById("keyword-add")
-              )?.focus(),
-            );
-          }}
-        />
-      )}
     </section>
   );
+  const detail = editor && (
+    <KeywordEditor
+      key={editor.rule.id}
+      config={config}
+      initial={editor.rule}
+      isNew={editor.isNew}
+      update={update}
+      guardRef={guardRef}
+      onClose={close}
+      onSaved={() => {
+        const id = editor.rule.id;
+        close();
+        setNotice(t("ai.saved"));
+        requestAnimationFrame(() =>
+          (
+            document.getElementById("keyword-" + id) ??
+            document.getElementById("keyword-add")
+          )?.focus(),
+        );
+      }}
+    />
+  );
+  return { list, detail, close };
 }

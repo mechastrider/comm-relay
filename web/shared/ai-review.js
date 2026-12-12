@@ -1,5 +1,5 @@
 // Operator surfaces fetch the exact review revision separately from public status frames.
-export function createAIReview(platform, messageID, t, state = "review_pending") {
+export function createAIReview(platform, messageID, t, state = "review_pending", onDecision) {
   const panel = document.createElement("div");
   panel.className = "ai-inline-review";
   const feedback = document.createElement("p");
@@ -15,8 +15,12 @@ export function createAIReview(platform, messageID, t, state = "review_pending")
   }
 
   async function load(errorKey = "") {
-    panel.replaceChildren(feedback);
-    feedback.textContent = t("state.loading");
+    if (!errorKey) {
+      panel.replaceChildren(feedback);
+      feedback.textContent = t("state.loading");
+    } else {
+      feedback.textContent = t(errorKey);
+    }
     try {
       const response = await fetch(state === "review_pending" ? "/api/ai-messages?state=review_pending&limit=100" : "/api/ai-messages?limit=100", { cache: "no-store" });
       if (!response.ok) throw new Error("review list unavailable");
@@ -38,6 +42,7 @@ export function createAIReview(platform, messageID, t, state = "review_pending")
         return;
       }
       if (!job?.prepared) {
+        panel.replaceChildren(feedback);
         feedback.textContent = t("ai.reviewClosed");
         return;
       }
@@ -51,8 +56,8 @@ export function createAIReview(platform, messageID, t, state = "review_pending")
       const display = document.createElement("p");
       display.textContent = job.prepared.display_text;
       const character = document.createElement("p");
-      character.textContent = [job.keyword?.name || t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech"),job.name,job.character_name || job.prepared.character_id, job.prepared.image_id].join(" / ");
-      details.append(summary, display, character);
+      character.textContent = [job.keyword?.name || t(job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech"),job.name,job.character_name || job.prepared.character_id, job.prepared.image_id].filter(Boolean).join(" / ");
+      details.append(summary, display);
       if (job.kind === "character_reply") {
         const memory = document.createElement("details");
         const title = document.createElement("summary");
@@ -131,16 +136,22 @@ export function createAIReview(platform, messageID, t, state = "review_pending")
             const updated = await response.json();
             feedback.textContent = t("ai.state." + updated.state);
             panel.replaceChildren(feedback);
+            onDecision?.(updated);
           } catch {
             await load("ai.error.network");
           }
         }));
       }
       feedback.textContent = errorKey ? t(errorKey) : "";
-      panel.replaceChildren(spoken, reason, details, actions, feedback);
+      panel.replaceChildren(character, spoken, reason, details, actions, feedback);
     } catch {
       feedback.textContent = t("ai.error.network");
-      panel.replaceChildren(feedback, button("state.retry", () => load()));
+      const retry = button("state.retry", () => {
+        retry.disabled = true;
+        void load(errorKey);
+      });
+      if (errorKey) feedback.append(retry);
+      else panel.replaceChildren(feedback, retry);
     }
   }
 

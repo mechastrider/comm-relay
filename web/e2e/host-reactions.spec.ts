@@ -32,6 +32,7 @@ test("assign a host and persist only the selected GG reaction", async ({
   await page.goto(runtime.url + "/#/interactive/characters");
   await page.reload();
   await page.getByRole("button", { name: /Jake.*Pilot/ }).click();
+  await page.getByRole("button",{name:"Usage",exact:true}).click();
   await page.getByRole("button", { name: "Assign as host" }).click();
   await expect(
     page.getByRole("button", { name: "Host", exact: true }),
@@ -39,7 +40,7 @@ test("assign a host and persist only the selected GG reaction", async ({
   await page.getByRole("tab", { name: "Host reactions" }).click();
   const ggRow = page.getByRole("button", { name: "GG reaction", exact:true });
   await ggRow.click();
-  const gg = page.getByRole("dialog", { name: "GG reaction" });
+  const gg = page.getByRole("region", { name: "GG reaction" });
   await gg.getByRole("checkbox").check();
   await gg.getByLabel("Host instruction").fill("Celebrate the match.");
   await gg.getByRole("button", { name: "Save" }).click();
@@ -53,10 +54,10 @@ test("assign a host and persist only the selected GG reaction", async ({
   await greetingRow.click();
   await expect(
     page
-      .getByRole("dialog", { name: "Greeting", exact: true })
+      .getByRole("region", { name: "Greeting", exact: true })
       .getByRole("checkbox", {name:"Enabled",exact:true}),
   ).not.toBeChecked();
-  const greeting = page.getByRole("dialog", {name:"Greeting",exact:true});
+  const greeting = page.getByRole("region", {name:"Greeting",exact:true});
   await greeting.getByLabel("Use viewer history").check();
   await greeting.getByLabel("Host instruction").fill("Welcome the pilot.");
   await greeting.getByRole("button",{name:"Save",exact:true}).click();
@@ -77,6 +78,7 @@ test("assign a host and persist only the selected GG reaction", async ({
   await greeting.getByRole("button",{name:"Cancel",exact:true}).click();
   await page.getByRole("tab", { name: "Characters" }).click();
   await page.getByRole("button", { name: /Riana.*Pilot/ }).click();
+  await page.getByRole("button",{name:"Usage",exact:true}).click();
   await page.getByRole("button", { name: "Assign as host" }).click();
   await expect(
     page.getByRole("button", { name: "Host", exact: true }),
@@ -98,7 +100,7 @@ test("keyword draft matches Cyrillic typos and survives restart", async ({page,r
   await page.goto(runtime.url + "/#/interactive/reactions");
   const section=page.getByRole("region",{name:"Chat keywords",exact:true});
   await section.getByRole("button",{name:"Add rule"}).click();
-  const editor=page.getByRole("dialog").first();
+  const editor=page.locator("#reaction-editor");
   await editor.getByLabel("Rule name").fill("Age");
   await editor.getByLabel("Words and phrases",{exact:true}).fill("джейк\nвозраст|сколько лет");
   await editor.getByLabel("When and how to respond").fill("Only answer a question about your age.");
@@ -160,7 +162,7 @@ test("populated keyword editor fits narrow screens and keeps row edits independe
   await expect(section.getByRole("listitem").first()).toContainText("Возраст");
   const row=section.getByRole("button",{name:"Промах",exact:true});
   await row.click();
-  const modal=page.getByRole("dialog",{name:"Промах",exact:true});
+  const modal=page.getByRole("region",{name:"Промах",exact:true});
   const emotions=modal.locator("summary").filter({hasText:"Allowed emotions"});
   await expect(emotions).toContainText("All");
   await emotions.click();
@@ -184,9 +186,10 @@ test("populated keyword editor fits narrow screens and keeps row edits independe
   await expect(group.getByRole("checkbox").last()).toBeChecked();
   await modal.getByLabel("Rule name").fill("Unsaved");
   await page.keyboard.press("Escape");
-  await page.getByRole("button",{name:"Keep editing",exact:true}).click();
+  await page.getByRole("button",{name:"Stay",exact:true}).click();
   await expect(modal.getByLabel("Rule name")).toHaveValue("Unsaved");
   await modal.getByRole("button",{name:"Cancel",exact:true}).click();
+  await page.locator("#discard-changes-confirm").click();
   await row.click();
   await modal.getByRole("button",{name:"Remove rule"}).click();
   await page.getByRole("dialog",{name:"Remove rule"}).getByRole("button",{name:"Delete",exact:true}).click();
@@ -208,7 +211,7 @@ test("keyword rehearsal shows overlapping candidates and the model's choice", as
   await page.goto(runtime.url + "/#/interactive/reactions");
   await page.reload();
   await page.getByRole("button", { name: "Pilot", exact: true }).click();
-  const editor = page.getByRole("dialog", { name: "Pilot" });
+  const editor = page.getByRole("region", { name: "Pilot" });
   await editor.getByText("Test rule", { exact: true }).click();
   await editor.getByLabel("Sample chat message", { exact: true }).fill("Джйек, тебе руку оторвало!");
   await editor.getByRole("button", { name: "Check match" }).click();

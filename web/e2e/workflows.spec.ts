@@ -86,8 +86,6 @@ test("React Live tabs, contract lifecycle and recap capture use the real API", a
   await page.locator("#live-contract-close-confirm").click();
   await expect(page.locator("#live-contracts-draft")).toBeVisible();
   await selectWorkspaceTab(page, "live", "recap");
-  await expect(page.locator(".pult-recap p")).toBeVisible();
-  await page.locator("#live-recap-button").click();
   await expect(page.locator("#live-recap-show")).toBeEnabled();
   await page.locator("#live-recap-show").click();
   await page.locator("#live-recap-confirm").click();
@@ -98,8 +96,8 @@ test("React Live tabs, contract lifecycle and recap capture use the real API", a
   await expect(page.locator(".live-recap-history-row")).toHaveCount(1);
   await page.locator(".live-recap-history-row").click();
   await expect(page.locator("#live-recap-back")).toBeVisible();
-  await page.locator("#live-recap-close").click();
-  await expect(page.locator("#live-recap-dialog")).toHaveCount(0);
+  await page.locator("#live-messages-tab").click();
+  await expect(page.locator("#live-recap")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -166,7 +164,7 @@ test("React greetings and progression persist edits and protect the baseline lev
   await page.goto(runtime.url + "/#/audience/greetings");
   const row=page.getByRole("button",{name:"First-time viewer",exact:true});
   await row.click();
-  const first=page.getByRole("dialog",{name:"First-time viewer"});
+  const first=page.getByRole("region",{name:"First-time viewer"});
   await first.getByLabel("Host instruction").fill("Welcome the pilot.");
   await first.getByRole("button",{name:"Save"}).click();
   await expect(row).toBeFocused();

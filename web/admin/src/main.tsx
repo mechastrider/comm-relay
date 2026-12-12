@@ -1,3 +1,4 @@
+import { Toasts } from "./components/Toasts";
 import { SaveStatusProvider } from "./app/save-status";
 import { StrictMode, Suspense, lazy, Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -137,7 +138,7 @@ const router = createHashRouter([
         path: "/settings/experimental",
         element: <Navigate to="/settings/speech" replace />,
       },
-      { path: "/studio", element: <Studio /> },
+      { path: "/studio/:surface?", element: <Studio /> },
       {
         path: "/audience",
         element: <Audience />,
@@ -184,13 +185,15 @@ createRoot(root).render(
         <RuntimeProvider>
           <SaveStatusProvider>
             <NavigationProvider>
-              <LeaderboardProvider>
-                <MessagesProvider>
-                  <Suspense fallback={<p role="status">CommRelay…</p>}>
-                    <RouterProvider router={router} />
-                  </Suspense>
-                </MessagesProvider>
-              </LeaderboardProvider>
+              <Toasts>
+                <LeaderboardProvider>
+                  <MessagesProvider>
+                    <Suspense fallback={<p role="status">CommRelay…</p>}>
+                      <RouterProvider router={router} />
+                    </Suspense>
+                  </MessagesProvider>
+                </LeaderboardProvider>
+              </Toasts>
             </NavigationProvider>
           </SaveStatusProvider>
         </RuntimeProvider>

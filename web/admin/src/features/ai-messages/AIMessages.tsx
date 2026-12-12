@@ -1,10 +1,18 @@
+import { useViewState } from "../../app/navigation";
+import { SplitPane } from "../../components/SplitPane";
+import { JournalNav } from "../../components/JournalNav";
 import { Link } from "react-router";
 import { HistorySummary } from "./HistorySummary";
 import { JobAudit } from "./JobAudit";
-import { describeFailure, describeProviderTestError, translateAIError } from "./errors";
+import {
+  describeFailure,
+  describeProviderTestError,
+  translateAIError,
+} from "./errors";
 import {
   useCallback,
-  type Ref, useImperativeHandle,
+  type Ref,
+  useImperativeHandle,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -26,13 +34,17 @@ export function AIMessages({
   onDirtyChange,
   surface,
   dock = false,
-  profile, actionsRef, onCancel, onBusyChange, queueView,
+  profile,
+  actionsRef,
+  onCancel,
+  onBusyChange,
+  queueView,
 }: {
   dock?: boolean;
   profile?: "llm" | "tts";
   actionsRef?: Ref<DraftActions>;
   onCancel?: () => void;
-  onBusyChange?: (busy:boolean)=>void;
+  onBusyChange?: (busy: boolean) => void;
   queueView?: "review" | "recent";
   surface: "providers" | "queue" | "characters" | "commands" | "speech";
   onDirtyChange: (value: boolean) => void;
@@ -40,7 +52,10 @@ export function AIMessages({
   const runtime = useRuntime();
   const { t } = useLocale();
   const [draft, setDraft] = useState<AISettings | null>(null);
-  const [tab, setTab] = useState(surface === "queue" ? queueView ?? "review" : "settings");
+  const [tab, setTab] = useState(
+    surface === "queue" ? (queueView ?? "review") : "settings",
+  );
+  const [clearing, setClearing] = useState(false);
   const [pendingCapture, setPendingCapture] = useState<boolean | null>(null);
   const [page, setPage] = useState<AIPage | null>(null);
   const [older, setOlder] = useState<AIJob[]>([]);
@@ -56,18 +71,27 @@ export function AIMessages({
   const errorSummaryRef = useRef<HTMLParagraphElement>(null);
   const [test, setTest] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<
-    { kind: "success"; elapsedMs: number; resumeRequired?: boolean } | { kind: "error"; message: string } | null
+    | { kind: "success"; elapsedMs: number; resumeRequired?: boolean }
+    | { kind: "error"; message: string }
+    | null
   >(null);
   const testCloseRef = useRef<HTMLButtonElement>(null);
   const [retryJob, setRetryJob] = useState<AIJob | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const viewKey = "ai-" + (queueView ?? surface);
+  const [selected, setSelected] = useViewState<string | null>(
+    viewKey + "-id",
+    null,
+  );
   const value = draft ?? runtime.config?.ai_messages;
   const dirty = draft !== null;
   useReportSaveStatus(dirty, busy);
   useEffect(() => {
     onDirtyChange(dirty);
     onBusyChange?.(busy);
-    return () => {onDirtyChange(false);onBusyChange?.(false)};
+    return () => {
+      onDirtyChange(false);
+      onBusyChange?.(false);
+    };
   }, [dirty, busy, onDirtyChange, onBusyChange]);
   useLayoutEffect(() => {
     if (!errorFocus) return;
@@ -138,10 +162,20 @@ export function AIMessages({
     void run(async () => {
       setTestResult(null);
       try {
-        const result = await post<{ elapsed_ms: number; resume_required?: boolean }>("/api/ai-messages/test", { profile });
-        setTestResult({ kind: "success", elapsedMs: result.elapsed_ms, resumeRequired: result.resume_required });
+        const result = await post<{
+          elapsed_ms: number;
+          resume_required?: boolean;
+        }>("/api/ai-messages/test", { profile });
+        setTestResult({
+          kind: "success",
+          elapsedMs: result.elapsed_ms,
+          resumeRequired: result.resume_required,
+        });
       } catch (cause) {
-        setTestResult({ kind: "error", message: describeProviderTestError(cause, t) });
+        setTestResult({
+          kind: "error",
+          message: describeProviderTestError(cause, t),
+        });
       }
     }, false);
   }
@@ -151,7 +185,7 @@ export function AIMessages({
     setError("");
     setFeedback("");
   }
-  useImperativeHandle(actionsRef, () => ({save, reset}));
+  useImperativeHandle(actionsRef, () => ({ save, reset }));
   async function save() {
     if (!value || !formRef.current?.reportValidity()) return false;
     return run(async () => {
@@ -161,7 +195,9 @@ export function AIMessages({
           ai_messages: {
             ...(latest.ai_messages ?? value),
             ...(surface === "providers"
-              ? profile ? { [profile]: value[profile] } : { llm: value.llm, tts: value.tts }
+              ? profile
+                ? { [profile]: value[profile] }
+                : { llm: value.llm, tts: value.tts }
               : surface === "commands"
                 ? { commands: value.commands }
                 : surface === "characters"
@@ -190,6 +226,17 @@ export function AIMessages({
         job_id: job.id,
         expected_revision: job.revision,
       });
+      if (dock && (action === "approve" || action === "reject")) {
+        window.parent.postMessage(
+          {
+            type: "comm-relay:review-complete",
+            platform: job.platform,
+            messageID: job.message_id,
+            state: updated.state,
+          },
+          window.location.origin,
+        );
+      }
       setOlder((items) =>
         items.map((item) => (item.id === job.id ? updated : item)),
       );
@@ -204,18 +251,319 @@ export function AIMessages({
       [...older, ...(page?.items ?? []), ...review].map((job) => [job.id, job]),
     ).values(),
   ].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const [kind, setKind] = useState("");
-  const [target, setTarget] = useState("");
+  const [kind, setKind] = useViewState(viewKey + "-kind", "");
+  const [target, setTarget] = useViewState(viewKey + "-target", "");
   const jobs = (tab === "review" ? review : allJobs).filter(
     (job) =>
       (!kind || kind === (job.kind || "speech")) &&
       (!target || target === (job.target_id || job.prepared?.character_id)),
   );
-  const current = allJobs.find((job) => job.id === selected);
+  const current = jobs.find((job) => job.id === selected);
+  const selectedRow = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    if (!dock && selectedRow.current?.clientWidth)
+      selectedRow.current.scrollIntoView({ block: "nearest" });
+  }, [current?.id, dock]);
   const historyDetail = tab === "recent" && current?.state !== "review_pending";
   const nextCursor = cursor ?? page?.next_cursor;
   if (!value)
     return <p role="status">{runtime.configError || t("state.loading")}</p>;
+  const jobList = (
+    <>
+      <select
+        aria-label={t("ai.kind")}
+        value={kind}
+        onChange={(event) => {
+          setSelected(null);
+          setKind(event.target.value);
+        }}
+      >
+        <option value="">{t("ai.allKinds")}</option>
+        <option value="speech">{t("interactive.speech")}</option>
+        <option value="keyword_reaction">{t("keywords.title")}</option>
+        <option value="host_reaction">{t("host.reaction")}</option>
+        <option value="character_reply">{t("ai.direct")}</option>
+      </select>
+      <select
+        aria-label={t("ai.character")}
+        value={target}
+        onChange={(event) => {
+          setSelected(null);
+          setTarget(event.target.value);
+        }}
+      >
+        <option value="">{t("ai.allCharacters")}</option>
+        {value.characters.map((ch) => (
+          <option key={ch.id} value={ch.id}>
+            {ch.label}
+          </option>
+        ))}
+      </select>
+      <p className="field-hint">{t("ai.dispatchedHint")}</p>
+      {!page ? (
+        <p role="status">{t("state.loading")}</p>
+      ) : jobs.length === 0 ? (
+        <p className="notice">{t("ai.empty")}</p>
+      ) : (
+        <ul className="ai-jobs">
+          {jobs.map((job) => (
+            <li
+              key={job.id}
+              ref={current?.id === job.id ? selectedRow : null}
+              className="panel ai-job"
+              data-selected={current?.id === job.id}
+            >
+              <Button
+                type="button"
+                aria-pressed={job.id === current?.id}
+                onClick={() => setSelected(job.id)}
+              >
+                {job.keyword?.name ||
+                  t(
+                    job.kind === "keyword_reaction"
+                      ? "keywords.title"
+                      : job.reaction
+                        ? "host." + job.reaction
+                        : job.kind === "character_reply"
+                          ? "ai.direct"
+                          : "interactive.speech",
+                  )}{" "}
+                · {job.character_name && job.character_name + " · "}
+                {job.name} · {t("ai.state." + job.state)}
+              </Button>
+              <p>{job.prepared?.display_text ?? job.original_text}</p>
+              <small>
+                {new Date(job.created_at).toLocaleString()}{" "}
+                {job.updated_at &&
+                  [
+                    "skipped",
+                    "dispatched",
+                    "failed",
+                    "expired",
+                    "rejected",
+                    "canceled",
+                  ].includes(job.state) &&
+                  " · " +
+                    (Date.parse(job.updated_at) - Date.parse(job.created_at)) +
+                    " ms"}{" "}
+              </small>
+              {job.error_code && (
+                <p className="field-error">{describeFailure(job, t)}</p>
+              )}
+              {job.retryable && job.state === "failed" && (
+                <IconButton
+                  type="button"
+                  className="icon-btn--compact has-tooltip"
+                  aria-label={t("ai.retry")}
+                  disabled={busy || page?.service_state !== "ready"}
+                  onClick={() => setRetryJob(job)}
+                >
+                  <span aria-hidden="true">↻</span>
+                  <span className="ui-tooltip" role="tooltip">
+                    {t("ai.retry")}
+                  </span>
+                </IconButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {tab === "recent" && !dock && page && (
+        <label>
+          <input
+            type="checkbox"
+            checked={pendingCapture ?? !!page.capture}
+            disabled={busy}
+            onChange={(event) => {
+              const enabled = event.target.checked;
+              void run(async () => {
+                setPendingCapture(enabled);
+                try {
+                  await post("/api/ai-messages/capture", { enabled });
+                  await refresh();
+                } finally {
+                  setPendingCapture(null);
+                }
+              }, false);
+            }}
+          />
+          {t("ai.capture")}
+        </label>
+      )}
+      {tab === "recent" && nextCursor && (
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              const next = await request<AIPage>(
+                "/api/ai-messages?limit=100&before_id=" +
+                  encodeURIComponent(nextCursor),
+              );
+              setOlder((previous) => [...previous, ...next.items]);
+              setCursor(next.next_cursor ?? "");
+            }, false)
+          }
+        >
+          {t("ai.more")}
+        </Button>
+      )}
+      {tab === "recent" && !dock && (
+        <Button
+          type="button"
+          variant="danger"
+          disabled={busy}
+          onClick={() => setClearing(true)}
+        >
+          {t("ai.clear")}
+        </Button>
+      )}
+    </>
+  );
+  const detailTitle = t(historyDetail ? "ai.historyDetail" : "ai.review");
+  const actions = current && (
+    <>
+      {current.state === "review_pending" ? (
+        <>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={busy}
+            onClick={() => act(current, "approve")}
+          >
+            {t("ai.approve")}
+          </Button>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => act(current, "reject")}
+          >
+            {t("ai.reject")}
+          </Button>
+        </>
+      ) : (
+        ![
+          "dispatched",
+          "skipped",
+          "rejected",
+          "expired",
+          "canceled",
+          "failed",
+        ].includes(current.state) && (
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => act(current, "cancel")}
+          >
+            {t("ai.cancel")}
+          </Button>
+        )
+      )}
+      <Button type="button" onClick={() => setSelected(null)}>
+        {t("ai.close")}
+      </Button>
+    </>
+  );
+  const body = (
+    <>
+      {error && (
+        <p role="alert" className="field-error">
+          {translateAIError(error, t)}
+        </p>
+      )}
+      {current && historyDetail && (
+        <div className="ai-history-detail">
+          <HistorySummary job={current} />
+          <JobAudit
+            key={current.id}
+            id={current.id}
+            revision={current.revision}
+            dock={dock}
+            addressed={current.kind === "character_reply"}
+            history
+          />
+          {current.stage_timings?.queue != null && (
+            <small>
+              {t("ai.queueTime")} {current.stage_timings.queue} ms
+            </small>
+          )}
+          {!!current.usage?.length && (
+            <details>
+              <summary>{t("ai.usage")}</summary>
+              <pre>{JSON.stringify(current.usage, null, 2)}</pre>
+            </details>
+          )}
+        </div>
+      )}
+      {current && !historyDetail && (
+        <>
+          <p>
+            {current.keyword && current.keyword.name + " · "}
+            {current.character_name && current.character_name + " · "}
+            {current.name} · {t("ai.state." + current.state)}
+          </p>
+          <h3>{t("ai.original")}</h3>
+          <p>{current.original_text}</p>
+          <h3>{t("ai.display")}</h3>
+          <p>{current.prepared?.display_text}</p>
+          <h3>{t("ai.spoken")}</h3>
+          <p>{current.prepared?.segments.map((s) => s.text).join(" ")}</p>
+          <p>
+            {current.prepared?.character_id} / {current.prepared?.image_id}
+          </p>
+          {current.presentation.image_asset && (
+            <img
+              className="ai-preview"
+              alt={current.prepared?.image_id ?? ""}
+              src={
+                "/overlay/assets/" +
+                encodeURIComponent(current.presentation.image_asset)
+              }
+            />
+          )}
+          <p>{current.reason}</p>
+          <JobAudit
+            key={current.id}
+            id={current.id}
+            revision={current.revision}
+            dock={dock}
+            addressed={current.kind === "character_reply"}
+          />
+          {current.stage_timings?.queue != null && (
+            <p>
+              {t("ai.queueTime")} {current.stage_timings.queue} ms
+            </p>
+          )}
+          {current.error_code && (
+            <small>{t("ai.jobId", { id: current.id })}</small>
+          )}
+          {current.error_code && (
+            <p role="alert" className="field-error">
+              {describeFailure(current, t)}
+            </p>
+          )}
+          {current.review_expires_at && (
+            <p>
+              {t("ai.expires")}:{" "}
+              {Math.max(
+                0,
+                Math.ceil(
+                  (Date.parse(current.review_expires_at) - Date.now()) / 1000,
+                ),
+              )}{" "}
+              {t("ai.seconds")}
+            </p>
+          )}
+          <p>
+            {t("ai.usage")}:{" "}
+            {current.usage?.length
+              ? JSON.stringify(current.usage)
+              : t("ai.unknown")}
+          </p>
+        </>
+      )}
+    </>
+  );
   return (
     <div className="ai-workspace">
       {surface === "queue" && !queueView && (
@@ -227,7 +575,10 @@ export function AIMessages({
               (name === "review" ? ` (${review.length})` : ""),
           }))}
           selected={tab}
-          onSelect={setTab}
+          onSelect={(next) => {
+            setSelected(null);
+            setTab(next);
+          }}
           label={t("ai.title")}
           idPrefix="ai"
           className="dialog-tabs settings-platform-tabs"
@@ -238,7 +589,12 @@ export function AIMessages({
           <div className="ai-actions">
             <p className="field-hint" role="status">
               {t("ai.service")}:{" "}
-              {t("ai.state." + ((surface === "speech" ? page?.speech_state : undefined) ?? page?.service_state ?? "loading"))}
+              {t(
+                "ai.state." +
+                  ((surface === "speech" ? page?.speech_state : undefined) ??
+                    page?.service_state ??
+                    "loading"),
+              )}
             </p>
             {surface === "speech" && (
               <Link className="btn-physical btn-small" to="/settings/providers">
@@ -246,28 +602,51 @@ export function AIMessages({
               </Link>
             )}
           </div>
-          {tab !== "settings" && error && (
+          {tab !== "settings" && !current && error && (
             <p role="alert" className="field-error">
               {translateAIError(error, t)}
             </p>
           )}
           {tab !== "settings" && feedback && <p role="status">{feedback}</p>}
           <div className="ai-actions">
-            <Button type="button" variant="danger" disabled={busy || page?.service_state === "paused"}
-              onClick={() => void run(async () => { await post("/api/ai-messages/stop", {}); await refresh(); setFeedback(t("ai.stopped")); })}>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={busy || page?.service_state === "paused"}
+              onClick={() =>
+                void run(async () => {
+                  await post("/api/ai-messages/stop", {});
+                  await refresh();
+                  setFeedback(t("ai.stopped"));
+                })
+              }
+            >
               {t("ai.stop")}
             </Button>
-            {page?.service_state !== "ready" && <Button type="button" disabled={busy}
-              onClick={() => void run(async () => { await post("/api/ai-messages/resume", {}); await refresh(); setFeedback(t("ai.resumed")); })}>
-              {t("ai.resume")}
-            </Button>}
+            {page?.service_state !== "ready" && (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await post("/api/ai-messages/resume", {});
+                    await refresh();
+                    setFeedback(t("ai.resumed"));
+                  })
+                }
+              >
+                {t("ai.resume")}
+              </Button>
+            )}
           </div>
         </div>
       )}
       <section
         id={`ai-${tab}-panel`}
         role={surface === "queue" && !queueView ? "tabpanel" : undefined}
-        aria-labelledby={surface === "queue" && !queueView ? `ai-${tab}-tab` : undefined}
+        aria-labelledby={
+          surface === "queue" && !queueView ? `ai-${tab}-tab` : undefined
+        }
       >
         {tab === "settings" ? (
           <form
@@ -278,13 +657,13 @@ export function AIMessages({
               save();
             }}
           >
-
             <fieldset disabled={busy} className="ai-fields">
               <AIFields
                 value={value}
                 change={(next) => {
                   setDraft(next);
-                  setFeedback("");setError("");
+                  setFeedback("");
+                  setError("");
                   setFields({});
                 }}
                 surface={surface}
@@ -317,141 +696,116 @@ export function AIMessages({
                 </p>
               )}
               {feedback && <p role="status">{feedback}</p>}
-              {dirty && !error && <span className="pult-dirty">{t("settings.sectionDirty")}</span>}
+              {dirty && !error && (
+                <span className="pult-dirty">{t("settings.sectionDirty")}</span>
+              )}
               {surface === "providers" &&
-                (["llm", "tts"] as const).filter(k=>!profile||profile===k).map((profile) => (
-                  <Button
-                    key={profile}
-                    type="button"
-                    disabled={busy || dirty}
-                    onClick={() => {
-                      setTestResult(null);
-                      setTest(profile);
-                    }}
-                  >
-                    {t("ai.test")} {profile.toUpperCase()}
-                  </Button>
-                ))}
-              <Button type="button" disabled={busy || !dirty} onClick={onCancel ?? reset}>{t("pult.undo")}</Button>
-              <Button type="submit" variant="primary" disabled={busy || !dirty}>{t(busy ? "shell.saving" : "catalog.save")}</Button>
+                (["llm", "tts"] as const)
+                  .filter((k) => !profile || profile === k)
+                  .map((profile) => (
+                    <Button
+                      key={profile}
+                      type="button"
+                      disabled={busy || dirty}
+                      onClick={() => {
+                        setTestResult(null);
+                        setTest(profile);
+                      }}
+                    >
+                      {t("ai.test")} {profile.toUpperCase()}
+                    </Button>
+                  ))}
+              <Button
+                type="button"
+                disabled={busy || !dirty}
+                onClick={onCancel ?? reset}
+              >
+                {t("pult.undo")}
+              </Button>
+              <Button type="submit" variant="primary" disabled={busy || !dirty}>
+                {t(busy ? "shell.saving" : "catalog.save")}
+              </Button>
             </div>
           </form>
-        ) : (
+        ) : dock ? (
           <>
-            <select
-              aria-label={t("ai.kind")}
-              value={kind}
-              onChange={(event) => setKind(event.target.value)}
+            {jobList}
+            <Dialog
+              id="ai-review"
+              open={!!current}
+              onClose={() => setSelected(null)}
+              title={detailTitle}
+              actions={actions}
             >
-              <option value="">{t("ai.allKinds")}</option>
-              <option value="speech">{t("interactive.speech")}</option>
-              <option value="keyword_reaction">{t("keywords.title")}</option>
-              <option value="host_reaction">{t("host.reaction")}</option>
-              <option value="character_reply">{t("ai.direct")}</option>
-            </select>
-            <select
-              aria-label={t("ai.character")}
-              value={target}
-              onChange={(event) => setTarget(event.target.value)}
-            >
-              <option value="">{t("ai.allCharacters")}</option>
-              {value.characters.map((ch) => (
-                <option key={ch.id} value={ch.id}>
-                  {ch.label}
-                </option>
-              ))}
-            </select>
-            <p className="field-hint">{t("ai.dispatchedHint")}</p>
-            {!page ? (
-              <p role="status">{t("state.loading")}</p>
-            ) : jobs.length === 0 ? (
-              <p className="notice">{t("ai.empty")}</p>
-            ) : (
-              <ul className="ai-jobs">
-                {jobs.map((job) => (
-                  <li key={job.id} className="panel ai-job">
-                    <Button type="button" onClick={() => setSelected(job.id)}>
-                      {job.keyword?.name || t(job.kind==="keyword_reaction" ? "keywords.title" : job.reaction ? "host."+job.reaction : job.kind==="character_reply" ? "ai.direct" : "interactive.speech")} · {job.character_name && job.character_name + " · "}{job.name} · {t("ai.state." + job.state)}
-                    </Button>
-                    <p>{job.prepared?.display_text ?? job.original_text}</p>
-                    <small>{new Date(job.created_at).toLocaleString()} {job.updated_at && ["skipped","dispatched","failed","expired","rejected","canceled"].includes(job.state) && " · " + (Date.parse(job.updated_at)-Date.parse(job.created_at)) + " ms"} </small>
-                    {job.error_code && (
-                      <p className="field-error">{describeFailure(job, t)}</p>
-                    )}
-                    {job.retryable && job.state === "failed" && (
-                      <IconButton
-                        type="button"
-                        className="icon-btn--compact has-tooltip"
-                        aria-label={t("ai.retry")}
-                        disabled={busy || page?.service_state !== "ready"}
-                        onClick={() => setRetryJob(job)}
-                      >
-                        <span aria-hidden="true">↻</span>
-                        <span className="ui-tooltip" role="tooltip">
-                          {t("ai.retry")}
-                        </span>
-                      </IconButton>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {tab === "recent" && !dock && page && (
-              <label>
-                <input type="checkbox" checked={pendingCapture ?? !!page.capture} disabled={busy}
-                  onChange={(event) => {
-                    const enabled = event.target.checked;
-                    void run(async () => {
-                      setPendingCapture(enabled);
-                      try {
-                        await post("/api/ai-messages/capture", { enabled });
-                        await refresh();
-                      } finally {
-                        setPendingCapture(null);
-                      }
-                    }, false);
-                  }}
-                />
-                {t("ai.capture")}
-              </label>
-            )}
-            {tab === "recent" && nextCursor && (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const next = await request<AIPage>(
-                      "/api/ai-messages?limit=100&before_id=" +
-                        encodeURIComponent(nextCursor),
-                    );
-                    setOlder((previous) => [...previous, ...next.items]);
-                    setCursor(next.next_cursor ?? "");
-                  }, false)
-                }
-              >
-                {t("ai.more")}
-              </Button>
-            )}
-            {tab === "recent" && !dock && (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await post("/api/ai-messages/clear-history", {});
-                    setOlder([]);
-                    setCursor(null);
-                    await refresh();
-                  }, false)
-                }
-              >
-                {t("ai.clear")}
-              </Button>
-            )}
+              {body}
+            </Dialog>
           </>
+        ) : (
+          <SplitPane
+            name={viewKey}
+            initial={0.45}
+            list={jobList}
+            detail={!!current}
+            onBack={() => setSelected(null)}
+            ready={!!page}
+          >
+            {current ? (
+              <section
+                className="pult-page"
+                id="ai-review"
+                aria-label={detailTitle}
+              >
+                <header className="pult-title">
+                  {detailTitle}
+                  <JournalNav
+                    entries={jobs}
+                    current={current.id}
+                    select={setSelected}
+                    busy={busy}
+                  />
+                </header>
+                <div key={current.id} className="pult-scroll">
+                  {body}
+                </div>
+                <div className="pult-actions">{actions}</div>
+              </section>
+            ) : (
+              <p className="empty-state">{t("pult.select")}</p>
+            )}
+          </SplitPane>
         )}
       </section>
+      <Dialog
+        id="ai-clear-history"
+        open={clearing}
+        onClose={() => setClearing(false)}
+        title={t("ai.clear")}
+        actions={
+          <>
+            <Button onClick={() => setClearing(false)}>
+              {t("dialog.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                setClearing(false);
+                void run(async () => {
+                  await post("/api/ai-messages/clear-history", {});
+                  setSelected(null);
+                  setOlder([]);
+                  setCursor(null);
+                  await refresh();
+                }, false);
+              }}
+            >
+              {t("catalog.delete")}
+            </Button>
+          </>
+        }
+      >
+        <p>{t("ai.clearWarning")}</p>
+      </Dialog>
       <Dialog
         id="ai-paid-retry"
         title={t("ai.retry")}
@@ -477,7 +831,9 @@ export function AIMessages({
       <Dialog
         id="ai-paid-test"
         open={test !== null}
-        onClose={() => { if (!busy) setTest(null); }}
+        onClose={() => {
+          if (!busy) setTest(null);
+        }}
         title={t("ai.test")}
         actions={
           <>
@@ -514,127 +870,12 @@ export function AIMessages({
             t("ai.testSuccess", { elapsed: testResult.elapsedMs })}
         </div>
         {testResult?.kind === "success" && testResult.resumeRequired && (
-          <p>{t("ai.resumeAfterTest")} <Link to="/interactive/queue">{t("interactive.queue")}</Link></p>
-        )}
-        {!busy && testResult?.kind !== "success" && <p>{t("ai.testHint")}</p>}
-      </Dialog>
-      <Dialog
-        id="ai-review"
-        open={!!current}
-        onClose={() => setSelected(null)}
-        title={t(historyDetail ? "ai.historyDetail" : "ai.review")}
-        actions={
-          current && (
-            <>
-              {current.state === "review_pending" ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    disabled={busy}
-                    onClick={() => act(current, "approve")}
-                  >
-                    {t("ai.approve")}
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => act(current, "reject")}
-                  >
-                    {t("ai.reject")}
-                  </Button>
-                </>
-              ) : (
-                ![
-                  "dispatched",
-                  "skipped",
-                  "rejected",
-                  "expired",
-                  "canceled",
-                  "failed",
-                ].includes(current.state) && (
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => act(current, "cancel")}
-                  >
-                    {t("ai.cancel")}
-                  </Button>
-                )
-              )}
-              <Button type="button" onClick={() => setSelected(null)}>
-                {t("ai.close")}
-              </Button>
-            </>
-          )
-        }
-      >
-        {error && (
-          <p role="alert" className="field-error">
-            {translateAIError(error, t)}
+          <p>
+            {t("ai.resumeAfterTest")}{" "}
+            <Link to="/interactive/queue">{t("interactive.queue")}</Link>
           </p>
         )}
-        {current && historyDetail && <div className="ai-history-detail">
-          <HistorySummary job={current} />
-          <JobAudit key={current.id} id={current.id} revision={current.revision} dock={dock} addressed={current.kind === "character_reply"} history />
-          {current.stage_timings?.queue != null && <small>{t("ai.queueTime")} {current.stage_timings.queue} ms</small>}
-          {!!current.usage?.length && <details><summary>{t("ai.usage")}</summary><pre>{JSON.stringify(current.usage, null, 2)}</pre></details>}
-        </div>}
-        {current && !historyDetail && (
-          <>
-            <p>
-              {current.keyword && current.keyword.name + " · "}{current.character_name && current.character_name + " · "}{current.name} · {t("ai.state." + current.state)}
-            </p>
-            <h3>{t("ai.original")}</h3>
-            <p>{current.original_text}</p>
-            <h3>{t("ai.display")}</h3>
-            <p>{current.prepared?.display_text}</p>
-            <h3>{t("ai.spoken")}</h3>
-            <p>{current.prepared?.segments.map((s) => s.text).join(" ")}</p>
-            <p>
-              {current.prepared?.character_id} / {current.prepared?.image_id}
-            </p>
-            {current.presentation.image_asset && (
-              <img
-                className="ai-preview"
-                alt={current.prepared?.image_id ?? ""}
-                src={
-                  "/overlay/assets/" +
-                  encodeURIComponent(current.presentation.image_asset)
-                }
-              />
-            )}
-            <p>{current.reason}</p>
-            <JobAudit key={current.id} id={current.id} revision={current.revision} dock={dock} addressed={current.kind==="character_reply"} />
-            {current.stage_timings?.queue != null && <p>{t("ai.queueTime")} {current.stage_timings.queue} ms</p>}
-            {current.error_code && (
-              <small>{t("ai.jobId", { id: current.id })}</small>
-            )}
-            {current.error_code && (
-              <p role="alert" className="field-error">
-                {describeFailure(current, t)}
-              </p>
-            )}
-            {current.review_expires_at && (
-              <p>
-                {t("ai.expires")}:{" "}
-                {Math.max(
-                  0,
-                  Math.ceil(
-                    (Date.parse(current.review_expires_at) - Date.now()) / 1000,
-                  ),
-                )}{" "}
-                {t("ai.seconds")}
-              </p>
-            )}
-            <p>
-              {t("ai.usage")}:{" "}
-              {current.usage?.length
-                ? JSON.stringify(current.usage)
-                : t("ai.unknown")}
-            </p>
-          </>
-        )}
+        {!busy && testResult?.kind !== "success" && <p>{t("ai.testHint")}</p>}
       </Dialog>
     </div>
   );

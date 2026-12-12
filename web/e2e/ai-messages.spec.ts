@@ -232,10 +232,11 @@ test("AI settings use shared panels and keyboard tabs at desktop and narrow widt
   await page.locator("#interactive-reactions-tab").press("ArrowRight");
   await expect(page.locator("#interactive-characters-panel")).toBeVisible();
   await page.getByRole("button", { name: "Add character", exact: true }).click();
+  await page.getByRole("button",{name:"Images",exact:true}).click();
   await page.getByRole("button", { name: "Add image", exact: true }).click();
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
-    await expect(page.getByRole("group", { name: "Basics", exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Images", exact: true })).toBeVisible();
     const overflow = await page.locator("#workspace-interactive").evaluate(el => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
     await page.getByRole("button", {name:"Save", exact:true}).scrollIntoViewIfNeeded();
@@ -293,7 +294,7 @@ for (const [path, action, keyword] of [["/", "approve", false], ["/dock/messages
       await approve.click();
     }
     await expect(approve).toHaveCount(0);
-    await expect(row.locator(".ai-inline-review")).toContainText(action === "approve" ? "Queued" : "Rejected");
+    await expect(row).toContainText(action === "approve" ? "Queued" : "Rejected");
   });
 }
 
@@ -366,8 +367,8 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   await expect(detail).toContainText("Thanks!");
   await detail.getByRole("button",{name:"Approve speech"}).press("Enter");
   await expect(detail).not.toBeVisible();
-  await page.locator("#interactive-queue form button").click();
-  await expect(page.locator("#open-queue")).toBeFocused();
+  await expect(page.locator("#open-chat")).toBeFocused();
+  await expect(page.locator("#message-panel")).toBeVisible();
   await expect(page.locator("#queue-count")).toHaveText("0");
 });
 
@@ -376,7 +377,9 @@ test("character artwork and direct command persist independently of provider set
   await page.goto(runtime.url + "/#/interactive/characters");
   await page.getByRole("button",{name:"Add character",exact:true}).click();
   await page.getByLabel("Name",{exact:true}).fill("Jake");
-  await page.getByLabel("ElevenLabs voice ID").fill("voice_jake");
+ await page.getByRole("button",{name:"Voice",exact:true}).click();
+ await page.getByLabel("ElevenLabs voice ID").fill("voice_jake");
+  await page.getByRole("button",{name:"Images",exact:true}).click();
   await page.getByRole("button",{name:"Add image",exact:true}).click();
   await page.getByLabel("Default image").setInputFiles({
     name:"portrait.png",mimeType:"image/png",
@@ -385,14 +388,14 @@ test("character artwork and direct command persist independently of provider set
   await expect(page.locator(".ai-image-binding img")).toBeVisible();
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
-  await page.getByRole("button",{name:"Configure",exact:true}).click();
+  await page.getByRole("button",{name:"Basics",exact:true}).click();
   await page.getByLabel("Chat name",{exact:true}).fill("jake");
   await page.getByLabel("Reply when addressed by name").check();
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
   await page.reload();
   await page.getByRole("button",{name:/Jake.*!jake/}).click();
-  await page.getByRole("button",{name:"Configure",exact:true}).click();
+
   await expect(page.getByLabel("Chat name",{exact:true})).toHaveValue("jake");
   await expect(page.getByLabel("Reply when addressed by name")).toBeChecked();
   stale.ai_messages.llm.model = "secondary-client-model";
@@ -410,9 +413,10 @@ test("long interactive forms scroll with the wheel in the desktop shell", async 
     await page.goto(runtime.url + "/#/interactive/" + section);
     if (section === "characters") {
       await page.getByRole("button",{name:"Add character",exact:true}).click();
-      await page.getByRole("button",{name:"Add image",exact:true}).click();
+      await page.getByRole("button",{name:"Images",exact:true}).click();
+  await page.getByRole("button",{name:"Add image",exact:true}).click();
     }
-    const panel = page.locator(section === "settings" ? "#settings-speech-panel .ai-fields" : "#interactive-characters-panel");
+    const panel = page.locator(section === "settings" ? "#settings-speech-panel .ai-fields" : ".profile-layout .pult-scroll");
     const bounds = await panel.boundingBox();
     await page.mouse.move(bounds!.x + 20, bounds!.y + 40);
     await page.mouse.wheel(0,8000);

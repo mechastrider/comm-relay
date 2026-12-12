@@ -54,11 +54,12 @@ export function RecapTotalsView({ totals }: { totals: RecapTotals }) {
     </dl>
   );
 }
-export function RecapHistoryRow({
+export function RecapHistoryRow({active,
   session,
   onSelect,
 }: {
   session: SessionSummary;
+  active?:boolean;
   onSelect: (id: string) => void;
 }) {
   const { t } = useLocale();
@@ -67,7 +68,7 @@ export function RecapHistoryRow({
     <button
       type="button"
       className="live-recap-history-row"
-      data-session-id={session.id}
+      aria-current={active||undefined} data-session-id={session.id}
       onClick={() => onSelect(session.id)}
     >
       {session.title && (

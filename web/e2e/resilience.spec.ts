@@ -91,8 +91,6 @@ test("recap browser PNG download and native bridge cancellation use the shared e
   runtime,
 }) => {
   await selectWorkspaceTab(page, "live", "recap");
-  await expect(page.locator(".pult-recap p")).toBeVisible();
-  await page.locator("#live-recap-button").click();
   await page.locator("#live-recap-show").click();
   await page.locator("#live-recap-confirm").click();
   await expect(page.locator("#live-recap-download")).toBeEnabled();
@@ -133,7 +131,7 @@ test("recap browser PNG download and native bridge cancellation use the shared e
       ),
     )
     .toBe(1);
-  await expect(page.locator("#live-recap-dialog")).toContainText(/cancelled/i);
+  await expect(page.locator("#live-recap")).toContainText(/cancelled/i);
   expect(
     await page.evaluate(() =>
       (

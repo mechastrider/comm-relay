@@ -91,7 +91,7 @@ The system SHALL evaluate enabled ordered groups of words or phrases locally. Ea
 #### Scenario: Scan and edit reactions
 - **WHEN** an operator opens Host reaction
 - **THEN** compact built-in and keyword lists show the trigger, performer and enabled state, with keyword rules in priority order
-- **AND** opening a row edits only that reaction in a dialog, with collapsible emotions and private rehearsal where applicable
+- **AND** opening a row edits only that reaction in a responsive detail pane, with collapsible emotions and private rehearsal where applicable
 - **AND** reordering operates from the list, cancel discards the draft, a failed save retains it and successful editing restores focus to the row
 
 #### Scenario: Rehearse an operator draft

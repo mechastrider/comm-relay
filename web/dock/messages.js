@@ -1,7 +1,7 @@
 import {setChatHidden} from "/shared/chat-visibility.js";
 import { forceSpeech, remainingLabel, isSpeechCooldown } from "/shared/speech-cooldown.js";
 import { aiSeverity } from "/shared/ai-status.js";
-import { createAIReview } from "/shared/ai-review.js?v=1";
+import { createAIReview } from "/shared/ai-review.js?v=3";
 import { appendText, createChatRender } from "/shared/chat-render.js?v=12";
 import {
   createGrantFeedbackElement,
@@ -20,7 +20,6 @@ import {
 } from "/shared/viewer-contract-state.js?v=1";
 import {
   normalizeVisibilitySnapshot,
-  presetOptions,
   visibilityControlState,
   visibilitySecondsRemaining,
 } from "/dock/messages/leaderboard-controls.js?v=2";
@@ -28,28 +27,82 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
 "use strict";
 
-  const queueDialog = document.getElementById("interactive-queue");
+  const tabs = Array.from(document.querySelectorAll(".dock-tab"));
   const queueFrame = document.getElementById("queue-frame");
-  function openDockPanel(route, title) {
-    document.getElementById("queue-title").textContent = title;
-    queueFrame.title = title;
-    queueFrame.src = "/#/" + route;
-    queueDialog.showModal();
+  function showTab(next) {
+    for (const tab of tabs) {
+      const active = tab === next;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      const view = document.getElementById(tab.getAttribute("aria-controls"));
+      // Keep chat laid out while hidden, so arrivals preserve its reading anchor.
+      view.inert = !active;
+      if (view.dataset.route) {
+        view.hidden = !active;
+        if (active && !view.hasAttribute("src")) {
+          view.title = tab.getAttribute("aria-label");
+          view.src = "/#/" + view.dataset.route;
+        }
+      }
+    }
+    next.focus();
   }
-  document.getElementById("open-queue").addEventListener("click", () => openDockPanel("dock-queue", t("interactive.queue")));
-  document.getElementById("open-contracts").addEventListener("click", () => openDockPanel("dock-contracts", t("contracts.dock")));
-  queueDialog.addEventListener("close", () => queueFrame.removeAttribute("src"));
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => showTab(tab));
+    tab.addEventListener("keydown", event => {
+      const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      showTab(tabs[(next + tabs.length) % tabs.length]);
+    });
+  });
+  window.addEventListener("message", event => {
+    if (event.origin !== location.origin || event.source !== queueFrame.contentWindow ||
+        event.data?.type !== "comm-relay:review-complete") return;
+    const {platform, messageID, state} = event.data;
+    if (platform && messageID && typeof state === "string") {
+      finishReview(messageKey({platform, id:messageID}), state);
+    }
+    if (!queueFrame.hidden) showTab(tabs[0]);
+    void refreshQueueCount();
+  });
+  const stop = document.getElementById("dock-stop");
+  const feedback = document.getElementById("dock-feedback");
+  let feedbackTimer;
+  function showStopFeedback(message, error) {
+    clearTimeout(feedbackTimer);
+    feedback.textContent = t(message);
+    feedback.dataset.error = String(error);
+    feedback.hidden = false;
+    if (!error) feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 3500);
+  }
+  stop.addEventListener("click", async () => {
+    stop.disabled = true;
+    try {
+      const result = await fetch("/api/ai-messages/stop", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      });
+      if (!result.ok) throw new Error();
+      showStopFeedback("ai.stopped", false);
+      void refreshQueueCount();
+    } catch { showStopFeedback("ai.error.operation", true); }
+    finally { stop.disabled = false; }
+  });
+  let countTimer;
+  let countGeneration = 0;
   async function refreshQueueCount() {
+    window.clearTimeout(countTimer);
+    const generation = ++countGeneration;
     const count = document.getElementById("queue-count");
     try {
       const response = await fetch("/api/ai-messages?state=review_pending&limit=100", {cache:"no-store"});
       if (!response.ok) throw new Error("queue unavailable");
       const page = await response.json();
-      count.textContent = String(page.items.length);
+      if (generation === countGeneration) count.textContent = String(page.items.length);
     } catch {
-      count.textContent = "—";
+      if (generation === countGeneration) count.textContent = "—";
     } finally {
-      window.setTimeout(refreshQueueCount, 3000);
+      if (generation === countGeneration) countTimer = window.setTimeout(refreshQueueCount, 3000);
     }
   }
   void refreshQueueCount();
@@ -62,7 +115,6 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   const panel = document.getElementById("message-panel");
   const list = document.getElementById("messages");
   const emptyState = document.getElementById("empty-state");
-  const presetSelect = document.getElementById("leaderboard-preset");
   const visibilityStatus = document.getElementById("leaderboard-visibility-status");
   const visibilityCountdown = document.getElementById("leaderboard-visibility-countdown");
   const toolbarError = document.getElementById("leaderboard-toolbar-error");
@@ -89,6 +141,14 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     if (includesHidden()) void loadRecentMessages();
   });
   const aiStates = new Map();
+  // A successful HTTP decision can arrive before (or without) its status frame.
+  const decisions = new Map();
+  function finishReview(key, state) {
+    if (aiStates.has(key) && aiStates.get(key).state !== "review_pending") return;
+    decisions.set(key, state);
+    if (decisions.size > MESSAGE_LIMIT) decisions.delete(decisions.keys().next().value);
+    renderMessages(false);
+  }
   let socket = null;
   let reconnectTimer = null;
   let reconnectDelayMs = INITIAL_RECONNECT_MS;
@@ -98,7 +158,6 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   const visibilityActionsInFlight = new Set();
   let contractSnapshot = null;
   let contractActionInFlight = "";
-  let presetRequestInFlight = false;
   let previewSettings = {
     enabled: false,
     allowed_hosts: [],
@@ -122,7 +181,6 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     if (emptyState) {
       emptyState.textContent = t("dock.waiting");
     }
-    presetSelect?.setAttribute("aria-label", t("dock.preset"));
     renderVisibilityStatus();
     renderVisibilityControls();
     renderContractControls();
@@ -415,51 +473,10 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     }
   }
 
-  function renderPresets(config) {
-    if (!presetSelect) {
-      return;
-    }
-    const options = presetOptions(config);
-    presetSelect.textContent = "";
-    options.presets.forEach(function (preset) {
-      const option = document.createElement("option");
-      option.value = preset.id;
-      option.textContent = preset.name;
-      presetSelect.append(option);
-    });
-    presetSelect.value = options.activeId;
-    presetSelect.disabled = presetRequestInFlight || options.presets.length === 0;
+  function renderDisplaySettings(config) {
     const duration = config && config.leaderboard_visibility && config.leaderboard_visibility.display_seconds;
     visibilityDisplaySeconds = Number.isInteger(duration) ? duration : 15;
     renderVisibilityControls();
-  }
-
-  async function activatePreset(presetId) {
-    if (!presetSelect || presetRequestInFlight || presetId === "") {
-      return;
-    }
-    presetRequestInFlight = true;
-    presetSelect.disabled = true;
-    presetSelect.setAttribute("aria-busy", "true");
-    showToolbarError("");
-    try {
-      const response = await fetch("/api/overlay/activate", {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ preset_id: presetId }),
-      });
-      if (!response.ok) {
-        throw new Error("preset failed");
-      }
-      renderPresets(await response.json());
-    } catch {
-      showToolbarError(t("dock.presetFailed"));
-      await loadDisplaySettings();
-    } finally {
-      presetRequestInFlight = false;
-      presetSelect.disabled = presetSelect.options.length === 0;
-      presetSelect.setAttribute("aria-busy", "false");
-    }
   }
 
   function imagePreviewHostAllowed(hostname) {
@@ -569,7 +586,8 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     meta.appendChild(time);
     const key = messageKey(message);
     const aiStatus = aiStates.get(key) || message.ai_status;
-    const aiState = aiStatus?.state || message.ai_state || "queued";
+    const reported = aiStatus?.state || message.ai_state || "queued";
+    const aiState = reported === "review_pending" ? decisions.get(key) || reported : reported;
     const actions = document.createElement("div");
     actions.className = "message-list__actions";
 
@@ -625,9 +643,12 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
       }
       content.appendChild(status);
     }
-    if ((message.is_ai_message || aiStates.has(key)) && ["review_pending", "failed", "rejected"].includes(aiState)) {
+    if ((message.is_ai_message || aiStates.has(key)) && ["review_pending", "failed"].includes(aiState)) {
       const panelKey = key + "\0" + aiState;
-      if (!reviewPanels.has(panelKey)) reviewPanels.set(panelKey, createAIReview(message.platform, message.id, t, aiState));
+      if (!reviewPanels.has(panelKey)) reviewPanels.set(panelKey, createAIReview(message.platform, message.id, t, aiState, updated => {
+        finishReview(key, updated.state);
+        void refreshQueueCount();
+      }));
       content.appendChild(reviewPanels.get(panelKey));
     }
     if (message.hidden) meta.append(t("chat.hiddenMark"));
@@ -662,6 +683,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
       actions.appendChild(button);if(!actions.parentNode)meta.appendChild(actions);
     }
     content.appendChild(grantFeedback);
+    item.dataset.messageKey = key;
     item.appendChild(buildAvatar(message));
     item.appendChild(content);
     commandOutcomeLive.decorateListItem(item, message);
@@ -675,19 +697,22 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   function renderMessages(forceBottom) {
     const stickToBottom = forceBottom || isNearBottom();
     const previousTop = panel.scrollTop;
-    const previousHeight = panel.scrollHeight;
+    const anchor = !stickToBottom && Array.from(list.children).find(row =>
+      row.getBoundingClientRect().bottom > panel.getBoundingClientRect().top);
+    const offset = anchor && anchor.getBoundingClientRect().top;
     list.textContent = "";
     messages.filter(m=>includesHidden() || !m.hidden).forEach(function (message) { list.appendChild(buildMessageItem(message)); });
     for (const [key, node] of reviewPanels) {
       if (!node.isConnected) reviewPanels.delete(key);
     }
-    emptyState.hidden = messages.length > 0;
+    emptyState.hidden = list.childElementCount > 0;
 
     window.requestAnimationFrame(function () {
       if (stickToBottom) {
         panel.scrollTop = panel.scrollHeight;
       } else {
-        panel.scrollTop = Math.max(0, previousTop + panel.scrollHeight - previousHeight);
+        const row = anchor && Array.from(list.children).find(node => node.dataset.messageKey === anchor.dataset.messageKey);
+        panel.scrollTop = row ? panel.scrollTop + row.getBoundingClientRect().top - offset : previousTop;
       }
     });
   }
@@ -797,7 +822,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
         return;
       }
       const payload = await response.json();
-      renderPresets(payload);
+      renderDisplaySettings(payload);
       const settings = payload && payload.overlay && payload.overlay.image_previews;
       if (settings && typeof settings === "object") {
         previewSettings = settings;
@@ -856,7 +881,9 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
         } else if (wire && wire.type === "message") {
           mergeMessages([wireToMessage(wire)]);
         } else if (wire && wire.type === "ai_message_status" && typeof wire.state === "string") {
-          aiStates.set(messageKey({platform: wire.message_platform, id: wire.message_id}), wire);
+          const key = messageKey({platform: wire.message_platform, id: wire.message_id});
+          if (wire.state !== "review_pending") decisions.delete(key);
+          aiStates.set(key, wire);
           if (aiStates.size > 100) aiStates.delete(aiStates.keys().next().value);
           renderMessages(false);
         } else if (wire && wire.type === "command_outcome") {
@@ -913,9 +940,6 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     runContractDisplay(LEADERBOARD_CONTENT, "leaderboard");
   });
   contractRepeatButton?.addEventListener("click", repeatContractAnnouncement);
-  presetSelect?.addEventListener("change", function () {
-    activatePreset(presetSelect.value);
-  });
   window.setInterval(renderVisibilityStatus, 1000);
   window.setInterval(function () {
     commandOutcomeLive.tickCooldownLabels();

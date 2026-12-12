@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from "react-router";
 import { AIMessages } from "../ai-messages/AIMessages";
 import { MessageVisibilityFilter } from "./MessageVisibilityFilter";
-import { Button, IconButton } from "../../components/Button";
+import { IconButton } from "../../components/Button";
 import { useRef, useState } from "react";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
@@ -39,7 +39,6 @@ export function Live() {
   const params = useParams();
   const tab = tabs.find((id) => id === params.tab) ?? "messages";
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const [recap, setRecap] = useState(false);
   const [error, setError] = useState("");
   const [activating, setActivating] = useState(false);
   const pending = useRef(false);
@@ -211,16 +210,7 @@ export function Live() {
                         onDirtyChange={ignoreDirty}
                       />
                     ) : id === "recap" ? (
-                      <div className="pult-recap">
-                        <p>{t("recap.openHint")}</p>
-                        <Button
-                          id="live-recap-button"
-                          variant="primary"
-                          onClick={() => setRecap(true)}
-                        >
-                          {t("recap.open")}
-                        </Button>
-                      </div>
+                      <Recap />
                     ) : id === "events" ? (
                       <Events refreshVersion={refreshVersion} />
                     ) : id === "leaderboard" ? (
@@ -243,7 +233,6 @@ export function Live() {
           </section>
         </div>
       </div>
-      {recap && <Recap onClose={() => setRecap(false)} />}
     </section>
   );
 }

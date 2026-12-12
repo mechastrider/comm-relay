@@ -183,13 +183,9 @@
   padding-inline: 5px;
   font-size: var(--pult-label);
 }
-.pult-recap,
 #live-review-panel {
   padding: var(--pult-pad);
   overflow: auto;
-}
-.pult-recap p {
-  margin-block: 0 var(--pult-gap);
 }
 .app-shell:has(.pult-split) {
   position: fixed;

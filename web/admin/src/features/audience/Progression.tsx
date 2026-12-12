@@ -1,3 +1,4 @@
+import { useViewState } from "../../app/navigation";
 import { useRuntime } from "../../app/runtime";
 import { AchievementIcon } from "./AchievementIcon";
 import { deleteAsset, uploadAsset } from "../../services/assets";
@@ -46,11 +47,17 @@ export function Progression() {
   const statusResource = useResource<{ state: string }>(
     "/api/progression/status",
   );
-  const [levelID, setLevelID] = useState<string | null>(null),
-    [achievementID, setAchievementID] = useState<string | null>(null);
+  const [levelID, setLevelID] = useViewState<string | null>(
+      "progression.level",
+      null,
+    ),
+    [achievementID, setAchievementID] = useViewState<string | null>(
+      "progression.achievement",
+      null,
+    );
   const [drafts, setDrafts] = useState<Partial<Record<Group, Draft>>>({});
-  const [query, setQuery] = useState(""),
-    [filter, setFilter] = useState("all");
+  const [query, setQuery] = useViewState("progression.query", ""),
+    [filter, setFilter] = useViewState("progression.filter", "all");
   const [status, setStatus] = useState(""),
     [error, setError] = useState(""),
     [errors, setErrors] = useState<Record<string, string>>({});
@@ -71,13 +78,18 @@ export function Progression() {
       releaseDraftIcon();
     };
   }, []);
-  const [catalog, setCatalog] = useState<"level" | "achievement">("level");
+  const [catalog, setCatalog] = useViewState<"level" | "achievement">(
+    "progression.catalog",
+    "level",
+  );
   const [editorOpen, setEditorOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statusGroup, setStatusGroup] = useState<Group | "maintenance">(
     "level",
   );
   const [confirmation, setConfirmation] = useState<{
+    group?: Group;
+    kind: "discard" | "revision" | "delete" | "cancel";
     message: string;
     run: () => void;
   } | null>(null);
@@ -121,6 +133,15 @@ export function Progression() {
   const dirty = (["level", "achievement", "settings"] as const).some(isDirty);
   useReportSaveStatus(dirty, busy);
   const blocker = useBlocker(dirty || busy);
+  useEffect(() => {
+    if (!dirty && !busy) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy, dirty]);
   const clearDraft = (group: Group) => {
     if (group === "achievement") releaseDraftIcon();
     setDrafts((previous) => {
@@ -191,7 +212,12 @@ export function Progression() {
   const guard = (group: Group, run: () => void) => {
     if (pending.current || busy) return;
     if (isDirty(group))
-      setConfirmation({ message: t("progression.discardConfirm"), run });
+      setConfirmation({
+        group,
+        kind: "discard",
+        message: t("progression.discardConfirm"),
+        run,
+      });
     else run();
   };
   const choose = (group: "level" | "achievement", id: string) =>
@@ -357,6 +383,7 @@ export function Progression() {
       clearDraft(group);
       setStatus(t("progression.saved"));
       void statusResource.refresh();
+      return true;
     } catch (cause) {
       report(cause, group);
     } finally {
@@ -403,19 +430,46 @@ export function Progression() {
   const previewFrame = useRef<HTMLIFrameElement>(null);
   function closePreview() {
     setPreview(null);
-    requestAnimationFrame(() => document.getElementById(`progression-${preview}-test`)?.focus());
+    requestAnimationFrame(() =>
+      document.getElementById(`progression-${preview}-test`)?.focus(),
+    );
   }
   function replayPreview() {
     if (!preview) return;
     const draft = payloadFor(preview, values);
     const appearance = payloadFor("settings", values);
-    const content = preview === "level"
-      ? { level: { title: String(draft.title || "").trim() || t("studio.sampleLevelTitle"), emblem: draft.emblem } }
-      : { achievements: [{ name: String(draft.name || "").trim() || t("studio.sampleAchievementName"), icon_asset: draft.icon_asset }] };
-    previewFrame.current?.contentWindow?.postMessage({
-      type: "studio_achievement_preview",
-      frame: { type: "viewer_progression", display_name: t("studio.sampleViewer"), ...appearance, ...content },
-    }, location.origin);
+    const content =
+      preview === "level"
+        ? {
+            level: {
+              title:
+                String(draft.title || "").trim() ||
+                t("studio.sampleLevelTitle"),
+              emblem: draft.emblem,
+            },
+          }
+        : {
+            achievements: [
+              {
+                name:
+                  String(draft.name || "").trim() ||
+                  t("studio.sampleAchievementName"),
+                icon_asset: draft.icon_asset,
+              },
+            ],
+          };
+    previewFrame.current?.contentWindow?.postMessage(
+      {
+        type: "studio_achievement_preview",
+        frame: {
+          type: "viewer_progression",
+          display_name: t("studio.sampleViewer"),
+          ...appearance,
+          ...content,
+        },
+      },
+      location.origin,
+    );
   }
   const reconcile = async () => {
     if (pending.current) return;
@@ -438,6 +492,22 @@ export function Progression() {
       setBusy(false);
     }
   };
+  function changesRevision() {
+    const payload = payloadFor("achievement", values),
+      old = achievement.revision;
+    return !!(
+      achievement.id &&
+      (old.metric !== payload.metric ||
+        (old.subject_id || "") !== payload.subject_id ||
+        JSON.stringify(old.subject_ids) !==
+          JSON.stringify(payload.subject_ids) ||
+        (
+          ["response_type", "character_id", "image_id", "rule_id"] as const
+        ).some((key) => (old[key] || "") !== (payload[key] || "")) ||
+        old.target !== payload.target ||
+        old.repeatable !== payload.repeatable)
+    );
+  }
   const action = (id: string) => {
     if (id === "progression-level-new") choose("level", "");
     else if (id === "progression-achievement-new") choose("achievement", "");
@@ -464,21 +534,9 @@ export function Progression() {
     } else if (id === "progression-level-form") void save("level");
     else if (id === "progression-settings-form") void save("settings");
     else if (id === "progression-achievement-form") {
-      const payload = payloadFor("achievement", values),
-        old = achievement.revision;
-      if (
-        achievement.id &&
-        (old.metric !== payload.metric ||
-          (old.subject_id || "") !== payload.subject_id ||
-          JSON.stringify(old.subject_ids) !==
-            JSON.stringify(payload.subject_ids) ||
-          (
-            ["response_type", "character_id", "image_id", "rule_id"] as const
-          ).some((key) => (old[key] || "") !== (payload[key] || "")) ||
-          old.target !== payload.target ||
-          old.repeatable !== payload.repeatable)
-      )
+      if (changesRevision())
         setConfirmation({
+          kind: "revision",
           message: t("progression.revisionConfirm"),
           run: () => void save("achievement"),
         });
@@ -490,6 +548,7 @@ export function Progression() {
       id === "progression-achievement-delete"
     )
       setConfirmation({
+        kind: "delete",
         message: t("progression.deleteConfirm"),
         run: () =>
           void remove(
@@ -671,6 +730,20 @@ export function Progression() {
     achievements.loading ||
     settings.loading ||
     statusResource.loading;
+  const leaving = !confirmation || confirmation.kind === "discard";
+  const groups = (["level", "achievement", "settings"] as const).filter(
+    isDirty,
+  );
+  const group =
+    confirmation?.group ?? (groups.length === 1 ? groups[0] : undefined);
+  const revision = confirmation?.kind === "revision";
+  const deletion = confirmation?.kind === "delete";
+  function proceed() {
+    const callback = confirmation?.run;
+    setConfirmation(null);
+    if (callback) callback();
+    else if (blocker.state === "blocked") blocker.proceed();
+  }
   const cancel = () => {
     if (pending.current) return;
     setConfirmation(null);
@@ -679,6 +752,14 @@ export function Progression() {
   return (
     <>
       <ProgressionView
+        dirty={isDirty(catalog)}
+        cancelDraft={() =>
+          setConfirmation({
+            kind: "cancel",
+            message: t("settings.discardConfirm"),
+            run: () => clearDraft(catalog),
+          })
+        }
         uploadIcon={uploadIcon}
         catalog={catalog}
         editorOpen={editorOpen}
@@ -799,7 +880,9 @@ export function Progression() {
         actions={
           <>
             <Button onClick={replayPreview}>{t("obs.replay")}</Button>
-            <Button variant="primary" onClick={closePreview}>{t("dialog.close")}</Button>
+            <Button variant="primary" onClick={closePreview}>
+              {t("dialog.close")}
+            </Button>
           </>
         }
       >
@@ -818,29 +901,73 @@ export function Progression() {
         className="prompt-dialog"
         open={!!confirmation || blocker.state === "blocked"}
         onClose={cancel}
-        title={t("dialog.discardUnsavedTitle")}
+        title={t(
+          revision
+            ? "catalog.save"
+            : deletion
+              ? "catalog.deleteTitle"
+              : leaving
+                ? "pult.unsaved"
+                : "pult.undoTitle",
+        )}
         actions={
           <>
-            <Button id="discard-changes-cancel" onClick={cancel}>
-              {t("dialog.keepEditing")}
+            <Button
+              id="discard-changes-cancel"
+              disabled={busy}
+              onClick={cancel}
+            >
+              {t(
+                leaving
+                  ? "pult.stay"
+                  : revision || deletion
+                    ? "dialog.cancel"
+                    : "dialog.keepEditing",
+              )}
             </Button>
             <Button
-              variant="danger"
+              variant={revision ? "primary" : "danger"}
               id="discard-changes-confirm"
               disabled={busy}
-              onClick={() => {
-                const callback = confirmation?.run;
-                setConfirmation(null);
-                if (callback) callback();
-                else if (blocker.state === "blocked") blocker.proceed();
-              }}
+              onClick={proceed}
             >
-              {t("dialog.discardChanges")}
+              {t(
+                revision
+                  ? "catalog.save"
+                  : deletion
+                    ? "catalog.delete"
+                    : leaving
+                      ? "pult.leave"
+                      : "dialog.discardChanges",
+              )}
             </Button>
+            {leaving && group && (
+              <Button
+                id="save-and-continue"
+                variant="primary"
+                disabled={busy}
+                onClick={async () => {
+                  if (await save(group)) proceed();
+                  else cancel();
+                }}
+              >
+                {t("pult.commit")}
+              </Button>
+            )}
           </>
         }
       >
-        <p>{confirmation?.message || t("progression.discardConfirm")}</p>
+        <p>
+          {leaving && group
+            ? t("pult.ask")
+            : confirmation?.message || t("progression.discardConfirm")}
+        </p>
+        {leaving && group === "achievement" && changesRevision() && (
+          <p>{t("progression.revisionConfirm")}</p>
+        )}
+        {(revision || deletion) && (
+          <p>{catalog === "level" ? level.title : achievement.name}</p>
+        )}
       </Dialog>
     </>
   );

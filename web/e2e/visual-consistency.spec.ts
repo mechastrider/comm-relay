@@ -77,7 +77,7 @@ test("greeting field errors retain their border and focus after grouping", async
   await page.goto(runtime.url + "/#/audience/greetings");
   const row=page.getByRole("button",{name:"First-time viewer",exact:true});
   await row.click();
-  const first=page.getByRole("dialog",{name:"First-time viewer"});
+  const first=page.getByRole("region",{name:"First-time viewer"});
   const instruction=first.getByLabel("Host instruction");
   await page.route("**/api/config/update?ai_section=reaction-new_viewer", route=>route.fulfill({status:422,json:{error:"Invalid instruction"}}));
   await instruction.fill("Test greeting.");
@@ -131,16 +131,16 @@ for (const locale of ["ru-RU", "en-GB"]) {
 }
 
 for (const width of [390, 1100]) {
-  test(`host reaction fields align with the dialog heading at ${width}px`, async ({ page, runtime }) => {
+  test(`host reaction fields align with the panel heading at ${width}px`, async ({ page, runtime }) => {
     await page.setViewportSize({ width, height: 760 });
     await page.goto(runtime.url + "/#/interactive/reactions");
     const catalog = page.getByRole("region", { name: "Built-in reactions" });
     for (const name of ["Greeting", "Farewell", "GG reaction", "First-time viewer", "Returning viewer"]) {
       await catalog.getByRole("button", { name, exact: true }).click();
-      const editor = page.getByRole("dialog", { name, exact: true });
+      const editor = page.getByRole("region", { name, exact: true });
       const heading = (await editor.getByRole("heading", { name, exact: true }).boundingBox())!;
       const field = (await editor.getByRole("textbox", { name: "Host instruction" }).boundingBox())!;
-      const body = await editor.locator(".dialog-body").evaluate(el => ({
+      const body = await editor.locator(".pult-scroll").evaluate(el => ({
         x: el.getBoundingClientRect().left,
         width: el.clientWidth, // Exclude the reserved scrollbar gutter.
       }));

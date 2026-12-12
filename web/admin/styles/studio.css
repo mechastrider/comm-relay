@@ -109,15 +109,15 @@
 .studio-layout {
   --studio-inspector-track: minmax(240px, 320px);
   display: grid;
-  grid-template-columns: 240px minmax(0, 2fr) var(--studio-inspector-track);
+  grid-template-columns: 240px minmax(0, 2fr) 10px var(--pult-right, var(--studio-inspector-track));
   align-items: stretch;
-  gap: var(--primitive-space-4);
+  gap: 0;
   flex: 1;
   min-height: 0;
 }
 
 .studio-surface-rail--collapsed .studio-layout {
-  grid-template-columns: 76px minmax(0, 2fr) var(--studio-inspector-track);
+  grid-template-columns: 76px minmax(0, 2fr) 10px var(--pult-right, var(--studio-inspector-track));
 }
 
 .studio-surface-rail--motion-ready .studio-layout {
@@ -1121,9 +1121,11 @@
     padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
   }
 
+  .studio-layout > .pult-divider {display:none}
   .studio-layout,
   .studio-surface-rail--collapsed .studio-layout {
     grid-template-columns: 1fr;
+    gap: var(--primitive-space-4);
     grid-template-rows: auto auto auto;
     flex: 0 0 auto;
   }

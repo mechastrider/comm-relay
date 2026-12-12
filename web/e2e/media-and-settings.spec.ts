@@ -125,12 +125,10 @@ test("real session restart appears in Archive with its captured recap", async ({
   runtime,
 }) => {
   await selectWorkspaceTab(page, "live", "recap");
-  await expect(page.locator(".pult-recap p")).toBeVisible();
-  await page.locator("#live-recap-button").click();
   await page.locator("#live-recap-show").click();
   await page.locator("#live-recap-confirm").click();
   await expect(page.locator("#live-recap-download")).toBeEnabled();
-  await page.locator("#live-recap-close").click();
+  await page.locator("#live-messages-tab").click();
   const before = await (
     await page.request.get(runtime.url + "/api/stream-recaps/current")
   ).json();

@@ -22,8 +22,7 @@ test("edit and restore a shared dictionary", async ({ page, runtime }, info) => 
   await page.reload();
   await page.setViewportSize({ width: 390, height: 760 });
   await page
-    .getByLabel("Select dictionary")
-    .selectOption({ label: "Mechs (1) · Enabled" });
+    .getByRole("button",{name:"Mechs (1) · Enabled"}).click();
   await page.getByLabel("Search titles and aliases").fill("MAD");
   await expect(page.getByText("Marauder", { exact: true })).toBeVisible();
   await page.getByText("Marauder", {exact:true}).click();
@@ -39,4 +38,15 @@ test("edit and restore a shared dictionary", async ({ page, runtime }, info) => 
           .ai_messages.dictionaries[0].enabled,
     )
     .toBe(false);
+ const remove=page.getByRole("button",{name:"Remove dictionary and its articles"});
+ await remove.click();
+ await page.locator("#dictionary-remove").getByRole("button",{name:"Delete",exact:true}).click();
+ await expect(page.getByRole("button",{name:"Save changes"})).toBeInViewport();
+ await page.locator(".pult-actions button").first().click();
+ await page.locator("#discard-changes-confirm").click();
+ await expect(page.getByLabel("Dictionary name")).toHaveValue("Mechs");
+ await remove.click();
+ await page.locator("#dictionary-remove").getByRole("button",{name:"Delete",exact:true}).click();
+ await page.getByRole("button",{name:"Save changes"}).click();
+ await expect.poll(async()=> (await (await page.request.get(runtime.url+"/api/config")).json()).ai_messages.dictionaries??[]).toEqual([]);
 });

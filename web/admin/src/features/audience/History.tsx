@@ -1,3 +1,4 @@
+import { useViewState } from "../../app/navigation";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { useRef, useState } from "react";
@@ -210,11 +211,11 @@ export function History() {
       return label === key ? platform : label;
     },
   );
-  const [selection, setSelection] = useState<{
+  const [selection, setSelection] = useViewState<{
     id: string;
     name: string;
-  } | null>(null);
-  const [query, setQuery] = useState(""),
+  } | null>("history.viewer", null);
+  const [query, setQuery] = useViewState("history.search", ""),
     [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const history = usePages<HistoryEntry>(
@@ -308,7 +309,8 @@ export function History() {
               {failure}
             </p>
           </Field>
-          <Button variant="primary"
+          <Button
+            variant="primary"
             id="apply-reward-history-viewer-filter"
             type="submit"
             className="btn-small"
