@@ -151,7 +151,7 @@ export function Preview({
         effectPreview?.loaded(event.currentTarget);
         if (!dialogue && settings.data && url.includes("scenario=achievement")) {
           const content = scenario === "level"
-            ? {level: {title: t("studio.sampleLevelTitle")}}
+            ? {level: {title: t("studio.sampleLevelTitle"), emblem: "chevron_3"}}
             : {achievements: [achievement ?? {name: t("studio.sampleAchievementName")}]};
           event.currentTarget.contentWindow?.postMessage({type: "studio_achievement_preview",
             frame: {...settings.data, type: "viewer_progression", display_name: t("studio.sampleViewer"), ...content}}, location.origin);

@@ -44,6 +44,7 @@ test("Studio shows the selected catalog achievement on replay", async ({page, ru
   await expect(frame.locator(".alert-progression-level")).toHaveCount(0);
   await scenario.selectOption("level");
   await expect(frame.locator(".alert-progression-level")).toHaveText("Veteran");
+  await expect(frame.locator(".viewer-level-badge--chevron_3 svg:visible")).toHaveCount(1);
   await scenario.selectOption("achievement/" + selected.id);
   const name = page.frameLocator("#overlay-preview-frame").locator(".alert-achievement-name");
   await expect(name).toHaveText(selected.name);

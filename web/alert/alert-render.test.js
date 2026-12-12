@@ -115,11 +115,28 @@ test("renders one combined progression splash without parsing untrusted titles a
   assert.equal(Object.hasOwn(byClass(splash, "alert-progression-level"), "innerHTML"), false);
 });
 
-test("keeps the progression fallback graphic free of generated text", function () {
+test("uses the new rank badge even when the viewer has a portrait", function () {
+  const level = { title: "Elite", emblem: "star" };
+  const badge = new FakeElement("span");
+  const splash = createAlertSplash(fakeDocument, {
+    source: "progression",
+    avatar_url: "https://example.test/nova.png",
+    level,
+  }, {
+    createLevelBadge(current) {
+      assert.deepEqual(current, level);
+      return badge;
+    },
+  });
+  assert.equal(splash.children[0], badge);
+  assert.equal(byClass(splash, "alert-avatar"), null);
+});
+
+test("keeps the achievement fallback graphic free of generated text", function () {
   const splash = createAlertSplash(fakeDocument, {
     source: "progression",
     name: "Nova",
-    level: { id: "veteran", title: "Veteran" },
+    achievements: [{ name: "Spotter" }],
   }, { createEmblem: createAlertEmblem });
 
   const emblem = byClass(splash, "alert-emblem--award");

@@ -107,7 +107,7 @@ export function alertRenderModel(alert) {
       identifier: "progression",
       emblemLabel: "progression",
       name,
-      levelTitle: level ? text(level.title) : "",
+      level: text(level?.title) ? { title: text(level.title), emblem: level.emblem } : null,
       achievements: items,
       avatarURL: safeImageURL(alert.avatar_url),
     });
@@ -255,6 +255,8 @@ export function createAlertSplash(documentRef, alert, options = {}) {
       artwork.append(renderAlertPortrait(documentRef, model, url, options.createEmblem));
     }
     splash.append(artwork);
+  } else if (model.level && options.createLevelBadge) {
+    splash.append(options.createLevelBadge(model.level));
   } else {
     const portraitURL = model.imageAsset && options.overlayAssetURL
       ? options.overlayAssetURL(model.imageAsset)
@@ -284,8 +286,8 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     appendTextElement(documentRef, content, "p", "alert-text", model.text);
   } else if (model.kind === "progression") {
     appendTextElement(documentRef, content, "p", "alert-progression-name", model.name);
-    if (model.levelTitle) {
-      appendTextElement(documentRef, content, "p", "alert-progression-level", model.levelTitle);
+    if (model.level) {
+      appendTextElement(documentRef, content, "p", "alert-progression-level", model.level.title);
     }
     if (model.achievements.length > 0) {
       const frame = documentRef.createElement("span");
