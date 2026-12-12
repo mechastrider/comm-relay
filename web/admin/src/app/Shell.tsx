@@ -1,6 +1,7 @@
 import { Button } from "../components/Button";
 import { Wordmark } from "../components/Wordmark";
 import { CommandAudio } from "./CommandAudio";
+import { DesktopClose } from "./DesktopClose";
 import { useSaveStatus } from "./save-status";
 import { useEffect, useState } from "react";
 import { Modal } from "../components/Dialog";
@@ -127,23 +128,9 @@ const icons = {
   ),
 };
 export function Shell() {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const { config, diagnostics, diagnosticsStale, connection } = useRuntime();
   const saveStatus = useSaveStatus();
-  useEffect(() => {
-    if (window.parent === window) return;
-    const origin = /Windows/.test(navigator.userAgent)
-      ? "http://wails.localhost"
-      : "wails://wails";
-    window.parent.postMessage(
-      {
-        type: "comm-relay:draft",
-        pending: saveStatus !== "saved",
-        english: locale === "en-GB",
-      },
-      origin,
-    );
-  }, [saveStatus, locale]);
   const { pathname, key } = useLocation();
   const action = useNavigationType();
   const [drawer, setDrawer] = useState(false);
@@ -258,6 +245,7 @@ export function Shell() {
         {t("shell.skipToContent")}
       </a>
       <div id="app-shell" className="app-shell">
+        <DesktopClose pending={saveStatus !== "saved"} />
         <header
           className="shell-header"
           data-i18n-aria-label="shell.systemStatus"

@@ -15,7 +15,7 @@ function normalizeViewerFilterValue(value) {
 }
 
 /**
- * Builds stable, human-readable datalist options while keeping duplicate names selectable.
+ * Builds stable, human-readable suggestions while keeping duplicate names selectable.
  * @param {unknown[]} viewers
  * @param {(platform: string) => string} platformLabel
  */

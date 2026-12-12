@@ -17,6 +17,26 @@ window.openAdmin = function (url) {
   admin.hidden = false;
   document.getElementById("starting").hidden = true;
 };
+// Only the latest native close request has a live reply port. A normal
+// postMessage from the admin (or a preview) cannot authorize quitting.
+let closePort;
+window.requestDraftClose = function () {
+  if (!adminOrigin) return;
+  closePort?.close();
+  const { port1, port2 } = new MessageChannel();
+  closePort = port1;
+  port1.onmessage = ({ data }) => {
+    if (closePort !== port1) return;
+    port1.close();
+    closePort = undefined;
+    if (data !== "discard") return;
+    draftUpdate = draftUpdate
+      .then(() => window.go.main.DesktopAPI.SetDraftPending(false))
+      .then(() => window.runtime.Quit())
+      .catch(error => console.warn("Desktop close failed", error));
+  };
+  admin.contentWindow.postMessage({ type: "comm-relay:request-close" }, adminOrigin, [port2]);
+};
 window.addEventListener("message", function (event) {
   if (
     event.source !== admin.contentWindow ||
@@ -24,10 +44,10 @@ window.addEventListener("message", function (event) {
   )
     return;
   if (event.data?.type === "comm-relay:draft") {
-    const {pending, english} = event.data;
-    if (typeof pending !== "boolean" || typeof english !== "boolean") return;
+    const { pending } = event.data;
+    if (typeof pending !== "boolean") return;
     // Preserve event order across asynchronous native calls.
-    draftUpdate = draftUpdate.then(() => window.go.main.DesktopAPI.SetDraftPending(pending, english))
+    draftUpdate = draftUpdate.then(() => window.go.main.DesktopAPI.SetDraftPending(pending))
       .catch(error => console.warn("Desktop draft status unavailable", error));
     return;
   }

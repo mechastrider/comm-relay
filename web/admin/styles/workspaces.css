@@ -354,6 +354,34 @@
   }
 }
 
+/* Expand the existing button to the row edges without nesting move buttons. */
+.reaction-row {
+  position: relative;
+  isolation: isolate;
+}
+.reaction-row__open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.reaction-order button {
+  position: relative;
+  z-index: 1;
+}
+.pult-list .dictionary-row {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font: inherit;
+}
+.pult-list .dictionary-row:hover {
+  background: var(--surface-raised);
+}
+.pult-list .dictionary-row[aria-current],
 .pult-list .reaction-row:has([aria-current]) {
   background: var(--pult-active);
   box-shadow: inset 3px 0 var(--amber);

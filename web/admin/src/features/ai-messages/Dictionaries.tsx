@@ -34,6 +34,15 @@ export function Dictionaries() {
   const [base, setBase] = useState("");
   const [id, select] = useViewState("dictionary.id", "");
   const [newArticleID, setNewArticleID] = useState("");
+  const newTitle = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const title = newTitle.current;
+    if (!title) return;
+    title
+      .closest("details")
+      ?.scrollIntoView({ block: "start", inline: "nearest" });
+    title.focus();
+  }, [newArticleID]);
   const [query, search] = useViewState("dictionary.search", "");
   const [removal, confirmRemoval] = useState<{
     name: string;
@@ -45,6 +54,9 @@ export function Dictionaries() {
   const [feedback, setFeedback] = useState("");
   useReportSaveStatus(!!draft, busy);
   const value = draft ?? saved;
+  const counts = new Map<string, number>();
+  for (const { dictionary_id: key } of value.articles)
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   const dictionary = value.dictionaries.find((d) => d.id === id);
   function reset() {
     setDraft(null);
@@ -146,7 +158,7 @@ export function Dictionaries() {
             {value.dictionaries.map((d) => (
               <button
                 type="button"
-                className="pult-leaf"
+                className="audience-catalog-items__item dictionary-row"
                 key={d.id}
                 aria-current={d.id === dictionary?.id || undefined}
                 disabled={busy}
@@ -159,9 +171,12 @@ export function Dictionaries() {
                     });
                 }}
               >
-                {d.name} (
-                {value.articles.filter((a) => a.dictionary_id === d.id).length})
-                · {t(d.enabled ? "characters.enabled" : "characters.disabled")}
+                <span className="audience-catalog-items__primary">
+                  {d.name || t("dict.new")} ({counts.get(d.id) ?? 0})
+                </span>
+                <span className="audience-catalog-items__meta">
+                  {t(d.enabled ? "commands.enabledShort" : "commands.disabledShort")}
+                </span>
               </button>
             ))}
           </>
@@ -256,6 +271,7 @@ export function Dictionaries() {
                       <AIField label={t("dict.title")}>
                         <input
                           type="text"
+                          ref={a.id === newArticleID ? newTitle : undefined}
                           value={a.title}
                           onChange={(e) =>
                             article({ ...a, title: e.target.value })

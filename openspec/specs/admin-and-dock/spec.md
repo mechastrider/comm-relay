@@ -1194,8 +1194,9 @@ Commands, awards, characters, host reactions, viewer identity edits, progression
 
 #### Scenario: Close with unsaved edits
 - **WHEN** the operator attempts to reload or close during editing
-- **THEN** the browser requests its native unload warning where supported and the desktop shell asks for explicit confirmation on window close
-- **AND** the desktop bridge receives only pending state and a language flag, never draft content
+- **THEN** the browser requests its native unload warning where supported and the desktop shell displays a localized Pult confirmation on window close
+- **AND** the desktop bridge receives only pending state and the decision, never draft content
+- **AND** Stay or Escape retains the draft and only explicit discard resumes close
 
 #### Scenario: Removing content from a dictionary
 - **WHEN** the operator confirms removal of a dictionary or an article
@@ -1280,3 +1281,19 @@ Interactive Characters SHALL open a searchable gallery with portrait, name, role
 - **THEN** the detail shows loading, a verified reply or moderation result, selected artwork and locally playable audio, or an actionable error
 - **AND** no live alert or review item appears in the existing OBS messages dock or overlay
 - **AND** existing live review context and approve/reject/cancel recovery remain unchanged
+
+### Requirement: Pult suggestions and catalog hit areas
+The admin SHALL render viewer and speech model suggestions in the application theme. Standard single-select menus SHALL use the same palette where customizable native pickers are supported. The icon-only message visibility filter SHALL retain immediate keyboard selection as in OBS. Host reaction rows SHALL select anywhere outside reorder controls. Dictionary rows SHALL use catalog styling and display name, count and state.
+
+#### Scenario: Choose a suggestion
+- **WHEN** the operator types in the award history viewer field or speech model field
+- **THEN** matching suggestions can be selected by pointer or arrows and Enter, or dismissed with Escape without losing input
+- **AND** a custom model is still accepted
+
+#### Scenario: Choose a reaction
+- **WHEN** the operator clicks the space next to the move buttons
+- **THEN** the row opens through the usual draft guard and no reorder occurs
+
+#### Scenario: Append to a filtered dictionary
+- **WHEN** the operator adds an article
+- **THEN** search clears and the appended article is expanded with its title visible and focused without changing existing article order

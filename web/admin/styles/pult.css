@@ -1,4 +1,79 @@
 /* Pult shell and shared editor layout. */
+/* Keep native select semantics. Older WebViews use the dark system picker. */
+@supports (appearance: base-select) {
+  /* The icon-only chat filter shares immediate arrow-key selection with OBS. */
+  select:not([multiple], [size], .message-visibility select),
+  select:not([multiple], [size], .message-visibility select)::picker(select) {
+    appearance: base-select;
+  }
+  select:not([multiple], [size]) {
+    align-items: center;
+    cursor: pointer;
+  }
+  select::picker-icon {
+    color: var(--muted);
+  }
+  select::picker(select) {
+    max-height: min(360px, 60dvh);
+    max-width: calc(100vw - 16px);
+    padding: 3px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--primitive-radius-md);
+    box-shadow: var(--shadow);
+    scrollbar-color: var(--amber-dim) var(--surface-dark);
+  }
+  select:not([multiple], [size]) option {
+    min-height: var(--control-min-height);
+    padding: 5px 9px;
+    font: var(--pult-label) var(--mono);
+    overflow-wrap: anywhere;
+    white-space: normal;
+    cursor: pointer;
+  }
+  select:not([multiple], [size]) option:checked {
+    background: var(--pult-active);
+    color: var(--amber);
+  }
+  select:not([multiple], [size]) option:is(:hover, :focus-visible) {
+    background: var(--surface-raised);
+    box-shadow: inset 3px 0 var(--amber);
+  }
+}
+.pult-suggestions {
+  position: fixed;
+  inset: auto;
+  z-index: 20;
+  margin: 0;
+  padding: 3px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--primitive-radius-md);
+  box-shadow: var(--shadow);
+  font-size: var(--pult-label);
+  scrollbar-color: var(--amber-dim) var(--surface-dark);
+}
+.pult-suggestions [role="option"] {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+  padding: 5px 9px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pult-suggestions [role="option"]:hover {
+  background: var(--surface-raised);
+}
+.pult-suggestions [aria-selected="true"] {
+  color: var(--amber);
+  background: var(--pult-active);
+  box-shadow: inset 3px 0 var(--amber);
+}
+
 .app-shell
   :is(.catalog-template-chip, #shell-diagnostics-button):not(
     :hover,
@@ -311,6 +386,7 @@
 }
 .pult-group,
 .pult-leaf {
+  background: transparent;
   display: flex;
   align-items: center;
   min-height: var(--control-min-height);

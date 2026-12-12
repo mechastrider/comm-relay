@@ -1,3 +1,4 @@
+import { SuggestionInput } from "../../components/SuggestionInput";
 import { useViewState } from "../../app/navigation";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
@@ -265,19 +266,17 @@ export function History() {
             <label htmlFor="reward-history-viewer-filter">
               {t("history.viewerFilterLabel")}
             </label>
-            <input
-              ref={input}
+            <SuggestionInput
+              inputRef={input}
               id="reward-history-viewer-filter"
               type="search"
-              list="reward-history-viewer-options"
-              autoComplete="off"
+              suggestions={options.map((option) => option.label)}
               placeholder={t("history.viewerFilterPlaceholder")}
               value={query}
               disabled={viewers.loading}
               aria-invalid={!!failure}
               aria-describedby="reward-history-viewer-filter-status reward-history-viewer-filter-error"
-              onChange={(event) => {
-                const value = event.target.value;
+              onValue={(value) => {
                 setQuery(value);
                 setError("");
                 const option = resolveViewerFilter(options, value);
@@ -285,11 +284,6 @@ export function History() {
                 else if (!value.trim()) clear();
               }}
             />
-            <datalist id="reward-history-viewer-options">
-              {options.map((option) => (
-                <option key={option.id} value={option.label} />
-              ))}
-            </datalist>
             <p
               id="reward-history-viewer-filter-status"
               className="field-hint"

@@ -1,4 +1,5 @@
 import {FieldHelp} from "../../components/FieldHelp";
+import { SuggestionInput } from "../../components/SuggestionInput";
 import { CredentialField } from "../../components/CredentialField";
 import { translateAIError } from "./errors";
 import {
@@ -118,7 +119,6 @@ export function AIFields({
   savedProviders?: Pick<AISettings, "llm" | "tts">;
 }) {
   const { t } = useLocale();
-  const id = useId();
   const chatContext = value.chat_context ?? chatContextDefaults;
   return (
     <>
@@ -162,30 +162,25 @@ export function AIFields({
                   label={t("ai." + key)}
                   error={errors[`ai_messages.${kind}.${key}`]}
                 >
-                  <input
-                    type="text"
-                    list={
-                      kind === "tts" && key === "model"
-                        ? id + "-tts-models"
-                        : undefined
-                    }
-                    value={profile[key]}
-                    aria-invalid={!!errors[`ai_messages.${kind}.${key}`]}
-                    onChange={(e) => update({ [key]: e.target.value })}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
+                  {kind === "tts" && key === "model" ? (
+                    <SuggestionInput
+                      type="text"
+                      suggestions={["eleven_v4", "eleven_v4_turbo", "eleven_v3"]}
+                      value={profile.model}
+                      onValue={(model) => update({ model })}
+                      spellCheck={false}
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={profile[key]}
+                      onChange={(e) => update({ [key]: e.target.value })}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  )}
                 </AIField>
               ))}
-              {kind === "tts" && (
-                <datalist id={id + "-tts-models"}>
-                  {["eleven_v4", "eleven_v4_turbo", "eleven_v3"].map(
-                    (model) => (
-                      <option key={model} value={model} />
-                    ),
-                  )}
-                </datalist>
-              )}
               {profile.base_url === savedProviders?.[kind].base_url ? (
                 <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
               ) : (

@@ -161,7 +161,11 @@ test("populated keyword editor fits narrow screens and keeps row edits independe
   await section.getByRole("button",{name:"Move up · Возраст"}).click();
   await expect(section.getByRole("listitem").first()).toContainText("Возраст");
   const row=section.getByRole("button",{name:"Промах",exact:true});
-  await row.click();
+  // Click empty space on the move controls' line, outside the label button.
+  const order = row.locator("..").locator(".reaction-order");
+  await order.scrollIntoViewIfNeeded();
+  const bounds = (await order.boundingBox())!;
+  await page.mouse.click(bounds.x + bounds.width - 15, bounds.y + bounds.height / 2);
   const modal=page.getByRole("region",{name:"Промах",exact:true});
   const emotions=modal.locator("summary").filter({hasText:"Allowed emotions"});
   await expect(emotions).toContainText("All");

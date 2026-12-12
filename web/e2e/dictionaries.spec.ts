@@ -22,7 +22,7 @@ test("edit and restore a shared dictionary", async ({ page, runtime }, info) => 
   await page.reload();
   await page.setViewportSize({ width: 390, height: 760 });
   await page
-    .getByRole("button",{name:"Mechs (1) · Enabled"}).click();
+    .getByRole("button",{name:"Mechs (1) Enabled"}).click();
   await page.getByLabel("Search titles and aliases").fill("MAD");
   await expect(page.getByText("Marauder", { exact: true })).toBeVisible();
   await page.getByText("Marauder", {exact:true}).click();
