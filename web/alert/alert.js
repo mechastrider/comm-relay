@@ -15,11 +15,11 @@ import {
 } from "/overlay/overlay-settings.js?v=10";
 import { createChatRender } from "/shared/chat-render.js?v=12";
 import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
-import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js";
+import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js?v=2";
 import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
-import { createAlertSplash } from "./alert-render.js?v=8";
-import { createAlertScheduler } from "./alert-scheduler.js?v=4";
-import { progressionAlertFromFrame } from "./alert-frame.js";
+import { createAlertSplash } from "./alert-render.js?v=9";
+import { createAlertScheduler } from "./alert-scheduler.js?v=5";
+import { progressionAlertFromFrame } from "./alert-frame.js?v=2";
 import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.js?v=1";
 import {
   activeAlertLayoutFromRoot,
