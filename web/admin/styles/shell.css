@@ -235,30 +235,35 @@
 
 .shell-nav--side .shell-nav__tooltip {
   display: none;
-  top: 50%;
-  left: calc(100% + var(--primitive-space-3));
+  /* Use the centered flex item's static position. The tip must escape
+     the scrollable list without adding to its horizontal scroll range. */
+  position: fixed;
+  inset: auto;
   width: max-content;
   max-width: 220px;
-  transform: translateX(-4px) translateY(-50%);
+  transform: translateX(calc(50% + var(--sidebar-width-collapsed) / 2 + 4px));
   white-space: nowrap;
 }
 
 .shell-nav--side .has-tooltip:hover > .shell-nav__tooltip,
 .shell-nav--side .has-tooltip:focus-visible > .shell-nav__tooltip {
-  transform: translateX(0) translateY(-50%);
+  transform: translateX(calc(50% + var(--sidebar-width-collapsed) / 2 + 8px));
 }
 
 html[data-sidebar-state="collapsed"] .shell-nav--side {
   width: var(--sidebar-width-collapsed);
 }
 
-html[data-sidebar-state="collapsed"] .shell-nav--side .shell-nav__list {
-  padding-inline: var(--primitive-space-4);
+html[data-sidebar-state="collapsed"] .shell-nav--side .shell-nav__footer {
+  padding-inline: var(--primitive-space-3);
 }
 
 html[data-sidebar-state="collapsed"] .shell-nav--side .shell-nav__link,
 html[data-sidebar-state="collapsed"] .shell-nav--side .shell-nav__toggle {
-  min-width: var(--touch-target-narrow);
+  width: var(--touch-target-narrow);
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: auto;
   min-height: var(--touch-target-narrow);
   justify-content: center;
   gap: 0;

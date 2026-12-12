@@ -110,6 +110,7 @@
   gap: 4px;
   padding: 8px;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 .shell-nav__list .shell-nav__link,
 .shell-nav__toggle,
@@ -204,10 +205,6 @@
   min-width: 0;
   overflow: hidden;
   scrollbar-gutter: auto;
-}
-.audience-workspace:has(.pult-split),
-.settings-workspace {
-  padding: var(--pult-pad);
 }
 .settings-workspace__layout,
 .audience-workspace:has(.pult-split) {
@@ -530,6 +527,9 @@
     display: none;
   }
   .shell-nav--side .shell-nav__link {
+    width: var(--touch-target-narrow);
+    max-width: 100%;
+    margin-inline: auto;
     justify-content: center;
     padding-inline: 0;
   }
@@ -575,9 +575,6 @@
   .app-shell:has(.pult-split) .status-bar {
     display: none;
   }
-  .app-shell:has(.pult-split) {
-    inset: 0;
-  }
   .audience-toolbar.audience-toolbar--primary {
     flex-wrap: wrap;
     gap: 5px;
@@ -591,10 +588,6 @@
   .live-work-area .console-header__start {
     flex: 0 0 auto;
     width: 100%;
-  }
-  .audience-workspace:has(.pult-split),
-  .settings-workspace {
-    padding: 6px;
   }
 }
 @media (max-width: 520px) {
@@ -616,8 +609,5 @@
   }
   .app-shell .connector-rack .indicator {
     font-size: 10px;
-  }
-  .app-shell:has(.pult-split) .connector-rack {
-    display: none;
   }
 }
