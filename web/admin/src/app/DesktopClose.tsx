@@ -2,16 +2,15 @@ import { useEffect, useState } from "react";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { useLocale } from "./locale";
+import { desktopOrigin } from "../services/desktop-origin";
 
-const shellOrigin = /Windows/.test(navigator.userAgent)
-  ? "http://wails.localhost"
-  : "wails://wails";
+const shellOrigin = desktopOrigin();
 
 export function DesktopClose({ pending }: { pending: boolean }) {
   const { t } = useLocale();
   const [reply, setReply] = useState<MessagePort>();
   useEffect(() => {
-    if (window.parent === window) return;
+    if (!shellOrigin) return;
     function ask(event: MessageEvent) {
       if (
         event.source !== window.parent ||
@@ -26,7 +25,7 @@ export function DesktopClose({ pending }: { pending: boolean }) {
     return () => window.removeEventListener("message", ask);
   }, []);
   useEffect(() => {
-    if (window.parent !== window)
+    if (shellOrigin)
       window.parent.postMessage(
         { type: "comm-relay:draft", pending },
         shellOrigin,

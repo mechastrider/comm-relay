@@ -220,13 +220,9 @@ export function Progression() {
       });
     else run();
   };
-  const choose = (group: "level" | "achievement", id: string) =>
-    guard(group, () => {
-      clearDraft(group);
-      setStatus("");
+  const choose = (group: "level" | "achievement", id: string) => {
+    const openEditor = () => {
       setEditorOpen(true);
-      if (group === "level") setLevelID(id);
-      else setAchievementID(id);
       if (!id || window.matchMedia("(max-width: 1023px)").matches)
         requestAnimationFrame(() =>
           document
@@ -237,7 +233,19 @@ export function Progression() {
             )
             ?.focus(),
         );
+    };
+    if (id && id === (group === "level" ? level.id : achievement.id)) {
+      openEditor();
+      return;
+    }
+    guard(group, () => {
+      clearDraft(group);
+      setStatus("");
+      if (group === "level") setLevelID(id);
+      else setAchievementID(id);
+      openEditor();
     });
+  };
   const switchCatalog = (next: "level" | "achievement") => {
     if (next === catalog) return;
     guard(catalog, () => {
@@ -762,7 +770,7 @@ export function Progression() {
         }
         uploadIcon={uploadIcon}
         catalog={catalog}
-        editorOpen={editorOpen}
+        editorOpen={editorOpen || isDirty(catalog)}
         settingsOpen={settingsOpen}
         switchCatalog={switchCatalog}
         back={back}

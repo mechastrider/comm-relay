@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -32,8 +34,24 @@ func newConfigHandler(store *config.Store, hub *Hub, leaderboardPublisher *Leade
 	}
 }
 
+var errConfigChanged = errors.New("configuration changed")
+
+// Only public data contributes to the validator. Token rotations stay private.
+func publicConfigTag(body []byte) string {
+	sum := sha256.Sum256(body)
+	return "\"" + hex.EncodeToString(sum[:]) + "\""
+}
+
 func (h *configHandler) handleGet(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, h.store.Snapshot().Public())
+	snapshot := h.store.Snapshot().Public()
+	body, err := json.Marshal(snapshot)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "cannot encode current settings")
+		return
+	}
+	w.Header().Set("ETag", publicConfigTag(body))
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, snapshot)
 }
 
 func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
@@ -47,6 +65,11 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	current, err := json.Marshal(prev.Public())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "cannot encode current settings")
+		return
+	}
+	expected := r.Header.Get("If-Match")
+	if expected != "" && expected != publicConfigTag(current) {
+		writeError(w, http.StatusPreconditionFailed, errConfigChanged.Error())
 		return
 	}
 	limit := int64(len(current)) + 1<<20
@@ -153,6 +176,15 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := h.store.Mutate(func(current *config.Config) error {
+		if expected != "" {
+			live, err := json.Marshal(current.Public())
+			if err != nil {
+				return errors.Errorf("encode public settings: %w", err)
+			}
+			if publicConfigTag(live) != expected {
+				return errConfigChanged
+			}
+		}
 		// Preserve token rotations that happened while decoding the operator form.
 		if incoming.YouTube.OAuth.AccessToken == prev.YouTube.OAuth.AccessToken {
 			incoming.YouTube.OAuth.AccessToken = current.YouTube.OAuth.AccessToken
@@ -169,6 +201,10 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		*current = incoming
 		return nil
 	}); err != nil {
+		if errors.Is(err, errConfigChanged) {
+			writeError(w, http.StatusPreconditionFailed, errConfigChanged.Error())
+			return
+		}
 		if fields := config.ValidationFields(err); len(fields) > 0 {
 			writeFieldErrors(w, http.StatusBadRequest, "Check the highlighted fields.", fields)
 			return

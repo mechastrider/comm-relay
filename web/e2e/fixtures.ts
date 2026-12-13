@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Frame } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -143,16 +143,37 @@ export const test = base.extend<{
     if (info.title.includes("@visual") || info.tags.includes("@visual"))
       await page.clock.setFixedTime(new Date("2026-01-02T12:00:00Z"));
     const failures: string[] = [];
+    const interrupted: { frame: Frame; url: string; error: string }[] = [];
+    const previews = new Map<string, Frame>();
+    page.on("requestfinished", (request) => {
+      if (request.resourceType() === "document" && request.frame().parentFrame() &&
+          request.url().startsWith(runtime.url + "/overlay")) {
+        previews.set(request.url(), request.frame());
+      }
+    });
     page.on("pageerror", (error) => failures.push(error.message));
     page.on("console", (message) => {
       if (
         message.type() === "error" &&
         !message.text().startsWith("Failed to load resource:") &&
-        !message.text().includes("WebSocket connection to")
+        !message.text().includes("WebSocket connection to") &&
+        // Firefox reports teardown of the local socket during a document reload.
+        !message.text().includes("The connection to " + runtime.url.replace("http:", "ws:") + "/ws was interrupted while the page was loading.")
       )
         failures.push(message.text());
     });
     page.on("requestfailed", (request) => {
+      const error = request.failure()?.errorText ?? "";
+      const url = request.url();
+      const type = request.resourceType();
+      const cancelled = ["Load request cancelled", "NS_ERROR_FAILURE"].includes(error);
+      const replacedPreview = ["<unknown error>", "Frame load interrupted"].includes(error) && type === "document" &&
+        url.startsWith(runtime.url + "/overlay") && new URL(url).searchParams.has("preview");
+      if ((cancelled || replacedPreview) && ["document", "stylesheet", "script"].includes(type) &&
+          url.startsWith(runtime.url + "/") && request.frame().parentFrame()) {
+        interrupted.push({ frame: request.frame(), url, error });
+        return;
+      }
       if (
         ["script", "stylesheet", "document"].includes(request.resourceType()) &&
         !["net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled"].includes(
@@ -169,10 +190,23 @@ export const test = base.extend<{
         /* Storage-denial tests intentionally disable preferences. */
       }
     });
+    // Wait for the initial live workspace to finish loading its award
+    // catalog before tests replace the document or stop the server.
+    const catalog = page.waitForResponse(runtime.url + "/api/awards");
     await page.goto(runtime.url);
+    await (await catalog).finished();
     await expect(page.locator("#workspace-live")).toBeVisible();
     await use(page);
     await page.unrouteAll({ behavior: "wait" });
+    // Replacing a preview can cancel subresources of its discarded frame.
+    // Do not excuse a failed request in a frame that is still in use.
+    for (const { frame, url, error } of interrupted) {
+      // Firefox can report an opaque error when replacing a preview after
+      // settings arrive. Require the exact URL to finish in another frame.
+      const replacement = previews.get(url);
+      if (!frame.isDetached() || (error === "<unknown error>" &&
+          (!replacement || replacement === frame))) failures.push(url + ": " + error);
+    }
     await page.close();
     if (failures.length)
       await info.attach("browser-errors.json", {

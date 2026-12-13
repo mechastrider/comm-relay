@@ -43,13 +43,34 @@ export function Dictionaries() {
       ?.scrollIntoView({ block: "start", inline: "nearest" });
     title.focus();
   }, [newArticleID]);
-  const [query, search] = useViewState("dictionary.search", "");
+  const [query, setQuery] = useViewState("dictionary.search", "");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState("");
+  const [issues, setIssues] = useState<Record<string, string>>({});
+  const fields = useRef<HTMLFieldSetElement>(null);
+  const revealErrors = useRef(false);
+  function search(next: string) {
+    setEditing("");
+    setQuery(next);
+  }
+  useLayoutEffect(() => {
+    if (!revealErrors.current || busy) return;
+    revealErrors.current = false;
+    const invalid = fields.current?.querySelectorAll<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    invalid?.forEach((field) => {
+      const row = field.closest("details");
+      if (row) row.open = true;
+    });
+    invalid?.[0]?.focus({ preventScroll: true });
+    invalid?.[0]?.scrollIntoView({ block: "center" });
+  }, [issues, busy]);
   const [removal, confirmRemoval] = useState<{
     name: string;
     title: string;
     apply: () => void;
   } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   useReportSaveStatus(!!draft, busy);
@@ -59,6 +80,8 @@ export function Dictionaries() {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   const dictionary = value.dictionaries.find((d) => d.id === id);
   function reset() {
+    setEditing("");
+    setIssues({});
     setDraft(null);
     setError("");
     setFeedback("");
@@ -70,10 +93,20 @@ export function Dictionaries() {
     setFeedback("");
     setError("");
   }
-  function article(next: DictionaryArticle) {
+  function article(next: DictionaryArticle, key: string) {
+    setEditing(next.id);
+    clearIssue(next.id + "." + key);
     edit({
       ...value,
       articles: value.articles.map((a) => (a.id === next.id ? next : a)),
+    });
+  }
+  function clearIssue(key: string) {
+    if (!issues[key]) return;
+    setIssues((previous) => {
+      const remaining = { ...previous };
+      delete remaining[key];
+      return remaining;
     });
   }
   async function save() {
@@ -102,16 +135,32 @@ export function Dictionaries() {
       }, "dictionaries");
       latestCatalog.current = catalog(updated.ai_messages);
       setDraft(null);
+      setEditing("");
+      setIssues({});
       setFeedback(t("ai.saved"));
       return true;
     } catch (e) {
-      setError(
-        e instanceof ApiError && Object.keys(e.fields).length
-          ? Object.entries(e.fields)
-              .map(([field, msg]) => field + " · " + msg)
-              .join(" / ")
-          : String(e),
-      );
+      if (e instanceof ApiError && Object.keys(e.fields).length) {
+        const problem: Record<string, string> = {};
+        for (const path of Object.keys(e.fields)) {
+          const match =
+            /^ai_messages\.(articles|dictionaries)\.(\d+)\.(title|text|aliases|name)$/.exec(
+              path,
+            );
+          if (!match) continue;
+          const [, group, index, field] = match;
+          const record =
+            group === "articles"
+              ? draft.articles[Number(index)]
+              : draft.dictionaries[Number(index)];
+          if (record)
+            problem[record.id + "." + field] = t("dict.invalid." + field);
+        }
+        revealErrors.current = true;
+        search("");
+        setIssues(problem);
+        setError(t("ai.error.validation"));
+      } else setError(e instanceof Error ? e.message : String(e));
       return false;
     } finally {
       setBusy(false);
@@ -175,7 +224,11 @@ export function Dictionaries() {
                   {d.name || t("dict.new")} ({counts.get(d.id) ?? 0})
                 </span>
                 <span className="audience-catalog-items__meta">
-                  {t(d.enabled ? "commands.enabledShort" : "commands.disabledShort")}
+                  {t(
+                    d.enabled
+                      ? "commands.enabledShort"
+                      : "commands.disabledShort",
+                  )}
                 </span>
               </button>
             ))}
@@ -191,23 +244,25 @@ export function Dictionaries() {
           <h2 className="pult-title">{dictionary.name || t("dict.new")}</h2>
         )}
         <fieldset
+          ref={fields}
           className="ai-fields pult-scroll"
           disabled={busy || !runtime.config}
         >
           {dictionary && (
             <>
-              <AIField label={t("dict.name")}>
+              <AIField label={t("dict.name")} error={issues[id + ".name"]}>
                 <input
                   type="text"
                   value={dictionary.name}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    clearIssue(id + ".name");
                     edit({
                       ...value,
                       dictionaries: value.dictionaries.map((d) =>
                         d.id === id ? { ...d, name: e.target.value } : d,
                       ),
-                    })
-                  }
+                    });
+                  }}
                 />
               </AIField>
               <label className="checkbox">
@@ -256,44 +311,61 @@ export function Dictionaries() {
                 .filter(
                   (a) =>
                     a.dictionary_id === id &&
-                    [a.title, ...a.aliases].some((s) =>
-                      s.toLowerCase().includes(query.toLowerCase()),
-                    ),
+                    (editing === a.id ||
+                      [a.title, ...a.aliases].some((s) =>
+                        s.toLowerCase().includes(query.toLowerCase()),
+                      )),
                 )
                 .map((a) => (
                   <details
                     className="character-disclosure"
                     key={a.id}
                     open={a.id === newArticleID || undefined}
+                    onToggle={(event) => {
+                      if (!event.currentTarget.open && editing === a.id)
+                        setEditing("");
+                    }}
                   >
                     <summary>{a.title || t("dict.newArticle")}</summary>
                     <div className="ai-form">
-                      <AIField label={t("dict.title")}>
+                      <AIField
+                        label={t("dict.title")}
+                        error={issues[a.id + ".title"]}
+                      >
                         <input
                           type="text"
                           ref={a.id === newArticleID ? newTitle : undefined}
                           value={a.title}
                           onChange={(e) =>
-                            article({ ...a, title: e.target.value })
+                            article({ ...a, title: e.target.value }, "title")
                           }
                         />
                       </AIField>
-                      <AIField label={t("dict.aliases")}>
+                      <AIField
+                        label={t("dict.aliases")}
+                        error={issues[a.id + ".aliases"]}
+                      >
                         <textarea
                           value={a.aliases.join("\n")}
                           onChange={(e) =>
-                            article({
-                              ...a,
-                              aliases: e.target.value.split("\n"),
-                            })
+                            article(
+                              {
+                                ...a,
+                                aliases: e.target.value.split("\n"),
+                              },
+                              "aliases",
+                            )
                           }
                         />
                       </AIField>
-                      <AIField label={t("dict.text")}>
+                      <AIField
+                        label={t("dict.text")}
+                        error={issues[a.id + ".text"]}
+                      >
                         <textarea
                           value={a.text}
                           onChange={(e) =>
-                            article({ ...a, text: e.target.value })
+                            article({ ...a, text: e.target.value }, "text")
                           }
                         />
                       </AIField>

@@ -19,6 +19,12 @@ export function Tabs<T extends string>({
   const buttons = useRef(new Map<T, HTMLButtonElement>());
   const { t } = useLocale();
   const adaptive = className.includes("console-tabs");
+  const focusTab = useRef<T | null>(null);
+  useLayoutEffect(() => {
+    if (focusTab.current !== selected) return;
+    focusTab.current = null;
+    buttons.current.get(selected)?.focus();
+  }, [selected]);
   const rail = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState<T[]>([]);
   useLayoutEffect(() => {
@@ -52,52 +58,65 @@ export function Tabs<T extends string>({
     return () => observer.disconnect();
   }, [adaptive, items, selected]);
   return (
-    <div role="tablist" aria-label={label} className={className} ref={rail}>
-      {items.map((item, index) => (
-        <button
-          key={item.id}
-          ref={(node) => {
-            if (node) buttons.current.set(item.id, node);
-            else buttons.current.delete(item.id);
-          }}
-          id={`${idPrefix}-${item.id}-tab`}
-          type="button"
-          role="tab"
-          className="dialog-tab"
-          data-overflow={
-            (adaptive && overflow.includes(item.id) && selected !== item.id) ||
-            undefined
-          }
-          aria-selected={selected === item.id}
-          aria-controls={`${idPrefix}-${item.id}-panel`}
-          tabIndex={selected === item.id ? 0 : -1}
-          onClick={() => {
-            if (!adaptive || item.id !== selected) onSelect(item.id);
-          }}
-          onKeyDown={(event) => {
-            const delta =
-              event.key === "ArrowRight"
-                ? 1
-                : event.key === "ArrowLeft"
-                  ? -1
-                  : 0;
-            if (!delta && event.key !== "Home" && event.key !== "End") return;
-            event.preventDefault();
-            const next =
-              items[
-                event.key === "Home"
-                  ? 0
-                  : event.key === "End"
-                    ? items.length - 1
-                    : (index + delta + items.length) % items.length
-              ].id;
-            onSelect(next);
-            requestAnimationFrame(() => buttons.current.get(next)?.focus());
-          }}
-        >
-          {item.label}
-        </button>
-      ))}
+    <div
+      className={className}
+      ref={rail}
+      role={adaptive ? undefined : "tablist"}
+      aria-label={adaptive ? undefined : label}
+    >
+      <div
+        className="pult-tab-strip"
+        role={adaptive ? "tablist" : undefined}
+        aria-label={adaptive ? label : undefined}
+      >
+        {items.map((item, index) => (
+          <button
+            key={item.id}
+            ref={(node) => {
+              if (node) buttons.current.set(item.id, node);
+              else buttons.current.delete(item.id);
+            }}
+            id={`${idPrefix}-${item.id}-tab`}
+            type="button"
+            role="tab"
+            className="dialog-tab"
+            data-overflow={
+              (adaptive &&
+                overflow.includes(item.id) &&
+                selected !== item.id) ||
+              undefined
+            }
+            aria-selected={selected === item.id}
+            aria-controls={`${idPrefix}-${item.id}-panel`}
+            tabIndex={selected === item.id ? 0 : -1}
+            onClick={() => {
+              if (!adaptive || item.id !== selected) onSelect(item.id);
+            }}
+            onKeyDown={(event) => {
+              const delta =
+                event.key === "ArrowRight"
+                  ? 1
+                  : event.key === "ArrowLeft"
+                    ? -1
+                    : 0;
+              if (!delta && event.key !== "Home" && event.key !== "End") return;
+              event.preventDefault();
+              const next =
+                items[
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? items.length - 1
+                      : (index + delta + items.length) % items.length
+                ].id;
+              if (next !== selected) focusTab.current = next;
+              onSelect(next);
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       {adaptive && overflow.length > 0 && (
         <select
           className="pult-more"
@@ -106,10 +125,8 @@ export function Tabs<T extends string>({
           onChange={(event) => {
             const next = items.find((item) => item.id === event.target.value);
             if (next) {
+              focusTab.current = next.id;
               onSelect(next.id);
-              requestAnimationFrame(() =>
-                buttons.current.get(next.id)?.focus(),
-              );
             }
           }}
         >

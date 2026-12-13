@@ -306,6 +306,7 @@ func (s *Store) sessionAchievementGroupsQuerierLocked(ctx context.Context, q con
 			vau.revision,
 			MAX(vau.name),
 			MAX(vau.description),
+			ad.icon_asset,
 			COUNT(*) AS occurrence_count,
 			MAX(vau.unlocked_at)
 		FROM viewer_achievement_unlocks vau
@@ -339,6 +340,7 @@ func (s *Store) sessionAchievementGroupsQuerierLocked(ctx context.Context, q con
 			&group.Revision,
 			&group.Name,
 			&group.Description,
+			&group.IconAsset,
 			&group.Count,
 			&latestUnlockedRaw,
 		); err != nil {

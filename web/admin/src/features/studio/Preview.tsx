@@ -48,7 +48,7 @@ export function Preview({
   }));
   const [overflow, setOverflow] = useState(false),
     [replay, setReplay] = useState(0),
-    [copyStatus, setCopyStatus] = useState("");
+    [failedCopyURL, setFailedCopyURL] = useState("");
   const [readyURL, setReadyURL] = useState(""),
     [failedURL, setFailedURL] = useState("");
   const width = Math.max(240, Math.min(3840, Number(options.width) || 640)),
@@ -63,12 +63,15 @@ export function Preview({
       locale,
       period,
     ) + (dialogue ? "&scenario=character_reply" : surface === "alerts" ? "&scenario=achievement" : "");
-  const [presetURL, setURL] = useState(desired);
+  // Debounce edits within a surface. When switching sources, mounting the
+  // previous URL even briefly starts a request that the new frame cancels.
+  const [sample, setSample] = useState({ surface, url: desired });
+  const presetURL = sample.surface === surface ? sample.url : desired;
   const url = effectPreview ? effectPreview.url + "&preview_background=" + encodeURIComponent(options.background) : presetURL;
   useEffect(() => {
-    const timer = setTimeout(() => setURL(desired), 120);
+    const timer = setTimeout(() => setSample({ surface, url: desired }), 120);
     return () => clearTimeout(timer);
-  }, [desired]);
+  }, [desired, surface]);
   const identity = scenario + (settings.data ? ":configured" : "") + url + ":" + (effectPreview?.revision ?? replay);
   useEffect(() => {
     const timer = setTimeout(() => setFailedURL(identity), 8000);
@@ -187,12 +190,14 @@ export function Preview({
             ? "error"
             : "loading"
       }
-      copyStatus={copyStatus}
+      copyStatus={failedCopyURL && (failedCopyURL === follow || failedCopyURL === pinned) ? t("obs.copyManual") : ""}
       copy={(id) => {
         const input = document.getElementById(id) as HTMLInputElement | null;
-        void copyText(input?.value ?? follow, input).then((ok) =>
-          {setCopyStatus(ok?"":t("obs.copyFailed"));if(ok)toast(t("obs.copyCopied"))},
-        );
+        const value = input?.value ?? follow;
+        void copyText(value, input).then((ok) => {
+          setFailedCopyURL(ok ? "" : value);
+          if (ok) toast(t("obs.copyCopied"));
+        });
       }}
     >
       {surface === "alerts" && <div className="ai-actions">

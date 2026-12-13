@@ -49,7 +49,7 @@ export function ThemePicker({ theme, busy, invalid, choose }: {
             </button>
           ))}
         </div>
-        <button type="button" className="theme-card theme-card--contact" aria-haspopup="dialog" onClick={() => setContact(true)}>
+        <button type="button" className="theme-card theme-card--contact" aria-haspopup="dialog" onClick={(event) => { event.currentTarget.focus(); setContact(true); }}>
           <span className="theme-card__plus" aria-hidden="true">＋</span>
           <span className="theme-card__label">{t("obs.customTheme")}</span>
           <small>{t("obs.customThemeHint")}</small>

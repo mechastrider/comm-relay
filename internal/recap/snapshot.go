@@ -4,6 +4,7 @@ package recap
 import (
 	"encoding/json"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -53,6 +54,7 @@ type AchievementGroup struct {
 	ViewerDisplayName string `json:"viewer_display_name"`
 	ViewerPortraitURL string `json:"viewer_portrait_url,omitempty"`
 	AchievementID     string `json:"achievement_id"`
+	IconAsset         string `json:"icon_asset,omitempty"`
 	Revision          int    `json:"revision"`
 	Name              string `json:"name"`
 	Description       string `json:"description"`
@@ -102,6 +104,7 @@ func BuildSnapshot(sessionID string, startedAt, capturedAt time.Time, input Capt
 			ViewerDisplayName: group.ViewerDisplayName,
 			ViewerPortraitURL: group.ViewerPortraitURL,
 			AchievementID:     group.AchievementID,
+			IconAsset:         group.IconAsset,
 			Revision:          group.Revision,
 			Name:              group.Name,
 			Description:       group.Description,
@@ -201,6 +204,16 @@ func (s *Snapshot) Validate() error {
 		}
 		if err := validateIdentity("achievement_id", group.AchievementID); err != nil {
 			return err
+		}
+		if group.IconAsset != "" {
+			if !config.ValidOverlayAssetName(group.IconAsset) || strings.TrimSpace(group.IconAsset) != group.IconAsset {
+				return ErrInvalidSnapshot
+			}
+			switch strings.ToLower(path.Ext(group.IconAsset)) {
+			case ".png", ".jpg", ".jpeg", ".svg":
+			default:
+				return ErrInvalidSnapshot
+			}
 		}
 		if group.Revision < 1 {
 			return ErrInvalidSnapshot

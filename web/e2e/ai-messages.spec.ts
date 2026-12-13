@@ -134,9 +134,10 @@ test("AI settings save incomplete setup and protect unsaved changes", async ({
   );
   await page.locator('[data-workspace-nav=live]:visible').click();
   await page.locator("#discard-changes-confirm").click();
+  await expect(page.locator("#workspace-live")).toBeVisible();
   await page.goto(runtime.url + "/#/interactive/queue");
   await expect(
-    page.getByText("No messages yet.", { exact: false }),
+    page.getByText("No messages awaiting approval."),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -414,11 +415,12 @@ test("long interactive forms scroll with the wheel in the desktop shell", async 
     if (section === "characters") {
       await page.getByRole("button",{name:"Add character",exact:true}).click();
       await page.getByRole("button",{name:"Images",exact:true}).click();
-  await page.getByRole("button",{name:"Add image",exact:true}).click();
+      await page.getByRole("button",{name:"Add image",exact:true}).click();
     }
     const panel = page.locator(section === "settings" ? "#settings-speech-panel .ai-fields" : ".profile-layout .pult-scroll");
-    const bounds = await panel.boundingBox();
-    await page.mouse.move(bounds!.x + 20, bounds!.y + 40);
+    // Wait for the pane to finish layout and receive pointer events.
+    await expect.poll(() => panel.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    await panel.hover({ position: { x: 20, y: 40 } });
     await page.mouse.wheel(0,8000);
     await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await expect(page.getByRole("button",{name:"Save",exact:true})).toBeInViewport();

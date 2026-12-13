@@ -1,3 +1,5 @@
+import { validateDraft, type DraftActions } from "../../components/useDraftGuard";
+import { mergeEdits } from "../settings/mergeEdits";
 import { useViewState } from "../../app/navigation";
 import { SplitPane } from "../../components/SplitPane";
 import { JournalNav } from "../../components/JournalNav";
@@ -20,7 +22,6 @@ import {
 } from "react";
 import { useRuntime } from "../../app/runtime";
 import { useLocale } from "../../app/locale";
-import type { DraftActions } from "../../components/useDraftGuard";
 import { useReportSaveStatus } from "../../app/save-status";
 import { ApiError, request, post } from "../../services/api";
 import { Tabs } from "../../components/Tabs";
@@ -51,6 +52,7 @@ export function AIMessages({
 }) {
   const runtime = useRuntime();
   const { t } = useLocale();
+  const baseline = useRef<AISettings | null>(null);
   const [draft, setDraft] = useState<AISettings | null>(null);
   const [tab, setTab] = useState(
     surface === "queue" ? (queueView ?? "review") : "settings",
@@ -82,6 +84,16 @@ export function AIMessages({
     viewKey + "-id",
     null,
   );
+  // Return control only after the review dialog has released focus in this frame.
+  const completion = useRef<{platform?: string; messageID?: string; state: string} | null>(null);
+  useEffect(() => {
+    if (selected || !completion.current) return;
+    window.parent.postMessage(
+      { type: "comm-relay:review-complete", ...completion.current },
+      window.location.origin,
+    );
+    completion.current = null;
+  }, [selected]);
   const value = draft ?? runtime.config?.ai_messages;
   const dirty = draft !== null;
   useReportSaveStatus(dirty, busy);
@@ -187,32 +199,31 @@ export function AIMessages({
   }
   useImperativeHandle(actionsRef, () => ({ save, reset }));
   async function save() {
-    if (!value || !formRef.current?.reportValidity()) return false;
+    if (!value || !validateDraft(formRef.current)) return false;
     return run(async () => {
       await runtime.updateConfig(
-        (latest) => ({
-          ...latest,
-          ai_messages: {
-            ...(latest.ai_messages ?? value),
-            ...(surface === "providers"
-              ? profile
-                ? { [profile]: value[profile] }
-                : { llm: value.llm, tts: value.tts }
-              : surface === "commands"
-                ? { commands: value.commands }
-                : surface === "characters"
-                  ? { characters: value.characters }
-                  : {
-                      characters: value.characters,
-                      stream_context: value.stream_context,
-                      limits: value.limits,
-                      chat_context: value.chat_context,
-                      denylist: value.denylist
-                        .map((x) => x.trim())
-                        .filter(Boolean),
-                    }),
-          },
-        }),
+        (latest) => {
+          const fresh = latest.ai_messages ?? value;
+          const before = baseline.current ?? fresh;
+          const edit = <K extends keyof AISettings>(key: K) =>
+            mergeEdits(before[key], value[key], fresh[key], t("settings.concurrentEdit"));
+          const changes = surface === "providers"
+            ? profile
+              ? { [profile]: edit(profile) }
+              : { llm: edit("llm"), tts: edit("tts") }
+            : surface === "commands"
+              ? { commands: edit("commands") }
+              : surface === "characters"
+                ? { characters: edit("characters") }
+                : {
+                    characters: edit("characters"),
+                    stream_context: edit("stream_context"),
+                    limits: edit("limits"),
+                    chat_context: edit("chat_context"),
+                    denylist: edit("denylist").map((x) => x.trim()).filter(Boolean),
+                  };
+          return {...latest,ai_messages:{...fresh,...changes}};
+        },
         surface,
       );
       setDraft(null);
@@ -227,15 +238,12 @@ export function AIMessages({
         expected_revision: job.revision,
       });
       if (dock && (action === "approve" || action === "reject")) {
-        window.parent.postMessage(
-          {
-            type: "comm-relay:review-complete",
-            platform: job.platform,
-            messageID: job.message_id,
-            state: updated.state,
-          },
-          window.location.origin,
-        );
+        completion.current = {
+          platform: job.platform,
+          messageID: job.message_id,
+          state: updated.state,
+        };
+        setSelected(null);
       }
       setOlder((items) =>
         items.map((item) => (item.id === job.id ? updated : item)),
@@ -299,11 +307,13 @@ export function AIMessages({
           </option>
         ))}
       </select>
-      <p className="field-hint">{t("ai.dispatchedHint")}</p>
+      {tab === "recent" && <p className="field-hint">{t("ai.dispatchedHint")}</p>}
       {!page ? (
         <p role="status">{t("state.loading")}</p>
       ) : jobs.length === 0 ? (
-        <p className="notice">{t("ai.empty")}</p>
+        <p className="empty-state" role="status">
+          {t(kind || target ? "pult.noResults" : tab === "review" ? "ai.reviewEmpty" : "ai.empty")}
+        </p>
       ) : (
         <ul className="ai-jobs">
           {jobs.map((job) => (
@@ -661,6 +671,7 @@ export function AIMessages({
               <AIFields
                 value={value}
                 change={(next) => {
+                  if (!draft) baseline.current = value;
                   setDraft(next);
                   setFeedback("");
                   setError("");
@@ -707,7 +718,8 @@ export function AIMessages({
                       key={profile}
                       type="button"
                       disabled={busy || dirty}
-                      onClick={() => {
+                      onClick={(event) => {
+                        event.currentTarget.focus();
                         setTestResult(null);
                         setTest(profile);
                       }}
@@ -769,9 +781,9 @@ export function AIMessages({
                 </div>
                 <div className="pult-actions">{actions}</div>
               </section>
-            ) : (
+            ) : jobs.length > 0 ? (
               <p className="empty-state">{t("pult.select")}</p>
-            )}
+            ) : null}
           </SplitPane>
         )}
       </section>

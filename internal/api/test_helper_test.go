@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -34,11 +36,25 @@ type testEnv struct {
 func testViewerStore(t *testing.T) *store.Store {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), "comm-relay.db")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "comm-relay.db")
 	s, err := store.Open(path, store.OpenOptions{TimeLocale: "en-GB"})
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, s.Close())
+		// On Windows a SQLite file can still be pending deletion when
+		// testing removes the directory. Retry only this test's DB directory.
+		if runtime.GOOS == "windows" {
+			deadline := time.Now().Add(time.Second)
+			for {
+				err := os.RemoveAll(dir)
+				if err == nil || time.Now().After(deadline) {
+					require.NoError(t, err)
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
 	})
 
 	return s

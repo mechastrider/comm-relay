@@ -94,6 +94,16 @@ function ignoreDirty() {
   /* Queue has no editable configuration. */
 }
 
+// Register before the router. A typed fragment has no router state, so
+// supply the missing index before it computes the Back/Forward delta.
+let currentIndex = window.history.state?.idx ?? 0;
+window.addEventListener("popstate", () => {
+  if (window.history.state == null) {
+    window.history.replaceState({idx: currentIndex + 1, key: Math.random().toString(36).slice(2)}, "");
+  }
+  currentIndex = window.history.state.idx;
+});
+
 const router = createHashRouter([
   {
     path: "/dock-contracts",
@@ -176,6 +186,10 @@ const router = createHashRouter([
     ],
   },
 ]);
+router.subscribe(() => {
+  currentIndex = window.history.state?.idx ?? currentIndex;
+});
+
 const root = document.getElementById("root");
 if (!root) throw new Error("Admin root is missing");
 createRoot(root).render(

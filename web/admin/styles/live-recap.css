@@ -40,6 +40,8 @@
 .live-recap-portrait img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 34rem) { .live-recap-dialog__footer > button { flex: 1 1 auto; } .live-recap-dialog__spacer { display: none; } .live-recap-totals { grid-template-columns: 1fr; } .live-recap-ranking__meta { width: 100%; margin-left: 2.9rem; text-align: left; } }
 
+.live-recap-achievement-name { display: flex; align-items: center; gap: .45em; }
+.live-recap-achievement-name img { flex: none; width: 1.8em; height: 1.8em; object-fit: contain; }
 .live-recap-ranking__name { display: flex; align-items: center; gap: .4em; min-width: 0; }
 .live-recap-ranking__name .viewer-level-host { flex-shrink: 0; }
 .live-recap-ranking__name strong { min-width: 0; }

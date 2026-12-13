@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { request, post } from "../services/api";
+import { request, ApiError } from "../services/api";
 import type { PublicConfig, Diagnostics } from "../services/types";
 import {
   connectLive,
@@ -34,7 +34,7 @@ interface Runtime {
 const RuntimeContext = createContext<Runtime | null>(null);
 
 export function RuntimeProvider({ children }: { children: ReactNode }) {
-  const { setLocale } = useLocale();
+  const { setLocale, t } = useLocale();
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
   const [diagnosticsStale, setDiagnosticsStale] = useState(false);
@@ -92,21 +92,49 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
       const save = pendingSave.current
         .catch(() => undefined)
         .then(async () => {
-          const latest = await request<PublicConfig>("/api/config");
-          const composed = compose(latest) as Record<string,unknown>;
-          const changed = Object.fromEntries(Object.entries(composed).filter(([key,value]) =>
-            JSON.stringify(value) !== JSON.stringify((latest as unknown as Record<string, unknown>)[key])));
-          const next = await post<PublicConfig>(
-            aiSection ? "/api/config/update?ai_section=" + encodeURIComponent(aiSection) : "/api/config/update?partial=1",
-            aiSection ? composed : changed,
+          const headers = new Headers();
+          const latest = await request<PublicConfig>(
+            "/api/config",
+            {},
+            (response) => {
+              const tag = response.get("ETag");
+              if (tag) headers.set("If-Match", tag);
+            },
           );
+          applyConfig(latest);
+          const composed = compose(latest) as Record<string, unknown>;
+          const changed = Object.fromEntries(
+            Object.entries(composed).filter(
+              ([key, value]) =>
+                JSON.stringify(value) !==
+                JSON.stringify(
+                  (latest as unknown as Record<string, unknown>)[key],
+                ),
+            ),
+          );
+          const next = await request<PublicConfig>(
+            aiSection
+              ? "/api/config/update?ai_section=" + encodeURIComponent(aiSection)
+              : "/api/config/update?partial=1",
+            {
+              method: "POST",
+              headers,
+              body: JSON.stringify(aiSection ? composed : changed),
+            },
+          ).catch(async (error: unknown) => {
+            if (error instanceof ApiError && error.status === 412) {
+              await refreshConfig().catch(() => undefined);
+              throw new ApiError(412, t("settings.concurrentEdit"));
+            }
+            throw error;
+          });
           applyConfig(next);
           return next;
         });
       pendingSave.current = save;
       return save;
     },
-    [applyConfig],
+    [applyConfig, refreshConfig, t],
   );
   const subscribe = useCallback((handler: (event: WireEvent) => void) => {
     handlers.current.add(handler);

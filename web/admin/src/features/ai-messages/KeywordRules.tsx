@@ -1,5 +1,5 @@
 import { useViewState } from "../../app/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
@@ -19,13 +19,23 @@ export function useKeywordRules(
   const rules = config.keyword_rules ?? [];
   const [selectedID, select] = useViewState("reactions.keyword", "");
   const [editor, setEditor] = useState(() => {
-    const rule = rules.find(item => item.id === selectedID);
+    const rule = rules.find((item) => item.id === selectedID);
     return rule ? { rule, isNew: false } : undefined;
   });
   function close() {
     select("");
     setEditor(undefined);
   }
+  const returnTo = useRef("");
+  useLayoutEffect(() => {
+    if (editor || !returnTo.current) return;
+    const row = document.getElementById("keyword-" + returnTo.current);
+    const target = row ?? document.getElementById("keyword-add");
+    if (target) {
+      target.focus();
+      returnTo.current = "";
+    }
+  }, [editor, config.keyword_rules]);
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -184,15 +194,9 @@ export function useKeywordRules(
       guardRef={guardRef}
       onClose={close}
       onSaved={() => {
-        const id = editor.rule.id;
+        returnTo.current = editor.rule.id;
         close();
         setNotice(t("ai.saved"));
-        requestAnimationFrame(() =>
-          (
-            document.getElementById("keyword-" + id) ??
-            document.getElementById("keyword-add")
-          )?.focus(),
-        );
       }}
     />
   );

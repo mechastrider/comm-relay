@@ -14,6 +14,37 @@ import (
 	"github.com/mechastrider/comm-relay/internal/config"
 )
 
+func TestConfig_WhenConditionalWriteIsStale_ExpectUnchangedSettings(t *testing.T) {
+	t.Parallel()
+	env := newTestEnv(t, bus.New(0))
+	read := func() *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		env.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+		require.Equal(t, http.StatusOK, rec.Code)
+		return rec
+	}
+	before := read()
+	tag := before.Header().Get("ETag")
+	require.NotEmpty(t, tag)
+	save := func(body string) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/config/update?partial=1", strings.NewReader(body))
+		req.Header.Set("If-Match", tag)
+		req.Header.Set("Content-Type", "application/json")
+		env.Handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	require.Equal(t, http.StatusOK, save("{\"activity_xp\":4}"))
+	require.Equal(t, http.StatusPreconditionFailed, save("{\"activity_xp\":1}"))
+	after := read()
+	require.NotEqual(t, tag, after.Header().Get("ETag"))
+	var cfg struct {
+		XP int `json:"activity_xp"`
+	}
+	require.NoError(t, json.Unmarshal(after.Body.Bytes(), &cfg))
+	require.Equal(t, 4, cfg.XP)
+}
+
 func TestConfig_WhenNegativeActivityFields_ExpectFieldErrorsAndUnchanged(t *testing.T) {
 	t.Parallel()
 

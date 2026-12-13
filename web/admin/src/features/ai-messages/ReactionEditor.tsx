@@ -1,4 +1,4 @@
-import { useDraftGuard } from "../../components/useDraftGuard";
+import { useDraftGuard, validateDraft } from "../../components/useDraftGuard";
 import { useReportSaveStatus } from "../../app/save-status";
 import {
   useImperativeHandle,
@@ -54,7 +54,7 @@ export function ReactionEditor({
     }
   }, [busy, error]);
   async function submit(action: () => Promise<void>) {
-    if (busy || (action === onSave && !form.current?.reportValidity()))
+    if (busy || (action === onSave && !validateDraft(form.current)))
       return false;
     setConfirm(false);
     setBusy(true);

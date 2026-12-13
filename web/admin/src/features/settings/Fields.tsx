@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import {FieldHelp} from "../../components/FieldHelp";
 import { CredentialField } from "../../components/CredentialField";
 import { Field } from "../../components/Field";
@@ -94,8 +95,8 @@ export function PlatformsFields({
                 />
                 <span data-i18n="conn.useSocks5">{t("conn.useSocks5")}</span>
               </label>
-              <p className="field-hint" data-i18n="conn.twitchProxyHint">
-                {t("conn.twitchProxyHint")}
+              <p className="field-hint">
+                {t("conn.twitchProxyHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
           </div>
@@ -316,8 +317,8 @@ export function PlatformsFields({
                 />
                 <span data-i18n="conn.useSocks5">{t("conn.useSocks5")}</span>
               </label>
-              <p className="field-hint" data-i18n="conn.proxyNetworkHint">
-                {t("conn.proxyNetworkHint")}
+              <p className="field-hint">
+                {t("conn.proxyNetworkHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
           </div>
@@ -396,8 +397,8 @@ export function PlatformsFields({
                 />
                 <span data-i18n="conn.useSocks5">{t("conn.useSocks5")}</span>
               </label>
-              <p className="field-hint" data-i18n="conn.proxyNetworkHint">
-                {t("conn.proxyNetworkHint")}
+              <p className="field-hint">
+                {t("conn.proxyNetworkHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
           </div>

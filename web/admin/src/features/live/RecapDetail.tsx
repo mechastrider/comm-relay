@@ -194,7 +194,17 @@ export function RecapDetail({
                       <strong>
                         {group.viewer_display_name || t("viewers.unnamed")}
                       </strong>
-                      <span>{group.name}</span>
+                      <span className="live-recap-achievement-name">
+                        {group.icon_asset && (
+                          <img
+                            key={group.icon_asset}
+                            src={"/overlay/assets/" + encodeURIComponent(group.icon_asset)}
+                            alt=""
+                            onError={(event) => { event.currentTarget.hidden = true; }}
+                          />
+                        )}
+                        <span>{group.name}</span>
+                      </span>
                       {group.description && <small>{group.description}</small>}
                     </span>
                   </li>

@@ -10,8 +10,8 @@ import {
   recapViewFromConfig,
 } from "/overlay/overlay-settings.js?v=10";
 import { readCachedLocale, setLocale, t } from "/shared/i18n.js?v=18";
-import { normalizeRecapSnapshot, RECAP_WINDOW_SESSION, SAMPLE_RECAP, visibleRecapFromFrame } from "./recap-model.js?v=2";
-import { renderRecap } from "./recap-render.js?v=3";
+import { normalizeRecapSnapshot, RECAP_WINDOW_SESSION, SAMPLE_RECAP, visibleRecapFromFrame } from "./recap-model.js?v=3";
+import { renderRecap } from "./recap-render.js?v=4";
 
 const INITIAL_RECONNECT_MS = 1000;
 const MAX_RECONNECT_MS = 30000;

@@ -365,7 +365,20 @@ html[data-sidebar-state="collapsed"] .shell-nav--side .shell-nav__toggle-icon {
   border-top: 1px solid var(--border-dark);
   font-size: var(--primitive-font-size-sm);
   letter-spacing: 0.8px;
+  flex-wrap: wrap;
+}
+
+.status-bar > span:last-child {
   white-space: nowrap;
+}
+
+@media (max-width: 799px) {
+  .status-bar {
+    gap: 5px 10px;
+  }
+  .status-bar > :is(.tag, span:has(#diag-uptime), span:has(#diag-ws-clients)) {
+    display: none;
+  }
 }
 
 .status-bar .tag {

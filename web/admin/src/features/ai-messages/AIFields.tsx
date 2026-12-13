@@ -4,6 +4,7 @@ import { CredentialField } from "../../components/CredentialField";
 import { translateAIError } from "./errors";
 import {
   useId,
+  useState,
   cloneElement,
   isValidElement,
   type ReactElement,
@@ -64,17 +65,23 @@ export function AIField({
 }) {
   const id = useId();
   const { t } = useLocale();
+  const [validation, setValidation] = useState("");
+  const message = error || validation;
   const control = isValidElement(children)
     ? cloneElement(
         children as ReactElement<{
           id?: string;
+          onInvalid?: (event: React.InvalidEvent<HTMLInputElement>) => void;
+          onInput?: () => void;
           "aria-describedby"?: string;
           "aria-invalid"?: boolean;
         }>,
         {
           id,
-          "aria-describedby": error ? id + "-error" : undefined,
-          "aria-invalid": !!error,
+          onInvalid: (event) => setValidation(event.currentTarget.validationMessage),
+          onInput: () => setValidation(""),
+          "aria-describedby": message ? id + "-error" : undefined,
+          "aria-invalid": !!message,
         },
       )
     : children;
@@ -82,7 +89,7 @@ export function AIField({
     <Field>
       {help ? <div className="field-help-heading"><label htmlFor={id}>{label}</label><FieldHelp label={label} text={help}/></div> : <label htmlFor={id}>{label}</label>}
       {control}
-      {error && (
+      {message && (
         <p
           id={id + "-error"}
           role="alert"
@@ -90,7 +97,7 @@ export function AIField({
           data-ai-error
           tabIndex={-1}
         >
-          {translateAIError(error, t)}
+          {error ? translateAIError(error, t) : validation}
         </p>
       )}
     </Field>

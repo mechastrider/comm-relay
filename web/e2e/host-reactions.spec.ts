@@ -29,8 +29,7 @@ test("assign a host and persist only the selected GG reaction", async ({
       )
     ).ok(),
   ).toBe(true);
-  await page.goto(runtime.url + "/#/interactive/characters");
-  await page.reload();
+  await page.goto(runtime.url + "/?host-test#/interactive/characters");
   await page.getByRole("button", { name: /Jake.*Pilot/ }).click();
   await page.getByRole("button",{name:"Usage",exact:true}).click();
   await page.getByRole("button", { name: "Assign as host" }).click();
@@ -83,9 +82,9 @@ test("assign a host and persist only the selected GG reaction", async ({
   await expect(
     page.getByRole("button", { name: "Host", exact: true }),
   ).toBeDisabled();
+  await page.goto("about:blank");
   await runtime.restart();
   await page.goto(runtime.url + "/#/interactive/reactions");
-  await page.reload();
   await ggRow.click();
   await expect(gg).toContainText("Riana");
   await expect(gg.getByLabel("Host instruction")).toHaveValue(
@@ -107,6 +106,7 @@ test("keyword draft matches Cyrillic typos and survives restart", async ({page,r
   await editor.getByLabel("Allow one typo",{exact:false}).check();
   await editor.getByRole("button",{name:"Save",exact:true}).click();
   await expect(section.getByRole("status")).toContainText("Settings saved");
+  await expect(section.getByRole("button",{name:"Age",exact:true})).toBeFocused();
   await runtime.restart();
   await page.reload();
   await section.getByRole("button",{name:"Age",exact:true}).click();
@@ -116,11 +116,14 @@ test("keyword draft matches Cyrillic typos and survives restart", async ({page,r
   const sampleField = editor.getByLabel("Sample chat message", { exact: true });
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 700 });
-    const panel = await disclosure.boundingBox();
-    const field = await sampleField.boundingBox();
+    await expect(page.locator(".pult-split")).toHaveAttribute("data-pane",width === 390 ? "detail" : "both");
+    // Read both rectangles in the same layout pass after the viewport change.
     const inset = await disclosure.locator("summary").evaluate(el => parseFloat(getComputedStyle(el).paddingInlineStart));
-    expect(field!.x - panel!.x).toBeGreaterThanOrEqual(inset);
-    expect(panel!.x + panel!.width - field!.x - field!.width).toBeGreaterThanOrEqual(inset);
+    await expect.poll(() => sampleField.evaluate(el => {
+      const field = el.getBoundingClientRect();
+      const panel = el.closest("details")!.getBoundingClientRect();
+      return Math.min(field.left - panel.left, panel.right - field.right);
+    })).toBeGreaterThanOrEqual(inset);
   }
   await editor.getByLabel("Sample chat message",{exact:true}).fill("Сколько лет, Джйек?");
   await editor.getByRole("button",{name:"Check match"}).click();

@@ -4,6 +4,15 @@ import { useLocale } from "../app/locale";
 import { Dialog } from "./Dialog";
 import { Button } from "./Button";
 
+// A modal prompt makes the editor inert. Dispatch invalid events now and
+// let the guard reveal and focus the field once the prompt has closed.
+export function validateDraft(form: HTMLFormElement | null) {
+  if (!form) return false;
+  return document.querySelector("#discard-changes-dialog[open]")
+    ? form.checkValidity()
+    : form.reportValidity();
+}
+
 export type DraftActions = {
   save: () => Promise<boolean>;
   reset: () => void;
@@ -25,6 +34,7 @@ export function useDraftGuard(
     go: () => void;
     undo: boolean;
   } | null>(null);
+  const [failure, setFailure] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -57,18 +67,30 @@ export function useDraftGuard(
       if (await save()) proceed();
       else {
         stay();
-        requestAnimationFrame(() => {
-          document
-            .querySelector<HTMLElement>(
-              'form :invalid, form [aria-invalid="true"]',
-            )
-            ?.focus();
-        });
+        setFailure(true);
       }
     } finally {
       setSaving(false);
     }
   }
+  // Modal cleanup restores the initiating control first. Validation owns
+  // the final focus only after the dialog and busy state have both cleared.
+  useEffect(() => {
+    if (!failure || busy || saving || pending || blocker.state === "blocked")
+      return;
+    const area = document.querySelector("#workspace-main") ?? document;
+    const target =
+      area.querySelector<HTMLElement>(
+        'input:invalid, select:invalid, textarea:invalid, [aria-invalid="true"]',
+      ) ?? area.querySelector<HTMLElement>('[role="alert"][tabindex="-1"]');
+    if (target) {
+      for (let node = target.parentElement; node; node = node.parentElement)
+        if (node instanceof HTMLDetailsElement) node.open = true;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center" });
+    }
+    setFailure(false);
+  }, [failure, pending, busy, saving, blocker.state]);
   const undo = pending?.undo;
   const dialog = (
     <Dialog

@@ -8,6 +8,7 @@ import { useLocale } from "../../app/locale";
 import { SplitPane } from "../../components/SplitPane";
 import {
   useDraftGuard,
+  validateDraft,
   type DraftActions,
 } from "../../components/useDraftGuard";
 import { SettingsTree, resolvePage, pageTitle } from "./SettingsTree";
@@ -47,6 +48,12 @@ export function Settings() {
   const { key, pathname } = useLocation();
   const [listAt, setListAt] = useState<string | null>(route ? null : key);
   const detail = listAt !== key;
+  const focusTree = useRef(false);
+  useLayoutEffect(() => {
+    if (detail || !focusTree.current) return;
+    focusTree.current = false;
+    document.querySelector<HTMLElement>(".pult-tree [aria-current]")?.focus();
+  }, [detail]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const aiActions = useRef<DraftActions>(null);
   const [aiBusy, setAIBusy] = useState(false);
@@ -119,14 +126,14 @@ export function Settings() {
     const form = document.querySelector<HTMLFormElement>(
       "#settings-section-form",
     );
-    if (form && !form.reportValidity()) return false;
+    if (form && !validateDraft(form)) return false;
     inFlight.current = true;
     setBusy(true);
     setErrors({});
     setFeedback("");
     try {
       await runtime.updateConfig((latest) =>
-        composeSectionUpdate(latest, section, currentDraft.values, page),
+        composeSectionUpdate(latest, section, currentDraft.values, page, currentDraft.baseline, t("settings.concurrentEdit")),
       );
       setDraft(null);
       setFeedback(t("settings.sectionSaved"));
@@ -249,12 +256,8 @@ export function Settings() {
           }
           onBack={() =>
             guard.request(() => {
+              focusTree.current = true;
               setListAt(key);
-              requestAnimationFrame(() =>
-                document
-                  .querySelector<HTMLElement>(".pult-tree [aria-current]")
-                  ?.focus(),
-              );
             })
           }
           list={

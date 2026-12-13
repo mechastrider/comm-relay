@@ -87,8 +87,10 @@ func TestStreamRecaps_Show_WhenAnnouncedAchievementHasEmptyDescription_ExpectSna
 	sessionID, err := env.ViewerStore.CurrentSessionID()
 	require.NoError(t, err)
 
+	icon := "pilot.svg"
 	_, err = env.ViewerStore.CreateAchievement(store.CreateAchievementInput{
 		ID:          "empty_desc",
+		IconAsset:   &icon,
 		Name:        "No Description",
 		Description: "",
 		Enabled:     true,
@@ -135,6 +137,9 @@ func TestStreamRecaps_Show_WhenAnnouncedAchievementHasEmptyDescription_ExpectSna
 	}
 	require.NotNil(t, emptyDescGroup)
 	require.Equal(t, "", emptyDescGroup.Description)
+	require.Equal(t, "pilot.svg", emptyDescGroup.IconAsset)
+	emptyDescGroup.IconAsset = "../pilot.svg"
+	require.ErrorIs(t, payload.Snapshot.Validate(), recap.ErrInvalidSnapshot)
 }
 
 func TestStreamRecaps_Show_WhenStaleSessionID_ExpectConflict(t *testing.T) {

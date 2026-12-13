@@ -86,11 +86,12 @@ export function PreviewView({
           >
             <input
               id="studio-follow-url-compact"
-              className="visually-hidden"
+              className={copyStatus ? undefined : "visually-hidden"}
               type="text"
-              readOnly={true}
-              tabIndex={-1}
-              aria-hidden="true"
+              readOnly
+              tabIndex={copyStatus ? 0 : -1}
+              aria-label={t("obs.followActivePreset")}
+              aria-hidden={!copyStatus}
               value={values["studio-follow-url-compact"] ?? ""}
             />
             <CopyButton

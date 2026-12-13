@@ -33,7 +33,9 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
   }
 
   async function unlock() {
-    if (!enabled) return;
+    // A user gesture cannot unlock an unavailable API. Report failures
+    // on actual playback, not on unrelated navigation and form edits.
+    if (!enabled || typeof AudioContext === "undefined") return;
     const current = generation;
     try {
       const ctx = audioContext();
