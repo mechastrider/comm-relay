@@ -256,6 +256,11 @@ The content-pack CLI SHALL export a saved character catalog, its visual assets a
 - **THEN** the CLI reports the character decisions and detects missing assets and character command conflicts without modifying that profile
 - **AND** an actual import preserves shared AI settings and imports v1 shared settings only when explicitly requested
 
+#### Scenario: Import a character-only pack
+- **WHEN** a schema-v1 pack contains a nonempty portable character catalog and omits static commands
+- **THEN** the CLI validates and imports the characters with their portrait voice overrides
+- **AND** a pack containing neither commands nor characters is rejected
+
 ### Requirement: Provider pause recovery during setup
 The admin SHALL distinguish a successful provider connection from a pause requiring operator resume.
 
