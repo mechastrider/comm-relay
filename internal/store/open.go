@@ -326,6 +326,14 @@ func (s *Store) StartSession(now time.Time) error {
 // StartNamedSession ends the current open session and starts a new one with an optional operator title.
 // The title is stored on the new session. An empty title is kept. Invalid titles do not end the current session.
 func (s *Store) StartNamedSession(now time.Time, title string) error {
+	return s.StartSessionWithTimer(now, title, nil)
+}
+
+// StartSessionWithTimer inherits the previous settings if no override was supplied.
+func (s *Store) StartSessionWithTimer(now time.Time, title string, settings *TimerSettings) error {
+	if settings != nil && !validDuration(settings.Duration) {
+		return ErrTimerInput
+	}
 	title, err := normalizeSessionTitle(title)
 	if err != nil {
 		return err
@@ -334,7 +342,7 @@ func (s *Store) StartNamedSession(now time.Time, title string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.startSessionLocked(now, title)
+	return s.startSessionLocked(now, title, settings)
 }
 
 // StartSessionOnNewDay opens one untitled session when activity advances the stats day.
@@ -356,19 +364,31 @@ func (s *Store) StartSessionOnNewDay(now time.Time, resetHour int) (bool, error)
 	if DayKey(now.Local(), resetHour) <= DayKey(s.openSessionStartedAt.Local(), resetHour) {
 		return false, nil
 	}
-	if err := s.startSessionLocked(now, ""); err != nil {
+	if err := s.startSessionLocked(now, "", nil); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func (s *Store) startSessionLocked(now time.Time, title string) error {
+func (s *Store) startSessionLocked(now time.Time, title string, settings *TimerSettings) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return errors.Errorf("begin session transition: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	previous, err := s.openSessionQuerierLocked(tx)
+	if err != nil {
+		return err
+	}
+	timer, err := readTimer(tx, previous)
+	if err != nil {
+		return err
+	}
+	if settings != nil {
+		timer.TimerSettings = *settings
+	}
+	timer.reset(now)
 	at := formatTime(now)
 	if _, err := tx.Exec(`UPDATE stream_sessions SET ended_at = ? WHERE ended_at IS NULL`, at); err != nil {
 		return errors.Errorf("end current session: %w", err)
@@ -376,6 +396,11 @@ func (s *Store) startSessionLocked(now time.Time, title string) error {
 	id := uuid.NewString()
 	if _, err := tx.Exec(`INSERT INTO stream_sessions (id, started_at, title) VALUES (?, ?, ?)`, id, at, title); err != nil {
 		return errors.Errorf("insert open session: %w", err)
+	}
+	timer.SessionID = id
+	timer.Revision = 1
+	if err := saveTimer(tx, timer); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return errors.Errorf("commit session transition: %w", err)

@@ -87,6 +87,7 @@ func NewHandler(opts Options) (http.Handler, error) {
 	commandsHandler.cfg = opts.Store
 	commandsHandler.ai = opts.AIMessages
 	viewersHandler.ai = opts.AIMessages
+	viewersHandler.hub = opts.Hub
 	overlayAssets.ai = opts.AIMessages
 	greetingsHandler := newGreetingsHandler(opts.ViewerStore)
 	progressionHandler := newProgressionHandler(opts.ViewerStore, opts.Hub)
@@ -155,6 +156,8 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("POST /api/viewers/avatar/upload", viewersHandler.handleAvatarUpload)
 	mux.HandleFunc("POST /api/viewers/avatar/clear", viewersHandler.handleAvatarClear)
 	mux.HandleFunc("POST /api/sessions/start", viewersHandler.handleStartSession)
+	mux.HandleFunc("GET /api/sessions/timer", viewersHandler.handleStreamTimer)
+	mux.HandleFunc("POST /api/sessions/timer", viewersHandler.handleStreamTimer)
 	mux.HandleFunc("GET /api/sessions", sessionsHandler.handleList)
 	mux.HandleFunc("GET /api/sessions/get", sessionsHandler.handleGet)
 	mux.HandleFunc("GET /api/sessions/title-suggestion", sessionsHandler.handleTitleSuggestion)

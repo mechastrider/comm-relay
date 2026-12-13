@@ -11,7 +11,7 @@ import (
 	"github.com/muonsoft/errors"
 )
 
-const supportedProfileVersion = 38
+const supportedProfileVersion = 39
 
 // inspectProfile reads the version before opening a writable SQLite connection.
 func inspectProfile(path string, backup bool) error {

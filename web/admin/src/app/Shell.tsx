@@ -1,3 +1,4 @@
+import { StreamTimer } from "../components/StreamTimer";
 import { Button } from "../components/Button";
 import { Wordmark } from "../components/Wordmark";
 import { CommandAudio } from "./CommandAudio";
@@ -341,6 +342,7 @@ export function Shell() {
             )}
           </div>
           <div className="shell-header__actions">
+            <StreamTimer />
             <Button
               id="shell-diagnostics-button"
               className="btn-small has-tooltip"

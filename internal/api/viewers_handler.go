@@ -19,6 +19,7 @@ import (
 )
 
 type viewersHandler struct {
+	hub         *Hub
 	ai          *aimessage.Service
 	viewerStore *store.Store
 	cfgStore    *config.Store
@@ -412,24 +413,40 @@ func (h *viewersHandler) handleStartSession(w http.ResponseWriter, r *http.Reque
 
 	var request struct {
 		Title string `json:"title"`
+		Timer *struct {
+			Enabled  *bool `json:"enabled"`
+			Duration int   `json:"duration_minutes"`
+		} `json:"timer"`
 	}
 	if r.Body != nil {
-		decoder := json.NewDecoder(io.LimitReader(r.Body, 8<<10))
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10))
 		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&request); err != nil && !errors.Is(err, io.EOF) {
+		if err := decoder.Decode(&request); !errors.Is(err, io.EOF) && (err != nil || rejectTrailingJSON(decoder) != nil) {
 			writeError(w, http.StatusBadRequest, "invalid JSON")
 			return
 		}
 	}
 
+	var settings *store.TimerSettings
+	if request.Timer != nil {
+		if request.Timer.Enabled == nil {
+			writeError(w, http.StatusBadRequest, "missing timer switch")
+			return
+		}
+		settings = &store.TimerSettings{Enabled: *request.Timer.Enabled, Duration: request.Timer.Duration}
+	}
 	start := func() error {
-		return h.viewerStore.StartNamedSession(time.Now(), request.Title)
+		return h.viewerStore.StartSessionWithTimer(time.Now(), request.Title, settings)
 	}
 	var err error
 	if h.recap != nil {
 		_, err = h.recap.HideAfter(start)
 	} else {
 		err = start()
+	}
+	if errors.Is(err, store.ErrTimerInput) {
+		writeError(w, http.StatusBadRequest, "invalid timer duration")
+		return
 	}
 	if errors.Is(err, store.ErrInvalidSessionTitle) {
 		writeError(w, http.StatusBadRequest, "invalid stream title")
@@ -441,6 +458,7 @@ func (h *viewersHandler) handleStartSession(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	h.hub.timerChanged()
 	if h.publisher != nil {
 		h.publisher.FlushNow()
 	}

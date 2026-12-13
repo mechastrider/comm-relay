@@ -63,6 +63,9 @@ func resetSimulator(opts Options, contracts *viewerContractsHandler) http.Handle
 			progressionServerError(w, r, "reset simulation", err)
 			return
 		}
+		if all {
+			opts.Hub.timerChanged()
+		}
 		if h.resetAt == nil {
 			h.resetAt = make(map[string]time.Time)
 		}

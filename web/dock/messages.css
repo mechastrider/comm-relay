@@ -552,3 +552,31 @@ body {
 #dock-feedback[data-error=true] {color:#ffaaaa}
 .message-list__item[data-ai-severity="warning"] { border-left-color: #e6b94f; }
 .message-list__item[data-ai-severity="error"] { border-left-color: #ef7373; box-shadow: inset 3px 0 #ef7373; }
+
+.leaderboard-toolbar__topline { flex-wrap: wrap; }
+.leaderboard-toolbar__topline .dock-tabs { min-width: 110px; }
+.stream-panel button, .stream-panel input {
+  color: inherit;
+  font: inherit;
+  background: #242429;
+  border: 1px solid #44444c;
+  border-radius: 3px;
+}
+.stream-panel button:enabled:hover { border-color: #d4a017; }
+.stream-panel .btn-start { color: #a6e2b3; }
+@media (max-width: 640px) {
+  .leaderboard-toolbar__topline:has(.stream-clock:not([data-level="off"])) .dock-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 310px) {
+  .leaderboard-toolbar { padding-inline: 5px; }
+  .leaderboard-toolbar__topline { gap: 3px; }
+  .leaderboard-toolbar__topline .dock-tabs { min-width: 104px; }
+  .leaderboard-toolbar__topline .stream-clock { padding-inline: 3px; font-size: 12px; }
+  .leaderboard-toolbar__topline .stream-clock:not([data-level="off"]) .stream-clock-icon { display: none; }
+}
