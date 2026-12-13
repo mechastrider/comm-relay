@@ -1,0 +1,836 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CommRelay · История ИИ · Сравнение журналов</title>
+<style>
+:root {
+  /* Color primitives */
+  --primitive-gray-950: #08080a;
+  --primitive-gray-900: #0d0d10;
+  --primitive-gray-850: #101013;
+  --primitive-gray-800: #111114;
+  --primitive-gray-750: #151518;
+  --primitive-gray-700: #171719;
+  --primitive-gray-650: #202025;
+  --primitive-gray-600: #242428;
+  --primitive-gray-550: #28282c;
+  --primitive-gray-500: #2e2e34;
+  --primitive-gray-450: #333338;
+  --primitive-gray-400: #3a3a3e;
+  --primitive-gray-350: #444448;
+  --primitive-gray-300: #66666c;
+  --primitive-gray-200: #8c8c93;
+  --primitive-gray-150: #98989f;
+  --primitive-gray-100: #d9d9dd;
+  --primitive-gray-50: #f0f3f4;
+  --primitive-orange-500: #ff7627;
+
+  --primitive-amber-500: #d4a017;
+  --primitive-amber-700: #8a6a10;
+  --primitive-green-500: #33cc66;
+  --primitive-green-700: #1c6e3a;
+  --primitive-red-500: #ff6268;
+  --primitive-red-700: #962428;
+  --primitive-yellow-500: #ffcc00;
+  --primitive-blue-500: #2f5f8f;
+
+  /* Typography */
+  --primitive-font-mono: Consolas, "Courier New", monospace;
+  --primitive-font-size-2xs: 9px;
+  --primitive-font-size-xs: 10px;
+  --primitive-font-size-sm: 11px;
+  --primitive-font-size-md: 12px;
+  --primitive-font-size-lg: 14px;
+  --primitive-font-size-xl: 18px;
+
+  /* Spacing */
+  --primitive-space-1: 4px;
+  --primitive-space-2: 6px;
+  --primitive-space-3: 8px;
+  --primitive-space-4: 10px;
+  --primitive-space-5: 12px;
+  --primitive-space-6: 14px;
+  --primitive-space-7: 16px;
+  --primitive-space-8: 20px;
+
+  /* Radius */
+  --primitive-radius-sm: 2px;
+  --primitive-radius-md: 3px;
+
+  /* Shadow */
+  --primitive-shadow-lg: 0 22px 42px rgba(0, 0, 0, 0.36);
+
+  /* Motion */
+  --primitive-duration-fast: 120ms;
+  --primitive-duration-normal: 160ms;
+  --primitive-ease-standard: ease;
+}
+:root {
+  color-scheme: dark;
+
+  /* Semantic surfaces */
+  --color-bg-app: var(--primitive-gray-700);
+  --color-bg-elevated: var(--primitive-gray-600);
+  --color-bg-raised: var(--primitive-gray-500);
+  --color-bg-sunken: var(--primitive-gray-900);
+  --color-bg-inset: var(--primitive-gray-950);
+
+  /* Semantic text */
+  --color-brand-primary: var(--primitive-gray-50);
+  --color-brand-accent: var(--primitive-orange-500);
+  --color-text-primary: var(--primitive-gray-100);
+  --color-text-secondary: var(--primitive-gray-150);
+  --color-text-muted: var(--primitive-gray-150);
+  --color-text-accent: var(--primitive-amber-500);
+  --color-text-success: var(--primitive-green-500);
+  --color-text-warning: var(--primitive-yellow-500);
+  --color-text-danger: var(--primitive-red-500);
+  --color-text-info: #d8ecff;
+
+  /* Semantic borders */
+  --color-border-default: var(--primitive-gray-350);
+  --color-border-strong: var(--primitive-gray-300);
+  --color-border-subtle: var(--primitive-gray-850);
+  --color-border-accent: var(--primitive-amber-700);
+  --color-border-success: var(--primitive-green-700);
+  --color-border-danger: var(--primitive-red-700);
+  --color-border-info: var(--primitive-blue-500);
+
+  /* Semantic status */
+  --color-focus-ring: var(--primitive-green-500);
+  --color-status-success: var(--primitive-green-500);
+  --color-status-warning: var(--primitive-yellow-500);
+  --color-status-danger: var(--primitive-red-500);
+
+  /* Legacy aliases (existing workspace CSS) */
+  --panel-bg: var(--color-bg-app);
+  --surface: var(--color-bg-elevated);
+  --surface-raised: var(--color-bg-raised);
+  --surface-dark: var(--color-bg-sunken);
+  --surface-darker: var(--color-bg-inset);
+  --border: var(--color-border-default);
+  --border-strong: var(--color-border-strong);
+  --border-dark: var(--color-border-subtle);
+  --text: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --subtle: var(--color-text-muted);
+  --amber: var(--color-text-accent);
+  --amber-dim: var(--color-border-accent);
+  --focus: var(--color-focus-ring);
+  --danger: var(--color-status-danger);
+  --success: var(--color-status-success);
+  --warning: var(--color-status-warning);
+  --shadow: var(--primitive-shadow-lg);
+  --mono: var(--primitive-font-mono);
+
+  /* Density */
+  --control-min-height: 38px;
+  --control-min-height-compact: var(--control-min-height);
+  --touch-target-min: var(--control-min-height);
+  --control-font-size: var(--primitive-font-size-md);
+  --control-padding-inline: var(--primitive-space-5);
+  --field-font-size: var(--primitive-font-size-lg);
+  --heading-panel-size: var(--primitive-font-size-lg);
+  --heading-section-size: var(--primitive-font-size-md);
+  --section-gap: var(--primitive-space-5);
+  --touch-target-narrow: 44px;
+  --sidebar-width-expanded: 196px;
+  --sidebar-width-collapsed: 64px;
+  --sidebar-icon-size: 20px;
+
+  font-family: var(--mono);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18px 18px, var(--primitive-gray-450) 1.5px, transparent 2px),
+    radial-gradient(circle at calc(100% - 18px) 18px, var(--primitive-gray-450) 1.5px, transparent 2px),
+    radial-gradient(circle at 18px calc(100% - 18px), var(--primitive-gray-450) 1.5px, transparent 2px),
+    radial-gradient(circle at calc(100% - 18px) calc(100% - 18px), var(--primitive-gray-450) 1.5px, transparent 2px),
+    var(--panel-bg);
+  background-size: 100% 100%;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+/* Buttons */
+.btn-physical,
+.button-secondary,
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-top-color: var(--border-strong);
+  border-left-color: var(--border-strong);
+  border-bottom-color: var(--border-dark);
+  border-right-color: var(--border-dark);
+  border-radius: var(--primitive-radius-sm);
+  background: linear-gradient(180deg, var(--primitive-gray-400) 0%, var(--primitive-gray-550) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  transition:
+    background var(--primitive-duration-fast) var(--primitive-ease-standard),
+    border-color var(--primitive-duration-fast) var(--primitive-ease-standard),
+    box-shadow var(--primitive-duration-fast) var(--primitive-ease-standard),
+    color var(--primitive-duration-fast) var(--primitive-ease-standard);
+  user-select: none;
+}
+
+.btn-physical,
+.button-secondary {
+  min-height: var(--control-min-height);
+  min-width: var(--touch-target-min);
+  padding: var(--primitive-space-2) var(--control-padding-inline);
+  font-size: var(--control-font-size);
+  line-height: 1.4;
+  gap: var(--primitive-space-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.btn-physical:hover:not(:disabled),
+.button-secondary:hover:not(:disabled),
+.icon-btn:hover:not(:disabled) {
+  color: var(--amber);
+  border-top-color: color-mix(in srgb, var(--amber) 72%, var(--border-strong));
+  border-left-color: color-mix(in srgb, var(--amber) 72%, var(--border-strong));
+  border-bottom-color: var(--amber-dim);
+  border-right-color: var(--amber-dim);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.btn-physical:active:not(:disabled),
+.button-secondary:active:not(:disabled),
+.icon-btn:active:not(:disabled) {
+  border-top-color: var(--border-dark);
+  border-left-color: var(--border-dark);
+  border-bottom-color: var(--border-strong);
+  border-right-color: var(--border-strong);
+  background: linear-gradient(180deg, var(--primitive-gray-550) 0%, var(--primitive-gray-400) 100%);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.btn-physical:has(input:disabled),
+.btn-physical:disabled,
+.button-secondary:disabled,
+.btn-physical.state-busy,
+.button-secondary.state-busy,
+.icon-btn:disabled,
+.icon-btn.state-busy {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.btn-physical:focus-visible,
+.button-secondary:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.btn-start,
+.btn-physical.btn-start {
+  border-color: var(--color-border-success);
+  color: var(--success);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--success) 10%, var(--primitive-gray-400)), var(--primitive-gray-550));
+}
+
+.btn-physical.btn-start:hover:not(:disabled) {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.btn-danger,
+.btn-physical.btn-danger {
+  border-color: var(--color-border-danger);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--danger) 12%, var(--primitive-gray-400)), var(--primitive-gray-550));
+  color: #ffd2d5;
+}
+
+.btn-danger:hover:not(:disabled),
+.btn-physical.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: #fff;
+}
+body{background:var(--panel-bg);font-size:14px;min-height:0}button{cursor:pointer;color:inherit}input,select,textarea{width:100%;border:1px solid var(--border-strong);background:var(--surface-dark);min-height:38px;border-radius:2px;color:var(--primitive-gray-50);padding:8px 10px}textarea{resize:vertical;display:block}input[type=checkbox]{min-height:0;width:17px;height:17px;accent-color:var(--success);margin:0}input[type=range]{accent-color:var(--amber);padding:0}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px}h1,h2,h3,p{margin:0}h1{font-size:18px}h2{font-size:16px}h3,.cap,label span,summary{font-size:12px;letter-spacing:1px;font-weight:bold;text-transform:uppercase}
+small,.hint{color:#b4b4bd;font-size:13px}b,h1,h2{color:#f0f3f4}em,.gold{font-style:normal;color:#ffce55}.ok{color:var(--success)}.error{color:#ff979a}
+#app{height:100dvh;max-width:1550px;margin:auto;display:flex;flex-direction:column}
+header,nav,.task,.bar,.row,footer,.check{display:flex;align-items:center;gap:10px}
+header{padding:10px 18px;justify-content:space-between;background:#101013;border-bottom:1px solid var(--border)}
+.logo{font-size:18px;font-weight:900;color:#f0f3f4;letter-spacing:1px}.logo i{color:var(--color-brand-accent);font-style:normal}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--border);border-bottom:1px solid var(--border)}
+nav button,.mode{border:none;background:var(--surface);padding:12px 4px;box-shadow:inset 0 -3px transparent}
+nav button b{font-weight:400;color:#acacb3;margin-right:8px}
+nav button:hover,.mode:hover,.item:hover{background:#333338}
+nav [aria-pressed=true],.mode[aria-pressed=true]{color:#ffcf55;background:#352d1d;box-shadow:inset 0 -3px var(--amber)}
+nav [aria-pressed=true] b{color:#ffcf55}
+.task{background:#1e1e21;justify-content:space-between;padding:10px 18px;border-bottom:1px solid var(--border);font-size:13px}
+.task strong{color:#ffce55}.trial{border:1px solid var(--border-strong);background:transparent;padding:6px 12px;white-space:nowrap;min-height:38px}
+main{flex:1;min-height:0;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.bar{justify-content:space-between;flex-wrap:wrap}.row{flex-wrap:wrap}.mode{padding:9px 14px;min-height:38px;font-size:13px}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(265px,31%) minmax(0,1fr);gap:14px}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:3px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.box>.bar,.box>footer,.head{padding:12px 16px;background:#28282c;border-bottom:1px solid var(--border)}
+.box>footer{border-top:1px solid var(--border);border-bottom:none;justify-content:end;flex-wrap:wrap}
+footer span{margin-right:auto;font-size:13px}
+.scroll{overflow:auto;min-height:0;flex:1;padding:16px;scrollbar-color:#606066 transparent}
+.stack{display:flex;flex-direction:column;gap:14px}.stack>*{flex-shrink:0}
+.item{display:block;width:100%;background:#202025;border:0;border-bottom:1px solid #3a3a3e;border-left:3px solid transparent;text-align:left;padding:13px 15px;overflow-wrap:anywhere}
+.item small{display:block;margin-top:3px}.item[aria-current=true]{background:#352e20;border-left-color:var(--amber)}.item[aria-current=true] b{color:#ffcf55}
+.list{padding:0}.list button:focus-visible{outline-offset:-3px}
+label span{display:block;margin-bottom:5px}.check{flex-direction:row;cursor:pointer}.check span{margin:0}.group,details{border:1px solid #48484f;border-radius:3px;padding:14px}summary{cursor:pointer}details[open] summary{margin-bottom:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.single{width:min(920px,100%);align-self:center;flex:1}.stretch{flex:1}
+dialog{color:inherit;background:var(--surface);border:1px solid var(--border-strong);padding:0;box-shadow:var(--shadow);width:min(665px,95vw);max-height:94dvh;max-width:100%;border-radius:3px}
+dialog::backdrop{background:#060608bc}dialog .box{max-height:90dvh}#prompt{width:min(500px,92vw);padding:20px}#prompt p{margin:14px 0 20px}
+.preview{display:flex;flex-direction:column;gap:12px;justify-content:center;align-items:center;overflow:auto;background:repeating-conic-gradient(#1b1b20 0 25%,#202025 0 50%) 0/24px 24px;min-height:130px;padding:16px}
+.bubble{padding:14px;width:min(450px,100%);border-left:3px solid var(--amber);overflow-wrap:anywhere}.portrait{width:84px;aspect-ratio:1;display:grid;place-items:center;font-size:32px;background:#383124;border:1px solid var(--amber-dim);color:#ffc840;border-radius:50%}
+.log{display:grid;grid-template-columns:90px 1fr 2fr 95px;align-items:center;gap:8px;padding:14px;border-bottom:1px solid var(--border)}.log:nth-child(even){background:#202025}
+#notice{color:#77de94}.empty{padding:24px;color:#c5c5ce}
+@media(min-width:761px){.onlySmall{display:none}.reverse{grid-template-columns:minmax(0,1fr) minmax(290px,35%)}}
+@media(max-width:760px){
+:root{--control-min-height:44px}header{padding:6px 10px}.logo{font-size:15px}header small{font-size:11px}nav{grid-template-columns:repeat(3,1fr)}nav button,.mode,.trial{font-size:12px;padding:6px;min-height:44px}nav button b{display:none}
+.task{padding:6px 10px;font-size:12px;gap:4px}main{padding:8px;gap:8px}.split,.two{grid-template-columns:minmax(0,1fr)}.two{gap:10px}.wide{display:none!important}.box>.bar,.box>footer,.head,.scroll{padding:10px}.list{padding:0}.box>footer{gap:6px;justify-content:space-between}footer span{width:100%}.btn-physical{padding:5px 8px;letter-spacing:0;font-size:12px}h1,h2{font-size:15px}.bar{gap:6px}.row{gap:6px}.log{grid-template-columns:1fr 1fr;padding:10px}.group{padding:10px}.reverse{grid-template-rows:30% minmax(0,1fr)}.preview{min-height:0;padding:6px}input,select{min-height:44px}.stack{gap:10px}}
+@media(max-height:610px){body{overflow:auto}#app{height:680px}dialog .box{max-height:90dvh}}
+#app{max-width:none}
+nav{grid-template-columns:repeat(3,minmax(0,1fr));background:#444448}
+nav button{font-weight:bold;font-size:14px;min-height:44px}
+nav button b{font-weight:bold}
+header{background:#202025;border-bottom:1px solid #444448;padding:9px 16px}
+.logo{margin-right:12px}
+header .caption{color:#bbbcc2;font-size:10px;letter-spacing:1.6px}
+header .demo{flex:1;font-size:13px;color:#b9bac1}
+header .check{font-size:12px;color:#ffcb60}
+#shell{display:flex;flex:1;min-height:0}
+#primary{background:#242428;display:flex;flex-direction:column;gap:4px;padding:12px 10px;width:var(--sidebar-width-expanded);border-right:1px solid var(--border);overflow:auto;flex-shrink:0}
+#primary.compact{width:var(--sidebar-width-collapsed)}
+#primary button{background:transparent;border:1px solid transparent;display:flex;align-items:center;text-align:left;gap:10px;min-height:42px;padding:9px;color:#bebec6;font-size:12px;letter-spacing:.5px;text-transform:uppercase;font-weight:bold}
+#primary svg{height:20px;width:20px;flex-shrink:0}
+#primary button:hover,.links button:hover{background:#333338;color:#f0f3f4}
+#primary [aria-current=page]{background:#352e20;border-color:#805f21;color:#ffcd50}
+#primary button:last-child{margin-top:auto;border-color:var(--border)}
+#primary.compact span{display:none}
+main{min-width:0;padding:16px;gap:14px}
+h1{font-size:16px;color:#ffcd50;text-transform:uppercase;letter-spacing:.9px}
+h2{font-size:16px}
+#app{background:#171719}
+header{gap:14px;padding:8px 14px}
+header .logo{margin:0}
+header .demo{font-size:12px}
+#lab{display:flex;gap:12px 20px;align-items:center;padding:8px 14px;background:#101013;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.picker{display:flex;align-items:center;gap:3px}
+.picker strong{margin-right:8px;color:#c1c1c9;font-size:12px}
+.picker button{padding:7px 12px;min-height:36px;font-size:13px;border:1px solid #444448}
+.picker [aria-pressed=true]{color:#ffcf55;background:#382e1a;border-color:#94701c;box-shadow:inset 0 -2px var(--amber)}
+#lab .check{margin-left:auto;font-size:13px}
+main{padding:14px 16px;gap:12px}
+h1{font-size:17px}
+#flow{font-size:12px;white-space:nowrap}
+#top .row{gap:8px}
+#filters{display:grid;grid-template-columns: minmax(170px,1.45fr) repeat(4,minmax(118px,1fr)) auto;gap:7px;align-items:end}
+#filters input,#filters select{font-size:13px;padding:7px 8px;min-width:0;height:38px}
+#filters label{min-width:0}
+#filters label span{font-size:11px;color:#bcbcbe}
+#stats{font-size:13px;gap:10px;justify-content:space-between}
+#stats .row{gap:14px}
+#stats small{font-size:12px}
+#deck{display:flex;gap:12px;min-height:0;flex:1}
+#left{flex:1;container-type:inline-size}
+#feed{padding:0;overflow:auto;overflow-anchor:none;scrollbar-color:#606066 transparent;min-height:0;flex:1}
+#left>footer{padding:7px 12px;justify-content:space-between}
+#left>footer small{font-size:12px}
+#left>footer button{padding:6px 10px}
+#inspector{width:39%;max-width:540px}
+#deck.full #inspector{width:100%;max-width:none}
+.record,.colhead{font-size:13px;text-align:left;display:grid;align-items:center;gap:5px 12px;border:0;border-bottom:1px solid #414147;width:100%;padding:11px 14px;color:#d9d9dd;background:#222226;line-height:1.45}
+.record{cursor:pointer;overflow-wrap:anywhere}
+.record>*{min-width:0}
+.record b,.record strong{font-weight:bold}
+.record:hover{background:#303036}
+.record[aria-expanded=true]{background:#352f21;box-shadow:inset 3px 0 #e7ae20}
+.record time{color:#c3c4cb;font-variant-numeric:tabular-nums}
+.record .who{color:#b4d7f0}
+
+.colhead{background:#303035;color:#bfbfc8;font-size:11px;letter-spacing:.6px;text-transform:uppercase;position:sticky;top:0;z-index:1;min-height:35px;padding-top:8px;padding-bottom:8px}
+.table{grid-template-columns:67px minmax(100px,1.2fr) minmax(85px,1fr) minmax(84px,1fr) 140px 72px}
+.table .duration,.table .last{text-align:right}
+.table.record{min-height:46px}
+.record .duration{color:#bcbcc5;font-size:12px;white-space:nowrap}
+.record .badge{font-size:12px;white-space:nowrap}
+.badge.good{color:#80df9d}
+.badge.bad{color:#ff989d}
+.badge.skip{color:#d2c19b}
+.badge.stop{color:#bdbdc6}
+.record .snippet{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hybrid{grid-template-columns:67px minmax(0,1fr) 139px}
+.hybrid .meta{display:flex;gap:5px 10px;flex-wrap:wrap}
+.hybrid .snippet{color:#bfbfc9;margin-top:3px}
+.hybrid time{align-self:start}
+.hybrid .duration{margin-top:4px}
+.hybrid .badge,.hybrid .duration{display:block}
+.stream{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+.stream .snippet{grid-column:1/-1;white-space:normal}
+.stream .reply{color:#bebec6}
+.stream .meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stream .duration{text-align:right}
+.stream .end{grid-column:1/-1;display:flex;justify-content:space-between;align-items:end;gap:12px}
+.record .reply,.record .error{overflow-wrap:anywhere}
+.record .error{color:#ff989d}
+@container(max-width:670px){
+ .table{grid-template-columns:65px minmax(0,1fr) 129px;gap:5px 8px;padding:9px 10px}
+ .table .who{grid-column:2;grid-row:2}.table .character{grid-row:2;grid-column:1;font-size:11px}
+ .table .badge{grid-column:3;grid-row:1}
+ .table .duration{grid-column:3;grid-row:2;text-align:left}
+ .colhead.table{display:none}
+}
+@container(max-width:520px){
+ .hybrid{grid-template-columns:1fr auto;gap:5px 8px;padding:10px}
+ .hybrid .bodytxt{grid-column:1/-1;grid-row:2}
+ .hybrid .timing{display:flex;gap:8px;align-items:center}
+ .hybrid .duration{margin:0}
+ .colhead.hybrid{display:none}
+ .stream{padding:10px}
+ .stream .meta{gap:4px 8px}
+}
+#inspector .bar,.inline .bar{padding:10px 12px;gap:6px}
+#inspector h2,.inline h2{font-size:14px}
+#inspector .scroll,.inline .scroll{padding:14px}
+#inspector footer,.inline footer{padding:10px 12px;justify-content:space-between}
+.inline{background:#1b1b1f;border:none;border-left:3px solid #d4a017;border-bottom:1px solid #57575f}
+.inline>.scroll{overflow:visible;flex:none}
+.inspectBody{display:grid;gap:14px;align-content:start;overflow-wrap:anywhere}
+.inspectBody h3{margin-bottom:5px;color:#bfbfc7;font-size:11px}
+.inspectBody .quote{padding:10px 12px;background:#18181c;border-left:2px solid #686873}
+.inspectBody p.error{background:#362125;border:1px solid #703c42;padding:10px}
+.inspectBody details{font-size:13px}
+.stage{display:flex;gap:10px;justify-content:space-between;padding:6px 0;border-bottom:1px solid #424247;font-size:13px}
+.stage span:last-child{text-align:right}
+#deck.full .inspectBody{grid-template-columns:1fr 1fr;gap:18px 26px}
+#deck.full .metaBlock,#deck.full details{grid-column:1/-1}
+.navActions{display:flex;gap:6px}
+.navActions .btn-physical{padding:6px 10px}
+#tools{display:flex;align-items:center;gap:10px}
+#filtersToggle{display:none}
+#prompt{width:min(510px,95vw)}
+#tip{font-size:12px;color:#b7b7bf}
+#tip button{font-size:12px}
+#tip .ok{color:#8ce4a6}
+#flash:empty{display:none}
+#flash{color:#ffcf55}
+#wait{color:#ffcf55;border-color:#94701c}
+#wait:disabled{display:none}
+#primary button:disabled{cursor:default}
+:focus-visible{outline-offset:-2px}
+@media(min-width:761px) and (max-width:1080px){
+ #filters{grid-template-columns:1.5fr 1fr 1fr}
+ #filters label span{display:none}
+ #filters input,#filters select{height:38px}
+ #lab{gap:6px 12px;padding:6px 10px}
+ .picker button{padding:6px;font-size:12px}
+ #lab .check{margin-left:0}
+ #stats small{display:none}
+ #primary{width:154px;padding:10px 6px}
+ #primary button{font-size:11px;padding:6px}
+ #inspector{width:42%}
+ main{padding:10px;gap:8px}
+}
+@media(max-width:760px){
+ #shell{flex-direction:column-reverse}
+ #primary,#primary.compact{width:100%;display:flex;flex-direction:row;gap:0;flex-shrink:0;padding:2px;border-top:1px solid var(--border)}
+ #primary button{justify-content:center;flex:1;padding:2px;min-height:44px}
+ #primary span,#primary button:last-child,header .caption,header .demo,#tip,.picker strong,#stats small{display:none}
+ header{padding:6px 10px}
+ #lab{padding:5px 8px;gap:4px}
+ #lab .picker{width:100%}
+ #lab .picker button{flex:1;min-height:44px;padding:5px 2px;font-size:12px}
+ #tools{gap:5px}
+ #tools .check{font-size:11px;gap:5px}
+ main{padding:8px;gap:7px}
+ #filtersToggle{display:inline-flex}
+ #filters{grid-template-columns:1fr 1fr;gap:6px;max-height:30dvh;overflow:auto}
+ #filters:not(.open){display:none}
+ #filters input,#filters select{height:44px}
+ #filters label span{display:none}
+ #top .row{gap:5px}
+ #top h1{font-size:14px}
+ #stats{font-size:12px;gap:4px}
+ #stats .row{gap:7px}
+ #stats #wait{padding:4px 6px}
+ #left>footer{padding:5px 8px}
+ #deck.side #left{display:none}
+ #deck.side #inspector{width:100%;max-width:none}
+ #deck.full .inspectBody{grid-template-columns:1fr}
+ #inspector .scroll,.inline .scroll{padding:10px}
+ #flow{font-size:11px}
+ #stats:has(#wait:enabled) .summary{display:none}
+ #app:has(#inspector) #filters{display:none}
+ #app:has(#inspector) #filtersToggle{display:none}
+}
+@media(max-width:375px){#top h1{font-size:12px}#tools .check{max-width:92px}#stats #flow{display:none}}
+@media(max-height:630px){body{overflow:auto}#app{height:660px}}
+
+#divider{display:none}
+@media(min-width:761px){
+ #deck.side{gap:0}
+ #deck.side #inspector{flex:0 0 var(--detail-width,39%);max-width:none;min-width:0}
+ #divider{display:flex;position:relative;align-items:center;justify-content:center;flex:0 0 18px;cursor:col-resize;touch-action:none;user-select:none;outline-offset:-2px}
+ #divider::before{content:'';position:absolute;inset:0 auto;width:1px;background:#48484e}
+ #divider::after{content:'';position:relative;width:6px;height:40px;border-radius:4px;background:#95959e;box-shadow:0 0 0 3px #171719}
+ #divider:is(:hover,:focus-visible,.moving)::before,#divider:is(:hover,:focus-visible,.moving)::after{background:#ffcb55}
+ #divider span{display:none;pointer-events:none;position:absolute;top:calc(50% - 65px);background:#101013;white-space:nowrap;z-index:3;color:#ffcf55;padding:5px 8px;border:1px solid #806222;border-radius:3px}
+ #divider.moving span{display:block}
+ #deck.side #left>footer{flex-wrap:wrap}
+ #deck.side #inspector footer{flex-wrap:wrap}
+ #deck.side #inspector .bar h2{overflow-wrap:anywhere}
+}
+@container(max-width:335px){
+ .table{grid-template-columns:61px minmax(0,1fr);column-gap:8px}
+ .table .badge{grid-column:2;grid-row:3}
+ .table .duration{grid-column:1;grid-row:3}
+ .hybrid .timing{gap:3px;flex-wrap:wrap}
+ .hybrid .badge{white-space:normal}
+ .record .character{overflow-wrap:anywhere}
+}
+
+</style>
+<body><div id="app"></div><dialog aria-label="Редактор правила" id="modal"></dialog><dialog id="prompt" aria-labelledby="question"></dialog>
+<script>const icons=["<svg\n      class=\"shell-nav__icon\"\n      viewBox=\"0 0 24 24\"\n      fill=\"none\"\n      stroke=\"currentColor\"\n      stroke-width=\"1.8\"\n      stroke-linecap=\"round\"\n      stroke-linejoin=\"round\"\n      aria-hidden=\"true\"\n    >\n      <circle cx=\"12\" cy=\"12\" r=\"2\"></circle>\n      <path d=\"M16.24 7.76a6 6 0 0 1 0 8.48M7.76 16.24a6 6 0 0 1 0-8.48M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14\"></path>\n    </svg>","<svg\n      class=\"shell-nav__icon\"\n      viewBox=\"0 0 24 24\"\n      fill=\"none\"\n      stroke=\"currentColor\"\n      stroke-width=\"1.8\"\n      stroke-linecap=\"round\"\n      stroke-linejoin=\"round\"\n      aria-hidden=\"true\"\n    >\n      <path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path>\n      <circle cx=\"9\" cy=\"7\" r=\"4\"></circle>\n      <path d=\"M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75\"></path>\n    </svg>","<svg class=\"shell-nav__icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><path d=\"M3 4h18v12H9l-6 5z\"/><path d=\"M7 9h10\"/></svg>","<svg\n      class=\"shell-nav__icon\"\n      viewBox=\"0 0 24 24\"\n      fill=\"none\"\n      stroke=\"currentColor\"\n      stroke-width=\"1.8\"\n      stroke-linecap=\"round\"\n      stroke-linejoin=\"round\"\n      aria-hidden=\"true\"\n    >\n      <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"></rect>\n      <path d=\"M3 9h18M9 21V9\"></path>\n    </svg>","<svg\n      class=\"shell-nav__icon\"\n      viewBox=\"0 0 24 24\"\n      fill=\"none\"\n      stroke=\"currentColor\"\n      stroke-width=\"1.8\"\n      stroke-linecap=\"round\"\n      stroke-linejoin=\"round\"\n      aria-hidden=\"true\"\n    >\n      <circle cx=\"12\" cy=\"12\" r=\"3\"></circle>\n      <path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.5 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.08A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.12.6.65 1.02 1.26 1.02H21a2 2 0 1 1 0 4h-.09c-.61 0-1.14.42-1.51.98Z\"></path>\n    </svg>","<svg\n      class=\"shell-nav__icon\"\n      viewBox=\"0 0 24 24\"\n      fill=\"none\"\n      stroke=\"currentColor\"\n      stroke-width=\"1.8\"\n      stroke-linecap=\"round\"\n      stroke-linejoin=\"round\"\n      aria-hidden=\"true\"\n    >\n      <circle cx=\"12\" cy=\"12\" r=\"9\"></circle>\n      <path d=\"M12 11v5M12 8h.01\"></path>\n    </svg>"];
+
+
+const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),ask=$('#prompt')
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(a,t,c='',extra='')=>`<button type="button" class="btn-physical ${c}" data-a="${a}" ${extra}>${t}</button>`
+function shell(){
+ return `<aside id="primary" aria-label="Основное меню" class="${compact?'compact':''}">${menus.map((name,i)=>`<button title="${name}" aria-label="${name}" data-a="main-${i}" ${workspace===i?'aria-current="page"':''}>${icons[i]}<span>${name}</span></button>`).join('')}<button data-a="compact" aria-label="${compact?'Развернуть':'Свернуть'} меню" title="${compact?'Развернуть':'Свернуть'} меню"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16${compact?'M13 8l4 4-4 4':'M17 8l-4 4 4 4'}"/></svg><span>Свернуть меню</span></button></aside>`
+}
+
+const menus=['Эфир','Аудитория','Интерактив','Студия','Настройки','О программе']
+const workspace=2,media=matchMedia('(max-width:760px)')
+const types=['Приветствие','Реакция','Обращение','Озвучка']
+const characters=['Маяк','Луна','Архивариус']
+const states=['Отправлено в OBS','Ошибка','Пропущено','Отклонено']
+const colors=['good','bad','skip','stop']
+const samples=[
+ ['Север',0,0,0,'Привет всем!','Север, добро пожаловать на борт!',820],
+ ['Механик',1,1,1,'Когда следующий стрим?','',15000],
+ ['Странник',3,0,0,'Хорошая игра!','Хорошая игра!',360],
+ ['Искра',2,2,2,'Как называлась первая станция?','',18],
+ ['Лис',1,1,0,'GG, вот это финал!','Команда, отличная работа! Ещё один раунд?',920],
+ ['Астра',2,2,0,'Расскажи о старом маяке.','Его построили на краю ледяного моря, чтобы корабли находили дорогу домой.',1420],
+ ['Тихий',3,0,3,'Проверка громкости, раз, два, три.','',3400],
+ ['Механик',0,0,0,'Всем доброго вечера!','Добрый вечер, Механик! Устраивайся поудобнее.',688],
+ ['Север',2,1,0,'Луна, сколько побед осталось до финала?','Ещё две победы. Держим темп!',1230],
+ ['Спектр',1,0,2,'Кофе готов!','',24],
+ ['Искра',3,1,1,'Пора сделать короткую паузу и размяться.','',5000],
+ ['Лис',2,2,0,'Что известно о ледяном море?','Подо льдом сохранились руины первой экспедиции.',1360],
+ ['Капитан',0,0,0,'Всем привет, я тут первый раз.','Заходи, Капитан! Мы как раз выходим из порта.',765],
+ ['Мира',1,1,0,'Какой красивый закат!','Только посмотрите на эти цвета!',1088],
+ ['Ветер',3,0,0,'До встречи в пятницу!','До встречи в пятницу!',332],
+ ['Астра',0,0,2,'Добрый вечер ещё раз!','',13],
+ ['Фокс',2,2,1,'Какой маршрут выбрала экспедиция после встречи с ледоколом?','',15000],
+ ['Искра',1,1,0,'Спасибо за помощь!','Рады помочь, Искра!',903]
+]
+let serial=1000,clock=21*3600+45*60+12
+function make(n,t,id){
+ const [viewer,k,c,s,text,reply,ms]=samples[n%samples.length]
+ return {id,t,viewer,k,c,s,text,reply,ms,reason:s===1?(k===3?'Сервис озвучки не ответил вовремя.':'Не удалось дождаться ответа текстовой модели.'):s===2?(k===0?'Зрителя уже приветствовали в этом эфире.':'Слишком скоро после предыдущей реплики.') :s===3?'Оператор отклонил реплику.':''}
+}
+let entries=Array.from({length:90},(_,i)=>make(i,clock-i*43,serial-i))
+let pending=[],selected=null,form=2,detail=1,compact=true,expanded=false,paused=false,held=false,limit=20,cursor=0,detailY=0,nextSample=4,timer=null,auto=false,flash='',handler
+const hash=location.hash.slice(1).split('-')
+if(['a','b','c'].includes(hash[0]))form=['a','b','c'].indexOf(hash[0])
+if(['inline','panel','page'].includes(hash[1]))detail=['inline','panel','page'].indexOf(hash[1])
+const time=t=>new Date(t*1000).toISOString().slice(11,19)
+const duration=j=>j.ms>=1000?String(+(j.ms/1000).toFixed(2)).replace('.',',')+' с':j.ms+' мс'
+const badge=j=>`<span class="badge ${colors[j.s]}">${['✓','×','↷','−'][j.s]} ${states[j.s]}</span>`
+const name=j=>types[j.k]+' · '+characters[j.c]
+const find=id=>entries.find(j=>j.id===id)
+const act=a=>$(`[data-a="${a}"]`)
+const picker=(key,caption,items,chosen)=>`<div class="picker" role="group" aria-label="${caption}"><strong>${caption}</strong>${items.map((s,i)=>`<button class="mode" data-a="${key}-${i}" aria-pressed="${chosen===i}">${s}</button>`).join('')}</div>`
+const select=(key,label,items)=>`<label><span>${label}</span><select id="${key}" aria-label="${label}">${items.map((t,i)=>`<option value="${i-1}">${t}</option>`).join('')}</select></label>`
+app.innerHTML=`<div id="lab">${picker('form','Записи',['А · Таблица','Б · Лента','В · Гибрид'],form)}${picker('detail','Подробности',['В строке','Справа','Страница'],detail)}</div>
+<header><div class="logo">COMM-<i>RELAY</i></div><div class="demo">Макет · Только тестовые данные</div><div id="tools"><label class="check"><input id="auto" type="checkbox">Поток · 8 сек</label>${btn('inject','+3 события')}</div></header>
+<div id="shell">${shell()}<main>
+<div class="bar" id="top"><h1>История ИИ</h1><div class="row">${btn('filters','Фильтры','','id="filtersToggle"')}${btn('pause','Пауза')}</div></div>
+<div id="filters"><label><span>Поиск</span><input id="query" type="search" placeholder="Зритель или текст" autocomplete="off"></label>${select('period','Период',['Весь эфир','За 5 минут','За 15 минут','За 30 минут'])}${select('kind','Тип',['Все типы',...types])}${select('character','Персонаж',['Все персонажи',...characters])}${select('status','Статус',['Все статусы',...states])}${btn('clear','Сбросить')}</div>
+<div id="stats" class="row"><div class="summary row" id="counts"></div><div class="row"><span id="flow"></span>${btn('new','К новым','','id="wait" disabled')}</div></div>
+<div id="deck"></div>
+<div class="bar" id="tip"><small>Статус «Отправлено в OBS» подтверждает передачу события. Воспроизведение неизвестно.</small><span id="flash" role="status"></span></div>
+</main></div>`
+const criteria=()=>['period','kind','character','status'].map(k=>Number($('#'+k).value))
+let search=''
+function match(j){
+ const [p,k,c,s]=criteria()
+ return (p<0||entries[0].t-j.t<=[5,15,30][p]*60)&&(k<0||k===j.k)&&(c<0||c===j.c)&&(s<0||s===j.s)&&(!search||[j.viewer,j.text,j.reply,j.reason].join(' ').toLowerCase().includes(search))
+}
+function record(j){
+ const who=`<span class="who">${j.viewer}</span>`,when=`<time>${time(j.t)}</time>`,dur=`<span class="duration">${duration(j)}</span>`,meta=`<span class="meta"><b>${types[j.k]}</b> · ${characters[j.c]} · ${who}</span>`
+ let content=form===0?`${when}<b>${types[j.k]}</b><span class="character">${characters[j.c]}</span>${who}${badge(j)}${dur}`:
+ form===1?`<span class="meta">${when}<b>${types[j.k]}</b> · ${characters[j.c]}</span>${badge(j)}<span class="snippet">${who} → ${j.text}</span><span class="end"><span class="${j.s===1?'error':'reply'}">${j.reason||j.reply}</span>${dur}</span>`:
+ `${when}<div class="bodytxt">${meta}<div class="snippet">${j.text}</div></div><div class="timing">${badge(j)}${dur}</div>`
+ return `<button type="button" class="record ${['table','stream','hybrid'][form]}" aria-expanded="${selected===j.id}" data-a="open-${j.id}">${content}</button>`+(detail===0&&selected===j.id?inspector(j):'')
+}
+function inspector(j){
+ const inline=detail===0
+ const rows=entries.filter(match),i=rows.indexOf(j)
+ const phase=j.s===2||j.s===3,ai=j.k!==3,failText=ai&&j.s===1
+ const stages=[['Проверка',j.s===2?'Пропущено':j.s===3?'Отклонено':'Пройдена'],['Генерация текста',!ai?'Не требуется':phase?'—':failText?'Ошибка':'Готово'],['Синтез речи',phase||failText?'—':j.s===1?'Ошибка':'Готово'],['Отправка в OBS',j.s?'—':'Передано']]
+ return `<section class="box ${inline?'inline':''}" ${inline?'':'id="inspector"'} aria-label="Подробности события"><div class="bar"><h2 tabindex="-1">${name(j)}</h2>${btn('close',detail===2||media.matches&&!inline?'← К списку':'Закрыть')}</div>
+ <div class="scroll inspectBody">
+ <div class="metaBlock stack"><div class="bar">${badge(j)}<small>${time(j.t)} · ${duration(j)}</small></div>${j.reason?`<p class="${j.s===1?'error':'hint'}">${j.reason}</p>`:''}${j.retry?'<p class="ok" role="status">Повтор создан · № '+j.retry+'</p>':''}${j.parent?`<small>Повтор записи № ${j.parent}</small>`:''}</div>
+ <div class="stack"><div><h3>Сообщение · ${j.viewer}</h3><div class="quote">${j.text}</div></div>
+ ${j.reply?`<div><h3>${ai?'Ответ персонажа':'Текст озвучки'}</h3><div class="quote">${j.reply}</div></div>`:''}<div>${btn('viewer','События зрителя')}</div></div>
+ <div><h3>Этапы обработки</h3>${stages.map(([label,value])=>`<div class="stage"><span>${label}</span><span class="${value==='Ошибка'?'error':''}">${value}</span></div>`).join('')}</div>
+ <details><summary>Технические данные</summary><p>Запись № ${j.id}</p><p>Продолжительность · ${j.ms} мс</p>${j.s===1?`<p>Код · ${ai?'llm':'tts'}_timeout</p>`:''}<small>Демонстрационные данные</small></details>
+ </div><footer><div class="navActions">${btn('prev','↑','','aria-label="Предыдущая запись" title="Предыдущая запись" '+(i<=0?'disabled':''))}${btn('next','↓','','aria-label="Следующая запись" title="Следующая запись" '+(i===rows.length-1?'disabled':''))}</div>${j.s===1&&!j.retry?btn('retry','Повторить','btn-start'):`<small>${i+1} из ${rows.length}</small>`}</footer></section>`
+}
+
+
+function update(){
+ const n=pending.filter(match).length
+ $('#flow').textContent=paused?'На паузе':selected||held?'Чтение истории':auto?'● Поток':'Вручную'
+ $('#flow').className=paused||held||selected?'gold':auto?'ok':'hint'
+ act('pause').textContent=paused?'Продолжить':'Пауза'
+ $('#wait').disabled=!pending.length
+ $('#wait').textContent=n?`↑ Новые · ${n}`:`↑ Вне фильтра · ${pending.length}`
+ $('#wait').title='Закрыть подробности и перейти к началу списка'
+ $('#flash').textContent=flash
+}
+function remember(){
+ const f=$('#feed')
+ if(f?.clientHeight)cursor=f.scrollTop
+}
+function render(opt={}){
+ const rows=entries.filter(match),shown=rows.slice(0,limit)
+ const head=form===0?'<div class="colhead table"><span>Время</span><span>Тип</span><span>Персонаж</span><span>Зритель</span><span>Статус</span><span class="last">Задержка</span></div>':form===2?'<div class="colhead hybrid"><span>Время</span><span>Событие и сообщение</span><span>Статус</span></div>':''
+ const picked=selected&&find(selected)
+ const full=picked&&detail===2,side=picked&&detail===1
+ $('#deck').className=full?'full':side?'side':''
+ $('#deck').innerHTML=(full?'':`<section class="box" id="left"><div id="feed" tabindex="0" role="region" aria-label="Записи истории">${head}${shown.length?shown.map(record).join(''):'<div class="empty stack"><b>Нет совпадений</b>Измените запрос или сбросьте фильтры.<div>'+btn('reset','Сбросить фильтры')+'</div></div>'}</div><footer><small>Показано ${shown.length} из ${rows.length}</small>${rows.length>limit?btn('more','Загрузить ещё'):''}</footer></section>`)+(side?'<div id="divider" role="separator" aria-controls="inspector" aria-orientation="vertical" aria-label="Ширина панели подробностей" title="Перетащите границу или используйте ← →. Двойной щелчок или Enter — сброс ширины." tabindex="0"><span aria-hidden="true"></span></div>':'')+(side||full?inspector(picked):'')
+ setupDivider()
+ $('#counts').innerHTML=`<b>Записей ${rows.length}</b><span class="error">Ошибок ${rows.filter(j=>j.s===1).length}</span><small>Пропущено ${rows.filter(j=>j.s===2).length}</small>`
+ const f=$('#feed')
+ if(f?.clientHeight){
+  f.scrollTop=cursor
+  const row=act('open-'+(selected||opt.back))
+  if(row&&opt.reveal){
+   const y=row.offsetTop-f.offsetTop
+   const top=row.getBoundingClientRect().top-f.getBoundingClientRect().top+f.scrollTop
+   const bottom=top+row.offsetHeight
+   const margin=$('.colhead')?.offsetHeight||0
+   if((selected&&detail===0)||top<f.scrollTop+margin||bottom>f.scrollTop+f.clientHeight)f.scrollTop=Math.max(0,top-margin)
+  }
+  cursor=f.scrollTop
+  f.addEventListener('scroll',()=>{if(f.isConnected&&f.clientHeight){cursor=f.scrollTop;held=cursor>6||pending.length>0;update()}},{passive:true})
+  if(opt.back)row?.focus({preventScroll:true})
+ }
+ if(opt.focus&&picked)$('#deck h2')?.focus({preventScroll:true})
+ $('#filtersToggle').setAttribute('aria-expanded',String(expanded))
+ const n=criteria().filter(i=>i>=0).length+(search?1:0)
+ $('#filtersToggle').textContent='Фильтры'+(n?` · ${n}`:'')
+ update()
+}
+function filters(){
+ clearTimeout(timer);search=$('#query').value.trim().toLowerCase()
+ selected=null;held=false;cursor=0;limit=20;flash=''
+ if(!paused)merge()
+ render()
+}
+function merge(){entries=[...pending,...entries];pending=[]}
+function newest(){
+ paused=held=false;selected=null;cursor=0;flash='';merge();render()
+}
+function add(n,source){
+ for(let k=0;k<n;k++){
+  clock+=8
+  let j=make(nextSample++,clock,++serial)
+  if(source){
+   j={...source,id:serial,t:clock,reason:'',s:0,ms:970,reply:source.k===3?source.text:'Ответ сформирован повторно в макете.',parent:source.id}
+   source.retry=serial
+  }
+  pending.unshift(j)
+ }
+ if(!selected&&!held&&!paused){
+  const focus=document.activeElement?.dataset.a
+  merge();render()
+  if(focus)act(focus)?.focus({preventScroll:true})
+ }else update()
+}
+function open(id){
+ remember()
+ selected=id;expanded=false;$('#filters').classList.remove('open')
+ if(entries.filter(match).findIndex(j=>j.id===id)>=limit)limit+=20
+ render({reveal:true,focus:true})
+}
+function closeRecord(){
+ const id=selected;selected=null
+ render({back:id,reveal:true})
+}
+function go(a){
+ if(ask.open){ask.close();if(a==='yes')handler();return}
+ const [key,n]=a.split('-'),i=Number(n)
+ if(key==='form'||key==='detail'){
+  remember()
+  let anchor
+  if(!selected&&$('#feed')?.scrollTop>0){
+   const top=$('#feed').getBoundingClientRect().top+($('.colhead')?.offsetHeight||0)
+   anchor=[...document.querySelectorAll('.record')].find(x=>x.getBoundingClientRect().bottom>top)?.dataset.a
+  }
+  if(key==='form')form=i;else detail=i
+  for(let b of document.querySelectorAll(`[data-a^="${key}-"]`))b.setAttribute('aria-pressed',String(b.dataset.a===a))
+  render({reveal:true})
+  if(anchor&&act(anchor)){
+   const f=$('#feed')
+   f.scrollTop+=act(anchor).getBoundingClientRect().top-f.getBoundingClientRect().top-($('.colhead')?.offsetHeight||0)
+  }
+  return
+ }
+ if(a==='compact'){compact=!compact;$('#primary').outerHTML=shell();act(a).focus();return}
+ if(key==='main'){
+  if(i===2)return
+  ask.innerHTML=`<h2 id="question">${menus[i]}</h2><p>Этот стенд показывает историю ИИ в разделе «Интерактив». Остальные разделы доступны в приложении.</p>${btn('stay','К истории')}`
+  ask.showModal();return
+ }
+ if(a==='filters'){expanded=!expanded;$('#filters').classList.toggle('open',expanded);$('#filtersToggle').setAttribute('aria-expanded',String(expanded));if(expanded)$('#query').focus();return}
+ if(a==='pause'){paused=!paused;if(!paused){newest()}else update();return}
+ if(a==='inject'){add(3);return}
+ if(a==='new'){newest();return}
+ if(a==='clear'||a==='reset'){$('#query').value='';$('#filters').querySelectorAll('select').forEach(x=>x.selectedIndex=0);filters();return}
+ if(key==='open'){if(selected===i)closeRecord();else open(i);return}
+ if(a==='close'){closeRecord();return}
+ if(a==='more'){remember();let id=entries.filter(match)[limit]?.id;limit+=20;held=true;render();act('open-'+id)?.focus({preventScroll:true});return}
+ if(a==='viewer'){byViewer(find(selected).viewer);return}
+ if(a==='prev'||a==='next'){
+  const rows=entries.filter(match),index=rows.findIndex(j=>j.id===selected)
+  const target=rows[index+(a==='prev'?-1:1)]
+  if(target)open(target.id)
+  return
+ }
+ if(a==='retry'){
+  const source=find(selected)
+  handler=()=>{remember();add(1,source);flash='Повтор добавлен в макет';render({reveal:true,focus:true})}
+  ask.innerHTML=`<h2 id="question">Повторить обработку?</h2><p>Появится новая запись для сообщения зрителя «${source.viewer}». Исходная ошибка останется в истории. В макете нет запросов к ИИ, звука или отправки в OBS.</p><div class="row">${btn('stay','Отмена')}${btn('yes','Повторить в макете','btn-start')}</div>`
+  ask.showModal()
+ }
+}
+function byViewer(viewer){$('#query').value=viewer;filters();if(media.matches){expanded=true;$('#filters').classList.add('open');$('#filtersToggle').setAttribute('aria-expanded','true')}}
+document.addEventListener('click',e=>{
+
+
+ const a=e.target.closest('[data-a]')?.dataset.a;if(a)go(a)
+})
+$('#query').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(filters,220)})
+$('#filters').addEventListener('change',e=>{if(e.target.tagName==='SELECT')filters()})
+$('#auto').onchange=e=>{auto=e.target.checked;update()}
+setInterval(()=>{if(auto&&!document.hidden)add(1)},8000)
+document.addEventListener('keydown',e=>{if(ask.open)return;if(e.key==='Escape'&&selected)closeRecord();if(e.key==='Enter'&&e.target.id==='query'){filters();if(media.matches)go('filters')}})
+media.addEventListener('change',()=>render({reveal:true}))
+
+const widthKey='commrelay.prototype.history.panelRatio'
+let ratio=null
+try{
+ const value=Number(localStorage.getItem(widthKey))
+ if(value>0&&value<1)ratio=value
+}catch{}
+function fitDivider(requested,commit=false){
+ const handle=$('#divider')
+ if(!handle||media.matches)return
+ const span=$('#deck').clientWidth-handle.offsetWidth
+ if(span<=0)return
+ const min=Math.min(300,Math.floor(span*.47)),max=Math.max(min,span-Math.max(290,Math.ceil(span*.32)))
+ if(commit && requested==null)ratio=null
+ const width=Math.round(Math.max(min,Math.min(max,requested??(ratio?span*ratio:Math.min(540,span*(innerWidth<=1080 ? .42 : .39))))))
+ if(commit){
+  ratio=requested==null?null:width/span
+  try{if(ratio)localStorage.setItem(widthKey,String(ratio));else localStorage.removeItem(widthKey)}catch{}
+ }
+ const feed=$('#feed'),row=act('open-'+selected)
+ const inView=row&&row.getBoundingClientRect().top>=feed.getBoundingClientRect().top&&row.getBoundingClientRect().bottom<=feed.getBoundingClientRect().bottom
+ handle.setAttribute('aria-valuemin',min)
+ handle.setAttribute('aria-valuemax',max)
+ handle.setAttribute('aria-valuenow',width)
+ handle.setAttribute('aria-valuetext',width+' пикселей')
+ handle.firstElementChild.textContent=width+' px'
+ $('#deck').style.setProperty('--detail-width',width+'px')
+ if(inView){
+  const gap=$('.colhead')?.offsetHeight||0
+  const offset=row.getBoundingClientRect().top-feed.getBoundingClientRect().top
+  if(offset<gap)feed.scrollTop+=offset-gap
+  else if(offset+row.offsetHeight>feed.clientHeight)feed.scrollTop+=offset+row.offsetHeight-feed.clientHeight
+ }
+}
+function setupDivider(){
+ const handle=$('#divider')
+ if(!handle)return
+ fitDivider()
+ let startX,startWidth
+ handle.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return
+  e.preventDefault()
+  startX=e.clientX;startWidth=$('#inspector').offsetWidth
+  handle.focus({preventScroll:true})
+  handle.setPointerCapture(e.pointerId)
+  handle.classList.add('moving')
+ }
+ handle.onpointermove=e=>{if(handle.hasPointerCapture(e.pointerId))fitDivider(startWidth+startX-e.clientX)}
+ handle.onpointerup=e=>{
+  if(!handle.hasPointerCapture(e.pointerId))return
+  if(startX!==e.clientX)fitDivider(startWidth+startX-e.clientX,true)
+  handle.releasePointerCapture(e.pointerId)
+ }
+ handle.onlostpointercapture=()=>{handle.classList.remove('moving');fitDivider()}
+ handle.ondblclick=()=>fitDivider(null,true)
+ handle.onkeydown=e=>{
+  const step=e.shiftKey?48:12
+  const current=$('#inspector').offsetWidth
+  const to={ArrowLeft:current+step,ArrowRight:current-step,Home:Number(handle.ariaValueMin),End:Number(handle.ariaValueMax),Enter:null}
+  if(!Object.hasOwn(to,e.key))return
+  e.preventDefault();fitDivider(to[e.key],true)
+ }
+}
+new ResizeObserver(()=>fitDivider()).observe($('#deck'))
+
+
+if(entries.slice(0,limit).some(j=>j.id===Number(hash[2])))selected=Number(hash[2])
+render({reveal:true})
+
+</script></body></html>

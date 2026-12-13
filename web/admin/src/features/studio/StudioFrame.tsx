@@ -1,3 +1,4 @@
+import {PaneDivider} from "../../components/SplitPane";
 import { Button, IconButton } from "../../components/Button";
 import type { ReactNode, KeyboardEvent } from "react";
 import { useLocale } from "../../app/locale";
@@ -426,6 +427,7 @@ export function StudioFrame({
         >
           {preview}
         </div>
+<PaneDivider name="studio" initial={0.57} min={195} right={250}/>
         <div
           id="studio-inspector-mount"
           className="studio-column studio-column--inspector studio-inspector-mount"

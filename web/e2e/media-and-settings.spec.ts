@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 test("catalog image upload, publication, clear and abandoned draft cleanup use real storage", { tag: ["@browser"] }, async ({
   page,
@@ -124,11 +124,11 @@ test("real session restart appears in Archive with its captured recap", async ({
   page,
   runtime,
 }) => {
-  await page.locator("#live-recap-button").click();
+  await selectWorkspaceTab(page, "live", "recap");
   await page.locator("#live-recap-show").click();
   await page.locator("#live-recap-confirm").click();
   await expect(page.locator("#live-recap-download")).toBeEnabled();
-  await page.locator("#live-recap-close").click();
+  await page.locator("#live-messages-tab").click();
   const before = await (
     await page.request.get(runtime.url + "/api/stream-recaps/current")
   ).json();
@@ -156,7 +156,7 @@ test("real session restart appears in Archive with its captured recap", async ({
 
 test("GoodGame validates its channel and remembers a channel URL", { tag: ["@browser"] }, async ({ page, runtime }) => {
   await page.goto(runtime.url + "/#/settings/platforms");
-  await page.getByRole("tab", { name: "GoodGame" }).click();
+  await page.getByRole("link", { name: "GoodGame" }).click();
   const channel = page.locator("#goodgame-channel");
   await page.locator("#goodgame-enabled").check();
   await channel.fill("https://example.com/Miker");
@@ -169,6 +169,6 @@ test("GoodGame validates its channel and remembers a channel URL", { tag: ["@bro
   await page.locator("[data-section-save]").click();
   await expect(page.getByText("Section saved.", { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("tab", { name: "GoodGame" }).click();
+  await page.getByRole("link", { name: "GoodGame" }).click();
   await expect(channel).toHaveValue("https://goodgame.ru/channel/Miker/");
 });

@@ -46,7 +46,7 @@ test("Lore Expert grants 50 XP through chat and shows an open book in OBS", asyn
   expect(diagnostics.pipeline.awards_granted).toBe(1);
 
   await page.goto(runtime.url + "/#/audience");
-  await page.locator("#audience-awards-tab").click();
+  await page.locator("[data-workspace-nav=awards]:visible").click();
   const catalogAward = page.locator('#awards-list [data-award-id="lore_expert"]');
   await catalogAward.click();
   await expect(page.locator("#award-name-input")).toHaveValue("Lore Expert");

@@ -162,8 +162,7 @@ test("Settings explains a rejected keyword group and imports the corrected pack"
     host.keyword_rules = [{ id: "test", name: "Проверка", enabled: true, instruction: "Ответь коротко.", groups: [phrases], allow_typo: false }];
     await writeFile(file, JSON.stringify(host));
 
-    await page.goto(runtime.url + "/#/settings/data");
-    await page.reload();
+    await page.goto(runtime.url + "/?import-keywords#/settings/data");
     await page.getByRole("button", { name: "Импорт…" }).click();
     const panel = page.getByRole("dialog");
     for (const section of await panel.getByRole("checkbox").all()) {

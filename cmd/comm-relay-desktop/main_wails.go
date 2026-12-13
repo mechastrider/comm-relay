@@ -79,6 +79,7 @@ type desktopApp struct {
 	logSession *logging.Session
 
 	windowStore atomic.Pointer[config.Store]
+	draft       atomic.Bool
 	navMu       sync.Mutex
 	viewReady   bool
 	navigated   bool
@@ -174,6 +175,9 @@ func (a *desktopApp) domReady(_ context.Context) {
 }
 
 func (a *desktopApp) beforeClose(ctx context.Context) bool {
+	if a.preventDraftLoss(ctx, runtime.WindowExecJS) {
+		return true
+	}
 	settings := a.windowStore.Load()
 	if settings == nil {
 		return false

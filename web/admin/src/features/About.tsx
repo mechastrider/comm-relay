@@ -1,3 +1,4 @@
+import { useToast } from "../components/Toasts";
 import { Button } from "../components/Button";
 import { SupportLinkActions } from "../components/SupportLinkActions";
 import { Wordmark } from "../components/Wordmark";
@@ -6,11 +7,13 @@ import { useLocale } from "../app/locale";
 import { CustomizationContact } from "./CustomizationContact";
 export function About({ version }: { version: string }) {
   const { t } = useLocale();
+  const toast = useToast();
   const [feedback, setFeedback] = useState("");
   async function copyVersion() {
     try {
       await navigator.clipboard.writeText("CommRelay " + version);
-      setFeedback(t("about.versionCopied"));
+      setFeedback("");
+      toast(t("about.versionCopied"));
     } catch {
       setFeedback(t("about.copyFailed"));
     }
@@ -45,15 +48,31 @@ export function About({ version }: { version: string }) {
           aria-label={t("about.aboutCommRelay")}
         >
           <div className="about-identity">
-            <div className="about-product"><Wordmark /></div>
+            <div className="about-product">
+              <Wordmark />
+            </div>
             <div className="about-workspace__actions">
-              <span id="about-version" className="about-version" aria-live="polite">
+              <span
+                id="about-version"
+                className="about-version"
+                aria-live="polite"
+              >
                 {t("about.version", { version })}
               </span>
-              <Button id="about-copy-version" type="button" onClick={() => void copyVersion()}>
+              <Button
+                id="about-copy-version"
+                type="button"
+                onClick={() => void copyVersion()}
+              >
                 {t("about.copyVersion")}
               </Button>
-              <span id="about-feedback" className="about-feedback" role="status">{feedback}</span>
+              <span
+                id="about-feedback"
+                className="about-feedback"
+                role="status"
+              >
+                {feedback}
+              </span>
             </div>
             <p className="about-status" data-i18n="about.privacy">
               {t("about.privacy")}
@@ -72,13 +91,23 @@ export function About({ version }: { version: string }) {
             </h2>
             <CustomizationContact />
           </section>
-          <section className="about-section" aria-labelledby="about-donate-heading">
-            <h2 className="about-section-title" id="about-donate-heading">{t("about.donateTitle")}</h2>
+          <section
+            className="about-section"
+            aria-labelledby="about-donate-heading"
+          >
+            <h2 className="about-section-title" id="about-donate-heading">
+              {t("about.donateTitle")}
+            </h2>
             <div className="about-section-content">
               <p>{t("about.donateBody")}</p>
-              <SupportLinkActions links={[
-                { label: "about.donateAction", url: "https://www.donationalerts.com/r/mechastrider" },
-              ]} />
+              <SupportLinkActions
+                links={[
+                  {
+                    label: "about.donateAction",
+                    url: "https://www.donationalerts.com/r/mechastrider",
+                  },
+                ]}
+              />
             </div>
           </section>
           <p className="about-license" data-i18n="about.license">

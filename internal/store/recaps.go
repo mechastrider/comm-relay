@@ -270,6 +270,7 @@ func recapBuildSnapshot(sessionID string, startedAt, capturedAt time.Time, detai
 			ViewerDisplayName: group.ViewerDisplayName,
 			ViewerPortraitURL: group.ViewerPortraitURL,
 			AchievementID:     group.AchievementID,
+			IconAsset:         group.IconAsset,
 			Revision:          group.Revision,
 			Name:              group.Name,
 			Description:       group.Description,

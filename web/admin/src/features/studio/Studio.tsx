@@ -2,8 +2,9 @@ import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { preferenceStorage } from "../../services/storage";
 import { useReportSaveStatus } from "../../app/save-status";
-import { useEffect, useRef, useState } from "react";
-import { useBlocker } from "react-router";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { useToast } from "../../components/Toasts";
+import { useBlocker, useNavigate, useParams } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Dialog } from "../../components/Dialog";
@@ -50,7 +51,13 @@ function focusField(id: string) {
     control?.focus();
   });
 }
-const surfaces: StudioSource[] = ["chat", "leaderboard", "alerts", "recap", "effects"];
+const surfaces: StudioSource[] = [
+  "chat",
+  "leaderboard",
+  "alerts",
+  "recap",
+  "effects",
+];
 type Prompt = "" | "create" | "rename" | "duplicate" | "delete";
 export function Studio() {
   const { t } = useLocale(),
@@ -61,25 +68,50 @@ export function Studio() {
     } | null>(null),
     [selection, setSelection] = useState("");
   const [raw, setRaw] = useState<Record<string, Values>>({});
-  const [source, setSource] = useState<StudioSource>(() => {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const route = useParams().surface as StudioSource;
+  const [start] = useState<StudioSource>(() => {
     const saved = readPreference("commRelay.overlayPreview.surface", "chat");
-    return surfaces.includes(saved as StudioSource) ? (saved as StudioSource) : "chat";
+    return surfaces.includes(saved as StudioSource)
+      ? (saved as StudioSource)
+      : "chat";
   });
+  const currentSurface = surfaces.includes(route) ? route : start;
+  // Commit a surface click immediately, including while router navigation is pending.
+  const [source, selectSurface] = useState(currentSurface);
+  useLayoutEffect(() => selectSurface(currentSurface), [currentSurface]);
+  function setSource(next: StudioSource) {
+    if (next === source) return;
+    selectSurface(next);
+    void navigate("/studio/" + next);
+  }
+  useEffect(() => {
+    writePreference("commRelay.overlayPreview.surface", source);
+  }, [source]);
   const surface = source === "effects" ? "chat" : source;
   const rehearsal = useEffectSample();
   const [effect, setEffect] = useState("effect_snow");
   const [seconds, setSeconds] = useState("5");
   const duration = Number(seconds) * 1000;
-  const canPlay = Number.isInteger(duration) && duration >= 1000 && duration <= 120000;
+  const canPlay =
+    Number.isInteger(duration) && duration >= 1000 && duration <= 120000;
   const [densities, setDensities] = useState<Record<string, number>>({});
   const density = densities[effect] ?? 100;
-  const setDensity = (value: number) => setDensities(previous => ({ ...previous, [effect]: value }));
-  const [volumes, setVolumes] = useState<Record<string, number>>(() => Object.fromEntries(
-    ["effect_fireworks", "effect_frost"].map(key => [key, Number(readPreference("commRelay.volume." + key, "70"))])));
+  const setDensity = (value: number) =>
+    setDensities((previous) => ({ ...previous, [effect]: value }));
+  const [volumes, setVolumes] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      ["effect_fireworks", "effect_frost"].map((key) => [
+        key,
+        Number(readPreference("commRelay.volume." + key, "70")),
+      ]),
+    ),
+  );
   const volume = volumes[effect] ?? 70;
   const setVolume = (value: number) => {
     writePreference("commRelay.volume." + effect, String(value));
-    setVolumes(previous => ({...previous, [effect]: value}));
+    setVolumes((previous) => ({ ...previous, [effect]: value }));
   };
   const playEffect = () => rehearsal.play(effect, duration, density, volume);
   const [mode, setMode] = useState(() =>
@@ -116,17 +148,20 @@ export function Studio() {
     (JSON.stringify(draft.baseline) !== JSON.stringify(draft.presets) ||
       Object.values(raw).some((values) => Object.keys(values).length));
   useReportSaveStatus(dirty, busy);
-  const blocker = useBlocker(dirty || busy);
+  const blocker = useBlocker(
+    ({ nextLocation }) =>
+      (dirty || busy) && !/^\/studio(?:\/|$)/.test(nextLocation.pathname),
+  );
   useEffect(() => {
     alive.current = true;
     const cleanup = () => {
       for (const filename of provisional.current) void deleteAsset(filename);
       provisional.current.clear();
     };
-    window.addEventListener("beforeunload", cleanup);
+    window.addEventListener("pagehide", cleanup);
     return () => {
       alive.current = false;
-      window.removeEventListener("beforeunload", cleanup);
+      window.removeEventListener("pagehide", cleanup);
       cleanup();
     };
   }, []);
@@ -250,6 +285,7 @@ export function Studio() {
           if (old.style.panel_image && !retained.has(old.style.panel_image))
             void deleteAsset(String(old.style.panel_image));
       }
+      return true;
     } catch (cause) {
       if (!alive.current) return;
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -343,7 +379,8 @@ export function Studio() {
           : normalizePreset({
               id: "preset-" + crypto.randomUUID(),
               name: trimmed,
-              theme: selected.theme === "cockpit_panel" ? "default" : selected.theme,
+              theme:
+                selected.theme === "cockpit_panel" ? "default" : selected.theme,
             });
       next = [...presets, created];
       setSelection(created.id);
@@ -354,10 +391,15 @@ export function Studio() {
     }));
     setPrompt("");
   };
-  const followURL = new URL(source === "effects" ? "/overlay/effects/" : paths[surface], location.origin);
-  if (source === "effects") for (const [key, value] of Object.entries(volumes)) {
-    if (value !== 70) followURL.searchParams.set(key + "_volume", String(value));
-  }
+  const followURL = new URL(
+    source === "effects" ? "/overlay/effects/" : paths[surface],
+    location.origin,
+  );
+  if (source === "effects")
+    for (const [key, value] of Object.entries(volumes)) {
+      if (value !== 70)
+        followURL.searchParams.set(key + "_volume", String(value));
+    }
   if (surface === "leaderboard") followURL.searchParams.set("period", period);
   const pinnedURL = new URL(followURL);
   pinnedURL.searchParams.set("preset", selected.id);
@@ -384,7 +426,6 @@ export function Studio() {
       const next = id.slice(15) as StudioSource;
       if (source === "effects" && next !== source) rehearsal.clear();
       setSource(next);
-      writePreference("commRelay.overlayPreview.surface", next);
       return;
     }
     if (id === "setup") {
@@ -411,7 +452,10 @@ export function Studio() {
       void copyText(
         pinnedURL.href,
         document.getElementById("preset-island-url") as HTMLInputElement,
-      ).then((ok) => setStatus(t(ok ? "obs.copyCopied" : "obs.copyManual")));
+      ).then((ok) => {
+        setStatus(ok ? "" : t("obs.copyManual"));
+        if (ok) toast(t("obs.copyCopied"));
+      });
   };
   const promptTitle =
     prompt === "create"
@@ -435,7 +479,10 @@ export function Studio() {
         canActivate={selected.id !== active}
         action={action}
         surfaceKey={(event) => {
-          const index = surfaces.indexOf(source),
+          if (event.altKey) return;
+          const index = surfaces.indexOf(
+              event.currentTarget.id.slice(15) as StudioSource,
+            ),
             offset = ["ArrowRight", "ArrowDown"].includes(event.key)
               ? 1
               : ["ArrowLeft", "ArrowUp"].includes(event.key)
@@ -451,7 +498,11 @@ export function Studio() {
         }}
         preview={
           <Preview
-            effectPreview={source === "effects" ? { ...rehearsal.sample, play: playEffect, canPlay } : undefined}
+            effectPreview={
+              source === "effects"
+                ? { ...rehearsal.sample, play: playEffect, canPlay }
+                : undefined
+            }
             preset={selected}
             surface={surface}
             follow={followURL.href}
@@ -459,54 +510,72 @@ export function Studio() {
             period={period}
           />
         }
-        inspector={source === "effects" ? <EffectInspector status={rehearsal.status} volume={volume} setVolume={setVolume} density={density} setDensity={setDensity} effect={effect} seconds={seconds} setEffect={value => { rehearsal.clear(); setEffect(value); }} setSeconds={setSeconds} play={playEffect} canPlay={canPlay} /> :
-          <>
-            <Presets
-              presets={presets}
-              selected={selected.id}
-              busy={busy}
-              choose={setSelection}
-              url={pinnedURL.href}
-              status={t(
-                dirty ? "obs.presetUrlDirtyShort" : "obs.presetUrlSavedShort",
-              )}
-              action={action}
-            />
-            {error && (
-              <p className="notice notice--error" role="alert">
-                {error}
-              </p>
-            )}
-            {status && <p role="status">{status}</p>}
-            <Inspector
-              values={values}
-              errors={errors}
-              busy={busy}
-              surface={surface}
-              change={change}
-              reset={(group) => {
-                update(resetGroup(selected, surface, group));
-                const affected = resetFields(group);
-                setRaw((current) => ({
-                  ...current,
-                  [rawKey]: Object.fromEntries(
-                    Object.entries(current[rawKey] ?? {}).filter(
-                      ([id]) => !affected.includes(id),
-                    ),
-                  ),
-                }));
-                setErrors((current) =>
-                  Object.fromEntries(
-                    Object.entries(current).filter(
-                      ([id]) => !affected.includes(id),
-                    ),
-                  ),
-                );
+        inspector={
+          source === "effects" ? (
+            <EffectInspector
+              status={rehearsal.status}
+              volume={volume}
+              setVolume={setVolume}
+              density={density}
+              setDensity={setDensity}
+              effect={effect}
+              seconds={seconds}
+              setEffect={(value) => {
+                rehearsal.clear();
+                setEffect(value);
               }}
-              upload={(file) => void upload(file)}
+              setSeconds={setSeconds}
+              play={playEffect}
+              canPlay={canPlay}
             />
-
-          </>
+          ) : (
+            <>
+              <Presets
+                presets={presets}
+                selected={selected.id}
+                busy={busy}
+                choose={setSelection}
+                url={pinnedURL.href}
+                status={t(
+                  dirty ? "obs.presetUrlDirtyShort" : "obs.presetUrlSavedShort",
+                )}
+                action={action}
+              />
+              {error && (
+                <p className="notice notice--error" role="alert">
+                  {error}
+                </p>
+              )}
+              {status && <p role="status">{status}</p>}
+              <Inspector
+                values={values}
+                errors={errors}
+                busy={busy}
+                surface={surface}
+                change={change}
+                reset={(group) => {
+                  update(resetGroup(selected, surface, group));
+                  const affected = resetFields(group);
+                  setRaw((current) => ({
+                    ...current,
+                    [rawKey]: Object.fromEntries(
+                      Object.entries(current[rawKey] ?? {}).filter(
+                        ([id]) => !affected.includes(id),
+                      ),
+                    ),
+                  }));
+                  setErrors((current) =>
+                    Object.fromEntries(
+                      Object.entries(current).filter(
+                        ([id]) => !affected.includes(id),
+                      ),
+                    ),
+                  );
+                }}
+                upload={(file) => void upload(file)}
+              />
+            </>
+          )
         }
       />
       <Dialog
@@ -523,7 +592,8 @@ export function Studio() {
             >
               {t("dialog.cancel")}
             </Button>
-            <Button variant="primary"
+            <Button
+              variant="primary"
               id="overlay-preset-prompt-confirm"
               onClick={confirm}
             >
@@ -545,7 +615,8 @@ export function Studio() {
             <label htmlFor="overlay-preset-prompt-name">
               {t("obs.presetName")}
             </label>
-            <input type="text"
+            <input
+              type="text"
               id="overlay-preset-prompt-name"
               value={name}
               maxLength={64}
@@ -567,20 +638,22 @@ export function Studio() {
         className="prompt-dialog"
         open={blocker.state === "blocked"}
         onClose={() => {
-          if (blocker.state === "blocked") blocker.reset();
+          if (!busy && blocker.state === "blocked") blocker.reset();
         }}
         title={t("studio.discardTitle")}
         actions={
           <>
             <Button
               id="studio-discard-cancel"
+              disabled={busy}
               onClick={() => {
                 if (blocker.state === "blocked") blocker.reset();
               }}
             >
               {t("dialog.keepEditing")}
             </Button>
-            <Button variant="danger"
+            <Button
+              variant="danger"
               id="studio-discard-confirm"
               disabled={busy}
               onClick={() => {
@@ -589,6 +662,19 @@ export function Studio() {
               }}
             >
               {t("studio.discardChanges")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={busy || !dirty}
+              onClick={async () => {
+                const ok = await save();
+                if (blocker.state === "blocked") {
+                  if (ok) blocker.proceed();
+                  else blocker.reset();
+                }
+              }}
+            >
+              {t("studio.publishLeave")}
             </Button>
           </>
         }

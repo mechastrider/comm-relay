@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { type Ref, useRef, useState } from "react";
 import { useLocale } from "../../app/locale";
 import { Button } from "../../components/Button";
 import { FormSection } from "../../components/Field";
 import { ApiError, post } from "../../services/api";
 import { AIField } from "./AIFields";
 import { CharacterPreview } from "./CharacterPreview";
-import { ReactionDialog } from "./ReactionDialog";
+import { ReactionEditor, type ReactionGuard } from "./ReactionEditor";
 import type { AISettings, KeywordRule } from "./types";
 
 type Match = {
@@ -24,7 +24,7 @@ export function KeywordEditor({
   initial,
   isNew,
   update,
-  onDirty,
+  guardRef,
   onClose,
   onSaved,
 }: {
@@ -32,7 +32,7 @@ export function KeywordEditor({
   initial: KeywordRule;
   isNew: boolean;
   update: ChangeRules;
-  onDirty: (dirty: boolean) => void;
+  guardRef: Ref<ReactionGuard>;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -90,10 +90,10 @@ export function KeywordEditor({
     }
   }
   return (
-    <ReactionDialog
+    <ReactionEditor
       title={isNew ? t("keywords.new") : initial.name}
       dirty={rule !== initial}
-      onDirtyChange={onDirty}
+      guardRef={guardRef}
       onClose={onClose}
       onSaved={onSaved}
       onSave={() => update(replace)}
@@ -251,6 +251,6 @@ export function KeywordEditor({
           </details>
         </>
       )}
-    </ReactionDialog>
+    </ReactionEditor>
   );
 }

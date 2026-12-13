@@ -40,7 +40,7 @@ test("command audio monitoring survives navigation and saved disable", { tag: ["
   });
   await page.reload();
   await expect.poll(() => !!socket).toBeTruthy();
-  await expect(page.locator("#live-contracts-tab")).toHaveText("Viewer rewards");
+  await expect(page.locator("#live-contracts-tab")).toHaveText("Tasks");
   await page.goto(runtime.url + "/#/settings/application");
   const setting = page.getByLabel("Play stream sounds in the app", { exact: true });
   await expect(setting).toBeChecked();
@@ -79,7 +79,7 @@ test("command audio monitoring survives navigation and saved disable", { tag: ["
   const saved = page.waitForResponse((response) => response.url().endsWith("/api/config/update?partial=1"));
   await page.locator("[data-section-save]").click();
   expect((await (await saved).json()).admin.command_sound_enabled).toBe(false);
-  await expect(page.locator(".settings-section > .notice")).toHaveText("Section saved.");
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toHaveText("Section saved.");
   send();
   achievement();
   fireworks();

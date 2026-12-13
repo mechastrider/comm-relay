@@ -24,10 +24,9 @@ test("history compares the selected portrait and texts and discloses the saved p
       { role: "user", content: JSON.stringify({ viewer_text: "Next race?", catalog: [{ label: "Mechanic" }] }) },
     ] }, result: { display_text: "At 20:00." } }],
   } }));
-  await page.goto(runtime.url + "/#/interactive/queue");
-  await page.getByRole("tab", { name: "Recent" }).click();
+  await page.goto(runtime.url + "/#/interactive/history");
   await page.getByRole("button", { name: /Mechanic · Lena/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Message details" });
+  const dialog = page.getByRole("region", { name: "Message details" });
   await expect(dialog.locator("img")).toBeVisible();
   await expect(dialog.getByText("At eight this evening.")).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Model response" })).toBeVisible();
@@ -36,7 +35,7 @@ test("history compares the selected portrait and texts and discloses the saved p
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
     await expect(dialog.getByRole("button", { name: "Close" })).toBeInViewport();
-    const body = dialog.locator(".dialog-body");
+    const body = dialog.locator(".pult-scroll");
     expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const blocks = [
       dialog.getByText("What the character remembered", { exact: true }).locator(".."),

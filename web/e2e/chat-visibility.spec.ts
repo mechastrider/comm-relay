@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 test("viewer details can hide and restore one linked account across restart", async ({
   page,
@@ -23,6 +23,7 @@ test("viewer details can hide and restore one linked account across restart", as
   await accounts.scrollIntoViewIfNeeded();
   await accounts.screenshot({path:info.outputPath("linked-accounts-desktop.png")});
   await page.setViewportSize({width:390,height:844});
+  await page.goto("about:blank");
   await runtime.restart();
   await page.reload();
   await openViewer();
@@ -81,18 +82,33 @@ for (const path of ["/", "/dock/messages"]) {
       await expect(page.getByText("Service account line",{exact:true})).toHaveCount(0);
       const height = await toolbar.evaluate(node => node.getBoundingClientRect().height);
       if (path === "/") {
-        await page.locator("#live-events-tab").click();
+        if (width === 390) await expect(page.locator("#workspace-live .pult-more")).toBeVisible();
+        await selectWorkspaceTab(page, "live", "events");
         await expect(filter).toHaveCount(0);
         expect(await toolbar.evaluate(node => node.getBoundingClientRect().height)).toBe(height);
-        await page.locator("#live-messages-tab").click();
+        await selectWorkspaceTab(page, "live", "messages");
       }
       await filter.focus();
+      if (width === 390) {
+        // Use the native control before the keyboard cycle, without a
+        // synthetic selectOption reset that bypasses WebKit's key state.
+        await filter.click();
+        await page.keyboard.press("Escape");
+      }
+      const loaded = page.waitForRequest(request =>
+        request.url().includes("/api/messages/recent?") &&
+        new URL(request.url()).searchParams.get("include_hidden") === "1"
+      );
       await filter.press("ArrowDown");
+      await loaded;
+      await expect(filter).toHaveValue("all");
       await expect(page.getByText("Service account line",{exact:true})).toBeVisible();
       await expect(filter.locator("..")).toHaveAttribute("data-active","true");
       expect(await toolbar.evaluate(node => node.getBoundingClientRect().height)).toBe(height);
       await toolbar.screenshot({path:info.outputPath("message-filter-"+width+".png")});
-      await filter.selectOption("ordinary");
+      await filter.press("ArrowUp");
+      await expect(filter).toHaveValue("ordinary");
+      await expect(filter.locator("..")).toHaveAttribute("data-active","false");
       await expect(page.getByText("Service account line",{exact:true})).toHaveCount(0);
     }
   });

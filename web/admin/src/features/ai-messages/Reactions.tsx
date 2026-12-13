@@ -1,27 +1,48 @@
-import { useState } from "react";
+import { useViewState } from "../../app/navigation";
+import { SplitPane } from "../../components/SplitPane";
+import { useRef, useState } from "react";
 import { useRuntime } from "../../app/runtime";
 import { useLocale } from "../../app/locale";
 import { CharacterPreview } from "./CharacterPreview";
 import { AIField } from "./AIFields";
-import { KeywordRules } from "./KeywordRules";
-import { ReactionDialog, ReactionRow } from "./ReactionDialog";
+import type { AISettings } from "./types";
+import { useKeywordRules } from "./KeywordRules";
+import {
+  type ReactionGuard,
+  ReactionEditor,
+  ReactionRow,
+} from "./ReactionEditor";
 
 const events = ["hi", "bye", "gg", "new_viewer", "returning_viewer"];
 type Draft = { enabled: boolean; instruction: string; use_history?: boolean };
 
-export function Reactions({
-  onDirtyChange,
-}: {
-  onDirtyChange: (dirty: boolean) => void;
-}) {
+export function Reactions() {
   const { t } = useLocale(),
     runtime = useRuntime();
   const config = runtime.config?.ai_messages;
-  const [event, select] = useState("");
-  const [draft, setDraft] = useState<Draft>();
-  const [notice, setNotice] = useState("");
   if (!config)
     return <p role="status">{runtime.configError || t("state.loading")}</p>;
+  return <ReactionCatalog config={config} />;
+}
+function ReactionCatalog({ config }: { config: AISettings }) {
+  const { t } = useLocale(),
+    runtime = useRuntime();
+  const guardRef = useRef<ReactionGuard>(null);
+  const [event, select] = useViewState("reactions.event", "");
+  const [draft, setDraft] = useState<Draft>();
+  const [notice, setNotice] = useState("");
+  const keywords = useKeywordRules(config, guardRef, choose);
+  function choose(next: () => void) {
+    const change = () => {
+      setDraft(undefined);
+      select("");
+      keywords.close();
+      setNotice("");
+      next();
+    };
+    if (guardRef.current) guardRef.current.request(change);
+    else change();
+  }
   const host =
     config.characters.find((ch) => ch.id === config.host_id)?.label ??
     t("host.unassigned");
@@ -34,48 +55,66 @@ export function Reactions({
   };
   const value = draft ?? saved;
   function close() {
+    requestAnimationFrame(() =>
+      document.getElementById("reaction-" + event)?.focus(),
+    );
     select("");
     setDraft(undefined);
   }
   return (
-    <div className="ai-workspace">
-      <section className="panel" aria-labelledby="builtin-reactions-title">
-        <header className="audience-catalog-list__header">
-          <h3
-            id="builtin-reactions-title"
-            className="audience-catalog-list__title"
-          >
-            {t("host.builtins")}
-          </h3>
-        </header>
-        <ul className="audience-catalog-items">
-          {events.map((key) => (
-            <ReactionRow
-              key={key}
-              id={"reaction-" + key}
-              name={t("host." + key)}
-              trigger={trigger(key)}
-              performer={performer}
-              enabled={!!config.reactions?.[key]?.enabled}
-              onEdit={() => {
-                setNotice("");
-                select(key);
-              }}
-            />
-          ))}
-        </ul>
-        {notice && (
-          <p role="status" className="field-hint">
-            {notice}
-          </p>
-        )}
-      </section>
-      <KeywordRules config={config} onDirty={onDirtyChange} />
+    <SplitPane
+      name="reactions"
+      initial={0.42}
+      detail={!!event || !!keywords.detail}
+      onBack={() => choose(() => {})}
+      list={
+        <>
+          <section className="panel" aria-labelledby="builtin-reactions-title">
+            <header className="audience-catalog-list__header">
+              <h3
+                id="builtin-reactions-title"
+                className="audience-catalog-list__title"
+              >
+                {t("host.builtins")}
+              </h3>
+            </header>
+            <ul className="audience-catalog-items">
+              {events.map((key) => (
+                <ReactionRow
+                  key={key}
+                  id={"reaction-" + key}
+                  name={t("host." + key)}
+                  trigger={trigger(key)}
+                  performer={performer}
+                  active={event === key}
+                  enabled={!!config.reactions?.[key]?.enabled}
+                  onEdit={() => {
+                    setNotice("");
+                    if (event !== key) choose(() => select(key));
+                  }}
+                />
+              ))}
+            </ul>
+            {notice && (
+              <p role="status" className="field-hint">
+                {notice}
+              </p>
+            )}
+          </section>
+          {keywords.list}
+        </>
+      }
+    >
+      {keywords.detail}
+      {!event && !keywords.detail && (
+        <p className="empty-state">{t("pult.select")}</p>
+      )}
       {event && (
-        <ReactionDialog
+        <ReactionEditor
+          key={event}
           title={t("host." + event)}
           dirty={!!draft}
-          onDirtyChange={onDirtyChange}
+          guardRef={guardRef}
           onClose={close}
           onSaved={() => {
             close();
@@ -153,8 +192,8 @@ export function Reactions({
               )}
             </>
           )}
-        </ReactionDialog>
+        </ReactionEditor>
       )}
-    </div>
+    </SplitPane>
   );
 }

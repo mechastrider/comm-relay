@@ -37,7 +37,6 @@ body {
 }
 
 .leaderboard-toolbar__topline,
-.leaderboard-toolbar__preset,
 .leaderboard-toolbar__control-row,
 .leaderboard-toolbar__actions,
 .leaderboard-toolbar__always-actions {
@@ -76,10 +75,6 @@ body {
   white-space: nowrap;
 }
 
-.leaderboard-toolbar__preset span {
-  flex: 0 0 auto;
-  color: #94949d;
-}
 
 .leaderboard-toolbar select,
 .ai-inline-review button,
@@ -489,18 +484,22 @@ body {
   display: none;
 }
 
+/* Keep the author and platform together. The second row reserves enough
+   space for four independent actions even with a scrollbar at 300px. */
+@media (max-width: 449px) {
+  .message-list__meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 4px;
+  }
+  .message-list__user { grid-area: 1 / 1 / 2 / 3; margin-right: 80px; }
+  .message-list__platform { grid-area: 1 / 2; justify-self: end; }
+  .message-list__time { grid-area: 2 / 1; }
+  .message-list__actions { grid-area: 2 / 2; justify-self: end; }
+}
 @media (max-width: 320px) {
   .leaderboard-toolbar {
     padding: 7px;
-  }
-
-  .leaderboard-toolbar__actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .leaderboard-toolbar__contract-actions {
-    display: flex;
   }
 
   .message-panel {
@@ -523,15 +522,33 @@ body {
   }
 }
 
-#interactive-queue {
-  width: min(36rem, 94vw);
-  height: min(42rem, 92vh);
-  padding: 0.4rem;
-  color: inherit;
-  background: #17191e;
+.dock-shell {grid-template-columns: minmax(0,1fr)}
+.message-panel,.dock-frame {grid-area:2/1;min-width:0;min-height:0}
+.message-panel[inert] {visibility:hidden}
+.dock-frame {border:0;width:100%;height:100%;background:#17171b}
+.leaderboard-toolbar {padding:5px 7px;gap:4px;background:linear-gradient(#2c2c32,#1c1c20);border-bottom-color:#745715}
+.dock-tabs,.dock-tab,#dock-stop {display:flex;align-items:center;justify-content:center;gap:4px}
+.dock-tabs {flex:1;justify-content:flex-start;min-width:0}
+.leaderboard-toolbar .dock-tab,#dock-stop {height:32px;min-width:32px;flex:0 1 auto;padding-inline:6px}
+.dock-tab svg,#dock-stop svg {width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.dock-tab[aria-selected=true] {border-color:#d4a017;color:#ffcb54;background:#342c1b;box-shadow:inset 0 -2px #d4a017}
+#dock-stop {color:#ff9797}
+#dock-stop svg {fill:currentColor;width:14px}
+#queue-count {font-variant-numeric:tabular-nums}
+.leaderboard-toolbar__control-row {flex-wrap:wrap;gap:4px 7px}
+.leaderboard-toolbar__state {margin-right:auto;white-space:nowrap}
+.leaderboard-toolbar__control-row .leaderboard-toolbar__actions {gap:4px}
+.leaderboard-toolbar__control-row .leaderboard-toolbar__icon-button {flex:none}
+.leaderboard-toolbar__contract-actions {margin-left:auto}
+@media (max-width:510px) {
+  .dock-tab-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .leaderboard-toolbar .dock-tab {flex:1 1 auto}
 }
-#interactive-queue[open] { display: flex; flex-direction: column; }
-#interactive-queue header { display: flex; align-items: center; justify-content: space-between; }
-#queue-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
+@media (max-width:340px) {
+  .leaderboard-toolbar__control-row {gap:3px}
+  .leaderboard-toolbar__control-row .leaderboard-toolbar__icon-button {width:28px;height:28px;min-width:28px}
+}
+#dock-feedback {margin:0;color:#a6e2b3}
+#dock-feedback[data-error=true] {color:#ffaaaa}
 .message-list__item[data-ai-severity="warning"] { border-left-color: #e6b94f; }
 .message-list__item[data-ai-severity="error"] { border-left-color: #ef7373; box-shadow: inset 3px 0 #ef7373; }

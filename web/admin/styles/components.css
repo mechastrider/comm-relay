@@ -86,14 +86,15 @@
 
 .btn-start,
 .btn-physical.btn-start {
-  border-color: var(--color-border-success);
-  color: var(--success);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--success) 10%, var(--primitive-gray-400)), var(--primitive-gray-550));
+  border-color: var(--color-border-accent);
+  color: var(--amber);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber) 18%, var(--surface)), var(--pult-active));
 }
 
 .btn-physical.btn-start:hover:not(:disabled) {
-  border-color: var(--success);
-  color: var(--success);
+  border-color: var(--amber);
+  color: var(--amber);
+  background: color-mix(in srgb,var(--amber) 22%,var(--surface));
 }
 
 .btn-danger,

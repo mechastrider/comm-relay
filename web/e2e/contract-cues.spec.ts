@@ -38,7 +38,7 @@ test("Dock can promise direct XP and confirm the objective before paying", async
   await page.setViewportSize({width: 390, height: 720});
   await page.goto(runtime.url + "/dock/messages");
   await page.locator("#open-contracts").click();
-  const panel = page.frameLocator("#queue-frame");
+  const panel = page.frameLocator("#contracts-frame");
   await panel.locator("#live-contract-title").fill("Cache");
   await panel.locator("#live-contract-objective").fill("Find the hidden cache");
   await panel.locator("#contract-points").fill("27");

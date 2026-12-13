@@ -2,6 +2,7 @@
 // can request the narrow save/audio operations; preview/third-party frames cannot.
 let adminOrigin = "";
 let saving = false;
+let draftUpdate = Promise.resolve();
 let messageAudioModule;
 const admin = document.getElementById("admin");
 window.openAdmin = function (url) {
@@ -16,13 +17,41 @@ window.openAdmin = function (url) {
   admin.hidden = false;
   document.getElementById("starting").hidden = true;
 };
+// Only the latest native close request has a live reply port. A normal
+// postMessage from the admin (or a preview) cannot authorize quitting.
+let closePort;
+window.requestDraftClose = function () {
+  if (!adminOrigin) return;
+  closePort?.close();
+  const { port1, port2 } = new MessageChannel();
+  closePort = port1;
+  port1.onmessage = ({ data }) => {
+    if (closePort !== port1) return;
+    port1.close();
+    closePort = undefined;
+    if (data !== "discard") return;
+    draftUpdate = draftUpdate
+      .then(() => window.go.main.DesktopAPI.SetDraftPending(false))
+      .then(() => window.runtime.Quit())
+      .catch(error => console.warn("Desktop close failed", error));
+  };
+  admin.contentWindow.postMessage({ type: "comm-relay:request-close" }, adminOrigin, [port2]);
+};
 window.addEventListener("message", function (event) {
   if (
     event.source !== admin.contentWindow ||
-    event.origin !== adminOrigin ||
-    !event.ports[0]
+    !adminOrigin || event.origin !== adminOrigin
   )
     return;
+  if (event.data?.type === "comm-relay:draft") {
+    const { pending } = event.data;
+    if (typeof pending !== "boolean") return;
+    // Preserve event order across asynchronous native calls.
+    draftUpdate = draftUpdate.then(() => window.go.main.DesktopAPI.SetDraftPending(pending))
+      .catch(error => console.warn("Desktop draft status unavailable", error));
+    return;
+  }
+  if (!event.ports[0]) return;
   if (event.data?.type === "comm-relay:desktop-message-audio") {
     // Keep openAdmin synchronous: Wails can notify OnDomReady before deferred
     // module dependencies have evaluated. Load optional audio after navigation.

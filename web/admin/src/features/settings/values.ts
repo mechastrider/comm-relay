@@ -92,11 +92,18 @@ export function composeSectionUpdate(
   config: PublicConfig,
   section: Section,
   values: FieldValues,
+  page: string,
+  baseline: FieldValues,
+  conflict: string,
 ) {
+  const fresh = sectionValues(config, section);
   const draft: Record<string, unknown> = {};
   for (const [id, field] of Object.entries(fields)) {
     if (field.section !== section) continue;
-    const raw = values[id];
+    const edited = values[id] !== baseline[id];
+    if (edited && fresh[id] !== baseline[id] && fresh[id] !== values[id])
+      throw new Error(conflict);
+    const raw = edited ? values[id] : fresh[id];
     const value =
       field.kind === "boolean"
         ? Boolean(raw)
@@ -112,5 +119,15 @@ export function composeSectionUpdate(
             : String(raw ?? "");
     writePath(draft, field.path, value);
   }
-  return applySectionToConfig(configUpdateBase(config), section, draft);
+  const latest = configUpdateBase(config);
+  const updated = applySectionToConfig(latest, section, draft);
+  // Only the visible leaf owns changes. Siblings may have changed on the server.
+  if (page && section === "platforms")
+    return { ...latest, [page]: updated[page] };
+  if (page && section === "network") {
+    return page === "proxy"
+      ? { ...latest, network: updated.network }
+      : { ...latest, server_port: updated.server_port };
+  }
+  return updated;
 }

@@ -56,7 +56,7 @@ The admin shell SHALL support wide desktop, compact desktop/Wails, and narrow br
 - **THEN** the body scrolls while its title and required confirmation actions remain reachable
 
 ### Requirement: Desktop primary navigation supports a compact icon state
-At viewports where the persistent left navigation is shown, every primary destination SHALL display a consistent icon and the navigation SHALL provide an operator-controlled expanded or compact state. The compact state MUST keep every destination identifiable, keyboard reachable, and visibly selected without changing its route or workspace behavior.
+At widths of 1100 CSS pixels or more, every primary destination SHALL display a consistent icon and the navigation SHALL provide an operator-controlled expanded or compact state. The compact state MUST keep every destination identifiable, keyboard reachable, and visibly selected without changing its route or workspace behavior.
 
 #### Scenario: Operator collapses the desktop sidebar
 - **WHEN** the persistent left navigation is expanded and the operator activates its collapse control
@@ -75,7 +75,7 @@ At viewports where the persistent left navigation is shown, every primary destin
 
 #### Scenario: Narrow navigation remains available
 - **WHEN** the viewport is narrower than the persistent-sidebar breakpoint
-- **THEN** the existing bottom primary navigation remains available and is not replaced or hidden by the saved desktop sidebar state
+- **THEN** an icon rail at 800–1099 CSS pixels or a menu drawer below 800 provides every destination without overwriting the wide-screen preference
 
 ### Requirement: Loading, empty, error, and stale states preserve workspace context
 Every data-backed workspace region SHALL distinguish loading, empty, recoverable error, and populated states without replacing the entire console. Failed independent resources MUST expose retry where recovery is possible.
@@ -89,10 +89,10 @@ Every data-backed workspace region SHALL distinguish loading, empty, recoverable
 - **THEN** its prior data remains visible with a nonblocking updating state until replacement data arrives
 
 ### Requirement: Studio layout is preview-first
-On wide desktop viewports Studio SHALL give the preview pane more horizontal space than the surface list or the inspector. Preview chrome that is always visible MUST be limited to Replay, the primary Follow-active copy action, and a compact overflow for preview size, backdrop, sample versus live chat, and pinned URL. Labels and overflow MUST sit outside the preview iframe so they never cover program output.
+By default on wide desktop viewports Studio SHALL give the preview pane more horizontal space than the surface list or the inspector. Preview chrome that is always visible MUST be limited to Replay, the primary Follow-active copy action, and a compact overflow for preview size, backdrop, sample versus live chat, and pinned URL. Labels and overflow MUST sit outside the preview iframe so they never cover program output.
 
 #### Scenario: Wide Studio
-- **WHEN** the viewport is at least 1024 CSS pixels wide and Studio is active
+- **WHEN** the viewport is at least 1024 CSS pixels wide and Studio is active with the default split
 - **THEN** the preview pane is the widest of the three Studio regions
 - **AND** Replay and Follow-active copy remain reachable without opening Advanced
 
@@ -148,7 +148,7 @@ The preview SHALL expose loading and failed states outside the iframe. Failure S
 - **AND** retry reloads the same surface with the same unpublished draft
 
 ### Requirement: Studio panels share one visual grid
-The surface rail, preview, and inspector SHALL align to the same top edge and SHALL use one spacing rhythm for panel padding, internal section gaps, and control groups. Peer panels MUST use consistent border, radius, and surface treatment so the workspace reads as one editor rather than unrelated cards. On wide screens the inspector MAY grow beyond its base width while the preview remains the widest region. Preview overflow and Advanced SHALL provide clear spacing between adjacent fields and group boundaries.
+The surface rail, preview, and inspector SHALL align to the same top edge and SHALL use one spacing rhythm for panel padding, internal section gaps, and control groups. Peer panels MUST use consistent border, radius, and surface treatment so the workspace reads as one editor rather than unrelated cards. On wide screens the inspector MAY grow beyond its base width with a wider preview by default and a user-adjustable boundary. Preview overflow and Advanced SHALL provide clear spacing between adjacent fields and group boundaries.
 
 #### Scenario: Compare wide panel geometry
 - **WHEN** Studio is viewed at a wide desktop size
@@ -237,7 +237,7 @@ Ordinary admin action buttons SHALL use shared 38 CSS pixel minimum height, 12px
 #### Scenario: Comparable actions across workspaces
 - **WHEN** an operator visits catalogs, progression, settings, live toolbars, Studio or dialogs at desktop width
 - **THEN** ordinary actions share geometry regardless of emphasis or workspace
-- **AND** primary confirmation is green, secondary actions neutral and destructive actions red
+- **AND** primary confirmation is amber, secondary actions neutral and destructive actions red
 #### Scenario: Narrow translated actions
 - **WHEN** the viewport is narrow and labels are Russian or English
 - **THEN** actions provide at least 44px targets and remain reachable without clipped text
@@ -285,3 +285,34 @@ About SHALL center its heading and readable panel, place the copy action next to
 - **WHEN** the operator opens About
 - **THEN** a separate project support section appears after customization and before the license
 - **AND** its secondary action opens the author's DonationAlerts page in the system browser and reports opening failures locally
+
+### Requirement: Pult editing surfaces
+Command and award catalogs, progression, reactions, dictionaries, AI history, approvals, session archive and Settings SHALL use a resizable left list and right editor from 660 CSS pixels of available workspace width. Each SHALL store its own bounded split preference locally. The action footer MUST stay reachable while form contents scroll.
+
+#### Scenario: Consistent editor hierarchy
+- **WHEN** a Pult editor renders
+- **THEN** Pult labels and navigation use mixed case at 13px, values 14px, hints and ordinary actions 12px. Uppercase display headings SHALL use 18px for workspaces and 13px for groups. Amber SHALL mark selection and primary actions. Success, errors and keyboard focus MUST be distinguishable without relying solely on color.
+
+#### Scenario: Resize independently
+- **WHEN** an operator drags a divider or uses Left and Right while it has keyboard focus
+- **THEN** the two sides remain usable and other screens keep their own proportions
+- **AND** double-click or Enter resets this screen's split
+
+#### Scenario: Narrow an editor during input
+- **WHEN** less than 660 pixels remain for the pair
+- **THEN** the edited draft stays visible with a path back to the list
+- **AND** returning restores the list context and widening restores the preferred split
+
+#### Scenario: Workspace tabs run out of room
+- **WHEN** workspace tabs exceed the available width
+- **THEN** the selected tab stays visible and a localized More control offers remaining destinations
+
+#### Scenario: Workspace-specific layouts
+- **WHEN** an operator resizes the viewer inspector or Studio preview on desktop
+- **THEN** the adjacent panels share a keyboard and pointer divider with independent preferences
+- **AND** compact viewer rows become cards, the compact detail replaces the list with a return action, and Studio keeps its compact stacked layout
+
+#### Scenario: Feedback for successful copy actions
+- **WHEN** a version or source address is copied from the workspace
+- **THEN** a dismissible localized notice appears without taking focus and expires after four seconds of inactivity
+- **AND** hovering or focusing pauses dismissal, duplicates merge and at most three notices remain visible

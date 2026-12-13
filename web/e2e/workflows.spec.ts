@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 test("React Settings saves only its section and restores persisted state", { tag: ["@core"] }, async ({
   page,
@@ -17,6 +17,7 @@ test("React Settings saves only its section and restores persisted state", { tag
   await expect(page.locator("[data-section-save]")).toBeEnabled();
   await page.locator("[data-section-save]").click();
   await expect(page.locator("[data-section-save]")).toBeDisabled();
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toHaveText("Section saved.");
   await page.reload();
   await expect(page.locator("#streamer-display-name")).toHaveValue(
     "React fixture",
@@ -59,14 +60,14 @@ test("React Live tabs, contract lifecycle and recap capture use the real API", a
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(runtime.url + "/#/live");
   await expect(page.locator("#workspace-live")).toBeVisible();
-  await page.locator("#live-leaderboard-tab").click();
+  await selectWorkspaceTab(page, "live", "leaderboard");
   await page.locator("#live-leaderboard-period").selectOption("all");
   await expect(page.locator("#live-leaderboard-table-body")).toContainText(
     "Night Owl",
   );
-  await page.locator("#live-statistics-tab").click();
+  await selectWorkspaceTab(page, "live", "statistics");
   await expect(page.locator("#live-statistics-list")).toContainText("3");
-  await page.locator("#live-contracts-tab").click();
+  await selectWorkspaceTab(page, "live", "contracts");
   await expect(page.locator("#live-contract-reward option")).not.toHaveCount(1);
   await page.locator("#live-contract-title").fill("React contract");
   await page
@@ -84,7 +85,7 @@ test("React Live tabs, contract lifecycle and recap capture use the real API", a
   await page.locator("#live-contract-close").click();
   await page.locator("#live-contract-close-confirm").click();
   await expect(page.locator("#live-contracts-draft")).toBeVisible();
-  await page.locator("#live-recap-button").click();
+  await selectWorkspaceTab(page, "live", "recap");
   await expect(page.locator("#live-recap-show")).toBeEnabled();
   await page.locator("#live-recap-show").click();
   await page.locator("#live-recap-confirm").click();
@@ -95,8 +96,8 @@ test("React Live tabs, contract lifecycle and recap capture use the real API", a
   await expect(page.locator(".live-recap-history-row")).toHaveCount(1);
   await page.locator(".live-recap-history-row").click();
   await expect(page.locator("#live-recap-back")).toBeVisible();
-  await page.locator("#live-recap-close").click();
-  await expect(page.locator("#live-recap-dialog")).toHaveCount(0);
+  await page.locator("#live-messages-tab").click();
+  await expect(page.locator("#live-recap")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -110,6 +111,8 @@ test("React catalog CRUD, aliases, action-specific payload and draft navigation"
   await page.locator("#commands-create-button").click();
   await page.locator("#command-trigger-input").fill("reactcheck");
   await page.locator("#command-aliases-input").fill("reactalias");
+  await expect(page.locator("#command-trigger-input")).toHaveValue("reactcheck");
+  await expect(page.locator("#command-aliases-input")).toHaveValue("reactalias");
   await page.locator("#command-action-input").selectOption("show_leaderboard");
   await page.locator("#commands-save-button").click();
   const created = page.locator('#commands-list [role="option"]', {
@@ -124,7 +127,7 @@ test("React catalog CRUD, aliases, action-specific payload and draft navigation"
       .action,
   ).toBe("show_leaderboard");
   await page.locator("#command-trigger-input").fill("draft");
-  await page.locator("#interactive-settings-tab").click();
+  await page.locator("[data-workspace-nav=settings]:visible").click();
   await expect(page.locator("#discard-changes-dialog")).toBeVisible();
   await page.locator("#discard-changes-cancel").click();
   await expect(page.locator("#command-trigger-input")).toHaveValue("draft");
@@ -163,7 +166,7 @@ test("React greetings and progression persist edits and protect the baseline lev
   await page.goto(runtime.url + "/#/audience/greetings");
   const row=page.getByRole("button",{name:"First-time viewer",exact:true});
   await row.click();
-  const first=page.getByRole("dialog",{name:"First-time viewer"});
+  const first=page.getByRole("region",{name:"First-time viewer"});
   await first.getByLabel("Host instruction").fill("Welcome the pilot.");
   await first.getByRole("button",{name:"Save"}).click();
   await expect(row).toBeFocused();

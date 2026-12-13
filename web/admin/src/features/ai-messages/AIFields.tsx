@@ -1,8 +1,10 @@
 import {FieldHelp} from "../../components/FieldHelp";
+import { SuggestionInput } from "../../components/SuggestionInput";
 import { CredentialField } from "../../components/CredentialField";
 import { translateAIError } from "./errors";
 import {
   useId,
+  useState,
   cloneElement,
   isValidElement,
   type ReactElement,
@@ -63,17 +65,23 @@ export function AIField({
 }) {
   const id = useId();
   const { t } = useLocale();
+  const [validation, setValidation] = useState("");
+  const message = error || validation;
   const control = isValidElement(children)
     ? cloneElement(
         children as ReactElement<{
           id?: string;
+          onInvalid?: (event: React.InvalidEvent<HTMLInputElement>) => void;
+          onInput?: () => void;
           "aria-describedby"?: string;
           "aria-invalid"?: boolean;
         }>,
         {
           id,
-          "aria-describedby": error ? id + "-error" : undefined,
-          "aria-invalid": !!error,
+          onInvalid: (event) => setValidation(event.currentTarget.validationMessage),
+          onInput: () => setValidation(""),
+          "aria-describedby": message ? id + "-error" : undefined,
+          "aria-invalid": !!message,
         },
       )
     : children;
@@ -81,7 +89,7 @@ export function AIField({
     <Field>
       {help ? <div className="field-help-heading"><label htmlFor={id}>{label}</label><FieldHelp label={label} text={help}/></div> : <label htmlFor={id}>{label}</label>}
       {control}
-      {error && (
+      {message && (
         <p
           id={id + "-error"}
           role="alert"
@@ -89,7 +97,7 @@ export function AIField({
           data-ai-error
           tabIndex={-1}
         >
-          {translateAIError(error, t)}
+          {error ? translateAIError(error, t) : validation}
         </p>
       )}
     </Field>
@@ -105,6 +113,7 @@ export interface ImageCommand {
 export function AIFields({
   value,
   savedProviders,
+  profileKind,
   change,
   surface,
   errors,
@@ -113,10 +122,10 @@ export function AIFields({
   change: (next: AISettings) => void;
   surface: string;
   errors: Record<string, string>;
+  profileKind?: "llm" | "tts";
   savedProviders?: Pick<AISettings, "llm" | "tts">;
 }) {
   const { t } = useLocale();
-  const id = useId();
   const chatContext = value.chat_context ?? chatContextDefaults;
   return (
     <>
@@ -126,7 +135,7 @@ export function AIFields({
         </p>
       )}
       {surface === "providers" &&
-        (["llm", "tts"] as const).map((kind) => {
+        (["llm", "tts"] as const).filter(k=>!profileKind||k===profileKind).map((kind) => {
           const profile = value[kind];
           const update = (patch: Partial<typeof profile>) =>
             change({ ...value, [kind]: { ...profile, ...patch } });
@@ -160,30 +169,25 @@ export function AIFields({
                   label={t("ai." + key)}
                   error={errors[`ai_messages.${kind}.${key}`]}
                 >
-                  <input
-                    type="text"
-                    list={
-                      kind === "tts" && key === "model"
-                        ? id + "-tts-models"
-                        : undefined
-                    }
-                    value={profile[key]}
-                    aria-invalid={!!errors[`ai_messages.${kind}.${key}`]}
-                    onChange={(e) => update({ [key]: e.target.value })}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
+                  {kind === "tts" && key === "model" ? (
+                    <SuggestionInput
+                      type="text"
+                      suggestions={["eleven_v4", "eleven_v4_turbo", "eleven_v3"]}
+                      value={profile.model}
+                      onValue={(model) => update({ model })}
+                      spellCheck={false}
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={profile[key]}
+                      onChange={(e) => update({ [key]: e.target.value })}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  )}
                 </AIField>
               ))}
-              {kind === "tts" && (
-                <datalist id={id + "-tts-models"}>
-                  {["eleven_v4", "eleven_v4_turbo", "eleven_v3"].map(
-                    (model) => (
-                      <option key={model} value={model} />
-                    ),
-                  )}
-                </datalist>
-              )}
               {profile.base_url === savedProviders?.[kind].base_url ? (
                 <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
               ) : (
@@ -197,6 +201,7 @@ export function AIFields({
                   type="number"
                   min={1}
                   max={kind === "llm" ? 60 : 120}
+                  aria-invalid={!!errors["ai_messages."+kind+".timeout_seconds"]}
                   value={profile.timeout_seconds}
                   onChange={(e) =>
                     update({ timeout_seconds: Number(e.target.value) })

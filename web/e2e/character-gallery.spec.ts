@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 // Chromium normally hides native scrollbars in headless mode.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
@@ -32,6 +32,7 @@ test("deleting a character removes its saved command aliases", async ({ page, ru
   const pilot = page.getByRole("button", { name: /^Pilot/ });
   await expect(pilot).toBeVisible();
   await pilot.click();
+  await page.getByRole("button",{name:"Usage",exact:true}).click();
   const remove = page.getByRole("button", { name: "Remove character" });
   const dialog = page.getByRole("dialog", { name: "Remove character" });
   await expect(remove).toBeEnabled();
@@ -47,6 +48,7 @@ test("deleting a character removes its saved command aliases", async ({ page, ru
   await dialog.getByRole("button", { name: "Remove character" }).click();
   await expect(pilot).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Host/ })).toBeVisible();
+  await expect(page).toHaveURL(/interactive\/characters$/);
 
   await runtime.restart();
   const persisted = (await (await page.request.get(configURL)).json()).ai_messages;
@@ -107,7 +109,7 @@ test("character gallery keeps equal insets with visible and hidden scrollbars", 
   expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
 });
 
-test("character gallery separates inspection, dirty editing and confirmed local preview", async ({ page, runtime }, info) => {
+test("character gallery supports immediate editing and confirmed local preview", async ({ page, runtime }, info) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const config = await (await page.request.get(runtime.url + "/api/config")).json();
@@ -139,13 +141,14 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   await card.focus();
   await card.press("Enter");
   await expect(page.getByRole("heading", { name: "Jake", exact: true })).toBeFocused();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
+  await page.getByRole("button",{name:"Testing",exact:true}).click();
   await page.getByLabel("Address to character").fill("How is the repair?");
   await page.getByRole("button", { name: "Test reply", exact: true }).click();
   expect(requests).toBe(0);
   await page.locator("#character-paid-preview").getByRole("button", { name: /Run|Confirm|test/i }).click();
   const recovery = page.getByRole("alert").filter({ hasText: "Admission paused after a provider error" });
-  await expect(recovery.getByRole("link", { name: "Queue and history" })).toHaveAttribute("href", /interactive\/queue$/);
+  await expect(recovery.getByRole("link", { name: "Approvals" })).toHaveAttribute("href", /interactive\/queue$/);
   await page.getByRole("button", { name: "Test reply", exact: true }).click();
   await page.locator("#character-paid-preview").getByRole("button", { name: "Run paid test" }).click();
   await expect(page.getByText("Almost ready, commander.")).toBeVisible();
@@ -158,12 +161,12 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   expect(await audio.evaluate(el => (el as HTMLAudioElement).paused)).toBe(true);
   await audio.evaluate(el => (el as HTMLAudioElement).play());
   await expect.poll(() => audio.evaluate(el => (el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Configure", exact: true }).click();
+  await page.getByRole("button", { name: "Basics", exact: true }).click();
   await expect(audio).toHaveCount(0);
   await page.getByLabel("Name", { exact: true }).fill("Jake edited");
   await page.getByRole("button", { name: "All characters", exact: true }).click();
-  await expect(page.locator("#character-discard")).toBeVisible();
-  await page.locator("#character-discard").getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.locator("#discard-changes-dialog")).toBeVisible();
+  await page.locator("#discard-changes-dialog").getByRole("button", { name: "Stay" }).click();
   let saves = 0;
   await page.route("**/api/config/update?ai_section=cast", async route => {
     if (++saves === 1) await route.fulfill({ status: 400, json: { error: "Check the highlighted fields.", fields: { "ai_messages.characters": "Choose a supported default delivery." } } });
@@ -172,16 +175,16 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert").first()).toBeFocused();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Jake edited");
-  await expect(page.locator("details").filter({ has: page.getByLabel("Default delivery") }).first()).toHaveAttribute("open", "");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Jake edited", exact: true })).toBeVisible();
   await expect(page.getByText("Settings saved", { exact: true }).first()).toBeVisible();
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
-    await expect(page.getByRole("button", { name: "Configure", exact: true })).toBeInViewport();
+    if(width===1100)await page.getByRole("button",{name:"Testing",exact:true}).click();
+    else await expect(page.locator(".profile-nav select")).toHaveValue("testing");
     expect(await page.locator("#workspace-interactive").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: info.outputPath(`detail-${width}.png`) });
-    await page.getByLabel("Address to character").scrollIntoViewIfNeeded();
+    await page.getByRole("button",{name:"Test reply",exact:true}).scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: "Test reply", exact: true })).toBeInViewport();
     await page.screenshot({ path: info.outputPath(`detail-body-${width}.png`) });
   }
@@ -189,14 +192,14 @@ test("character gallery separates inspection, dirty editing and confirmed local 
   await expect(page.getByRole("button", { name: /Jake edited.*veteran/ })).toBeFocused();
   await page.screenshot({ path: info.outputPath("gallery.png") });
   await page.getByRole("button", { name: /Jake edited.*veteran/ }).click();
-  await page.getByRole("button", { name: "Configure", exact: true }).click();
+
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
     await page.getByLabel("Name", { exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`editor-${width}.png`) });
   }
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.locator("#interactive-reactions-tab").click();
+  await expect(page.locator(".profile-layout .pult-actions")).toBeInViewport();
+  await selectWorkspaceTab(page, "interactive", "reactions");
   for (const width of [1100, 390]) {
     await page.setViewportSize({ width, height: 760 });
     await page.screenshot({ path: info.outputPath(`reference-catalog-${width}.png`) });

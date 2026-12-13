@@ -2,19 +2,20 @@ import { AIMessages } from "../ai-messages/AIMessages";
 import { Button } from "../../components/Button";
 import { useReportSaveStatus } from "../../app/save-status";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useBlocker, useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { useRuntime } from "../../app/runtime";
 import { useLocale } from "../../app/locale";
-import { Dialog } from "../../components/Dialog";
-import { Tabs } from "../../components/Tabs";
+import { SplitPane } from "../../components/SplitPane";
+import {
+  useDraftGuard,
+  validateDraft,
+  type DraftActions,
+} from "../../components/useDraftGuard";
+import { SettingsTree, resolvePage, pageTitle } from "./SettingsTree";
+import { useNavigation } from "../../app/navigation";
 import { ApiError, NetworkError, post } from "../../services/api";
 import { playSound, unlockAudio } from "../../services/sound";
-import {
-  sectionValues,
-  composeSectionUpdate,
-  sections,
-  type Section,
-} from "./values";
+import { sectionValues, composeSectionUpdate } from "./values";
 import {
   PlatformsFields,
   NetworkFields,
@@ -25,7 +26,6 @@ import {
 import { ContentPacks } from "./ContentPacks";
 import { DiagnosticsView } from "./Diagnostics";
 
-const allSections = [...sections, "providers", "diagnostics"] as const;
 const components = {
   platforms: PlatformsFields,
   network: NetworkFields,
@@ -33,6 +33,7 @@ const components = {
   application: ApplicationFields,
 };
 interface Draft {
+  page: string;
   baseline: FieldValues;
   values: FieldValues;
 }
@@ -41,10 +42,21 @@ export function Settings() {
   const { config } = runtime;
   const { t } = useLocale();
   const navigate = useNavigate();
-  const route = useParams().section;
-  const section = allSections.find((item) => item === route) ?? "platforms";
-  const [drafts, setDrafts] = useState<Partial<Record<Section, Draft>>>({});
-  const [platform, setPlatform] = useState("twitch");
+  const { section: route, leaf } = useParams();
+  const { section, page } = resolvePage(route, leaf);
+  const { lists } = useNavigation();
+  const { key, pathname } = useLocation();
+  const [listAt, setListAt] = useState<string | null>(route ? null : key);
+  const detail = listAt !== key;
+  const focusTree = useRef(false);
+  useLayoutEffect(() => {
+    if (detail || !focusTree.current) return;
+    focusTree.current = false;
+    document.querySelector<HTMLElement>(".pult-tree [aria-current]")?.focus();
+  }, [detail]);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const aiActions = useRef<DraftActions>(null);
+  const [aiBusy, setAIBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -54,63 +66,52 @@ export function Settings() {
     text: string;
   } | null>(null);
   const feedback =
-    sectionFeedback?.section === section ? sectionFeedback.text : "";
+    sectionFeedback?.section === page ? sectionFeedback.text : "";
   const setFeedback = (text: string) =>
-    setSectionFeedback(text ? { section, text } : null);
-  const [resetOpen, setResetOpen] = useState(false);
+    setSectionFeedback(text ? { section: page, text } : null);
   const oauth = useRef<AbortController | null>(null);
   useEffect(() => () => oauth.current?.abort(), []);
   const [experimentalDirty, setExperimentalDirty] = useState(false);
-  const editable = section !== "diagnostics" && section !== "providers";
-  const currentDraft = editable ? drafts[section] : undefined;
-  const dirty =
-    !!currentDraft &&
-    JSON.stringify(currentDraft.values) !==
-      JSON.stringify(currentDraft.baseline);
+  const editable =
+    section !== "diagnostics" &&
+    section !== "providers" &&
+    section !== "speech";
+  const currentDraft = draft?.page === page ? draft : null;
+  const dirty = !!currentDraft;
   useReportSaveStatus(dirty, busy);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      (dirty || busy || experimentalDirty) && currentLocation.pathname !== nextLocation.pathname,
-  );
-  useEffect(() => {
-    if (!dirty) return;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
+  const guard = useDraftGuard(dirty || experimentalDirty, busy || aiBusy, {
+    reset: () => {
+      reset();
+      aiActions.current?.reset();
+    },
+    save: async () =>
+      editable ? save() : ((await aiActions.current?.save()) ?? false),
+  });
   // Move focus after the invalid fields are committed to the DOM. A one-shot
   // requestAnimationFrame can run before React applies aria-invalid and miss
   // the field, leaving focus on the save button.
   useLayoutEffect(() => {
     if (!focusInvalidToken) return;
     document
-      .querySelector<HTMLElement>('#settings-section-form [aria-invalid="true"]')
+      .querySelector<HTMLElement>(
+        '#settings-section-form [aria-invalid="true"]',
+      )
       ?.focus();
   }, [focusInvalidToken]);
   const reset = () => {
-    if (editable)
-      setDrafts((previous) => {
-        const next = { ...previous };
-        delete next[section];
-        return next;
-      });
+    if (editable) setDraft(null);
     setErrors({});
     setFeedback("");
   };
   const change = (id: string, value: string | boolean) => {
     if (!config || !editable || busy) return;
-    setDrafts((previous) => {
-      const current = previous[section] ?? {
-        baseline: sectionValues(config, section),
-        values: sectionValues(config, section),
-      };
-      return {
-        ...previous,
-        [section]: {
-          baseline: current.baseline,
-          values: { ...current.values, [id]: value },
-        },
-      };
+    setDraft((previous) => {
+      const current = previous?.page === page ? previous : null;
+      const baseline = current?.baseline ?? sectionValues(config, section);
+      const values = { ...(current?.values ?? baseline), [id]: value };
+      return JSON.stringify(values) === JSON.stringify(baseline)
+        ? null
+        : { page, baseline, values };
     });
     setFeedback("");
     setErrors((current) => {
@@ -121,27 +122,26 @@ export function Settings() {
   };
   const save = async () => {
     if (!config || !editable || !currentDraft || !dirty || inFlight.current)
-      return;
+      return false;
+    const form = document.querySelector<HTMLFormElement>(
+      "#settings-section-form",
+    );
+    if (form && !validateDraft(form)) return false;
     inFlight.current = true;
     setBusy(true);
     setErrors({});
     setFeedback("");
     try {
       await runtime.updateConfig((latest) =>
-        composeSectionUpdate(latest, section, currentDraft.values),
+        composeSectionUpdate(latest, section, currentDraft.values, page, currentDraft.baseline, t("settings.concurrentEdit")),
       );
-      setDrafts((previous) => {
-        const next = { ...previous };
-        delete next[section];
-        return next;
-      });
+      setDraft(null);
       setFeedback(t("settings.sectionSaved"));
       void runtime.refreshDiagnostics().catch(() => undefined);
+      return true;
     } catch (cause) {
       if (cause instanceof ApiError) {
         setErrors(cause.fields);
-        const first = Object.keys(cause.fields)[0];
-        if (section === "platforms" && first) setPlatform(first.split("_")[0]);
         setFocusInvalidToken((token) => token + 1);
       }
       setFeedback(
@@ -151,6 +151,7 @@ export function Settings() {
             ? cause.message
             : t("banner.cannotReach"),
       );
+      return false;
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -245,185 +246,119 @@ export function Settings() {
           >
             {t("workspace.settingsHeading")}
           </h1>
-          <nav
-            className="settings-nav"
-            role="tablist"
-            aria-label={t("settings.navLabel")}
-          >
-            {allSections.map((item) => (
-              <a
-                key={item}
-                id={`settings-${item}-tab`}
-                className={`settings-nav__link${item === section ? " settings-nav__link--active" : ""}`}
-                href={`#settings/${item}`}
-                role="tab"
-                aria-controls={`settings-${item}-panel`}
-                aria-selected={section === item}
-                aria-current={section === item ? "location" : undefined}
-                tabIndex={section === item ? 0 : -1}
-                onClick={(event) => {
-                  event.preventDefault();
-                  void navigate("/settings/" + item);
-                }}
-                onKeyDown={(event) => {
-                  if (
-                    !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
-                      event.key,
-                    )
-                  )
-                    return;
-                  event.preventDefault();
-                  const index = allSections.indexOf(item);
-                  const next =
-                    allSections[
-                      event.key === "Home"
-                        ? 0
-                        : event.key === "End"
-                          ? allSections.length - 1
-                          : (index +
-                              (event.key === "ArrowRight" ? 1 : -1) +
-                              allSections.length) %
-                            allSections.length
-                    ];
-                  void navigate("/settings/" + next);
-                }}
-              >
-                {t("settings.section." + item)}
-              </a>
-            ))}
-          </nav>
         </header>
-        <div
-          id="settings-sections-mount"
-          className="settings-workspace__content"
+        <SplitPane
+          name="settings"
+          detail={detail || dirty || experimentalDirty}
+          scrollTop={lists.get("settings")?.top}
+          onListScroll={(top) =>
+            lists.set("settings", { ...lists.get("settings"), top })
+          }
+          onBack={() =>
+            guard.request(() => {
+              focusTree.current = true;
+              setListAt(key);
+            })
+          }
+          list={
+            <SettingsTree
+              page={page}
+              select={(path) => {
+                setListAt(null);
+                if (path !== pathname) void navigate(path);
+              }}
+            />
+          }
         >
           <section
+            key={page}
             id={`settings-${section}-panel`}
-            className={`settings-section settings-section--active${editable ? "" : " settings-section--readonly"}`}
-            role="tabpanel"
-            aria-labelledby={`settings-${section}-tab`}
+            className="pult-page"
+            aria-label={t("settings.section." + section)}
           >
-            <header className="settings-section__header">
-              <h2 className="settings-section__heading">
-                {t("settings.section." + section)}
-              </h2>
-              {editable && (
-                <div className="settings-section__toolbar">
-                  <span
-                    className="settings-section__dirty"
-                    role="status"
-                    hidden={!dirty}
-                  >
-                    {t("settings.sectionDirty")}
-                  </span>
-                  <div className="settings-section__actions">
-                    <Button
-                      className="btn-small"
-                      type="button"
-                      data-section-reset
-                      disabled={!dirty || busy}
-                      onClick={() => setResetOpen(true)}
-                    >
-                      {t("settings.resetSection")}
-                    </Button>
-                    <Button variant="primary"
-                      className="btn-small"
-                      type="submit"
-                      form="settings-section-form"
-                      data-section-save
-                      disabled={!dirty || busy}
-                      aria-busy={busy}
-                    >
-                      {t("settings.saveSection")}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </header>
-            {feedback && (
-              <p role="status" className="notice">
-                {feedback}
-              </p>
-            )}
-            {section === "providers" ? (<AIMessages surface="providers" onDirtyChange={setExperimentalDirty} />) : section === "diagnostics" ? (
-              <DiagnosticsView />
+            <h2 id="settings-page-title" className="pult-title">
+              {pageTitle(page, t)}
+            </h2>
+            {section === "providers" || section === "speech" ? (
+              <AIMessages
+                surface={section}
+                profile={page === "tts" ? "tts" : "llm"}
+                actionsRef={aiActions}
+                onCancel={guard.cancel}
+                onBusyChange={setAIBusy}
+                onDirtyChange={setExperimentalDirty}
+              />
+            ) : section === "diagnostics" ? (
+              <div className="pult-scroll">
+                <DiagnosticsView />
+              </div>
             ) : !config ? (
               <p role="status">{runtime.configError || t("state.loading")}</p>
             ) : (
               <div className="settings-section__form">
-                <div className={`settings-section__body${section === "application" ? " settings-application-body" : ""}`}>
-                  <form id="settings-section-form" className="settings-fields-form" onSubmit={(event) => {
-                    event.preventDefault();
-                    void save();
-                  }}>
-                  {section === "platforms" && (
-                    <Tabs
-                      items={[
-                        { id: "twitch", label: "Twitch" },
-                        { id: "youtube", label: "YouTube" },
-                        { id: "vk", label: "VK Live" },
-                        { id: "goodgame", label: "GoodGame" },
-                      ]}
-                      selected={platform}
-                      onSelect={setPlatform}
-                      label={t("dialog.connectionSections")}
-                      idPrefix="connections"
-                      className="dialog-tabs settings-platform-tabs"
-                    />
-                  )}
-                  {Fields && (
-                    <Fields
-                      values={values}
-                      errors={errors}
-                      onChange={change}
-                      onAction={(name) => void action(name)}
-                      platform={platform}
-                    />
-                  )}
+                <div
+                  className={`settings-section__body${section === "application" ? " settings-application-body" : ""}`}
+                >
+                  <form
+                    id="settings-section-form"
+                    className="settings-fields-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void save();
+                    }}
+                  >
+                    {Fields && (
+                      <Fields
+                        values={values}
+                        errors={errors}
+                        onChange={change}
+                        onAction={(name) => void action(name)}
+                        platform={page}
+                      />
+                    )}
                   </form>
                   {section === "data" && <ContentPacks />}
                 </div>
               </div>
             )}
+            {editable && (
+              <footer className="pult-actions">
+                <span
+                  role="status"
+                  className={
+                    dirty
+                      ? feedback
+                        ? "field-error"
+                        : "pult-dirty"
+                      : "pult-success"
+                  }
+                >
+                  {feedback || (dirty ? t("settings.sectionDirty") : "")}
+                </span>
+                <Button
+                  type="button"
+                  data-section-reset
+                  disabled={!dirty || busy}
+                  onClick={guard.cancel}
+                >
+                  {t("pult.undo")}
+                </Button>
+                <Button
+                  variant="primary"
+                  type="submit"
+                  form="settings-section-form"
+                  data-section-save
+                  disabled={!dirty || busy}
+                  aria-busy={busy}
+                >
+                  {t(busy ? "shell.saving" : "catalog.save")}
+                </Button>
+              </footer>
+            )}
           </section>
-        </div>
+        </SplitPane>
       </div>
-      <Dialog
-        id="discard-changes-dialog"
-        className="prompt-dialog"
-        open={resetOpen || blocker.state === "blocked"}
-        title={t("dialog.discardUnsavedTitle")}
-        onClose={() => {
-          setResetOpen(false);
-          if (blocker.state === "blocked") blocker.reset();
-        }}
-        actions={
-          <>
-            <Button
-              id="discard-changes-cancel"
-              onClick={() => {
-                setResetOpen(false);
-                if (blocker.state === "blocked") blocker.reset();
-              }}
-            >
-              {t("dialog.keepEditing")}
-            </Button>
-            <Button variant="danger"
-              id="discard-changes-confirm"
-              disabled={busy}
-              onClick={() => {
-                reset();
-                setResetOpen(false);
-                if (blocker.state === "blocked") blocker.proceed();
-              }}
-            >
-              {t("dialog.discardChanges")}
-            </Button>
-          </>
-        }
-      >
-        <p>{t("settings.discardConfirm")}</p>
-      </Dialog>
+      {guard.dialog}
     </section>
   );
 }

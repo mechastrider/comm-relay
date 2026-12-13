@@ -320,6 +320,7 @@ type SessionAchievementGroup struct {
 	ViewerDisplayName string
 	ViewerPortraitURL string
 	AchievementID     string
+	IconAsset         string
 	Revision          int
 	Name              string
 	Description       string

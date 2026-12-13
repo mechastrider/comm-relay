@@ -1,9 +1,8 @@
-import { Button, IconButton } from "../../components/Button";
+import { Button } from "../../components/Button";
 import { useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useWire } from "../../app/runtime";
-import { Modal } from "../../components/Dialog";
 import { ApiError, post, request } from "../../services/api";
 import { useResource } from "../../services/resource";
 import { RecapDetail, RecapHistoryRow, useRecapTime } from "./RecapDetail";
@@ -15,7 +14,7 @@ import type {
   SessionSummary,
 } from "./recap-types";
 
-export function Recap({ onClose }: { onClose: () => void }) {
+export function Recap() {
   const { t } = useLocale();
   const time = useRecapTime();
   const current = useResource<RecapCurrent>("/api/stream-recaps/current");
@@ -51,10 +50,6 @@ export function Recap({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (blocker.state === "blocked") blocker.reset();
   }, [blocker]);
-  const close = () => {
-    if (inFlight.current !== "show" && inFlight.current !== "show-all")
-      onClose();
-  };
   const loadHistory = async (next: string | null) => {
     historyController.current?.abort();
     const controller = new AbortController();
@@ -231,13 +226,11 @@ export function Recap({ onClose }: { onClose: () => void }) {
     if (next === "history" && !historyLoaded) void loadHistory(null);
   };
   return (
-    <Modal
-      open
-      onClose={close}
-      id="live-recap-dialog"
-      className="live-recap-dialog"
-      labelledBy="live-recap-heading"
-      describedBy={
+    <section
+      id="live-recap"
+      className="live-recap"
+      aria-labelledby="live-recap-heading"
+      aria-describedby={
         confirmation ? "live-recap-confirm-description" : "live-recap-status"
       }
     >
@@ -245,18 +238,6 @@ export function Recap({ onClose }: { onClose: () => void }) {
         <h2 id="live-recap-heading" tabIndex={-1}>
           {t("recap.title")}
         </h2>
-        <IconButton
-          id="live-recap-close"
-          className="has-tooltip"
-          disabled={showing}
-          onClick={close}
-          aria-label={t("dialog.close")}
-        >
-          <span aria-hidden="true">×</span>
-          <span className="ui-tooltip" role="tooltip">
-            {t("dialog.close")}
-          </span>
-        </IconButton>
       </header>
       <div
         className="live-recap-dialog__tabs"
@@ -433,7 +414,8 @@ export function Recap({ onClose }: { onClose: () => void }) {
             >
               {t("dialog.cancel")}
             </Button>
-            <Button variant="primary"
+            <Button
+              variant="primary"
               id="live-recap-confirm"
               disabled={busy || !session}
               onClick={() => void mutate("show")}
@@ -492,6 +474,6 @@ export function Recap({ onClose }: { onClose: () => void }) {
           )
         )}
       </footer>
-    </Modal>
+    </section>
   );
 }

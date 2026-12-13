@@ -1,15 +1,16 @@
+import { useViewState } from "../../app/navigation";
 import { Field } from "../../components/Field";
 import { Button, IconButton } from "../../components/Button";
 import { preferenceStorage } from "../../services/storage";
 import { useReportSaveStatus } from "../../app/save-status";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useBlocker, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useNavigation, type Period } from "../../app/navigation";
 import { useRuntime } from "../../app/runtime";
 import { useResource } from "../../services/resource";
 import { NewStream } from "../../components/NewStream";
-import { Dialog } from "../../components/Dialog";
+import { useDraftGuard } from "../../components/useDraftGuard";
 import { PlatformIcons } from "../../components/PlatformIcons";
 import { Portrait } from "./Portrait";
 import { ViewerDetail } from "./ViewerDetail";
@@ -27,18 +28,23 @@ const EMPTY_VIEWERS: Viewer[] = [];
 
 export function Viewers() {
   const { t } = useLocale(),
-    { period, setPeriod, setLiveTab } = useNavigation(),
+    { period, setPeriod } = useNavigation(),
     { subscribe } = useRuntime();
   const navigate = useNavigate();
-  const [search, setSearch] = useState(""),
-    [query, setQuery] = useState(""),
-    [selected, setSelected] = useState("");
+  const [search, setSearch] = useViewState("viewers.search", ""),
+    [query, setQuery] = useState(search.trim()),
+    [selected, setSelected] = useViewState("viewers.selected", "");
   const [sort, setSort] = useState(() => readAudienceSort(preferenceStorage()));
   const [dirty, setDirty] = useState(false),
-    [busy, setBusy] = useState(false),
-    [pending, setPending] = useState<null | string>(null);
+    [busy, setBusy] = useState(false);
   useReportSaveStatus(dirty, busy);
-  const blocker = useBlocker(dirty || busy);
+  const save = useRef<() => Promise<boolean>>(null);
+  const guard = useDraftGuard(dirty, busy, {
+    save: async () => (await save.current?.()) ?? false,
+    reset: () => setDirty(false),
+  });
+  const { lists } = useNavigation();
+  const scroll = useRef<HTMLDivElement>(null);
   const directory = useResource<{ viewers: Viewer[] }>(
     "/api/viewers" + (query ? "?q=" + encodeURIComponent(query) : ""),
   );
@@ -51,12 +57,14 @@ export function Viewers() {
       directory.data.viewers.some((viewer) => viewer.id === selected)
     )
       return;
-    if (dirty || busy) setPending("");
-    else setSelected("");
-  }, [directory.data, directory.loading, selected, dirty, busy]);
+    if (!dirty && !busy) setSelected("");
+  }, [directory.data, directory.loading, selected, dirty, busy, setSelected]);
   const opener = useRef<HTMLElement | null>(null);
-  const [page, setPage] = useState(0);
-  const [pendingPage, setPendingPage] = useState<number | null>(null);
+  const [page, setPage] = useViewState("viewers.page", 0);
+  useEffect(() => {
+    if (directory.data && scroll.current)
+      scroll.current.scrollTop = lists.get("viewers")?.top ?? 0;
+  }, [directory.data, lists]);
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
@@ -82,35 +90,26 @@ export function Viewers() {
     currentPage * PAGE_SIZE,
     (currentPage + 1) * PAGE_SIZE,
   );
-  const goToPage = (next: number) => {
-    if (dirty || busy) {
-      setPendingPage(next);
-      return;
-    }
-    setSelected("");
-    setPage(next);
-  };
+  const goToPage = (next: number) =>
+    guard.request(() => {
+      setSelected("");
+      setPage(next);
+      if (scroll.current) scroll.current.scrollTop = 0;
+    });
   const choose = (id: string) => {
     if (id === selected) return;
-    if (dirty || busy) {
-      setPending(id);
-      return;
-    }
-    setSelected(id);
-    if (!id)
-      requestAnimationFrame(() => {
-        if (opener.current?.isConnected) opener.current.focus();
-        else document.getElementById("audience-table-heading")?.focus();
-      });
+    guard.request(() => {
+      setSelected(id);
+      if (!id)
+        requestAnimationFrame(() => {
+          if (opener.current?.isConnected) opener.current.focus();
+          else document.getElementById("audience-table-heading")?.focus();
+        });
+    });
   };
   const open = (viewer: Viewer, element: HTMLElement) => {
     opener.current = element;
     choose(viewer.id);
-  };
-  const cancel = () => {
-    setPending(null);
-    setPendingPage(null);
-    if (blocker.state === "blocked") blocker.reset();
   };
   const sortHeader = (
     column: "viewer" | "xp" | "messages" | "streams",
@@ -183,8 +182,7 @@ export function Viewers() {
             id="audience-open-leaderboard"
             className="btn-small"
             onClick={() => {
-              setLiveTab("leaderboard");
-              void navigate("/live");
+              void navigate("/live/leaderboard");
             }}
           >
             {t("audience.openLeaderboard")}
@@ -239,7 +237,13 @@ export function Viewers() {
           >
             {t("audience.tableHeading")}
           </h2>
-          <div className="audience-table-body">
+          <div
+            className="audience-table-body"
+            ref={scroll}
+            onScroll={(e) =>
+              lists.set("viewers", { top: e.currentTarget.scrollTop })
+            }
+          >
             <table
               id="audience-viewers-table"
               className="data-table audience-viewers-table"
@@ -346,11 +350,22 @@ export function Viewers() {
                       <td className="audience-viewers-table__platforms">
                         <PlatformIcons platforms={viewer.platforms ?? []} />
                       </td>
-                      <td className="data-table__numeric">{metrics.xp}</td>
-                      <td className="data-table__numeric">
+                      <td
+                        data-label={t("audience.colXP")}
+                        className="data-table__numeric"
+                      >
+                        {metrics.xp}
+                      </td>
+                      <td
+                        data-label={t("audience.colMessages")}
+                        className="data-table__numeric"
+                      >
                         {metrics.messages}
                       </td>
-                      <td className="data-table__numeric">
+                      <td
+                        data-label={t("audience.colStreams")}
+                        className="data-table__numeric"
+                      >
                         {viewer.session_count || 0}
                       </td>
                     </tr>
@@ -437,6 +452,7 @@ export function Viewers() {
         </section>
         {selected && (
           <ViewerDetail
+            saveRef={save}
             key={selected}
             id={selected}
             viewers={viewers}
@@ -452,46 +468,7 @@ export function Viewers() {
           />
         )}
       </div>
-      <Dialog
-        id="discard-changes-dialog"
-        className="prompt-dialog"
-        open={
-          pending !== null ||
-          pendingPage !== null ||
-          blocker.state === "blocked"
-        }
-        onClose={cancel}
-        title={t("dialog.discardUnsavedTitle")}
-        actions={
-          <>
-            <Button
-              id="discard-changes-cancel"
-              onClick={cancel}
-            >
-              {t("dialog.keepEditing")}
-            </Button>
-            <Button variant="danger"
-              id="discard-changes-confirm"
-              disabled={busy}
-              onClick={() => {
-                setDirty(false);
-                if (pendingPage !== null) {
-                  setSelected("");
-                  setPage(pendingPage);
-                  setPendingPage(null);
-                } else if (pending !== null) {
-                  setSelected(pending);
-                  setPending(null);
-                } else if (blocker.state === "blocked") blocker.proceed();
-              }}
-            >
-              {t("dialog.discardChanges")}
-            </Button>
-          </>
-        }
-      >
-        <p>{t("settings.discardConfirm")}</p>
-      </Dialog>
+      {guard.dialog}
     </>
   );
 }

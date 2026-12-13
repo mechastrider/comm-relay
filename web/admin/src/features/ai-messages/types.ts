@@ -54,6 +54,8 @@ export interface AISettings {
   characters: AICharacter[];
 }
 export interface AIJob {
+  platform?: string;
+  message_id?: string;
  keyword?:KeywordRule;
   reaction?: string;
   character_name?: string;

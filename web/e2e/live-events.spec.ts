@@ -58,6 +58,9 @@ test("injected chat events survive hidden tabs, deduplicate, preserve safe text 
   await page
     .locator('#side-primary-navigation [data-workspace-nav="audience"]')
     .click();
+  // The URL changes before React commits the workspace transition.
+  await expect(page.locator("#workspace-audience-heading")).toBeVisible();
+  await expect(page.locator("#recent-messages")).toBeHidden();
   send({
     ...message,
     platform: "youtube",
@@ -66,6 +69,7 @@ test("injected chat events survive hidden tabs, deduplicate, preserve safe text 
   await page
     .locator('#side-primary-navigation [data-workspace-nav="live"]')
     .click();
+  await expect(page.locator("#workspace-live")).toBeVisible();
   await expect(page.locator("#recent-messages > li")).toHaveCount(2);
   send({ type: "message_deleted", platform: "twitch", id: "same-id" });
   await expect(page.locator("#recent-messages > li")).toHaveCount(1);
@@ -131,8 +135,16 @@ for (const width of [1920, 1024, 390]) {
     await expect(page.locator("html")).toHaveAttribute("lang", "ru");
     await page.reload();
     await expect(page.locator("#time-locale")).toHaveValue("ru-RU");
-    await page.locator("#settings-application-tab").focus();
+    const application = page.locator("#settings-application-tab");
+    if (width < 800) {
+      await page.locator(".pult-back").click();
+      await expect(application).toBeFocused();
+    } else {
+      await application.focus();
+    }
     await page.keyboard.press("Home");
+    await expect(page.locator("#settings-platforms-tab")).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(page.locator("#settings-platforms-panel")).toBeVisible();
     expect(
       await page.evaluate(
