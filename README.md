@@ -4,9 +4,17 @@
 
 [![CI](https://github.com/mechastrider/comm-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/mechastrider/comm-relay/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mechastrider/comm-relay?label=release)](https://github.com/mechastrider/comm-relay/releases) ![Go](https://img.shields.io/github/go-mod/go-version/mechastrider/comm-relay) [![License](https://img.shields.io/github/license/mechastrider/comm-relay)](LICENSE) ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue) ![OBS](https://img.shields.io/badge/OBS-Browser%20Source-9146FF?logo=obsstudio&logoColor=white) [![Wails](https://img.shields.io/badge/desktop-Wails%20v2-DF2C2C)](https://wails.io/) [![DonationAlerts](https://img.shields.io/badge/DonationAlerts-Поддержать-FD6535)](https://www.donationalerts.com/r/mechastrider)
 
-**Чат пишет. Эфир отвечает.** В CommRelay вы создаёте ИИ-персонажей со своим голосом и характером. Зрители разговаривают с ними, выполняют задания и запускают эффекты прямо из чата. CommRelay собирает сообщения Twitch, YouTube Live, VK Видео Live и GoodGame на вашем компьютере и показывает происходящее в OBS.
+**Локальный мультичат для стримов с интерактивами и ИИ-персонажами.**
 
-**[Посмотреть демо CommRelay](https://commrelay.mechastrider.ru/)** · [Скачать приложение](https://github.com/mechastrider/comm-relay/releases/latest) · [Настроить персонажей](docs/experimental-ai-messages.md)
+CommRelay объединяет чаты **Twitch, YouTube Live, VK Видео Live и GoodGame** в одном окне. Читайте сообщения со всех площадок, выводите чат поверх игры в OBS и управляйте эфиром прямо из док-панели. Мультичат работает на вашем компьютере, без облачного сервера-посредника.
+
+## Чат пишет. Эфир отвечает.
+
+Превратите зрителей в участников эфира. Награждайте за интересные сообщения, придумывайте задания, настраивайте достижения и звания. Зрители зарабатывают XP, соревнуются в лидерборде и запускают визуальные эффекты прямо из чата.
+
+**Создавайте собственных ИИ-персонажей** с характером, внешностью и голосом. Они встречают зрителей, отвечают на вопросы, помнят разговоры и реагируют на шутки в чате. А их реплики оживают в OBS в виде озвученных баннеров.
+
+**[Посмотреть в действии](https://commrelay.mechastrider.ru/)** · [Скачать CommRelay](https://github.com/mechastrider/comm-relay/releases/latest) · [Руководство пользователя](docs/user-guide.md)
 
 Вега замечает красный ящик у трапа. Вы нажимаете на награду рядом с её сообщением, и в OBS появляется «Зоркий глаз». Вега получает 15 XP и пишет бортмеханику в чат.
 
@@ -14,7 +22,7 @@
 
 ![Фарад отвечает Веге в OBS «Ага. Надеюсь, в том красном ящике были запчасти.»](site/assets/reply.webp)
 
-Чтобы создать своего Фарада, откройте **Интерактив → Персонажи**. Задайте ему роль, портрет, голос и команду. Если добавить слово «двигатель» в реакции, механик сможет вступить в разговор даже без команды.
+Чтобы создать своего Фарада, откройте **Интерактив → Персонажи**. Задайте ему роль, портрет, голос и команду. Если добавить слово «двигатель» в реакции, механик сможет вступить в разговор даже без команды. [Настройка персонажей и модерации](docs/experimental-ai-messages.md)
 
 > [!IMPORTANT]
 > Голосовые ответы экспериментальны. Для них нужны текстовая модель и синтез речи. Провайдеры получают текст и выбранный контекст чата и могут взимать плату. Перед обновлением сделайте резервную копию данных и проверьте [изменения версии](CHANGELOG.md).

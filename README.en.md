@@ -4,15 +4,23 @@
 
 [![CI](https://github.com/mechastrider/comm-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/mechastrider/comm-relay/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mechastrider/comm-relay?label=release)](https://github.com/mechastrider/comm-relay/releases) ![Go](https://img.shields.io/github/go-mod/go-version/mechastrider/comm-relay) [![License](https://img.shields.io/github/license/mechastrider/comm-relay)](LICENSE) ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue) ![OBS](https://img.shields.io/badge/OBS-Browser%20Source-9146FF?logo=obsstudio&logoColor=white) [![Wails](https://img.shields.io/badge/desktop-Wails%20v2-DF2C2C)](https://wails.io/) [![DonationAlerts](https://img.shields.io/badge/DonationAlerts-Поддержать-FD6535)](https://www.donationalerts.com/r/mechastrider)
 
-**Chat writes. Your stream answers.** Create AI characters with their own voices and personalities. Viewers can talk to them, take on challenges and trigger effects from chat. CommRelay brings Twitch, YouTube Live, VK Video Live and GoodGame together on your computer and shows the action in OBS.
+**A local multichat app for livestreams with audience interactions and AI characters.**
 
-**[See the CommRelay demo (Russian)](https://commrelay.mechastrider.ru/)** · [Download the app](https://github.com/mechastrider/comm-relay/releases/latest) · [Set up characters (Russian)](docs/experimental-ai-messages.md)
+CommRelay brings **Twitch, YouTube Live, VK Video Live and GoodGame** chats together in one window. Read messages from every platform, overlay chat on your game in OBS and manage your stream from the OBS dock. The chat runs on your computer without a cloud relay server.
+
+## Chat writes. Your stream answers.
+
+Give viewers a part to play in your stream. Reward helpful messages, set challenges and create achievements and titles. Viewers earn XP, compete on the leaderboard and trigger visual effects right from chat.
+
+**Create your own AI characters** with distinct personalities, looks and voices. They greet viewers, answer questions, remember conversations and react to jokes in chat. Viewers hear the replies and see them on banners in OBS.
+
+**[See it in action (Russian)](https://commrelay.mechastrider.ru/)** · [Download CommRelay](https://github.com/mechastrider/comm-relay/releases/latest) · [User guide (Russian)](docs/user-guide.md)
 
 Vega spots a red crate by the ramp. You click the reward next to her message and “Eagle Eye” appears in OBS. Vega earns 15 XP and asks the ship’s mechanic, `!farad Do you have to fix everything again?`
 
 ![Farad replies in OBS, “Yep. I hope that red crate had spare parts in it.”](site/assets/reply.webp)
 
-Farad is an example of a character you can create in **Interactive → Characters**. Give him a role, portrait, voice and chat command. Add “engine” as a keyword and he can join the conversation even when nobody calls him by name.
+Farad is an example of a character you can create in **Interactive → Characters**. Give him a role, portrait, voice and chat command. Add “engine” as a keyword and he can join the conversation even when nobody calls him by name. [Character setup and moderation (Russian)](docs/experimental-ai-messages.md)
 
 > [!IMPORTANT]
 > Spoken AI replies are experimental. They require a text model and speech synthesis. Providers receive text and selected chat context and may charge for requests. Back up your data and check the [changelog](CHANGELOG.md) before updating.
