@@ -32,8 +32,8 @@
 
 ## Gate: qa
 
-- [ ] Q.1 Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` and `npm run test:e2e`.
-- [ ] Q.2 Run `go test -race ./...`, `golangci-lint run ./...` and `git diff --check`.
+- [x] Q.1 Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` and `npm run test:e2e`.
+- [x] Q.2 Run `go test -race ./...`, `golangci-lint run ./...` and `git diff --check`.
 - [ ] Q.3 Execute qa_plan.md in OBS and desktop, recording results and gaps per platform.
 
 ## Gate: review
