@@ -150,7 +150,9 @@ func (c *Connector) runSession(ctx context.Context, channel string) error {
 	select {
 	case <-ctx.Done():
 		_ = client.Disconnect()
-		<-connectDone
+		if err := <-connectDone; err != nil {
+			clog.Debug(ctx, "twitch connection ended during shutdown", slog.Any("error", err))
+		}
 		return nil
 	case err := <-connectDone:
 		_ = client.Disconnect()

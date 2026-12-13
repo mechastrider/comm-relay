@@ -50,6 +50,36 @@ func editAward(t *testing.T, dir, id, name string) {
 	require.NoError(t, atomicWrite(path, bytesOf(a)))
 }
 
+func TestValidateV2Pack_WhenCheckingAward_ExpectCatalogValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		points int
+		action string
+	}{
+		{"valid award", 5, "present"},
+		{"zero points", 0, "invalid"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			dir := t.TempDir()
+			manifest := []byte("schema_version: 2\npack:\n  slug: test-pack\n")
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "pack.yaml"), manifest, 0o600))
+			require.NoError(t, os.Mkdir(filepath.Join(dir, "awards"), 0o700))
+			record := award{ID: "pilot", Name: "Pilot", Points: tc.points, SplashTemplate: "Well played!"}
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "awards", "pilot.json"), bytesOf(record), 0o600))
+
+			// Act
+			result := transfer(t, nil, Options{Action: "validate", Dir: dir})
+
+			// Assert
+			require.Equal(t, 2, result.Version)
+			require.Equal(t, "test-pack", result.Slug)
+			require.Equal(t, map[string]string{"awards/pilot": tc.action}, actions(result), "%+v", result.Rows)
+			require.Equal(t, tc.action == "invalid", result.HasSkips())
+		})
+	}
+}
+
 func TestIndependentEditsAndConflicts(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	profile := testProfile(t)
