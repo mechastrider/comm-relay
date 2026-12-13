@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { routeDesktopShell } from "./desktop-shell";
 import type { WebSocketRoute } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
@@ -12,17 +12,7 @@ test("desktop-audio starts before a click and keeps browser audio out of the pla
     config.admin.message_sound = { enabled: true, sound: "ping", volume: 0.25 };
     await route.fulfill({ response, json: config });
   });
-  await page.route("http://wails.localhost/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    const files: Record<string, string> = {
-      "/": "cmd/comm-relay-desktop/frontend/index.html",
-      "/bridge.js": "cmd/comm-relay-desktop/frontend/bridge.js",
-      "/message-audio.js": "cmd/comm-relay-desktop/frontend/message-audio.js",
-      "/shared/message-audio.js": "web/shared/message-audio.js",
-    };
-    if (!files[path]) return route.abort();
-    await route.fulfill({ body: await readFile(files[path]), contentType: path === "/" ? "text/html" : "text/javascript" });
-  });
+  await routeDesktopShell(page);
   // Test the real shell/frame protocol. Native WebKit activation itself is
   // covered separately by the GTK harness, not simulated by a Playwright click.
   await page.addInitScript(() => {

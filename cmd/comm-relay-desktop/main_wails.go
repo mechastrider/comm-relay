@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"flag"
@@ -166,7 +167,12 @@ func (a *desktopApp) startup(ctx context.Context) {
 	a.tryNavigateAdmin()
 }
 
-func (a *desktopApp) domReady(_ context.Context) {
+const customTitlebar = goruntime.GOOS == "windows"
+
+func (a *desktopApp) domReady(ctx context.Context) {
+	if customTitlebar {
+		runtime.WindowExecJS(ctx, fmt.Sprintf("window.showTitlebar(%q)", desktopWindowTitle()))
+	}
 	a.navMu.Lock()
 	a.viewReady = true
 	a.navMu.Unlock()
@@ -300,6 +306,7 @@ func main() {
 	}
 	err := wails.Run(&options.App{
 		Title:             desktopWindowTitle(),
+		Frameless:         customTitlebar,
 		Width:             1100,
 		Height:            760,
 		MinWidth:          800,
@@ -310,6 +317,11 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Assets: frontendAssets,
 			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/appicon.png" {
+					w.Header().Set("Content-Type", "image/png")
+					http.ServeContent(w, r, "appicon.png", time.Time{}, bytes.NewReader(appIcon))
+					return
+				}
 				if r.URL.Path != "/shared/message-audio.js" {
 					http.NotFound(w, r)
 					return
