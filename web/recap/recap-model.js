@@ -84,6 +84,8 @@ export function normalizeRecapSnapshot(value) {
       return {
         viewer_display_name: text(group.viewer_display_name, ""),
         viewer_portrait_url: safePortrait(group.viewer_portrait_url),
+        icon_asset: typeof group.icon_asset === "string" && !group.icon_asset.includes("..") &&
+          /^[a-z0-9][a-z0-9._-]{0,127}.(svg|png|jpe?g)$/i.test(group.icon_asset) ? group.icon_asset : "",
         name: text(group.name, ""),
         description: text(group.description, ""),
         count: positive(group.count),

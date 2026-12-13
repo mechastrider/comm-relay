@@ -420,6 +420,7 @@ export default {
   "characters.previewPaused": "Admission paused after a provider error. Open the queue, resume admission, then try the preview again.",
   "ai.testSuccess": "Connection verified. Response time was {elapsed} ms.",
   "ai.dispatchedHint": "Dispatched means the event was sent, not confirmed audible playback. History is never replayed.",
+  "ai.reviewEmpty": "No messages awaiting approval.",
   "ai.empty": "No messages yet. Viewers can send !say followed by text when enabled.",
   "ai.more": "Load older jobs",
   "ai.clearWarning": "Completed AI history entries will be permanently removed.",

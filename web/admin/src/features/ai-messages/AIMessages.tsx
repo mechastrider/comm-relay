@@ -307,11 +307,13 @@ export function AIMessages({
           </option>
         ))}
       </select>
-      <p className="field-hint">{t("ai.dispatchedHint")}</p>
+      {tab === "recent" && <p className="field-hint">{t("ai.dispatchedHint")}</p>}
       {!page ? (
         <p role="status">{t("state.loading")}</p>
       ) : jobs.length === 0 ? (
-        <p className="notice">{t("ai.empty")}</p>
+        <p className="empty-state" role="status">
+          {t(kind || target ? "pult.noResults" : tab === "review" ? "ai.reviewEmpty" : "ai.empty")}
+        </p>
       ) : (
         <ul className="ai-jobs">
           {jobs.map((job) => (
@@ -779,9 +781,9 @@ export function AIMessages({
                 </div>
                 <div className="pult-actions">{actions}</div>
               </section>
-            ) : (
+            ) : jobs.length > 0 ? (
               <p className="empty-state">{t("pult.select")}</p>
-            )}
+            ) : null}
           </SplitPane>
         )}
       </section>

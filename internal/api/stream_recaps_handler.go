@@ -333,6 +333,7 @@ type sessionAchievementGroupResponse struct {
 	ViewerDisplayName string `json:"viewer_display_name"`
 	ViewerPortraitURL string `json:"viewer_portrait_url,omitempty"`
 	AchievementID     string `json:"achievement_id"`
+	IconAsset         string `json:"icon_asset,omitempty"`
 	Revision          int    `json:"revision"`
 	Name              string `json:"name"`
 	Description       string `json:"description"`
@@ -422,6 +423,7 @@ func sessionDetailFromStore(detail *store.SessionDetail, snapshot *recap.Snapsho
 			ViewerDisplayName: group.ViewerDisplayName,
 			ViewerPortraitURL: group.ViewerPortraitURL,
 			AchievementID:     group.AchievementID,
+			IconAsset:         group.IconAsset,
 			Revision:          group.Revision,
 			Name:              group.Name,
 			Description:       group.Description,

@@ -137,7 +137,7 @@ test("AI settings save incomplete setup and protect unsaved changes", async ({
   await expect(page.locator("#workspace-live")).toBeVisible();
   await page.goto(runtime.url + "/#/interactive/queue");
   await expect(
-    page.getByText("No messages yet.", { exact: false }),
+    page.getByText("No messages awaiting approval."),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -3,6 +3,7 @@ package store_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -28,6 +29,12 @@ func openTestStoreWithLocale(t *testing.T, locale string) (*store.Store, string)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, s.Close())
+		// SQLite files can briefly remain pending deletion on Windows.
+		if runtime.GOOS == "windows" {
+			require.EventuallyWithT(t, func(c *assert.CollectT) {
+				assert.NoError(c, os.RemoveAll(dir))
+			}, time.Second, 10*time.Millisecond)
+		}
 	})
 
 	return s, path

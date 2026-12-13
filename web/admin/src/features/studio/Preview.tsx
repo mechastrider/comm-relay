@@ -48,7 +48,7 @@ export function Preview({
   }));
   const [overflow, setOverflow] = useState(false),
     [replay, setReplay] = useState(0),
-    [copyStatus, setCopyStatus] = useState("");
+    [failedCopyURL, setFailedCopyURL] = useState("");
   const [readyURL, setReadyURL] = useState(""),
     [failedURL, setFailedURL] = useState("");
   const width = Math.max(240, Math.min(3840, Number(options.width) || 640)),
@@ -190,12 +190,14 @@ export function Preview({
             ? "error"
             : "loading"
       }
-      copyStatus={copyStatus}
+      copyStatus={failedCopyURL && (failedCopyURL === follow || failedCopyURL === pinned) ? t("obs.copyManual") : ""}
       copy={(id) => {
         const input = document.getElementById(id) as HTMLInputElement | null;
-        void copyText(input?.value ?? follow, input).then((ok) =>
-          {setCopyStatus(ok?"":t("obs.copyFailed"));if(ok)toast(t("obs.copyCopied"))},
-        );
+        const value = input?.value ?? follow;
+        void copyText(value, input).then((ok) => {
+          setFailedCopyURL(ok ? "" : value);
+          if (ok) toast(t("obs.copyCopied"));
+        });
       }}
     >
       {surface === "alerts" && <div className="ai-actions">

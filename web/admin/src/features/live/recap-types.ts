@@ -16,6 +16,7 @@ export interface RecapAchievement {
   viewer_display_name: string;
   viewer_portrait_url?: string;
   achievement_id: string;
+  icon_asset?: string;
   name: string;
   description?: string;
   count: number;
