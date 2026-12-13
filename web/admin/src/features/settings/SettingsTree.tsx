@@ -26,16 +26,109 @@ const labels: Record<string, string> = {
 };
 const hints: Record<string, string[]> = {
   server: ["settings.serverPort"],
-  proxy: ["conn.socks5Intro"],
-  llm: ["ai.model", "ai.timeout", "ai.base_url"],
-  tts: ["ai.model", "ai.timeout", "ai.base_url"],
-  application: ["pult.appSearch"],
-  data: ["pult.dataSearch"],
-  speech: ["ai.policy"],
-  twitch: ["pult.channel"],
-  youtube: ["pult.channel"],
-  vk: ["pult.channel"],
-  goodgame: ["pult.channel"],
+  proxy: [
+    "conn.proxyAddress",
+    "conn.username",
+    "conn.password",
+    "conn.socks5Proxy",
+  ],
+  llm: [
+    "ai.model",
+    "ai.provider",
+    "ai.outputMode",
+    "ai.timeout",
+    "ai.base_url",
+    "ai.keyHelp",
+  ],
+  tts: ["ai.model", "ai.timeout", "ai.base_url", "ai.keyHelp"],
+  data: [
+    "pult.dataSearch",
+    "iface.viewerStats",
+    "iface.activityIntervalSeconds",
+    "iface.activitySessionLimit",
+    "iface.activityXP",
+    "iface.buffsPerAwardPerViewer",
+    "iface.buffMaxUniqueViewers",
+    "iface.dayResetHour",
+    "iface.streamerDisplayName",
+    "iface.hideCommandMessages",
+    "iface.hideCommandCooldownOverlay",
+    "iface.customAvatarsEnabled",
+    "leaderboardVisibility.heading",
+    "leaderboardVisibility.policy",
+    "leaderboardVisibility.policyAlways",
+    "leaderboardVisibility.policyAutomatic",
+    "leaderboardVisibility.policyOnRequest",
+    "leaderboardVisibility.displaySeconds",
+    "leaderboardVisibility.cooldownSeconds",
+    "leaderboardVisibility.dirtyIntervalSeconds",
+    "leaderboardVisibility.showOnAward",
+    "leaderboardVisibility.showOnRankChange",
+  ],
+  application: [
+    "pult.appSearch",
+    "iface.language",
+    "sound.alertTone",
+    "sound.playCommands",
+    "sound.test",
+    "sound.playOnMessage",
+    "sound.volume",
+    "sound.soundType",
+    "sound.chime",
+    "sound.ping",
+    "sound.soft",
+    "sound.alert",
+    "rich.emoteProviders",
+    "rich.twitchEmotes",
+    "rich.youtubeEmoji",
+    "rich.vkEmoji",
+    "rich.ffz",
+    "rich.bttv",
+    "rich.sevenTv",
+    "rich.imagePreviews",
+    "rich.enablePreviews",
+    "rich.allowedHosts",
+    "rich.maxWidth",
+    "rich.maxHeight",
+    "rich.maxPerMessage",
+  ],
+  speech: [
+    "ai.policy",
+    "ai.context",
+    "ai.denylist",
+    "ai.chatContext.title",
+    "ai.chatContext.dialogue_pairs",
+    "ai.chatContext.dialogue_bytes",
+    "ai.chatContext.recent_messages",
+    "ai.chatContext.recent_window_seconds",
+    "ai.chatContext.twitchQuote",
+    "ai.limits",
+    "ai.limit.input_max_chars",
+    "ai.limit.speech_max_chars",
+    "ai.limit.banner_hold_seconds",
+    "ai.limit.audio_max_seconds",
+    "ai.limit.viewer_cooldown_seconds",
+    "ai.limit.global_interval_seconds",
+    "ai.limit.queue_capacity",
+    "ai.limit.lifetime_seconds",
+    "ai.limit.review_capacity",
+    "ai.limit.review_ttl_seconds",
+    "ai.limit.keyword_air_pause_seconds",
+    "ai.limit.keyword_requests_per_hour",
+  ],
+  twitch: ["pult.channel", "conn.channel"],
+  youtube: [
+    "pult.channel",
+    "conn.channelHandle",
+    "conn.connectionMode",
+    "conn.chatTransport",
+    "conn.oauthClientId",
+    "conn.oauthClientSecret",
+    "conn.liveVideoUrl",
+    "conn.useSocks5",
+  ],
+  vk: ["pult.channel", "conn.channelSlug", "conn.useSocks5"],
+  goodgame: ["pult.channel", "conn.channel"],
 };
 export function resolvePage(route?: string, leaf?: string) {
   const section = Object.hasOwn(groups, route ?? "")
@@ -62,12 +155,23 @@ export function SettingsTree({
   const [closed, setClosed] = useState<string[]>([]);
   const entries = Object.entries(groups).map(([group, items]) => {
     const title = t("settings.section." + group);
-    const matches = items.filter((item) =>
-      [title, pageTitle(item, t), ...(hints[item] ?? []).map((k) => t(k))]
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(filter),
-    );
+    const matches = items.filter((item) => {
+      const labels = [
+        title,
+        pageTitle(item, t),
+        ...(hints[item] ?? []).map((k) => t(k)),
+      ];
+      // Match word starts so "ключ" does not match "подключение".
+      return labels.some(
+        (label) =>
+          label
+            .toLocaleLowerCase()
+            .split(/[^\p{L}\p{N}]+/u)
+            .some((word) => word.startsWith(filter)) ||
+          label.toLocaleLowerCase().startsWith(filter) ||
+          (filter.includes(" ") && label.toLocaleLowerCase().includes(filter)),
+      );
+    });
     if (!matches.length) return null;
     const expanded = !!filter || !closed.includes(group);
     return (

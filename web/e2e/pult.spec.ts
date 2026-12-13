@@ -187,6 +187,7 @@ test("Pult recalls routes, protects Back and respects direct links", async ({
   await expect(page).toHaveURL(runtime.url + "/#/awards");
   await page.locator("#awards-create-button").click();
   await page.locator("#award-name-input").fill("Back test");
+  await expect(page.locator("#footer-settings-state")).toHaveClass(/settings-state--dirty/);
   await page.keyboard.press("Alt+ArrowLeft");
   await page.locator("#discard-changes-cancel").click();
   await expect(page.locator("#discard-changes-dialog")).not.toBeVisible();

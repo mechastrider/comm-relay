@@ -111,6 +111,8 @@ test("React catalog CRUD, aliases, action-specific payload and draft navigation"
   await page.locator("#commands-create-button").click();
   await page.locator("#command-trigger-input").fill("reactcheck");
   await page.locator("#command-aliases-input").fill("reactalias");
+  await expect(page.locator("#command-trigger-input")).toHaveValue("reactcheck");
+  await expect(page.locator("#command-aliases-input")).toHaveValue("reactalias");
   await page.locator("#command-action-input").selectOption("show_leaderboard");
   await page.locator("#commands-save-button").click();
   const created = page.locator('#commands-list [role="option"]', {

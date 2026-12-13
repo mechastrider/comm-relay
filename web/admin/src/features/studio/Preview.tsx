@@ -63,12 +63,15 @@ export function Preview({
       locale,
       period,
     ) + (dialogue ? "&scenario=character_reply" : surface === "alerts" ? "&scenario=achievement" : "");
-  const [presetURL, setURL] = useState(desired);
+  // Debounce edits within a surface. When switching sources, mounting the
+  // previous URL even briefly starts a request that the new frame cancels.
+  const [sample, setSample] = useState({ surface, url: desired });
+  const presetURL = sample.surface === surface ? sample.url : desired;
   const url = effectPreview ? effectPreview.url + "&preview_background=" + encodeURIComponent(options.background) : presetURL;
   useEffect(() => {
-    const timer = setTimeout(() => setURL(desired), 120);
+    const timer = setTimeout(() => setSample({ surface, url: desired }), 120);
     return () => clearTimeout(timer);
-  }, [desired]);
+  }, [desired, surface]);
   const identity = scenario + (settings.data ? ":configured" : "") + url + ":" + (effectPreview?.revision ?? replay);
   useEffect(() => {
     const timer = setTimeout(() => setFailedURL(identity), 8000);

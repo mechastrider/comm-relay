@@ -509,7 +509,8 @@ export function Characters() {
                       disabled={
                         dirty || busy || config.host_id === character.id
                       }
-                      onClick={() => {
+                      onClick={(event) => {
+                        event.currentTarget.focus();
                         setError("");
                         setDeleting(true);
                       }}

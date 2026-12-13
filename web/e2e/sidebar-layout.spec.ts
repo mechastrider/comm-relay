@@ -37,7 +37,7 @@ for (const width of [1100, 800]) {
   });
 }
 
-for (const width of [1100, 800, 390]) {
+for (const width of [1100, 861, 860, 800, 390]) {
   test(`workspace headings and tabs keep their origin at ${width}`, async ({
     page,
     runtime,

@@ -3,10 +3,12 @@ import {
   useContext,
   useCallback,
   useState,
+  useEffect,
   type ReactNode,
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { useReportSaveStatus } from "./save-status";
 export type Period = "session" | "day" | "all";
 interface ContractDraft {
   title: string;
@@ -30,6 +32,20 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     rewardID: "",
     points: "30",
   });
+  // A task stays in memory across routes, including when its form unmounts.
+  const pending = !!(
+    contractDraft.title ||
+    contractDraft.objective ||
+    contractDraft.rewardID ||
+    contractDraft.points !== "30"
+  );
+  useReportSaveStatus(pending);
+  useEffect(() => {
+    if (!pending) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pending]);
   const [period, setPeriod] = useState<Period>("session");
   const [views] = useState(() => new Map<string, unknown>());
   const [lists] = useState<Navigation["lists"]>(() => new Map());

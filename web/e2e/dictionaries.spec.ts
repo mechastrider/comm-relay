@@ -15,7 +15,7 @@ test("edit and restore a shared dictionary", async ({ page, runtime }, info) => 
   await page.getByLabel("Reference text").fill("Example lore");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: /saved/i }),
+    page.locator(".pult-actions .pult-success").filter({ hasText: /saved/i }),
   ).toBeVisible();
   await page.screenshot({path: info.outputPath("dictionary-desktop.png")});
   await runtime.restart();

@@ -484,6 +484,19 @@ body {
   display: none;
 }
 
+/* Keep the author and platform together. The second row reserves enough
+   space for four independent actions even with a scrollbar at 300px. */
+@media (max-width: 449px) {
+  .message-list__meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 4px;
+  }
+  .message-list__user { grid-area: 1 / 1 / 2 / 3; margin-right: 80px; }
+  .message-list__platform { grid-area: 1 / 2; justify-self: end; }
+  .message-list__time { grid-area: 2 / 1; }
+  .message-list__actions { grid-area: 2 / 2; justify-self: end; }
+}
 @media (max-width: 320px) {
   .leaderboard-toolbar {
     padding: 7px;

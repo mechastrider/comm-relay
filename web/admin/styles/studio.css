@@ -455,7 +455,7 @@
 
 .duration-chip[aria-checked="true"] {
   border-color: var(--amber);
-  background: var(--amber-dim, rgba(240, 180, 41, 0.12));
+  background: var(--pult-active);
 }
 
 .field-label {
@@ -1121,10 +1121,16 @@
     padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
   }
 
+  .studio-preview-mount .overlay-preview-stage {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    flex: none;
+  }
   .studio-layout > .pult-divider {display:none}
   .studio-layout,
   .studio-surface-rail--collapsed .studio-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--primitive-space-4);
     grid-template-rows: auto auto auto;
     flex: 0 0 auto;

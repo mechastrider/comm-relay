@@ -52,8 +52,7 @@ export interface PublicConfig {
 }
 export interface ConnectorStatus {
   enabled: boolean;
-  connected: boolean;
-  status?: string;
+  state: "disabled" | "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
   error?: string;
   last_error?: string;
   [key: string]: unknown;

@@ -29,6 +29,7 @@ export class NetworkError extends Error {
 export async function request<T>(
   path: string,
   init: RequestInit = {},
+  onHeaders?: (headers: Headers) => void,
 ): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData))
@@ -62,6 +63,7 @@ export async function request<T>(
       typeof details.code === "string" ? details.code : undefined,
     );
   }
+  onHeaders?.(response.headers);
   return body as T;
 }
 

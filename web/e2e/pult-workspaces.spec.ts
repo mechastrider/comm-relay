@@ -49,6 +49,7 @@ test("history navigates within filtered entries and restores its split and list 
   await page.setViewportSize({ width: 1280, height: 740 });
   await list.getByRole("button", { name: /User 8 / }).click();
   await page.goto(runtime.url + "/#/interactive/commands");
+  await expect(page.locator("#interactive-commands-panel")).toBeVisible();
   await page.goBack();
   await expect(active).toContainText("User 8");
   await expect(list.locator("select").first()).toHaveValue("speech");
@@ -252,6 +253,8 @@ for (const locale of ["ru-RU", "en-GB"]) {
               page.locator("#audience-viewers-table-body"),
             ).toBeVisible();
           }
+          if (width === 390)
+            await expect(page.locator('.pult-split[data-pane="both"]')).toHaveCount(0);
           const overflow = await page
             .locator(
               ".pult-split:visible,.pult-detail:visible,.pult-actions:visible,.profile-layout:visible,.studio-layout:visible,.live-recap:visible,.audience-table-region:visible",

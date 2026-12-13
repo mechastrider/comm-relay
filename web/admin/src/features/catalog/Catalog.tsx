@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   type Ref,
   useRef,
   useState,
@@ -125,23 +126,26 @@ export function Catalog({ kind }: { kind: Kind }) {
     reset,
     save: async () => (await editor.current?.save()) ?? false,
   });
+  // Focus the newly mounted editor before the operator can move to the
+  // next field. A deferred focus could redirect the next keystrokes.
+  const focusSelection = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = focusSelection.current;
+    if (!id || id !== activeID) return;
+    focusSelection.current = null;
+    const row = refs.current.get(id);
+    if (row?.offsetWidth) row.focus();
+    else document.getElementById(
+      kind === "commands" ? "command-trigger-input" : "award-name-input",
+    )?.focus();
+  }, [activeID, detail, kind, selected]);
   const select = (id: string, open = true) => {
     if (busy) return;
     const show = () => {
       setDetail(open);
       setFeedback("");
+      focusSelection.current = id;
       setSelected(id);
-      requestAnimationFrame(() => {
-        refs.current.get(id)?.focus();
-        if (id === "__new__" || !refs.current.get(id)?.offsetWidth)
-          document
-            .getElementById(
-              kind === "commands"
-                ? "command-trigger-input"
-                : "award-name-input",
-            )
-            ?.focus();
-      });
     };
     if (id === activeID) show();
     else guard.request(show);
@@ -461,7 +465,7 @@ function Editor({
     setErrors((previous) => ({ ...previous, [key]: message })),
   );
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onState(dirty, busy || media.uploading);
   }, [dirty, busy, media.uploading, onState]);
   const focusError = (fields: Record<string, string>) =>

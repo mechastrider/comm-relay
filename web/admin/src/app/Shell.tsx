@@ -201,6 +201,10 @@ export function Shell() {
     const label = t(key);
     return label === key ? state.replaceAll("_", " ") : label;
   }
+  const issues = Object.values(diagnostics?.connectors ?? {}).filter(
+    ({ enabled, state }) =>
+      enabled && ["disconnected", "reconnecting", "error"].includes(state),
+  ).length;
   const sidebarKey = collapsed
     ? "shell.expandSidebar"
     : "shell.collapseSidebar";
@@ -210,6 +214,7 @@ export function Shell() {
         <a
           className={mobile ? "shell-nav__link" : "shell-nav__link has-tooltip"}
           href={"#" + item}
+          tabIndex={0}
           data-workspace-nav={item}
           aria-label={t("nav." + item)}
           aria-current={workspace === item ? "page" : undefined}
@@ -344,10 +349,13 @@ export function Shell() {
               data-i18n-aria-label="shell.diagnostics"
               onClick={() => void navigate("/settings/diagnostics")}
               aria-label={t("shell.diagnostics")}
+              aria-describedby={issues ? "connector-issues" : undefined}
             >
               <span className="pult-diagnostics-text">
                 {t("shell.diagnostics")}
               </span>
+              {issues > 0 && <span id="connector-issues" className="connector-issues"
+                aria-label={t("shell.issues", {count: String(issues)})}>{issues}</span>}
               <span
                 className="ui-tooltip"
                 role="tooltip"

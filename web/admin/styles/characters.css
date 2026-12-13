@@ -21,16 +21,9 @@
 .character-content code { overflow-wrap: anywhere; }
 .character-content textarea { resize: vertical; }
 @media (min-width: 861px) {
-  .interactive-workspace:has(> #interactive-characters-panel) {
-    padding-inline: 0;
-  }
-
-  .interactive-workspace:has(> #interactive-characters-panel) > header,
   #interactive-characters-panel {
+    margin-inline: calc(-1 * var(--primitive-space-5));
     padding-inline: var(--primitive-space-5);
-  }
-
-  #interactive-characters-panel {
     scrollbar-gutter: auto;
   }
 }
