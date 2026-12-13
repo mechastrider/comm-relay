@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { routeDesktopShell } from "./desktop-shell";
 
 for (const width of [1240, 390]) {
   test(
@@ -95,19 +96,7 @@ test("desktop close restores the edited field on Escape", async ({
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "userAgent", { value: "Windows" }),
   );
-  const shell = "cmd/comm-relay-desktop/frontend/";
-  await page.route("http://wails.localhost/", (route) =>
-    route.fulfill({ path: shell + "index.html" }),
-  );
-  await page.route("http://wails.localhost/bridge.js", (route) =>
-    route.fulfill({ path: shell + "bridge.js" }),
-  );
-  await page.route("http://wails.localhost/message-audio.js", (route) =>
-    route.fulfill({ path: shell + "message-audio.js" }),
-  );
-  await page.route("http://wails.localhost/shared/message-audio.js", (route) =>
-    route.fulfill({ path: "web/shared/message-audio.js" }),
-  );
+  await routeDesktopShell(page);
   await page.goto("http://wails.localhost/");
   await page.evaluate((url) => {
     Reflect.set(window, "go", {
