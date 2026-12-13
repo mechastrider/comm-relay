@@ -1,0 +1,54 @@
+body:has(#titlebar:not([hidden])) {
+  --caption: 34px;
+  background: #171719;
+  color-scheme: dark;
+}
+
+/* Wails listens for mouse movement in the top document. Keep the iframe's
+   outer gutter available for native edge and corner resizing. */
+body:has(#titlebar:not([hidden])):not(.maximized)::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    6px 6px, 6px calc(100% - 6px), calc(100% - 6px) calc(100% - 6px),
+    calc(100% - 6px) 6px, 6px 6px);
+}
+
+#titlebar:not([hidden]) {
+  position: fixed;
+  inset: 0 0 auto;
+  display: flex;
+  height: var(--caption);
+  background: #171719;
+  color: #d9d9dd;
+  box-shadow: inset 0 -1px #333338;
+  user-select: none;
+}
+
+#caption {
+  --wails-draggable: drag;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 12px;
+  font: 600 12px "Segoe UI", sans-serif;
+  letter-spacing: .3px;
+}
+
+#caption > * { pointer-events: none; }
+#titlebar button {
+  width: 46px;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+#titlebar button:hover { background: #333338; }
+#titlebar button:active { background: #444448; }
+#titlebar #close:hover { background: #c42b1c; color: white; }
+#titlebar button:focus-visible { outline: 2px solid #ff7627; outline-offset: -3px; }
+#titlebar svg { width: 12px; fill: none; stroke: currentColor; }
+.maximized .expand, body:not(.maximized) .restore { display: none; }
