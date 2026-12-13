@@ -1,0 +1,1 @@
+Add a nullable JSON phrase rule to commands. SQL NULL means no configuration. Preserve an omitted rule on updates to effects for legacy clients and packs. Store only authored settings. Runtime deadlines remain profile-local and ephemeral.

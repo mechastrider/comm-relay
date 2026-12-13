@@ -1,7 +1,10 @@
+import {FieldHelp} from "../../components/FieldHelp";
+import { SuggestionInput } from "../../components/SuggestionInput";
 import { CredentialField } from "../../components/CredentialField";
 import { translateAIError } from "./errors";
 import {
   useId,
+  useState,
   cloneElement,
   isValidElement,
   type ReactElement,
@@ -12,11 +15,26 @@ import { Button } from "../../components/Button";
 import { Field, FormSection } from "../../components/Field";
 import {
   presets,
+  type AIChatContextSettings,
   type AISettings,
-  type AICharacter,
 } from "./types";
 
-function AISection({
+const limitMax: Record<string, number> = { banner_hold_seconds: 60, keyword_air_pause_seconds: 3600, keyword_requests_per_hour: 3600 };
+const chatContextDefaults: AIChatContextSettings = {
+  dialogue_pairs: 3,
+  dialogue_bytes: 3000,
+  twitch_quote: false,
+  recent_messages: 0,
+  recent_window_seconds: 60,
+};
+const chatContextFields = [
+  { key: "dialogue_pairs", min: 0, max: 20 },
+  { key: "dialogue_bytes", min: 1, max: 24000 },
+  { key: "recent_messages", min: 0, max: 20 },
+  { key: "recent_window_seconds", min: 1, max: 3600 },
+] as const;
+
+export function AISection({
   title,
   children,
 }: {
@@ -36,34 +54,42 @@ function AISection({
 
 export function AIField({
   label,
+  help,
   error,
   children,
 }: {
   label: string;
+  help?:string;
   error?: string;
   children: ReactNode;
 }) {
   const id = useId();
   const { t } = useLocale();
+  const [validation, setValidation] = useState("");
+  const message = error || validation;
   const control = isValidElement(children)
     ? cloneElement(
         children as ReactElement<{
           id?: string;
+          onInvalid?: (event: React.InvalidEvent<HTMLInputElement>) => void;
+          onInput?: () => void;
           "aria-describedby"?: string;
           "aria-invalid"?: boolean;
         }>,
         {
           id,
-          "aria-describedby": error ? id + "-error" : undefined,
-          "aria-invalid": !!error,
+          onInvalid: (event) => setValidation(event.currentTarget.validationMessage),
+          onInput: () => setValidation(""),
+          "aria-describedby": message ? id + "-error" : undefined,
+          "aria-invalid": !!message,
         },
       )
     : children;
   return (
     <Field>
-      <label htmlFor={id}>{label}</label>
+      {help ? <div className="field-help-heading"><label htmlFor={id}>{label}</label><FieldHelp label={label} text={help}/></div> : <label htmlFor={id}>{label}</label>}
       {control}
-      {error && (
+      {message && (
         <p
           id={id + "-error"}
           role="alert"
@@ -71,7 +97,7 @@ export function AIField({
           data-ai-error
           tabIndex={-1}
         >
-          {translateAIError(error, t)}
+          {error ? translateAIError(error, t) : validation}
         </p>
       )}
     </Field>
@@ -86,6 +112,8 @@ export interface ImageCommand {
 }
 export function AIFields({
   value,
+  savedProviders,
+  profileKind,
   change,
   surface,
   errors,
@@ -94,18 +122,11 @@ export function AIFields({
   change: (next: AISettings) => void;
   surface: string;
   errors: Record<string, string>;
-  credentials?: Record<string, boolean>;
+  profileKind?: "llm" | "tts";
+  savedProviders?: Pick<AISettings, "llm" | "tts">;
 }) {
   const { t } = useLocale();
-  const id = useId();
-  function character(index: number, patch: Partial<AICharacter>) {
-    change({
-      ...value,
-      characters: value.characters.map((item, i) =>
-        i === index ? { ...item, ...patch } : item,
-      ),
-    });
-  }
+  const chatContext = value.chat_context ?? chatContextDefaults;
   return (
     <>
       {errors["ai_messages"] && (
@@ -114,7 +135,7 @@ export function AIFields({
         </p>
       )}
       {surface === "providers" &&
-        (["llm", "tts"] as const).map((kind) => {
+        (["llm", "tts"] as const).filter(k=>!profileKind||k===profileKind).map((kind) => {
           const profile = value[kind];
           const update = (patch: Partial<typeof profile>) =>
             change({ ...value, [kind]: { ...profile, ...patch } });
@@ -148,31 +169,30 @@ export function AIFields({
                   label={t("ai." + key)}
                   error={errors[`ai_messages.${kind}.${key}`]}
                 >
-                  <input
-                    type="text"
-                    list={
-                      kind === "tts" && key === "model"
-                        ? id + "-tts-models"
-                        : undefined
-                    }
-                    value={profile[key]}
-                    aria-invalid={!!errors[`ai_messages.${kind}.${key}`]}
-                    onChange={(e) => update({ [key]: e.target.value })}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
+                  {kind === "tts" && key === "model" ? (
+                    <SuggestionInput
+                      type="text"
+                      suggestions={["eleven_v4", "eleven_v4_turbo", "eleven_v3"]}
+                      value={profile.model}
+                      onValue={(model) => update({ model })}
+                      spellCheck={false}
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={profile[key]}
+                      onChange={(e) => update({ [key]: e.target.value })}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  )}
                 </AIField>
               ))}
-              {kind === "tts" && (
-                <datalist id={id + "-tts-models"}>
-                  {["eleven_v4", "eleven_v4_turbo", "eleven_v3"].map(
-                    (model) => (
-                      <option key={model} value={model} />
-                    ),
-                  )}
-                </datalist>
+              {profile.base_url === savedProviders?.[kind].base_url ? (
+                <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
+              ) : (
+                <p className="field-hint" role="status">{t("ai.credential.unsaved")}</p>
               )}
-              <CredentialField key={profile.base_url} kind={kind} endpoint={profile.base_url} />
               <AIField
                 label={t("ai.timeout")}
                 error={errors[`ai_messages.${kind}.timeout_seconds`]}
@@ -181,6 +201,7 @@ export function AIFields({
                   type="number"
                   min={1}
                   max={kind === "llm" ? 60 : 120}
+                  aria-invalid={!!errors["ai_messages."+kind+".timeout_seconds"]}
                   value={profile.timeout_seconds}
                   onChange={(e) =>
                     update({ timeout_seconds: Number(e.target.value) })
@@ -208,6 +229,7 @@ export function AIFields({
             <textarea
               rows={3}
               maxLength={4000}
+              placeholder={t("ai.streamExample")}
               value={value.stream_context}
               onChange={(e) =>
                 change({ ...value, stream_context: e.target.value })
@@ -242,7 +264,7 @@ export function AIFields({
             return (
               <FormSection key={index} title={"!" + cmd.trigger}>
                 <AIField label={t("ai.trigger")}>
-                  <input
+                  <input type="text"
                     value={cmd.trigger}
                     onChange={(e) =>
                       update({ trigger: e.target.value.replace(/^!/, "") })
@@ -305,18 +327,38 @@ export function AIFields({
         </AISection>
       )}
       {surface === "speech" && (
-        <AISection title={t("ai.useSpeech")}>
-          {value.characters.map((ch, index) => (
-            <label key={ch.id} className="checkbox">
+        <AISection title={t("ai.chatContext.title")}>
+          <p className="field-hint">{t("ai.chatContext.hint")}</p>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              name="twitch_quote"
+              checked={chatContext.twitch_quote}
+              onChange={(e) =>
+                change({ ...value, chat_context: { ...chatContext, twitch_quote: e.target.checked } })
+              }
+            />
+            <span>{t("ai.chatContext.twitchQuote")}</span>
+          </label>
+          {chatContextFields.map(({ key, min, max }) => (
+            <AIField
+              key={key}
+              label={t("ai.chatContext." + key)}
+              help={t("ai.chatContext.help." + key)}
+              error={errors["ai_messages.chat_context." + key]}
+            >
               <input
-                type="checkbox"
-                checked={!ch.speech_disabled}
+                type="number"
+                name={key}
+                min={min}
+                max={max}
+                required
+                value={chatContext[key]}
                 onChange={(e) =>
-                  character(index, { speech_disabled: !e.target.checked })
+                  change({ ...value, chat_context: { ...chatContext, [key]: Number(e.target.value) } })
                 }
               />
-              {ch.label}
-            </label>
+            </AIField>
           ))}
         </AISection>
       )}
@@ -327,14 +369,15 @@ export function AIFields({
             <AIField
               key={key}
               label={t("ai.limit." + key)}
+              help={t("ai.limitHelp."+key)}
               error={errors["ai_messages.limits." + key]}
             >
               <input
                 type="number"
                 min={
-                  key === "banner_hold_seconds" || key.includes("cooldown") || key.includes("interval") ? 0 : 1
+                  key === "keyword_air_pause_seconds" || key === "banner_hold_seconds" || key.includes("cooldown") || key.includes("interval") ? 0 : 1
                 }
-                max={key === "banner_hold_seconds" ? 60 : undefined}
+                max={limitMax[key]}
                 value={n}
                 aria-invalid={!!errors["ai_messages.limits." + key]}
                 onChange={(e) =>

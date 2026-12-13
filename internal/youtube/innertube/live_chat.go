@@ -15,14 +15,15 @@ type LiveChatPollResult struct {
 
 // LiveChatItem is a normalized live chat message from a page poll response.
 type LiveChatItem struct {
-	ID            string
-	UserID        string
-	DisplayName   string
-	Message       string
-	MessageText   string
-	AvatarURL     string
-	Badges        []string
-	TimestampUsec string
+	ID             string
+	UserID         string
+	DisplayName    string
+	Message        string
+	MessageText    string
+	AvatarURL      string
+	Badges         []string
+	TimestampUsec  string
+	ServiceMessage bool
 }
 
 // ParseLiveChatPollResponse extracts chat items and the next continuation from an InnerTube response.
@@ -119,14 +120,15 @@ func mapPaidMessageRenderer(renderer map[string]any) (LiveChatItem, bool) {
 	}
 
 	item := LiveChatItem{
-		ID:            stringField(renderer, "id"),
-		UserID:        stringField(renderer, "authorExternalChannelId"),
-		DisplayName:   simpleText(renderer["authorName"]),
-		Message:       message,
-		MessageText:   messageText,
-		AvatarURL:     thumbnailURL(renderer["authorPhoto"]),
-		Badges:        badgesFromRenderer(renderer),
-		TimestampUsec: stringField(renderer, "timestampUsec"),
+		ServiceMessage: true,
+		ID:             stringField(renderer, "id"),
+		UserID:         stringField(renderer, "authorExternalChannelId"),
+		DisplayName:    simpleText(renderer["authorName"]),
+		Message:        message,
+		MessageText:    messageText,
+		AvatarURL:      thumbnailURL(renderer["authorPhoto"]),
+		Badges:         badgesFromRenderer(renderer),
+		TimestampUsec:  stringField(renderer, "timestampUsec"),
 	}
 	if item.DisplayName == "" {
 		item.DisplayName = item.UserID

@@ -1,3 +1,4 @@
+import { forceSpeech, remainingLabel, isSpeechCooldown } from "../../../../shared/speech-cooldown";
 import { aiSeverity } from "../../../../shared/ai-status";
 import { createAIReview } from "../../../../shared/ai-review";
 import { Button } from "../../components/Button";
@@ -70,6 +71,7 @@ function MessageRow({
             {time}
           </time>
           {!message.is_ai_message && <OutcomeBadge message={message} now={now} />}
+          {message.hidden && <span>{t("chat.hiddenMark")}</span>}
           <MessageActions
             message={message}
             awards={awards}
@@ -79,7 +81,11 @@ function MessageRow({
         <MessageContent message={message} previews={previews} />
         {message.is_ai_message && (
           <p className="message-list__ai-status" role="status">
-            AI: {t("ai.state." + (message.ai_state || "queued"))}
+            {isSpeechCooldown(message.ai_state) ? t("ai.skip." + message.ai_state) + remainingLabel(message.ai_status?.cooldown_until_ms, now, t) : t("ai.state." + (message.ai_state || "queued"))}
+            {isSpeechCooldown(message.ai_state) && message.ai_status?.kind !== "host_reaction" && <Button type="button" onClick={async () => {
+              try { setFeedback({text: await forceSpeech(message.platform, message.id, t), error: false}); }
+              catch (err) { setFeedback({text: String(err), error: true}); }
+            }}>{t("ai.force")}</Button>}
           </p>
         )}
         {pendingReview && <div ref={reviewHost} />}
@@ -98,7 +104,7 @@ function MessageRow({
 export function Messages() {
   const { t } = useLocale();
   const { config } = useRuntime();
-  const { messages, loading, error, refresh } = useMessages();
+  const { showHidden,messages, loading, error, refresh } = useMessages();
   const needsSetup =
     !!config &&
     !config.twitch.enabled &&
@@ -147,8 +153,9 @@ export function Messages() {
         };
       }}
     >
+
       <ul id="recent-messages" className="message-list" aria-live="polite">
-        {messages.map((message) => (
+        {messages.filter(message=>showHidden || !message.hidden).map((message) => (
           <MessageRow
             key={messageKey(message)}
             message={message}

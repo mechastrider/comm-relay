@@ -143,6 +143,7 @@ export function extractSectionValuesFromConfig(config, sectionId) {
           typeof cfg.buffs_per_award_per_viewer === "number" ? cfg.buffs_per_award_per_viewer : 1,
         buff_max_unique_viewers:
           typeof cfg.buff_max_unique_viewers === "number" ? cfg.buff_max_unique_viewers : 5,
+        auto_start_stream: cfg.auto_start_stream !== false,
         day_reset_hour: typeof cfg.day_reset_hour === "number" ? cfg.day_reset_hour : 6,
         hide_command_messages: Boolean(cfg.hide_command_messages),
         hide_command_cooldown_overlay: Boolean(cfg.hide_command_cooldown_overlay),
@@ -274,6 +275,7 @@ export function normalizeSectionValues(sectionId, values) {
       activity_xp: Number.parseInt(String(raw.activity_xp), 10),
       buffs_per_award_per_viewer: Number.parseInt(String(raw.buffs_per_award_per_viewer), 10),
       buff_max_unique_viewers: Number.parseInt(String(raw.buff_max_unique_viewers), 10),
+      auto_start_stream: raw.auto_start_stream !== false,
       day_reset_hour: Number.parseInt(String(raw.day_reset_hour), 10),
       hide_command_messages: Boolean(raw.hide_command_messages),
       hide_command_cooldown_overlay: Boolean(raw.hide_command_cooldown_overlay),
@@ -386,6 +388,7 @@ export function applySectionToConfig(basePayload, sectionId, sectionValues) {
     next.activity_xp = data.activity_xp;
     next.buffs_per_award_per_viewer = data.buffs_per_award_per_viewer;
     next.buff_max_unique_viewers = data.buff_max_unique_viewers;
+    next.auto_start_stream = data.auto_start_stream;
     next.day_reset_hour = data.day_reset_hour;
     next.hide_command_messages = data.hide_command_messages;
     next.hide_command_cooldown_overlay = data.hide_command_cooldown_overlay;

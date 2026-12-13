@@ -1,6 +1,7 @@
 import type { Achievement, Level } from "./progression-model";
 import type { VisualStatus } from "../../components/ViewerVisuals";
 export interface Identity {
+  chat_hidden?: boolean;
   platform: string;
   user_id: string;
   username: string;
@@ -23,6 +24,7 @@ export interface Viewer extends Record<string, unknown> {
   current_level?: Level;
   visual_status?: VisualStatus;
   leaderboard_hidden?: boolean;
+  pronunciation?: string;
   greetings_disabled?: boolean;
   progression_alerts_disabled?: boolean;
   progression?: {

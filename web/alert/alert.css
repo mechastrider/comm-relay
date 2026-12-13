@@ -77,6 +77,12 @@ body {
   flex: 0 0 auto;
 }
 
+.alert-splash .viewer-level-badge svg {
+  width: 100%;
+  height: 100%;
+}
+
+.alert-splash .viewer-level-badge,
 .alert-splash .alert-emblem {
   grid-area: avatar;
   width: var(--alert-portrait-size);
@@ -164,13 +170,8 @@ body {
   overflow: hidden;
 }
 
-.alert-splash.alert-splash--dialogue {
-  grid-template-columns: auto var(--alert-accent-column-width, 3px) minmax(0, 1fr);
-  grid-template-areas: "question question question" "avatar accent text";
-  grid-template-rows: auto minmax(0, 1fr);
-}
 .alert-ai-question {
-  grid-area: question;
+  margin-bottom: 0.3em;
   min-width: 0;
   border-bottom: 1px solid currentColor;
   padding-bottom: 0.4em;
@@ -182,7 +183,13 @@ body {
   line-height: 1.3;
 }
 .alert-ai-label { font-size: calc(var(--overlay-font-size) * 0.7); font-weight: 700; }
-.alert-ai-quote { font-size: calc(var(--overlay-font-size) * 0.85); padding-top: 0.2em; }
+.alert-ai-quote {
+  margin-top: 0.2em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .alert-splash--ai .alert-content { overflow: visible; }
 .alert-splash--ai .alert-text { white-space: pre-wrap; }
 
@@ -960,12 +967,84 @@ body.overlay-theme--g-rebels-popups .alert-avatar--custom {
 
 /* Keep dialogue structure after theme-specific grid declarations. */
 body .alert-splash.alert-splash--dialogue {
-  height: auto;
   max-height: 100%;
   grid-template-columns: auto var(--alert-accent-column-width, 3px) minmax(0, 1fr);
-  grid-template-areas: "question question question" "avatar accent text";
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "avatar accent text";
+  grid-template-rows: minmax(0, 1fr);
+}
+body .alert-splash--dialogue .alert-avatar--custom {
+  width: min(30vw, 65vh, calc(240px * var(--alert-portrait-scale, 1) * var(--alert-scale, 1)));
+  height: auto;
+  aspect-ratio: 1;
+  max-width: 100%;
+  max-height: 100%;
+  align-self: center;
+}
+.alert-splash--dialogue .alert-content {
+  mask-image: none;
 }
 .alert-splash--ai .alert-ai-label { font-size: calc(var(--overlay-font-size) * 0.7 * var(--ai-fit, 1)); }
 .alert-splash--ai .alert-ai-quote { font-size: calc(var(--overlay-font-size) * 0.85 * var(--ai-fit, 1)); }
 .alert-splash--ai .alert-text { font-size: calc(var(--overlay-font-size) * 1.05 * var(--ai-fit, 1)); }
+
+.alert-progression-achievements { display: flex; flex-wrap: wrap; justify-content: inherit; gap: .5em; }
+
+.alert-achievement-artwork {
+  grid-area: avatar;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: var(--alert-portrait-size);
+  height: var(--alert-portrait-size);
+  flex: none;
+  gap: 3px;
+}
+
+body .alert-splash--progression .alert-achievement-artwork > :is(.alert-avatar, .alert-emblem) {
+  grid-area: auto;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.alert-achievement-frame {
+  position: absolute;
+  inset: 2px;
+  z-index: 2;
+  pointer-events: none;
+  border: 1px solid #ffd47c;
+  border-radius: inherit;
+  box-shadow: inset 0 0 7px #ffae4090, 0 0 4px #ffb84ecc;
+}
+
+.alert-achievement-frame::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 42px 9px at top left, #fff5cd, transparent),
+    radial-gradient(ellipse 9px 36px at top left, #ffdb88, transparent),
+    radial-gradient(ellipse 54px 9px at bottom right, #fff5cd, transparent),
+    radial-gradient(ellipse 9px 36px at bottom right, #ffdb88, transparent);
+  box-shadow: inset 0 0 9px #ffb23f99;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .alert-splash--visible:not(.alert-splash--reduced) .alert-achievement-frame::after {
+    animation: alert-achievement-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes alert-achievement-pulse {
+  from, to { box-shadow: inset 0 0 20px 3px #ffb23fc9; }
+  50% { opacity: 0.15; }
+}

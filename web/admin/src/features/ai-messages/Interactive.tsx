@@ -1,63 +1,35 @@
-import { useState } from "react";
-import { useBlocker, useNavigate, useParams } from "react-router";
+import { lazy } from "react";
+import { useNavigate, useParams } from "react-router";
 import { useLocale } from "../../app/locale";
 import { Tabs } from "../../components/Tabs";
-import { Dialog } from "../../components/Dialog";
-import { Button } from "../../components/Button";
-import { Catalog } from "../catalog/Catalog";
+const Catalog = lazy(() =>
+  import("../catalog/Catalog").then((module) => ({ default: module.Catalog })),
+);
 import { AIMessages } from "./AIMessages";
+import { Dictionaries } from "./Dictionaries";
 import { Characters } from "./Characters";
 
-const sections = ["queue", "speech", "characters", "commands"] as const;
-type Section = (typeof sections)[number];
+import { Reactions } from "./Reactions";
 
-function InteractiveEditor({ surface }: { surface: Section }) {
-  const { t } = useLocale();
-  const [dirty, setDirty] = useState(false);
-  const blocker = useBlocker(dirty);
-  return (
-    <>
-      {surface === "characters" ? <Characters onDirtyChange={setDirty} /> : <AIMessages surface={surface} onDirtyChange={setDirty} />}
-      <Dialog
-        id="discard-changes-dialog"
-        open={blocker.state === "blocked"}
-        title={t("dialog.discardUnsavedTitle")}
-        onClose={() => blocker.reset?.()}
-        actions={
-          <>
-            <Button
-              id="discard-changes-cancel"
-              onClick={() => blocker.reset?.()}
-            >
-              {t("dialog.keepEditing")}
-            </Button>
-            <Button
-              id="discard-changes-confirm"
-              variant="danger"
-              onClick={() => blocker.proceed?.()}
-            >
-              {t("dialog.discardChanges")}
-            </Button>
-          </>
-        }
-      >
-        <p>{t("settings.discardConfirm")}</p>
-      </Dialog>
-    </>
-  );
-}
-
+const sections = [
+  "commands",
+  "reactions",
+  "characters",
+  "dictionaries",
+  "history",
+] as const;
 export function Interactive() {
   const { t } = useLocale();
   const navigate = useNavigate();
-  const { section, mode } = useParams();
-  const selected = sections.find((item) => item === section) ?? "queue";
-  const commandMode = mode === "direct" ? "direct" : "prepared";
+  const { section } = useParams();
+  const selected = sections.find((item) => item === section) ?? "commands";
   return (
     <section id="workspace-interactive" className="workspace workspace--active">
       <div className="audience-workspace interactive-workspace">
         <header className="audience-toolbar audience-toolbar--primary">
-          <h1 className="workspace-heading">{t("nav.interactive")}</h1>
+          <h1 className="workspace-heading" tabIndex={-1}>
+            {t("nav.interactive")}
+          </h1>
           <Tabs
             items={sections.map((id) => ({
               id,
@@ -77,27 +49,26 @@ export function Interactive() {
           aria-labelledby={`interactive-${selected}-tab`}
         >
           {selected === "commands" ? (
-            <>
-              <Tabs
-                items={[
-                  { id: "prepared", label: t("ai.preparedCommands") },
-                  { id: "direct", label: t("ai.direct") },
-                ]}
-                selected={commandMode}
-                onSelect={(id) => void navigate(id === "direct" ? "/interactive/commands/direct" : "/interactive/commands")}
-                label={t("interactive.commands")}
-                idPrefix="command-mode"
-                className="dialog-tabs settings-platform-tabs"
-              />
-              <div className="audience-panel" role="tabpanel" id={`command-mode-${commandMode}-panel`} aria-labelledby={`command-mode-${commandMode}-tab`}>
-                {commandMode === "prepared" ? <Catalog kind="commands" /> : <InteractiveEditor surface="commands" />}
-              </div>
-            </>
+            <Catalog kind="commands" />
+          ) : selected === "dictionaries" ? (
+            <Dictionaries />
+          ) : selected === "history" ? (
+            <AIMessages
+              surface="queue"
+              queueView="recent"
+              onDirtyChange={ignoreDirty}
+            />
+          ) : selected === "characters" ? (
+            <Characters />
           ) : (
-            <InteractiveEditor key={selected} surface={selected} />
+            <Reactions />
           )}
         </div>
       </div>
     </section>
   );
+}
+
+function ignoreDirty() {
+  /* No editable configuration on this surface. */
 }

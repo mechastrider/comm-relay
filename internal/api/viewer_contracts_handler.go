@@ -12,6 +12,7 @@ import (
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
+	"github.com/mechastrider/comm-relay/internal/aimessage"
 	"github.com/mechastrider/comm-relay/internal/command"
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/leaderboard"
@@ -20,6 +21,7 @@ import (
 )
 
 type viewerContractsHandler struct {
+	ai                   *aimessage.Service
 	viewerStore          *store.Store
 	hub                  *Hub
 	configStore          *config.Store
@@ -106,6 +108,7 @@ type openViewerContractRequest struct {
 	Title     string `json:"title"`
 	Objective string `json:"objective"`
 	RewardID  string `json:"reward_id"`
+	Points    int    `json:"points"`
 }
 
 func (h *viewerContractsHandler) handleOpen(w http.ResponseWriter, r *http.Request) {
@@ -123,6 +126,7 @@ func (h *viewerContractsHandler) handleOpen(w http.ResponseWriter, r *http.Reque
 		Title:     request.Title,
 		Objective: request.Objective,
 		RewardID:  request.RewardID,
+		Points:    request.Points,
 		Now:       now,
 	})
 	if h.writeOpenError(w, r, err) {
@@ -286,7 +290,7 @@ func (h *viewerContractsHandler) writeOpenError(w http.ResponseWriter, r *http.R
 	}
 	switch {
 	case errors.Is(err, store.ErrInvalidViewerContract):
-		writeError(w, http.StatusBadRequest, "title, objective, and reward_id are required")
+		writeError(w, http.StatusBadRequest, "title, objective, and either positive points or a reward_id are required")
 	case errors.Is(err, store.ErrAwardNotFound):
 		writeError(w, http.StatusBadRequest, "award not found")
 	case errors.Is(err, store.ErrViewerContractConflict):
@@ -377,18 +381,15 @@ func (h *viewerContractsHandler) handleAward(w http.ResponseWriter, r *http.Requ
 		Streamer: cfg.StreamerDisplayName,
 		Points:   award.Points,
 	})
-	payload, err := awardAlertWirePayload(&award, viewerName, result.ViewerAvatarURL, text, award.Points, now, awardAlertContext{})
+	payload, err := awardAlertWirePayload(&award, viewerName, result.ViewerAvatarURL, text, award.Points, now, awardAlertContext{Contract: &result.Contract})
 	if err != nil {
 		clog.Errorf(r.Context(), "encode viewer contract award alert: %w", err)
 		writeError(w, http.StatusInternalServerError, "failed to publish contract award")
 		return
 	}
 	h.hub.Broadcast(payload)
-	if progressionPayload, ok, progressionErr := progressionLivePayload(h.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Progression); progressionErr != nil {
-		clog.Errorf(r.Context(), "build contract progression frame: %w", progressionErr)
-	} else if ok {
-		h.hub.Broadcast(progressionPayload)
-		observability.Default.RecordProgressionPublished()
+	if err := publishLiveProgression(r.Context(), h.hub, h.ai, h.viewerStore, result.ViewerID, cfg.DayResetHour, cfg.CustomAvatarsEnabled, result.Progression, award.DurationMs); err != nil {
+		clog.Errorf(r.Context(), "publish viewer progression: %w", err)
 	}
 	observability.Default.RecordAwardGranted()
 	clog.Info(r.Context(), "viewer contract awarded",

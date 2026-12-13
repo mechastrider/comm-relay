@@ -1,0 +1,1 @@
+Reuse the final dispatch transaction and progression bundle. Maintain a separate deduplicated reaction ledger to preserve addressed-only counters across upgrades. Read stable identifiers from the prepared result. Unknown historical dimensions cannot satisfy a specific filter. A rule belongs to host configuration and an image belongs to one character.

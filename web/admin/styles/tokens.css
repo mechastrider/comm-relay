@@ -57,6 +57,15 @@
   --mono: var(--primitive-font-mono);
 
   /* Density */
+  --pult-heading: 18px;
+  --pult-title: 16px;
+  --pult-label: 13px;
+  --pult-value: 14px;
+  --pult-hint: 12px;
+  --pult-pad: 10px;
+  --pult-gap: 8px;
+  --pult-bar: linear-gradient(180deg,var(--surface-raised),var(--surface));
+  --pult-active: color-mix(in srgb,var(--amber) 12%,var(--surface));
   --control-min-height: 38px;
   --control-min-height-compact: var(--control-min-height);
   --touch-target-min: var(--control-min-height);

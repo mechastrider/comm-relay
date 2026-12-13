@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import {FieldHelp} from "../../components/FieldHelp";
 import { CredentialField } from "../../components/CredentialField";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
@@ -23,8 +25,8 @@ export function PlatformsFields({
       <section
         id="connections-twitch-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-twitch-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="twitch"
         hidden={platform !== "twitch"}
       >
@@ -93,8 +95,8 @@ export function PlatformsFields({
                 />
                 <span data-i18n="conn.useSocks5">{t("conn.useSocks5")}</span>
               </label>
-              <p className="field-hint" data-i18n="conn.twitchProxyHint">
-                {t("conn.twitchProxyHint")}
+              <p className="field-hint">
+                {t("conn.twitchProxyHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
           </div>
@@ -103,8 +105,8 @@ export function PlatformsFields({
       <section
         id="connections-youtube-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-youtube-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="youtube"
         hidden={platform !== "youtube"}
       >
@@ -315,8 +317,8 @@ export function PlatformsFields({
                 />
                 <span data-i18n="conn.useSocks5">{t("conn.useSocks5")}</span>
               </label>
-              <p className="field-hint" data-i18n="conn.proxyNetworkHint">
-                {t("conn.proxyNetworkHint")}
+              <p className="field-hint">
+                {t("conn.proxyNetworkHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
           </div>
@@ -325,8 +327,8 @@ export function PlatformsFields({
       <section
         id="connections-vk-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-vk-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="vk"
         hidden={platform !== "vk"}
       >
@@ -395,8 +397,8 @@ export function PlatformsFields({
                 />
                 <span data-i18n="conn.useSocks5">{t("conn.useSocks5")}</span>
               </label>
-              <p className="field-hint" data-i18n="conn.proxyNetworkHint">
-                {t("conn.proxyNetworkHint")}
+              <p className="field-hint">
+                {t("conn.proxyNetworkHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
           </div>
@@ -405,8 +407,8 @@ export function PlatformsFields({
       <section
         id="connections-goodgame-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-goodgame-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="goodgame"
         hidden={platform !== "goodgame"}
       >
@@ -470,6 +472,7 @@ export function PlatformsFields({
   );
 }
 export function NetworkFields({
+  platform,
   values,
   errors,
   onChange,
@@ -480,11 +483,11 @@ export function NetworkFields({
       <section
         id="connections-network-panel"
         className="dialog-tab-panel connections-tab-panel"
-        role="tabpanel"
-        aria-labelledby="connections-network-tab"
+        role="group"
+        aria-labelledby="settings-page-title"
         data-connections-panel="network"
       >
-        <section className="panel" aria-labelledby="network-server-heading">
+        {platform !== "proxy" && <section className="panel" aria-labelledby="network-server-heading">
           <div className="panel__header">
             <h3 id="network-server-heading" data-i18n="settings.serverHeading">
               {t("settings.serverHeading")}
@@ -496,7 +499,7 @@ export function NetworkFields({
                 {t("settings.serverPort")}
               </label>
               <input
-                id="server-port"
+                id="server-port" required aria-describedby="server-port-error"
                 name="server_port"
                 type="number"
                 min="1"
@@ -522,8 +525,8 @@ export function NetworkFields({
               </p>
             </Field>
           </div>
-        </section>
-        <section className="panel" aria-labelledby="network-proxy-heading">
+        </section>}
+        {platform === "proxy" && <section className="panel" aria-labelledby="network-proxy-heading">
           <div className="panel__header">
             <h3 id="network-proxy-heading" data-i18n="conn.socks5Proxy">
               {t("conn.socks5Proxy")}
@@ -541,7 +544,7 @@ export function NetworkFields({
                 {t("conn.proxyAddress")}
               </label>
               <input
-                id="network-socks5-address"
+                id="network-socks5-address" aria-describedby="network-socks5-address-error"
                 name="network_socks5_address"
                 type="text"
                 autoComplete="off"
@@ -585,7 +588,7 @@ export function NetworkFields({
             </Field>
             <CredentialField connection kind="proxy-password" label="conn.password" replacementLabel="conn.newPassword" />
           </div>
-        </section>
+        </section>}
       </section>
     </>
   );
@@ -641,12 +644,15 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
-            <label
-              htmlFor="activity-session-limit"
-              data-i18n="iface.activitySessionLimit"
-            >
-              {t("iface.activitySessionLimit")}
-            </label>
+            <div className="field-help-heading">
+              <label
+                htmlFor="activity-session-limit"
+                data-i18n="iface.activitySessionLimit"
+              >
+                {t("iface.activitySessionLimit")}
+              </label>
+              <FieldHelp label={t("iface.activitySessionLimit")} text={t("iface.activitySessionLimitHint")}/>
+            </div>
             <input
               id="activity-session-limit"
               name="activity_session_limit"
@@ -661,12 +667,6 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               aria-invalid={Boolean(errors["activity_session_limit"])}
             />
             <p
-              className="field-hint"
-              data-i18n="iface.activitySessionLimitHint"
-            >
-              {t("iface.activitySessionLimitHint")}
-            </p>
-            <p
               id="activity-session-limit-error"
               className="field-error"
               role="alert"
@@ -676,9 +676,12 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
-            <label htmlFor="activity-xp" data-i18n="iface.activityXP">
-              {t("iface.activityXP")}
-            </label>
+            <div className="field-help-heading">
+              <label htmlFor="activity-xp" data-i18n="iface.activityXP">
+                {t("iface.activityXP")}
+              </label>
+              <FieldHelp label={t("iface.activityXP")} text={t("iface.activityXPHint")}/>
+            </div>
             <input
               id="activity-xp"
               name="activity_xp"
@@ -692,9 +695,6 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               }
               aria-invalid={Boolean(errors["activity_xp"])}
             />
-            <p className="field-hint" data-i18n="iface.activityXPHint">
-              {t("iface.activityXPHint")}
-            </p>
             <p
               id="activity-xp-error"
               className="field-error"
@@ -782,9 +782,12 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
-            <label htmlFor="day-reset-hour" data-i18n="iface.dayResetHour">
-              {t("iface.dayResetHour")}
-            </label>
+            <div className="field-help-heading">
+              <label htmlFor="day-reset-hour" data-i18n="iface.dayResetHour">
+                {t("iface.dayResetHour")}
+              </label>
+              <FieldHelp label={t("iface.dayResetHour")} text={t("iface.dayResetHourHint")}/>
+            </div>
             <input
               id="day-reset-hour"
               name="day_reset_hour"
@@ -799,9 +802,6 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
               }
               aria-invalid={Boolean(errors["day_reset_hour"])}
             />
-            <p className="field-hint" data-i18n="iface.dayResetHourHint">
-              {t("iface.dayResetHourHint")}
-            </p>
             <p
               id="day-reset-hour-error"
               className="field-error"
@@ -810,6 +810,16 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             >
               {errors["day_reset_hour"]}
             </p>
+          </Field>
+          <Field>
+            <label className="checkbox">
+              <input type="checkbox" name="auto_start_stream" id="auto-start-stream"
+                checked={Boolean(values["auto-start-stream"])}
+                onChange={(event) => onChange("auto-start-stream", event.currentTarget.checked)}
+                aria-describedby="auto-start-stream-hint" />
+              <span>{t("iface.autoStartStream")}</span>
+            </label>
+            <p className="field-hint" id="auto-start-stream-hint">{t("iface.autoStartStreamHint")}</p>
           </Field>
           <Field>
             <label
@@ -843,50 +853,47 @@ export function DataFields({ values, errors, onChange }: SettingsFieldsProps) {
             </p>
           </Field>
           <Field>
-            <label className="checkbox" htmlFor="hide-command-messages">
-              <input
-                id="hide-command-messages"
-                name="hide_command_messages"
-                type="checkbox"
-                checked={Boolean(values["hide-command-messages"])}
-                onChange={(event) =>
-                  onChange("hide-command-messages", event.currentTarget.checked)
-                }
-                aria-invalid={Boolean(errors["hide_command_messages"])}
-              />
-              <span data-i18n="iface.hideCommandMessages">
-                {t("iface.hideCommandMessages")}
-              </span>
-            </label>
-            <p className="field-hint" data-i18n="iface.hideCommandMessagesHint">
-              {t("iface.hideCommandMessagesHint")}
-            </p>
+            <div className="field-help-heading">
+              <label className="checkbox" htmlFor="hide-command-messages">
+                <input
+                  id="hide-command-messages"
+                  name="hide_command_messages"
+                  type="checkbox"
+                  checked={Boolean(values["hide-command-messages"])}
+                  onChange={(event) =>
+                    onChange("hide-command-messages", event.currentTarget.checked)
+                  }
+                  aria-invalid={Boolean(errors["hide_command_messages"])}
+                />
+                <span data-i18n="iface.hideCommandMessages">
+                  {t("iface.hideCommandMessages")}
+                </span>
+              </label>
+              <FieldHelp label={t("iface.hideCommandMessages")} text={t("iface.hideCommandMessagesHint")}/>
+            </div>
           </Field>
           <Field>
-            <label className="checkbox" htmlFor="hide-command-cooldown-overlay">
-              <input
-                id="hide-command-cooldown-overlay"
-                name="hide_command_cooldown_overlay"
-                type="checkbox"
-                checked={Boolean(values["hide-command-cooldown-overlay"])}
-                onChange={(event) =>
-                  onChange(
-                    "hide-command-cooldown-overlay",
-                    event.currentTarget.checked,
-                  )
-                }
-                aria-invalid={Boolean(errors["hide_command_cooldown_overlay"])}
-              />
-              <span data-i18n="iface.hideCommandCooldownOverlay">
-                {t("iface.hideCommandCooldownOverlay")}
-              </span>
-            </label>
-            <p
-              className="field-hint"
-              data-i18n="iface.hideCommandCooldownOverlayHint"
-            >
-              {t("iface.hideCommandCooldownOverlayHint")}
-            </p>
+            <div className="field-help-heading">
+              <label className="checkbox" htmlFor="hide-command-cooldown-overlay">
+                <input
+                  id="hide-command-cooldown-overlay"
+                  name="hide_command_cooldown_overlay"
+                  type="checkbox"
+                  checked={Boolean(values["hide-command-cooldown-overlay"])}
+                  onChange={(event) =>
+                    onChange(
+                      "hide-command-cooldown-overlay",
+                      event.currentTarget.checked,
+                    )
+                  }
+                  aria-invalid={Boolean(errors["hide_command_cooldown_overlay"])}
+                />
+                <span data-i18n="iface.hideCommandCooldownOverlay">
+                  {t("iface.hideCommandCooldownOverlay")}
+                </span>
+              </label>
+              <FieldHelp label={t("iface.hideCommandCooldownOverlay")} text={t("iface.hideCommandCooldownOverlayHint")}/>
+            </div>
           </Field>
           <Field>
             <label className="checkbox" htmlFor="custom-avatars-enabled">

@@ -18,6 +18,12 @@ func (s *Service) maintain(ctx context.Context, clearHistory bool) int {
 	defer s.mu.Unlock()
 	now := s.now()
 	deleted := 0
+	if clearHistory {
+		s.captureGeneration++
+	}
+	if err := s.db.TrimAITraces(ctx, now.Unix(), clearHistory); err != nil {
+		clog.Errorf(ctx, "prune AI traces: %w", err)
+	}
 	if err := s.db.PruneAIDedupe(ctx, now); err != nil {
 		s.paused = "storage_error"
 		clog.Errorf(ctx, "prune AI tombstones: %w", err)

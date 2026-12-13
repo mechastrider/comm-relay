@@ -1,3 +1,5 @@
+import { SuggestionInput } from "../../components/SuggestionInput";
+import { useViewState } from "../../app/navigation";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { useRef, useState } from "react";
@@ -210,11 +212,11 @@ export function History() {
       return label === key ? platform : label;
     },
   );
-  const [selection, setSelection] = useState<{
+  const [selection, setSelection] = useViewState<{
     id: string;
     name: string;
-  } | null>(null);
-  const [query, setQuery] = useState(""),
+  } | null>("history.viewer", null);
+  const [query, setQuery] = useViewState("history.search", ""),
     [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const history = usePages<HistoryEntry>(
@@ -264,19 +266,17 @@ export function History() {
             <label htmlFor="reward-history-viewer-filter">
               {t("history.viewerFilterLabel")}
             </label>
-            <input
-              ref={input}
+            <SuggestionInput
+              inputRef={input}
               id="reward-history-viewer-filter"
               type="search"
-              list="reward-history-viewer-options"
-              autoComplete="off"
+              suggestions={options.map((option) => option.label)}
               placeholder={t("history.viewerFilterPlaceholder")}
               value={query}
               disabled={viewers.loading}
               aria-invalid={!!failure}
               aria-describedby="reward-history-viewer-filter-status reward-history-viewer-filter-error"
-              onChange={(event) => {
-                const value = event.target.value;
+              onValue={(value) => {
                 setQuery(value);
                 setError("");
                 const option = resolveViewerFilter(options, value);
@@ -284,11 +284,6 @@ export function History() {
                 else if (!value.trim()) clear();
               }}
             />
-            <datalist id="reward-history-viewer-options">
-              {options.map((option) => (
-                <option key={option.id} value={option.label} />
-              ))}
-            </datalist>
             <p
               id="reward-history-viewer-filter-status"
               className="field-hint"
@@ -308,7 +303,8 @@ export function History() {
               {failure}
             </p>
           </Field>
-          <Button variant="primary"
+          <Button
+            variant="primary"
             id="apply-reward-history-viewer-filter"
             type="submit"
             className="btn-small"

@@ -92,7 +92,7 @@ func (c *Config) validateFields() error {
 		fields["overlay_display_mode"] = "Choose normal or compact layout."
 	}
 	switch c.Overlay.Theme {
-	case OverlayThemeDefault, OverlayThemeDashboard, OverlayThemeCockpitPanel, OverlayThemeCockpitPopups, OverlayThemeGRebelsPopups:
+	case OverlayThemeDefault, OverlayThemeDashboard, OverlayThemeCockpitPanel, OverlayThemeCockpitPopups, OverlayThemePolarNight, OverlayThemeGRebelsPopups:
 	default:
 		fields["overlay_theme"] = "Choose a supported overlay theme."
 	}

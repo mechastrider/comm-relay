@@ -1,7 +1,7 @@
 import { createLevelBadge } from "/shared/viewer-visual-status.js";
 import { createChatRender } from "/shared/chat-render.js?v=12";
 import { t } from "/shared/i18n.js?v=18";
-import { RECAP_WINDOW_ALL, recapContentLayout } from "./recap-model.js?v=2";
+import { RECAP_WINDOW_ALL, recapContentLayout } from "./recap-model.js?v=3";
 
 const renderer = createChatRender({ avatarFallback: "detailed" });
 
@@ -71,7 +71,15 @@ function achievements(snapshot) {
     const viewerName = group.viewer_display_name || t("recap.overlayAnonymousViewer");
     card.appendChild(portrait(viewerName, group.viewer_portrait_url, "recap-portrait recap-portrait--achievement"));
     const copy = node("div", "recap-achievement__copy");
-    copy.appendChild(node("strong", "recap-achievement__name", group.name || t("recap.overlayUnnamedAchievement")));
+    const name = node("strong", "recap-achievement__name", group.name || t("recap.overlayUnnamedAchievement"));
+    if (group.icon_asset) {
+      const icon = node("img", "recap-achievement__icon");
+      icon.alt = "";
+      icon.addEventListener("error", () => icon.remove(), { once: true });
+      icon.src = "/overlay/assets/" + encodeURIComponent(group.icon_asset);
+      name.prepend(icon);
+    }
+    copy.appendChild(name);
     copy.appendChild(node("span", "recap-achievement__viewer", viewerName));
     if (group.description) {
       copy.appendChild(node("p", "recap-achievement__description", group.description));

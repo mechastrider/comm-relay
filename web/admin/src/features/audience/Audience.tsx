@@ -1,26 +1,22 @@
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useLocale } from "../../app/locale";
 import { Tabs } from "../../components/Tabs";
-const sections = [
-  "viewers",
-  "archive",
-  "history",
-  "progression",
-  "greetings",
-  "awards",
-] as const;
-export function Audience() {
+export function Audience({ awards = false }: { awards?: boolean }) {
+  const sections = awards
+    ? ["awards", "history"]
+    : ["viewers", "progression", "archive"];
+  const workspace = awards ? "awards" : "audience";
   const { t } = useLocale();
   const location = useLocation(),
     navigate = useNavigate();
   const selected =
     sections.find((section) => section === location.pathname.split("/")[2]) ??
-    "viewers";
+    sections[0];
   return (
     <section
-      id="workspace-audience"
+      id={"workspace-" + workspace}
       className="workspace workspace--active"
-      data-workspace="audience"
+      data-workspace={workspace}
       aria-labelledby="workspace-audience-heading"
     >
       <div className="audience-workspace">
@@ -30,7 +26,7 @@ export function Audience() {
             className="workspace-heading"
             tabIndex={-1}
           >
-            {t("workspace.audienceHeading")}
+            {t("nav." + workspace)}
           </h1>
           <Tabs
             items={sections.map((id) => ({
@@ -40,10 +36,10 @@ export function Audience() {
             selected={selected}
             onSelect={(next) => {
               void navigate(
-                "/audience" + (next === "viewers" ? "" : "/" + next),
+                "/" + workspace + (next === sections[0] ? "" : "/" + next),
               );
             }}
-            label={t("audience.tabList")}
+            label={t("nav." + workspace)}
             idPrefix="audience"
             className="audience-tabs console-tabs"
           />
@@ -52,7 +48,7 @@ export function Audience() {
           id={`audience-${selected}-panel`}
           className={
             "audience-panel " +
-            (["commands", "awards", "greetings"].includes(selected)
+            (["awards"].includes(selected)
               ? "audience-catalog-panel"
               : "audience-" + selected + "-panel")
           }

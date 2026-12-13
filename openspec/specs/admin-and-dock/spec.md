@@ -7,29 +7,38 @@ Gives the streamer a local admin console to connect platforms and style OBS, plu
 ## Requirements
 
 ### Requirement: Viewer reward terminology
-The Live contract workflow SHALL be labelled “Зрительские награды” in Russian and “Viewer rewards” in English. Related status, error, confirmation, and progression labels MUST use reward terminology consistently. Existing API paths, identifiers, reward history, and settlement behavior MUST remain compatible.
+The Live contract tab SHALL be labelled “Задания” in Russian and “Tasks” in English. Reward grants and their history MUST remain distinct from the task workflow. Existing API paths, identifiers, reward history, and settlement behavior MUST remain compatible.
 
 #### Scenario: Open the reward workspace
 - **WHEN** the operator opens Live in either supported locale
-- **THEN** the former Contracts tab and its messages use viewer reward terminology
+- **THEN** the Tasks tab opens the existing contract workflow
 - **AND** announcing, awarding, repeating, and closing a reward retain their existing behavior
 
 ### Requirement: Command audio monitoring in the application
-The admin SHALL expose one labelled, keyboard-accessible setting for playing command and automatic-greeting sounds in the app, default enabled and independent of message notifications. While enabled, live command and greeting alert events SHALL play their existing custom sound file or built-in tone at the event's volume, throughout admin navigation and without an OBS overlay being open. Safe custom files MUST take precedence over built-in tones; silence and zero volume MUST remain silent. Award, progression, and contract alerts MUST NOT acquire audible app playback from this setting. No speech synthesis SHALL be added. The setting MUST NOT be split into separate command and greeting controls.
+The admin SHALL mirror all live OBS sounds by default across navigation without requiring OBS. One accessible switch (`admin.command_sound_enabled`) controls monitoring independently of message notifications. The app SHALL respect event volume, silence, safe custom file priority, scheduling and cancellation. Isolated rehearsals MUST NOT trigger a second copy.
+
+#### Scenario: Live alert coverage
+- **WHEN** a command, greeting, award, contract, achievement, promotion or character alert has audio
+- **THEN** the app plays it in the same alert slot as the overlay
+- **AND** matching level speech follows the overlay rules for queued, visible, cancelled and expired events
+
+#### Scenario: Screen effect monitoring
+- **WHEN** an audible screen effect starts during an alert
+- **THEN** the app plays it independently at the local Studio level, default 70 percent
+- **AND** zero volume and snow stay silent
 
 #### Scenario: Command voice clip
-- **WHEN** a live command alert with a stored sound file arrives while app command audio is enabled
+- **WHEN** a live command alert with a stored sound file arrives while app monitoring is enabled
 - **THEN** the app plays that clip at its configured volume
 - **AND** the same command remains independently audible in the alert overlay
 
 #### Scenario: Greeting voice clip
 - **WHEN** a live automatic-greeting alert with a stored sound file arrives while the same setting is enabled
 - **THEN** the app plays that greeting clip at its configured volume
-- **AND** award, progression, and contract alerts stay silent in the app
 
 #### Scenario: Disable monitoring
 - **WHEN** the operator saves the setting as disabled
-- **THEN** active app command audio and pending playback stop
+- **THEN** active sounds and pending playback stop
 - **AND** overlay audio and message notification settings are unaffected
 
 #### Scenario: Playback recovery
@@ -43,7 +52,7 @@ The admin SHALL expose one labelled, keyboard-accessible setting for playing com
 - **THEN** playback uses a bounded queue with the existing alert scheduling policy, avoids overlapping command clips, never restores historical sounds, and releases timers and audio resources on shutdown
 
 ### Requirement: Admin console manages live operation, audience, OBS setup, and settings
-The admin page at `/` SHALL provide persistent workspaces named Live, Audience, Interactive, Studio, Settings, and About. Live SHALL contain current operational status and switchable Messages, Leaderboard, and current Statistics views, including the hot active-preset control. Audience SHALL provide the implemented viewer search, detail, merge, leaderboard, and stream-session workflows, plus the award catalog. Studio SHALL provide a surface-centric preview and appearance editor, Publish for overlay drafts, and Add to OBS for OBS source URLs including `/overlay/alert` and `/dock/messages`. Settings SHALL provide Twitch, YouTube, VK, network proxy, interface language, message sound, `hide_command_messages`, `hide_command_cooldown_overlay`, `streamer_display_name`, activity XP settings, diagnostics, about information, and implemented data-management controls.
+The admin page at `/` SHALL provide persistent workspaces named Live, Audience, Awards, Interactive, Studio, Settings, and About. Live SHALL contain current operational status and switchable Messages, Tasks, Approvals, Recap, Events, Leaderboard and Statistics views, including the hot active-preset control. Audience SHALL provide the implemented viewer search, detail, merge, leaderboard, and stream-session workflows. Awards SHALL provide award types and grant history. Studio SHALL provide a surface-centric preview and appearance editor, Publish for overlay drafts, and Add to OBS for OBS source URLs including `/overlay/alert` and `/dock/messages`. Settings SHALL provide Twitch, YouTube, VK, network proxy, interface language, message sound, `hide_command_messages`, `hide_command_cooldown_overlay`, `streamer_display_name`, activity XP settings, diagnostics and implemented data-management controls. About SHALL contain application information.
 
 #### Scenario: Open admin without a route
 - **WHEN** the operator opens `/` without a recognized hash route
@@ -52,6 +61,10 @@ The admin page at `/` SHALL provide persistent workspaces named Live, Audience, 
 #### Scenario: Navigate with browser history
 - **WHEN** the operator moves between workspaces and uses browser Back or Forward
 - **THEN** the workspace matching the restored hash becomes active without a full page reload
+
+#### Scenario: Open diagnostics from the admin header
+- **WHEN** the operator activates Diagnostics in the admin header
+- **THEN** Settings opens with the Diagnostics section selected and its panel visible
 
 #### Scenario: Copy overlay URL
 - **WHEN** the operator opens Studio and uses the primary copy action for chat or copies chat from Add to OBS
@@ -87,17 +100,6 @@ Admin and dock SHALL share locale catalogs. The operator MAY choose Russian or E
 #### Scenario: Switch language
 - **WHEN** the operator selects English
 - **THEN** admin chrome and dock empty-state copy render in English
-
-### Requirement: Dock is a messages-only live log
-`/dock/messages` SHALL show a compact live list, restore up to 100 recent messages, preserve manual scroll position near the threshold, and reconnect on WebSocket drop (backoff 500 ms to 10 s). The dock MUST NOT be required on the program overlay URL. Restored command lines SHALL include accepted or frozen outcome chrome when the process still holds that outcome.
-
-#### Scenario: Dock reload
-- **WHEN** the dock page loads with history available
-- **THEN** up to 100 recent messages are shown and new `/ws` messages append
-
-#### Scenario: Dock reload restores frozen command
-- **WHEN** the dock reloads while a command cooldown is still active in the same process
-- **THEN** the matching recent command line shows frozen chrome and remaining time
 
 ### Requirement: Admin and dock show accepted versus frozen command lines
 Live Messages and `/dock/messages` SHALL mark a matched command line as accepted when its outcome is `fired`, including `show_leaderboard` with no splash, and as frozen when `command_outcome` is `rejected` or `cooldown`. Accepted rows SHALL show a checkmark status control that is not a button, with a localized accessible name equivalent to command accepted, and MUST NOT show the previous text chip “Command accepted” / “Команда принята”. Frozen cooldown and rejected rows SHALL show a snowflake status control that is not a button, plus the existing compact live countdown or localized reject reason beside the snowflake. Frozen cooldown rows SHALL show a live countdown of remaining cooldown time. Rejected rows SHALL show the localized reason label and MUST NOT show a cooldown countdown unless status is `cooldown`. Accepted rows MUST NOT show a countdown. Overlay chat MUST NOT use this countdown. After a page reload, while the same process is still running, admin and dock SHALL restore those statuses from recent messages plus the process-local outcome map, including rejected outcomes restored the same way as cooldown. A process restart SHALL clear restored outcomes, matching in-memory cooldown.
@@ -293,7 +295,12 @@ The Studio preview SHALL follow the single selected on-stream surface. Changing 
 - **THEN** the preview reflects the leaderboard font size without changing the chat font shown when switching back to Chat
 
 ### Requirement: New stream requires confirmation
-The admin chrome SHALL offer a New stream action. The system MUST NOT start a new session until the operator confirms. The confirmation dialog SHALL include an optional stream title. Opening it SHALL request `GET /api/sessions/title-suggestion` and place a returned title into the field only while the operator has not edited the field. Dismissing the dialog MUST NOT start a session. Confirming SHALL call `POST /api/sessions/start` with the current title, including an empty title. After success, session counters on the Audience view and session leaderboard SHALL reset while day and all-time counters remain.
+The admin chrome SHALL offer a New stream action requiring confirmation with an optional title. Settings Data SHALL offer the default-on automatic start checkbox alongside the stats day reset hour and save it with the section.
+
+#### Scenario: Name a manual stream
+- **WHEN** the operator opens New stream
+- **THEN** the dialog requests `GET /api/sessions/title-suggestion` and fills the title only if it is still unedited
+- **AND** confirming posts the current title, including an empty title; session leaderboard and Audience session counters reset while day and all-time counters remain
 
 #### Scenario: Accidental click
 - **WHEN** the operator activates New stream and dismisses the confirmation
@@ -306,6 +313,10 @@ The admin chrome SHALL offer a New stream action. The system MUST NOT start a ne
 #### Scenario: Prefill does not overwrite an edit
 - **WHEN** a title suggestion arrives after the operator has changed the title field
 - **THEN** the edited title stays in the field
+
+#### Scenario: Watch the automatic transition in the OBS messages dock
+- **WHEN** the saved rule starts a stream during chat ingest
+- **THEN** the triggering chat and refreshed session leaderboard follow the existing live delivery paths without a confirmation step
 
 ### Requirement: Admin actions expose their persistence timing
 The admin SHALL distinguish hot actions that apply immediately, Studio fields that remain local until Publish, and Settings forms that remain local until Save. The UI MUST NOT present one global Save action for unrelated workspaces. Studio appearance fields remain drafts until Publish. Activating a look from Live or from Studio Use on stream is a hot action.
@@ -346,16 +357,16 @@ Every workflow available before the redesign SHALL remain reachable from one of 
 - **WHEN** the redesigned console is loaded with all supported connectors and viewer storage enabled
 - **THEN** each implemented pre-redesign workflow has a visible entry point and no mock-only command or splash control is presented as functional
 
-### Requirement: Interactive hosts commands and Audience hosts awards
-Interactive SHALL offer Commands and Audience SHALL offer Awards lists separate from the viewers people workspace. Each catalog SHALL support create, edit, enable (commands), cooldown (commands), aliases (commands), points (awards), splash text, sound, custom image, custom sound file, volume, layout, image fit, image size, and delete. Catalog editors MUST NOT appear in the dock.
+### Requirement: Interactive hosts commands and Awards hosts award types
+Interactive SHALL separate Chat commands from Host reactions. Awards SHALL open the award catalog first. Viewer actions SHALL retain their trigger, aliases, enabled state, cooldowns and action-specific settings.
 
 #### Scenario: Open commands
 - **WHEN** the operator opens Interactive Commands
-- **THEN** seeded or operator-defined commands are listed and can be edited without leaving `/`
+- **THEN** the command catalog lists social and leaderboard commands
 
 #### Scenario: Edit aliases
-- **WHEN** the operator opens the command editor for `heat`
-- **THEN** aliases can be added or cleared without leaving the editor
+- **WHEN** an operator edits a viewer action
+- **THEN** aliases can be added or cleared in its editor
 
 ### Requirement: Catalog editors expose templates, media, and layout
 Command and award editors SHALL show the available template variables `{viewer}`, `{streamer}`, `{points}`, and `{message}`, insert the chosen variable into the splash field on activation, and show a preview that substitutes sample viewer `Alice`, the current `streamer_display_name` or a localized sample streamer name when empty, sample points, and a short sample message. The image area SHALL preview the effective alert graphic: the source-appropriate built-in emblem when no file is selected and the custom image after upload. Its localized helper text MUST explain that clearing a custom image restores the built-in graphic. Image upload SHALL use `kind` `alert_image` and offer a clear action. Sound SHALL keep the built-in select plus an optional custom file using `kind` `alert_sound`, a Play/Stop preview, and a volume control 0–100. Layout SHALL be a choice of card, banner, or fullscreen. Image fit SHALL be a choice of cover, contain, fill, or tile. Image size SHALL be a slider from 25–300 percent that scales the built-in or custom primary graphic inside the alert frame. File inputs MUST remain keyboard reachable and labeled, MUST expose a visible focus indicator, and dynamic field errors MUST be associated with their controls. Newly uploaded files SHALL be treated as provisional until save; clear, replacement, catalog navigation, normal page unload, and item deletion SHALL request reference-safe cleanup through the overlay-asset delete action. On a stacked narrow layout, pointer selection of a catalog item SHALL reveal the editor while list keyboard navigation SHALL retain focus in the list.
@@ -622,7 +633,7 @@ Settings SHALL expose policy, display duration, cooldown, dirty interval, award 
 - **THEN** the UI explains that dock actions and configured viewer commands may show the board while automatic triggers do not
 
 ### Requirement: Message dock provides compact leaderboard controls
-`/dock/messages` SHALL retain the message log and add a small pinned operator toolbar above its scrollable message body. The toolbar SHALL show current policy/state and a live countdown for timed state. Under `always`, it SHALL expose one labelled visibility switch whose on state clears the manual hidden override and whose off state hides the board. Under `automatic` and `on_request`, it SHALL expose Show for the configured duration, a pressed-state Pin toggle, and Hide; Show SHALL be disabled while pinned, turning Pin off SHALL Resume policy behavior, and Hide SHALL remain available while pinned. No standalone Auto or Resume control SHALL be shown. The toolbar SHALL also expose the existing active-preset selection using `POST /api/overlay/activate`. It MUST remain unthemed, keyboard usable, localized in English and Russian, and usable at narrow dock widths without covering the last message.
+`/dock/messages` SHALL retain the message log and add a small pinned operator toolbar above its scrollable message body. The toolbar SHALL show current policy/state and a live countdown for timed state. Under `always`, it SHALL expose one labelled visibility switch whose on state clears the manual hidden override and whose off state hides the board. Under `automatic` and `on_request`, it SHALL expose Show for the configured duration, a pressed-state Pin toggle, and Hide; Show SHALL be disabled while pinned, turning Pin off SHALL Resume policy behavior, and Hide SHALL remain available while pinned. No standalone Auto or Resume control SHALL be shown. The leaderboard controls SHALL be explicitly labelled. Preset activation belongs to Live in the admin and SHALL NOT be offered in the dock. It MUST remain unthemed, keyboard usable, localized in English and Russian, and usable at narrow dock widths without covering the last message.
 
 #### Scenario: Timed state in dock
 - **WHEN** the board is visible for another 12 seconds
@@ -699,11 +710,11 @@ The Interactive command editor SHALL let the operator view and edit aliases for 
 - **WHEN** the operator edits a `show_leaderboard` command
 - **THEN** the aliases field remains available with trigger, enabled, and cooldown
 
-### Requirement: Audience includes a global reward-history view
-Audience SHALL show a Journal tab immediately after Viewers and before the catalog-management tabs. The tab SHALL show a localized table of award time, viewer, reward name, and points in newest-first order. A labeled, searchable viewer choice SHALL filter the journal through the selected canonical viewer id, expose an explicit clear action that restores all viewers, and distinguish viewers whose display names match. Activating a viewer name in a journal entry SHALL apply the same filter. At narrow widths, the same semantic table SHALL present each entry as a stacked event row without horizontal scrolling while retaining its accessible column headings. It SHALL load fresh data when opened and provide explicit Refresh, loading, empty, error with Retry, and Load more states. Load more MUST append older entries without removing already rendered rows.
+### Requirement: Awards includes a global reward-history view
+Awards SHALL show reward history after award types. The tab SHALL show a localized table of award time, viewer, reward name, and points in newest-first order. A labeled, searchable viewer choice SHALL filter the journal through the selected canonical viewer id, expose an explicit clear action that restores all viewers, and distinguish viewers whose display names match. Activating a viewer name in a journal entry SHALL apply the same filter. At narrow widths, the same semantic table SHALL present each entry as a stacked event row without horizontal scrolling while retaining its accessible column headings. It SHALL load fresh data when opened and provide explicit Refresh, loading, empty, error with Retry, and Load more states. Load more MUST append older entries without removing already rendered rows.
 
 #### Scenario: Open Journal
-- **WHEN** the operator opens the Audience Journal tab
+- **WHEN** the operator opens the award history tab
 - **THEN** the newest award entries appear with localized timestamps and signed XP values
 
 #### Scenario: Filter Journal by viewer
@@ -760,7 +771,7 @@ The Journal tab and viewer-detail history SHALL appear only in the admin console
 - **THEN** the dock remains a messages-only log without reward history
 
 ### Requirement: Live provides a viewer contracts workspace
-Live SHALL include a localized Viewer rewards view. With no active contract it SHALL show labeled title and objective fields, an existing-reward selector that exposes reward name and XP, and an Announce action. With an active contract it SHALL show the snapshotted title, objective, reward, and announcement time plus actions to announce again, award a winner, or close without result. Loading, empty-catalog, validation, conflict, persistence-error, and retry states MUST be explicit and MUST NOT discard entered draft text after a failed open.
+Live SHALL offer a localized contract workspace with labeled title, objective, direct XP and optional catalog reward fields. An active contract SHALL show its frozen terms and announcement time with repeat, award and close actions. The form SHALL explain loading, validation and request failures, preserve failed drafts and permit retry.
 
 #### Scenario: Draft and announce
 - **WHEN** the operator enters valid contract text, selects an award, and activates Announce
@@ -768,11 +779,15 @@ Live SHALL include a localized Viewer rewards view. With no active contract it S
 
 #### Scenario: Reward catalog is empty
 - **WHEN** no award types exist
-- **THEN** Announce is unavailable and the UI explains that an award must first be created in Audience
+- **THEN** the operator can still announce a direct XP contract
 
 #### Scenario: Another client opened a contract
 - **WHEN** opening the draft returns HTTP 409
 - **THEN** the view reloads current state, preserves the draft locally, and explains the conflict
+
+#### Scenario: Confirm a winner inside the OBS messages dock
+- **WHEN** the operator opens Contracts from the messages dock and selects a viewer
+- **THEN** the embedded workspace shows the viewer, contract title, objective and payout before confirmation and reports success or a recoverable failure
 
 ### Requirement: Winner selection is deliberate and accessible
 Award winner SHALL open a labeled searchable canonical-viewer picker using current Audience data and distinguish duplicate display names with platform context. Activating a result SHALL visibly mark that option and name the selected viewer; continuing SHALL stay unavailable until a viewer is selected. The final award action and close-without-result action MUST each require confirmation naming the contract and consequence. Focus SHALL move into the confirmation surface and return to the invoking control on cancellation. Success SHALL clear the active view; failure SHALL keep it and allow retry.
@@ -813,56 +828,16 @@ The OBS messages dock SHALL present the ordinary Show for N seconds, Pin/Resume,
 - **WHEN** the active contract is awarded or closed without result
 - **THEN** contract controls disappear and ordinary leaderboard controls and visibility policy resume unchanged
 
-### Requirement: Audience contains a dedicated Greetings catalog
-Audience SHALL add a `Greetings` tab between `Progression` and `Awards`. Its desktop layout MUST reuse the catalog list/editor pattern: a left list containing fixed `New viewer` and `Returning viewer` rows and a right editor for the selected definition. Rows MUST show name, trigger summary, and enabled state. The catalog MUST NOT expose Create or Delete actions.
-
-#### Scenario: Open Greetings
-- **WHEN** the operator activates Audience → Greetings
-- **THEN** both fixed definitions are listed and selecting one opens its editor
-
-#### Scenario: Narrow viewport
-- **WHEN** the Greetings tab is used at the admin's narrow-layout breakpoint
-- **THEN** the selected editor is reachable without horizontal scrolling and its final fields are not covered by actions
-
-### Requirement: Greeting editor mirrors alert-command presentation controls
-The editor SHALL expose a visible Enabled control, read-only trigger explanation, splash template and preview, applicable variable chips, built-in sound, uploaded image and sound controls, volume, layout, image fit, image size, and duration. It MUST omit trigger, command action, cooldown, Create, and Delete controls. Save MUST disable while in flight, show field errors adjacent to invalid controls, focus the first invalid field, and preserve unsaved input after a recoverable failure.
-
-#### Scenario: Edit returning greeting
-- **WHEN** the operator changes the returning-viewer template and media and saves valid values
-- **THEN** the saved definition is reflected in the list and future qualifying greetings
-
-#### Scenario: Invalid duration
-- **WHEN** the operator submits an invalid duration
-- **THEN** the editor keeps their other values, announces the duration error, and focuses that field
-
-### Requirement: Template variables are discoverable and bounded
-Greeting templates SHALL offer insert controls for `{viewer}`, `{streamer}`, and `{message}` and MUST NOT offer `{points}`. Each variable control MUST have a localized accessible name and hover/focus explanation. Preview text MUST use safe text rendering and representative values.
-
-#### Scenario: Keyboard variable insertion
-- **WHEN** a keyboard user activates the `{viewer}` insert control
-- **THEN** `{viewer}` is inserted at the current template selection and its purpose is available without pointer hover
-
 ### Requirement: Unsaved admin drafts use an application confirmation dialog
-The admin SHALL use its shared, styled `<dialog>` confirmation rather than a native browser confirmation for every action that discards unsaved changes. The Greeting catalog and editable Settings sections MUST use this dialog. It SHALL explain that the current draft will be lost, offer a safe cancel action and an explicit discard action, restore focus to the initiating control after cancel, and prevent the discarded navigation or reset when canceled.
+The admin SHALL use its shared, styled `<dialog>` confirmation rather than a native browser confirmation for every action that discards unsaved changes. The progression catalog and editable Settings sections MUST use this dialog. It SHALL explain that the current draft will be lost, offer a safe cancel action and an explicit discard action, restore focus to the initiating control after cancel, and prevent the discarded navigation or reset when canceled.
 
-#### Scenario: Keep greeting draft
-- **WHEN** the operator edits a greeting and selects another greeting, then chooses to keep editing
-- **THEN** the application dialog closes, focus returns to the selected catalog row, and the current greeting draft remains unchanged
+#### Scenario: Keep progression draft
+- **WHEN** the operator edits a level and selects another level, then chooses to keep editing
+- **THEN** the application dialog closes, focus returns to the selected catalog row, and the current level draft remains unchanged
 
 #### Scenario: Discard Settings section draft
 - **WHEN** the operator edits a Settings section and changes section or chooses Reset, then confirms discard
 - **THEN** the application dialog closes and the selected section or baseline reset proceeds without a native browser dialog
-
-### Requirement: Test uses the isolated alert test audience
-The editor SHALL provide a visibly labelled Test action that uses the current unsaved form values and representative viewer data. Test MUST target only the dedicated overlay-debug alert audience, MUST NOT broadcast to production `/ws`, consume greeting eligibility, update settings, or write interaction history, and SHALL report whether any test receiver accepted the frame.
-
-#### Scenario: Test unsaved greeting
-- **WHEN** the operator changes the template without saving and activates Test while a Studio alert test receiver is connected
-- **THEN** that receiver displays the draft greeting and production alert clients receive nothing
-
-#### Scenario: No test receiver
-- **WHEN** Test completes with no overlay-debug alert receiver
-- **THEN** the editor explains how to open the Studio alert test preview without treating the greeting as delivered
 
 ### Requirement: Viewer detail can suppress automatic greetings
 The Audience viewer inspector SHALL expose `Exclude from automatic greetings` beside the existing leaderboard visibility preference, with persistent helper text explaining that it affects both greeting types. Saving the control MUST update that canonical viewer and MUST NOT trigger a greeting immediately when exclusion is removed.
@@ -872,20 +847,20 @@ The Audience viewer inspector SHALL expose `Exclude from automatic greetings` be
 - **THEN** the saved state remains visible after reopening the viewer and future qualifying messages are silent
 
 ### Requirement: Audience provides a dedicated progression workspace
-Audience SHALL expose top-level tabs in the order Viewers, Archive, Journal, Progression, Greetings, and Awards. Progression SHALL contain Achievements, Levels, and Unlock alerts sections. The tab strip MUST scroll horizontally at constrained widths and bring the selected tab into view without wrapping or clipping its accessible label. Archive MUST NOT reuse the Journal tab or the Viewers Streams column.
+Audience SHALL expose top-level tabs in the order Viewers, Progression and Archive. Progression SHALL contain Achievements, Levels, and Unlock alerts sections. The tab strip MUST offer overflow through More and keep the active tab visible. Archive MUST NOT reuse the Journal tab or the Viewers Streams column.
 
 #### Scenario: Open progression after greetings shipped
 - **WHEN** the operator opens Audience and selects Progression
-- **THEN** the existing Greetings tab remains available and the progression sections load without leaving Audience
+- **THEN** the progression sections load without leaving Audience
 
 #### Scenario: Narrow window
-- **WHEN** all seven Audience tabs do not fit the available width
-- **THEN** the strip scrolls horizontally and keyboard focus plus selected state remain visible
+- **WHEN** all Audience tabs do not fit the available width
+- **THEN** More offers hidden tabs while keyboard focus and the selected state remain visible
 
 #### Scenario: Open archive without Recap
 - **WHEN** the operator opens Audience and selects Archive
-- **THEN** the session list loads in Audience without opening the Recap dialog
-- **AND** Journal remains a separate award-history tab
+- **THEN** the session list loads in Audience without opening the Recap tab
+- **AND** award history remains available in Awards
 
 ### Requirement: Progression uses a focused catalog workspace
 Progression SHALL offer a labelled Levels/Achievements switch and show one catalog with a list and selected-item editor, consistent with Commands and Greetings. List rows SHALL summarize level XP thresholds or achievement conditions and enabled state. Search and achievement filters SHALL remain available. Editor actions and feedback SHALL be visible near the edited object. At narrow widths the workspace SHALL show a list or editor with an explicit return action.
@@ -932,14 +907,14 @@ Audience Archive SHALL list bounded newest-first session summaries from the same
 #### Scenario: Review recent streams
 - **WHEN** the operator opens Audience Archive with more than one stored session
 - **THEN** newest sessions appear first with totals and current/completed/captured markers
-- **AND** the Recap dialog is not opened
+- **AND** the Recap tab is not opened
 
 #### Scenario: Paginate archive
 - **WHEN** more sessions exist than the first page
 - **THEN** Archive shows a control to load the next page and does not auto-fetch further pages
 
 ### Requirement: Audience Archive opens a session recap card
-Selecting an archive row SHALL open that session's detail with aggregate totals, bounded ranking, eligible achievements, and recap-captured time when a snapshot exists. Sessions without a recap MUST remain reviewable from live aggregates. The card MUST NOT offer Show, Show all-time, or Hide recap. When a stored session snapshot is present, Archive SHALL offer the same Download image action used for a session recap in the Recap dialog. When no snapshot is present, Download MUST NOT appear. A Back control SHALL return to the list. Recap dialog History SHALL remain available from Live.
+Selecting an archive row SHALL open that session's detail with aggregate totals, bounded ranking, eligible achievements, and recap-captured time when a snapshot exists. Sessions without a recap MUST remain reviewable from live aggregates. The card MUST NOT offer Show, Show all-time, or Hide recap. When a stored session snapshot is present, Archive SHALL offer the same Download image action used for a session recap in the Recap tab. When no snapshot is present, Download MUST NOT appear. A Back control SHALL return to the list. Recap tab History SHALL remain available from Live.
 
 #### Scenario: Open a prior session without Recap
 - **WHEN** the operator opens a completed session that has no recap snapshot from Audience Archive
@@ -956,12 +931,16 @@ Selecting an archive row SHALL open that session's detail with aggregate totals,
 - **WHEN** the session detail exceeds a roughly 700-pixel-high webview
 - **THEN** the body scrolls while Archive tabs, Back, and close-adjacent chrome remain reachable
 
+#### Scenario: Review adjacent sessions in the archive
+- **WHEN** an operator moves to the previous or next loaded session
+- **THEN** details update in place and the selected row stays marked in the session list
+
 ### Requirement: Achievement administration uses the catalog editor pattern
-The Achievements section SHALL provide a searchable and filterable catalog list beside a detail editor. Rows SHALL summarize the condition and expose enabled, secret, and repeatable states. The editor SHALL group identity, condition, and behavior fields, show a readable condition preview, validate inline, and provide Save, Delete, and Test unlock actions. Changing a rule field MUST require confirmation that a new revision and silent reconciliation will be created. Test unlock MUST use only the isolated debug audience and MUST NOT save a dirty draft.
+The Achievements section SHALL provide a searchable and filterable catalog list beside a detail editor. Rows SHALL summarize the condition and expose enabled, secret, and repeatable states. The editor SHALL group identity, condition, and behavior fields, show a readable condition preview, validate inline, and provide Save, Delete, and Test unlock actions. Changing a rule field MUST require confirmation that a new revision and silent reconciliation will be created. Test unlock MUST show the current draft locally without saving it.
 
 #### Scenario: Test a dirty achievement draft
 - **WHEN** the operator edits an achievement presentation and chooses Test unlock
-- **THEN** the draft is previewed on connected debug alert overlays without persistence or production broadcast
+- **THEN** the dialog renders its current name and icon via the isolated alert renderer without persistence or production broadcast
 
 #### Scenario: Save a condition change
 - **WHEN** the operator confirms changing the metric or target
@@ -975,11 +954,12 @@ The Levels section SHALL use the same list-and-editor pattern, display rows auto
 - **THEN** an inline threshold error is shown and the catalog remains unchanged
 
 ### Requirement: Unlock alert settings are shared and testable
-The Unlock alerts section SHALL configure global achievement and level notification toggles plus shared layout, built-in sound or silence, volume, and duration. It SHALL provide separate isolated Test achievement and Test level-up actions. Per-achievement custom media MUST NOT be offered in this change.
+The Unlock alerts section SHALL configure global achievement and level notification toggles plus shared layout, built-in sound or silence, volume, and duration. The level and achievement editors SHALL offer local draft checks with replay and close controls.
 
 #### Scenario: Preview level alert settings
 - **WHEN** the operator changes sound and duration without saving and chooses Test level-up
-- **THEN** the complete bounded draft is sent only to the debug overlay audience
+- **THEN** the local preview renders the draft title and rank emblem with the current presentation settings without opening a WebSocket
+- **AND** closing the dialog returns focus to Test and retains the draft
 
 ### Requirement: Viewer surfaces summarize progression
 Viewer directory rows SHALL show the current title as a compact badge or secondary line without adding a table column or sort mode. Viewer detail SHALL show the current title, an accessible progress bar toward the next level, unlocked achievements with repeat counts, non-secret in-progress achievements, and a `Do not show progression alerts for this viewer` control. Live progression frames SHALL refresh the affected visible row and card without a full reload.
@@ -1000,22 +980,22 @@ The Live workspace and `/dock/messages` MUST NOT gain a permanent progression pa
 - **THEN** it remains a messages-only log and ignores progression frames
 
 ### Requirement: Live offers explicit recap controls
-The Live workspace SHALL provide a keyboard-reachable Recap action separate from New stream. Activating it SHALL open a confirmation dialog that identifies the current session, explains that capture is permanent for that session, and states that showing recap will not reset counters. Confirm SHALL send the displayed `session_id`; cancel MUST make no request. While a recap is visible, Live SHALL expose Hide and Show again states without changing alert or leaderboard controls. Conflict and server failures MUST leave the current session and prior visibility unchanged and produce an accessible error.
+The Live workspace SHALL provide a keyboard-reachable Recap tab separate from New stream. Requesting the session recap SHALL open a confirmation step that identifies the current session, explains that capture is permanent for that session, and states that showing recap will not reset counters. Confirm SHALL send the displayed `session_id`; cancel MUST make no request. While a recap is visible, Live SHALL expose Hide and Show again states without changing alert or leaderboard controls. Conflict and server failures MUST leave the current session and prior visibility unchanged and produce an accessible error.
 
 #### Scenario: Confirm current recap
 - **WHEN** the operator reviews the current summary and confirms Show recap
 - **THEN** Live reports the recap visible and session counters remain available
 
 #### Scenario: Cancel confirmation
-- **WHEN** the operator dismisses the recap dialog
-- **THEN** no snapshot or visibility mutation occurs and focus returns to the Recap action
+- **WHEN** the operator cancels the recap confirmation
+- **THEN** no snapshot or visibility mutation occurs
 
 #### Scenario: Stale session conflict
 - **WHEN** confirmation fails because another window started a new session
-- **THEN** the dialog explains that the session changed and refreshes current data without showing stale results
+- **THEN** the tab explains that the session changed and refreshes current data without showing stale results
 
 ### Requirement: Live exposes compact session history
-The recap dialog SHALL include Current stream and History views. History SHALL list bounded newest-first session summaries, show a stored stream title when one was saved, clearly distinguish current and captured sessions, load further pages explicitly, and open a session detail with the title when present, aggregates, bounded ranking, eligible achievements, and recap-captured time when present. Sessions without a recap MUST remain reviewable. Historical details MUST NOT offer an on-air replay action in this change. Header/footer controls SHALL remain visible and the dialog body MUST scroll at constrained desktop heights.
+The recap tab SHALL include Current stream and History views. History SHALL list bounded newest-first session summaries, show a stored stream title when one was saved, clearly distinguish current and captured sessions, load further pages explicitly, and open a session detail with the title when present, aggregates, bounded ranking, eligible achievements, and recap-captured time when present. Sessions without a recap MUST remain reviewable. Historical details MUST NOT offer an on-air replay action in this change. Header/footer controls SHALL remain visible and the dialog body MUST scroll at constrained desktop heights.
 
 #### Scenario: Review a prior session
 - **WHEN** the operator opens a prior session with no recap snapshot
@@ -1046,59 +1026,14 @@ Every existing OBS setup surface that lists production Browser Sources SHALL inc
 - **WHEN** a recap becomes visible
 - **THEN** the message dock remains unchanged
 
-### Requirement: Dedicated overlay test surfaces work without Studio test panel
-
-Dedicated pages at `/overlay/test/chat`, `/overlay/test/leaderboard`, and `/overlay/test/alert` SHALL connect only to `/ws/overlay-debug` and MUST NOT subscribe to production `/ws`. The local actions `POST /api/overlay-debug/scenario/fire` and `POST /api/overlay-debug/session/reset` SHALL remain available with the typed validation defined in http-api. As of 2026-09-05 the Studio test-mode toggle, scenario panel, and in-Studio URL copy for debug scenarios are **not** present in admin markup; restoring them requires an explicit product decision under OQ-002. Operator documentation SHALL describe how to configure OBS Browser Sources on the dedicated test paths and invoke scenarios through the local API until Studio controls return.
-
-#### Scenario: Test alert surface is fail-closed
-- **WHEN** OBS loads `/overlay/test/alert` while production alert sources use `/overlay/alert`
-- **THEN** the test source receives only debug-channel frames and appearance settings
-- **AND** production sources receive no debug frames
-
-#### Scenario: API scenario without Studio UI
-- **WHEN** a client posts a valid scenario to `/api/overlay-debug/scenario/fire` with one connected debug socket
-- **THEN** the response reports `delivered_clients` of one
-- **AND** no product repository or config mutation occurs
-
 ### Requirement: Production OBS URL copy remains unchanged
 
-Existing Studio and setup copy actions for production `/overlay`, `/overlay/leaderboard`, `/overlay/alert`, `/overlay/recap`, and `/dock/messages` MUST remain available and MUST NOT be replaced by test-only URLs in those primary controls.
+Existing Studio and setup copy actions for production `/overlay`, `/overlay/leaderboard`, `/overlay/alert`, `/overlay/recap`, and `/dock/messages` MUST remain available in both ordinary and simulated sessions.
 
 #### Scenario: Production chat URL copy
 - **WHEN** the operator copies the primary chat Browser Source URL from Studio setup
 - **THEN** the URL uses `/overlay` or pinned `?preset=` forms
-- **AND** does not use `/overlay/test/chat`
-
-### Requirement: Recap dialog switches session and all-time windows
-The Recap dialog Current stream view SHALL offer a keyboard-reachable window switch between session recap and all-time status. Choosing session SHALL use the existing Show recap confirmation and capture rules. Choosing all-time SHALL show all-time on `/overlay/recap` without a capture confirmation and MUST NOT claim that a snapshot was stored. While recap is visible, switching windows MUST NOT start a new stream. History view MUST NOT gain an on-air all-time replay action.
-
-#### Scenario: Show all-time from an uncaptured session
-- **WHEN** Current stream has no snapshot and the operator selects all-time and shows it
-- **THEN** overlay becomes visible with all-time status
-- **AND** the dialog still reports that this session has no stored recap
-
-#### Scenario: Capture confirmation is session-only
-- **WHEN** the operator shows the session window for the first time
-- **THEN** the existing permanence confirmation still appears
-- **AND** showing all-time does not open that confirmation
-
-### Requirement: Recap dialog can download an opaque share image
-The Recap dialog SHALL provide a **Download image** action for the window currently selected in that dialog. The action SHALL encode a 16:9 PNG with an opaque background from the selected presentation data (session snapshot when session is selected and stored; live all-time presentation when all-time is selected). It MUST NOT capture the transparent OBS recap source. The file SHALL download locally. Failure MUST leave recap visibility and stored snapshots unchanged and produce an accessible error. `/dock/messages` MUST NOT gain download or recap-window controls.
-
-#### Scenario: Download session card after capture
-- **WHEN** a session snapshot exists, the dialog window is session, and the operator downloads the image
-- **THEN** a PNG file is saved
-- **AND** every pixel of the card background is opaque
-
-#### Scenario: Download all-time without capture
-- **WHEN** no session snapshot exists, the dialog window is all-time, and the operator downloads the image
-- **THEN** a PNG file is saved from current all-time totals and ranking
-- **AND** no `stream_recaps` row is created
-
-#### Scenario: Download unavailable for session before capture
-- **WHEN** the dialog window is session and no snapshot is stored
-- **THEN** Download image is unavailable or explains that the session recap has not been captured
-- **AND** all-time download remains available
+- **AND** the same source works with the isolated simulator after restarting with `-simulate`
 
 ### Requirement: Admin replacement preserves operator state and compatibility
 The admin SHALL preserve existing workspace links, local preferences, independent draft ownership, and all implemented workflows during the frontend replacement.
@@ -1169,9 +1104,8 @@ Russian diagnostics and hints SHALL use translated headings and actual localized
 - **WHEN** the operator reads diagnostics, proxy or activity settings in Russian
 - **THEN** no raw runtime translation key, English Network tab name or unexplained eligible term appears
 
-
 ### Requirement: Live Events navigation
-Live SHALL provide an Events tab beside Messages using the existing keyboard-accessible tab navigation. Events SHALL follow the live-events capability, including current-session filtering, durable reads and stable history browsing. The existing OBS dock MUST retain its messages view without a new mode or route.
+Live SHALL provide an Events tab after Recap using the existing keyboard-accessible tab navigation. Events SHALL follow the live-events capability, including current-session filtering, durable reads and stable history browsing. The existing OBS dock MUST retain its messages view without a new mode or route.
 
 #### Scenario: Switch between chat and events
 - **WHEN** the operator opens Events and returns to Messages
@@ -1198,20 +1132,134 @@ The desktop application SHALL prepare enabled message notification audio without
 - **THEN** Test preserves the selected tone and volume and browser audio retains user-interaction recovery
 
 ### Requirement: Interactive workspace and OBS decision queue
-Operators SHALL manage viewer speech, characters, commands and the review queue from Interactive. Settings SHALL contain the LLM and TTS provider connections. Existing links to experimental settings, Audience Commands and Interactive Commands SHALL open the corresponding Interactive page.
+Interactive SHALL open Chat commands first and also offer Host reactions, Characters, Dictionaries and AI history. Live SHALL host Approvals. Queue and OBS SHALL distinguish host events, viewer speech and direct replies. Speech in Settings SHALL provide moderation, limits, stream context and pause. Its service status row SHALL link to the single provider configuration screen in application Settings. Legacy links SHALL open the corresponding screen.
+
+#### Scenario: Configure providers from Speech in Settings
+- **WHEN** an operator follows the provider action beside the service status
+- **THEN** application Settings opens its Providers section in the same window and Back returns to Speech in Settings
+- **AND** the former Interactive provider URL redirects to that same Providers section
 
 #### Scenario: Commands use the available workspace width
-- **WHEN** the operator opens either Commands tab
-- **THEN** the outer Commands panel uses the available width without reserving a scrollbar gutter
-- **AND** scrolling is handled by the active content inside that panel
+- **WHEN** an operator opens viewer actions via a legacy command link
+- **THEN** the catalog and its controls remain reachable at desktop and narrow widths
 
 #### Scenario: Review from OBS
 - **WHEN** an actionable message has scrolled out of the OBS messages dock
 - **THEN** the queue button opens the operator queue in the same dock and an operator can inspect, approve, reject, cancel, explicitly retry or resume as applicable
 - **AND** actions use the same revision and state as the admin queue
 
-### Requirement: Character browsing is separate from editing
-Interactive Characters SHALL open a searchable gallery with portrait, name, role, command bindings and missing-setup hints. Selecting a card SHALL open a read-only detail view with local preview and collapsible summaries. Editing SHALL be explicit, with basic fields initially open and behavior, image variants and technical identifiers disclosed separately. Existing fields, uploads, deletion constraints and section-scoped saves MUST remain available.
+#### Scenario: Inline decision in OBS
+- **WHEN** a chat line needs speech review
+- **THEN** the dock presents the character, speech and review reason with immediate approve and reject actions for that revision
+- **AND** a successful decision collapses the review in place, preserving the original line across tab switches
+- **AND** failure keeps the available context and offers local recovery without automatically submitting another decision
+
+#### Scenario: Finish from the queue
+- **WHEN** the operator approves or rejects from the Approvals tab
+- **THEN** the dock returns focus to Messages after success and refreshes the count
+
+#### Scenario: Inspect AI history
+- **WHEN** the operator selects a filtered entry with time, type, character, viewer, excerpt and state where available
+- **THEN** the admin displays the original and prepared content, available audit and recovery in the adjacent inspector or the compact detail view
+- **AND** previous and next select adjacent filtered entries without adding history steps or replaying speech
+
+### Requirement: Platform account chat visibility
+
+The operator SHALL be able to hide or restore a single platform identity from the linked accounts in Audience viewer details, Live or the OBS messages dock. Hidden messages SHALL be available through an explicit operator filter only and SHALL bypass public message delivery, commands, greetings and viewer activity processing. Changes apply to subsequent messages. Each linked account in Audience SHALL display its current chat visibility with an icon and text beside its action.
+
+#### Scenario: Operator workflow
+
+- **WHEN** the operator hides a VK account and that account sends a command
+- **THEN** the hidden line appears only when the operator chooses Including hidden messages in the message visibility filter
+- **AND** no command, XP, cooldown, or public message is produced
+
+### Requirement: Pult navigation and legacy addresses
+The admin SHALL support Back and Forward controls and Alt+Left/Right for route history. Entering a different workspace SHALL recall its last route in this session. Choosing the active workspace again SHALL open its starting route. Direct links SHALL take precedence. Saved character profiles and Studio surfaces SHALL be navigable destinations. Switching sections inside a character MUST NOT add a history step. Editor field input, catalog selection, filtering and resizing MUST NOT push routes.
+
+#### Scenario: Return to an editor
+- **WHEN** an operator leaves a catalog and returns in the same admin session
+- **THEN** its search and selected saved record are restored when available
+
+#### Scenario: Follow old bookmarks
+- **WHEN** an operator opens a former Audience awards, history or commands link, Interactive viewer actions, queue, speech or provider link
+- **THEN** the corresponding award catalog, award history, commands, approvals or settings page opens without an extra redirect step in history
+
+### Requirement: Pult draft boundaries
+Commands, awards, characters, host reactions, viewer identity edits, progression, editable Settings leaves and individual dictionaries with their articles SHALL guard unsaved input. Settings SHALL offer a searchable hierarchy. Saving a leaf MUST preserve unrelated settings, including other platforms and the other provider. Navigation MUST NOT implicitly submit a draft. Explicit cancellation with unsaved edits SHALL require confirmation.
+
+#### Scenario: Change selection or leave with a draft
+- **WHEN** a different record, dictionary, settings page or route would replace a changed draft
+- **THEN** the operator can stay, discard and continue, or save and continue
+- **AND** failure keeps the draft on screen with actionable feedback and permits retry
+
+#### Scenario: Close with unsaved edits
+- **WHEN** the operator attempts to reload or close during editing
+- **THEN** the browser requests its native unload warning where supported and the desktop shell displays a localized Pult confirmation on window close
+- **AND** the desktop bridge receives only pending state and the decision, never draft content
+- **AND** Stay or Escape retains the draft and only explicit discard resumes close
+
+#### Scenario: Removing content from a dictionary
+- **WHEN** the operator confirms removal of a dictionary or an article
+- **THEN** the removal is staged until Save and the operator can still cancel the draft
+
+#### Scenario: Clearing AI history
+- **WHEN** the operator chooses to clear completed entries
+- **THEN** cancellation makes no request and explicit confirmation clears only completed history
+
+#### Scenario: Leave Studio with an unpublished draft
+- **WHEN** an operator changes workspace while an appearance draft is pending
+- **THEN** they can stay, explicitly discard, or publish and leave after success
+- **AND** changing surfaces within Studio keeps the same unpublished draft without activating a preset
+
+### Requirement: Dock keeps chat as its primary workspace
+`/dock/messages` SHALL show a compact live list, restore up to 100 recent messages, preserve manual scroll position near the threshold, and reconnect on WebSocket drop (backoff 500 ms to 10 s). The dock MUST NOT be required on the program overlay URL. Restored command lines SHALL include accepted or frozen outcome chrome when the process still holds that outcome.
+
+#### Scenario: Dock reload
+- **WHEN** the dock page loads with history available
+- **THEN** up to 100 recent messages are shown and new `/ws` messages append
+
+#### Scenario: Dock reload restores frozen command
+- **WHEN** the dock reloads while a command cooldown is still active in the same process
+- **THEN** the matching recent command line shows frozen chrome and remaining time
+
+#### Scenario: Short live tasks
+- **WHEN** an operator switches between Messages, Tasks and Approvals in the compact top strip
+- **THEN** the dock keeps the message log, manual reading position and in-progress task available on return
+- **AND** the queue count, visibility filter and speech stop remain reachable without changing workspace in the application
+
+### Requirement: Recap tab switches session and all-time windows
+The Recap tab Current stream view SHALL offer a keyboard-reachable window switch between session recap and all-time status. Choosing session SHALL use the existing Show recap confirmation and capture rules. Choosing all-time SHALL show all-time on `/overlay/recap` without a capture confirmation and MUST NOT claim that a snapshot was stored. While recap is visible, switching windows MUST NOT start a new stream. History view MUST NOT gain an on-air all-time replay action.
+
+#### Scenario: Show all-time from an uncaptured session
+- **WHEN** Current stream has no snapshot and the operator selects all-time and shows it
+- **THEN** overlay becomes visible with all-time status
+- **AND** the recap view still reports that this session has no stored recap
+
+#### Scenario: Capture confirmation is session-only
+- **WHEN** the operator shows the session window for the first time
+- **THEN** the existing permanence confirmation still appears
+- **AND** showing all-time does not open that confirmation
+
+### Requirement: Recap tab can download an opaque share image
+The Recap tab SHALL download an opaque 16:9 PNG from the stored session snapshot or current all-time presentation, according to the selected window. It MUST NOT capture the transparent OBS source. Failure MUST preserve visibility and stored snapshots and report an accessible error. The dock MUST NOT gain download or recap-window controls.
+
+#### Scenario: Download session card after capture
+- **WHEN** a session snapshot exists, the recap view window is session, and the operator downloads the image
+- **THEN** a PNG file is saved
+- **AND** every pixel of the card background is opaque
+
+#### Scenario: Download all-time without capture
+- **WHEN** no session snapshot exists, the recap view window is all-time, and the operator downloads the image
+- **THEN** a PNG file is saved from current all-time totals and ranking
+- **AND** no `stream_recaps` row is created
+
+#### Scenario: Download unavailable for session before capture
+- **WHEN** the recap view window is session and no snapshot is stored
+- **THEN** Download image is unavailable or explains that the session recap has not been captured
+- **AND** all-time download remains available
+
+### Requirement: Character cards open a shared editable profile
+Interactive Characters SHALL open a searchable gallery with portrait, name, role, command bindings and missing-setup hints. Selecting a card SHALL open an editable profile with a compact identity and sections for Basics, Personality, Voice, Images, Knowledge, Usage and Testing. One draft spans the sections. Knowledge SHALL link to the shared dictionaries. The editor SHALL accept portrait uploads, assign image identifiers automatically, and preserve deletion constraints and section-scoped saves.
 
 #### Scenario: Gallery spacing follows the scroll area
 - **WHEN** the operator browses or filters the character gallery
@@ -1219,13 +1267,13 @@ Interactive Characters SHALL open a searchable gallery with portrait, name, role
 - **AND** overflowing content remains scrollable
 
 #### Scenario: Inspect and edit
-- **WHEN** an operator selects a gallery card and chooses Configure
+- **WHEN** an operator selects a gallery card
 - **THEN** the selected character enters editing and the remaining characters remain unchanged
-- **AND** saving returns to details while cancellation discards the draft only after a dirty confirmation
+- **AND** saving keeps the current section while cancellation discards the draft only after a dirty confirmation
 
 #### Scenario: Accessible recovery
-- **WHEN** validation fails in a collapsed editor section
-- **THEN** the section opens and an associated error or error summary receives focus
+- **WHEN** validation fails in an editor section
+- **THEN** the applicable section opens when identified and an associated error or error summary receives focus
 - **AND** keyboard navigation, focus return, narrow layout and reachable save actions are preserved
 
 #### Scenario: Local preview and OBS isolation
@@ -1233,3 +1281,101 @@ Interactive Characters SHALL open a searchable gallery with portrait, name, role
 - **THEN** the detail shows loading, a verified reply or moderation result, selected artwork and locally playable audio, or an actionable error
 - **AND** no live alert or review item appears in the existing OBS messages dock or overlay
 - **AND** existing live review context and approve/reject/cancel recovery remain unchanged
+
+### Requirement: Pult suggestions and catalog hit areas
+The admin SHALL render viewer and speech model suggestions in the application theme. Standard single-select menus SHALL use the same palette where customizable native pickers are supported. The icon-only message visibility filter SHALL retain immediate keyboard selection as in OBS. Host reaction rows SHALL select anywhere outside reorder controls. Dictionary rows SHALL use catalog styling and display name, count and state.
+
+#### Scenario: Choose a suggestion
+- **WHEN** the operator types in the award history viewer field or speech model field
+- **THEN** matching suggestions can be selected by pointer or arrows and Enter, or dismissed with Escape without losing input
+- **AND** a custom model is still accepted
+
+#### Scenario: Choose a reaction
+- **WHEN** the operator clicks the space next to the move buttons
+- **THEN** the row opens through the usual draft guard and no reorder occurs
+
+#### Scenario: Append to a filtered dictionary
+- **WHEN** the operator adds an article
+- **THEN** search clears and the appended article is expanded with its title visible and focused without changing existing article order
+
+### Requirement: Concurrent settings edits
+The admin SHALL apply changed settings fields to the fresh configuration and preserve unrelated edits, including fields on the same page. Conflicting edits SHALL retain input and report the conflict.
+
+#### Scenario: Another operator changes activity XP
+- **WHEN** an operator saves a name after another client has changed XP
+- **THEN** the new name and the other client's XP survive
+
+#### Scenario: Stale conditional write
+- **WHEN** the public configuration changes after the client reads its validator and before it posts with If-Match
+- **THEN** the server rejects the stale write without changing settings
+
+### Requirement: Editing continuity in Pult
+The admin SHALL guard replacement of a dirty route by a direct fragment link, retain in-progress edits across layout and live filter changes, expose validation errors at their fields and warn about unannounced assignments on unload or desktop exit.
+
+#### Scenario: Failed guarded save
+- **WHEN** save on navigation fails validation
+- **THEN** the editor stays open and the first erroneous field is revealed and focused after the prompt closes
+
+#### Scenario: Compact editor and filtered article
+- **WHEN** a progression draft becomes compact or an edited article stops matching a search
+- **THEN** editing continues without losing the input or prompting to leave the same record
+
+### Requirement: Compact Pult control access
+The admin SHALL keep save feedback, platform problems, selected tabs and preview controls accessible across breakpoints. Settings search SHALL include localized field labels and proxy instructions SHALL match supported platforms.
+
+#### Scenario: Narrow operator dock
+- **WHEN** the dock is 300 CSS pixels wide
+- **THEN** the author and every action remain visible and usable
+- **AND** resolving a queued decision returns keyboard focus to chat without contacting desktop-only bindings in a browser dock
+
+### Requirement: Studio source controls and review feedback
+The desktop Studio source rail SHALL animate when toggled unless reduced motion is requested. The essential copy control SHALL copy the selected source's active URL and provide manual recovery when copying fails. Empty Live reviews SHALL use neutral guidance without a raised notice or an invitation to select a missing record.
+
+#### Scenario: Copy in a restricted webview
+- **WHEN** a user copies the active source URL and clipboard access fails
+- **THEN** the UI offers a selectable URL and does not announce a successful copy
+
+#### Scenario: Empty review list
+- **WHEN** the current filters yield no items
+- **THEN** filters remain usable and the list shows its neutral empty state
+
+### Requirement: New stream timer setup
+Every New stream dialog SHALL offer remembered enablement and duration alongside the optional title.
+
+#### Scenario: Configure
+- **WHEN** the operator enables the timer
+- **THEN** five-minute controls and a local estimated finish appear
+- **AND** confirmation starts the countdown with the new session
+
+#### Scenario: Cancel
+- **WHEN** the operator dismisses a draft
+- **THEN** current timing and remembered choices remain unchanged
+
+### Requirement: Private countdown presentation
+The app header across workspaces and pinned messages dock header across tabs SHALL show the same signed HH:MM:SS separately from leaderboard timing. No viewer overlay, sound or automatic stream action SHALL result.
+
+#### Scenario: Escalation
+- **WHEN** remaining time crosses 30, 15 and 5 minutes
+- **THEN** muted digits turn yellow, orange and red respectively at the inclusive thresholds
+- **AND** an accessible urgency description accompanies color
+
+#### Scenario: Overtime
+- **WHEN** the display reaches 00:00:00
+- **THEN** a red background emphasizes expiry and the next second reads −00:00:01
+- **AND** the elapsed overrun continues without wrapping at midnight
+
+### Requirement: Live controls on both surfaces
+Both surfaces SHALL offer keyboard-accessible timer actions with local feedback and recovery.
+
+#### Scenario: Disabled
+- **WHEN** the timer is off
+- **THEN** digits disappear and a labeled timer action remains discoverable for midstream start
+
+#### Scenario: Decide in OBS
+- **WHEN** the operator opens the timer in a narrow OBS dock
+- **THEN** start time, base duration, planned finish, elapsed time and remaining time or overtime are available
+- **AND** the operator can add 5, 15 or 30 minutes, edit duration or switch off and see the confirmed result without opening admin
+
+#### Scenario: Failed change
+- **WHEN** an action fails or conflicts
+- **THEN** show an inline error, refresh current state and allow deliberate retry without replaying the action

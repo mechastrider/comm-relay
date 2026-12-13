@@ -489,7 +489,7 @@ table.data-table.audience-viewers-table > tbody > tr > th {
 
 .audience-inspector {
   display: flex;
-  flex: 0 0 min(28rem, 42vw);
+  flex: 0 0 var(--pult-right,min(28rem, 42vw));
   min-width: 0;
   min-height: 0;
   flex-direction: column;
@@ -500,7 +500,7 @@ table.data-table.audience-viewers-table > tbody > tr > th {
 
 @media (min-width: 1280px) {
   .audience-inspector {
-    flex-basis: min(36rem, 44vw);
+    flex-basis: var(--pult-right,min(36rem, 44vw));
   }
 }
 
@@ -656,25 +656,15 @@ table.data-table.audience-viewers-table > tbody > tr > th {
 }
 
 .audience-detail-sheet {
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--primitive-radius-md);
-  background: var(--surface-raised);
-  color: var(--text);
-  max-width: min(36rem, calc(100vw - 2rem));
-  max-height: min(90dvh, calc(100dvh - 2rem));
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  min-height:0;
+  background:var(--surface);
 }
-
-.audience-detail-sheet::backdrop {
-  background: rgba(0, 0, 0, 0.55);
-}
-
-.audience-detail-sheet__frame {
-  display: flex;
-  flex-direction: column;
-  max-height: min(90dvh, calc(100dvh - 2rem));
-  min-height: 0;
-}
+.audience-panel:has(.audience-detail-sheet) > .audience-toolbar,
+.audience-layout:has(.audience-detail-sheet) > .audience-table-region,
+.audience-layout:has(.audience-detail-sheet)::after {display:none}
 
 .audience-detail-sheet__header {
   display: flex;
@@ -1430,60 +1420,62 @@ table.data-table.audience-viewers-table > tbody > tr > th {
 }
 
 /* Override the generic stacked catalog at compact widths: one pane at a time. */
-.progression-catalog-layout .audience-catalog-editor__header { flex-wrap: wrap; }
-.progression-catalog-layout .audience-catalog-items__item { padding-block: var(--primitive-space-2); overflow-wrap: anywhere; }
-.progression-catalog-layout .audience-catalog-list { flex: 0 1 34%; }
-.progression-catalog-layout .audience-catalog-editor { flex: 1 1 66%; }
-.progression-catalog-layout .audience-catalog-list__body,
-.progression-catalog-layout .audience-catalog-editor__body,
-.progression-alerts-dialog .dialog-body {
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--amber-dim) var(--surface);
-}
-@media (max-width: 1023px) {
-  .progression-workspace:not(.progression-workspace--editing) .audience-catalog-editor,
-  .progression-workspace--editing .audience-catalog-list { display: none; }
-  .progression-catalog-layout .audience-catalog-list,
-  .progression-catalog-layout .audience-catalog-editor { flex: 1; border: 0; }
-  .progression-back { display: inline-flex; }
-}
-
+.progression-workspace .audience-catalog-list {border:0;min-width:0}
+.progression-workspace .audience-catalog-editor__header {flex-wrap:wrap}
+.progression-workspace .audience-catalog-items__item {overflow-wrap:anywhere}
 .progression-alerts-dialog .dialog-body { padding: var(--primitive-space-4); }
 .progression-alerts-dialog .dialog-footer {
+ display:flex;justify-content:flex-end;gap:var(--primitive-space-2);padding:var(--primitive-space-3);border-top:1px solid var(--border)
+}
+@media(max-width:860px){.progression-workspace .btn-physical{width:auto}.progression-switch {flex-wrap:nowrap}}
+
+.audience-detail__account {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--primitive-space-2);
-  padding: var(--primitive-space-3);
-  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--primitive-space-3);
 }
-@media (max-width: 860px) {
-  /* The compact shell scrolls the document. Keep its current task controls in view. */
-  .app-shell:has(.progression-workspace),
-  .shell-body:has(.progression-workspace),
-  .workspace-host:has(.progression-workspace),
-  .audience-progression-panel,
-  .progression-catalog-layout { overflow: visible; }
-  .progression-toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    background: var(--panel-bg);
-    padding-block: var(--primitive-space-2);
-  }
-  .progression-catalog-layout .audience-catalog-editor__header {
-    position: sticky;
-    top: var(--progression-toolbar-height, 60px);
-    z-index: 2;
-    background: var(--surface);
-  }
-  .progression-catalog-layout .audience-catalog-editor__body { overflow: visible; }
-  .progression-catalog-layout input,
-  .progression-catalog-layout select {
-    scroll-margin-block-start: calc(var(--progression-toolbar-height, 60px) + var(--progression-editor-header-height, 150px) + 16px);
-    scroll-margin-block-end: 80px;
-  }
-  .progression-workspace .btn-physical { width: auto; }
-  .progression-switch { flex-wrap: nowrap; }
-  .progression-catalog-layout .audience-catalog-editor__actions { flex-wrap: wrap; }
+
+.audience-detail__account-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--primitive-space-3);
+  min-width: 0;
 }
+
+.audience-detail__visibility {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  padding: .2em .55em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--primitive-font-size-sm);
+  white-space: nowrap;
+}
+.audience-detail__visibility[data-hidden="true"] {
+  border-color: currentColor;
+  color: var(--amber);
+}
+.audience-detail__visibility svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.achievement-icon { display: inline-flex; vertical-align: middle; width: 2rem; height: 2rem; flex: none; align-items: center; justify-content: center; }
+.achievement-icon > img, .achievement-icon > .alert-emblem { width: 100%; height: 100%; object-fit: contain; }
+.achievement-icon-previews { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.achievement-icon-light, .achievement-icon-dark { display: grid; padding: .5rem; border-radius: .25rem; }
+.achievement-icon-light { background: #fff; color: #151515; }
+.achievement-icon-dark { background: #17191c; color: #fff; }
+#progression-achievement-list .audience-catalog-items__label { flex: 1; }
+#progression-achievement-list .audience-catalog-items__item > .audience-catalog-items__meta { flex: none; white-space: nowrap; }
+#progression-subject-field:not([hidden]) { display: grid; gap: var(--primitive-space-2); }

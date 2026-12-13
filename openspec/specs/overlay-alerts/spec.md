@@ -113,6 +113,10 @@ The alert client SHALL apply `layout` `card` as compact content, `banner` as a w
 - **WHEN** a `!gg` alert arrives with `layout` `banner`
 - **THEN** the visible splash uses a wide banner composition rather than the compact card
 
+#### Scenario: Compare Studio alert samples
+- **WHEN** the operator switches between the built-in achievement and character reply samples
+- **THEN** achievement and separate level samples use the saved progression layout, just like catalog achievements. The character reply uses its own banner layout
+
 ### Requirement: Alert portrait scale expands the layout column
 The alert client SHALL resolve a combined portrait scale from the active preset `surfaces.alerts.image_size_pct` (25–300; missing or zero SHALL use 100) multiplied by the alert frame `image_size_pct` (25–300; missing or zero SHALL use 100) for either a built-in or custom primary graphic. The portrait column SHALL grow with that scale and MUST push the accent bar and text area rather than overlapping them. In cockpit and popup themes the portrait grid track MUST NOT remain a fixed pixel width when scale is above 100 percent.
 
@@ -228,7 +232,7 @@ Greeting alerts SHALL share the low-priority FIFO lane with command alerts, MUST
 - **THEN** it is discarded without delaying the next eligible alert
 
 ### Requirement: Alert overlay renders progression recognition
-`/overlay/alert` SHALL consume `viewer_progression` frames as one aggregated splash. The splash SHALL identify the viewer and show every included achievement plus the new title when present, using localized text nodes, the resolved viewer portrait or stable built-in progression emblem, active alert theme, shared progression layout, sound, volume, and duration. It MUST remain readable without media and MUST use static emphasis under reduced motion.
+`/overlay/alert` SHALL consume `viewer_progression` frames as one aggregated splash. The splash SHALL identify the viewer and show every included achievement plus the new title when present, using localized text nodes, achievement artwork or the new level badge for level-only cards, a stable fallback emblem, active alert theme, shared progression layout, sound, volume, and duration. It MUST remain readable without media and MUST use static emphasis under reduced motion.
 
 #### Scenario: Combined unlock card
 - **WHEN** a frame contains a new Veteran title and two achievements
@@ -236,7 +240,7 @@ Greeting alerts SHALL share the low-priority FIFO lane with command alerts, MUST
 
 #### Scenario: Level only
 - **WHEN** a frame contains a level transition and no achievements
-- **THEN** the splash renders a distinct level-up variant without empty achievement space
+- **THEN** the splash renders the new rank emblem in the portrait area even if the viewer has an avatar, using the shared shield fallback for missing or unknown emblems
 
 ### Requirement: Progression alerts use protected queue scheduling
 Progression splashes SHALL use the protected lane with awards and contracts, MUST NOT preempt the visible splash, and MUST NOT expire while pending. Within that lane existing arrival order SHALL be preserved, including the source alert preceding its derived progression alert. At capacity, a progression alert MAY displace the oldest low-priority command or greeting but MUST NOT displace an older protected alert.
@@ -256,15 +260,6 @@ The alert root and its primary themed chrome MUST size from the complete Browser
 #### Scenario: Portrait or narrow alert source
 - **WHEN** the same theme is shown in a portrait or narrow rectangle
 - **THEN** its content reflows without clipped borders, page scrollbars, or a fixed aspect-ratio assumption
-
-### Requirement: Dedicated alert test page preserves production queue behavior
-
-`GET /overlay/test/alert` MUST connect only to `/ws/overlay-debug`, MUST NOT subscribe to production alert frames, and MUST enqueue test alert frames through the production renderer. On `debug_reset` it MUST clear the visible splash, pending queue, transient timers, and dedupe state. Normal `/overlay/alert` behavior MUST remain unchanged.
-
-#### Scenario: Test simultaneous alert kinds
-- **WHEN** an alert-burst scenario sends command and award alerts
-- **THEN** its command, award, command sequence follows the same bounded, non-preempting queue rules as production alerts
-- **AND** the award alert includes its sample source message
 
 ### Requirement: Generated AI alerts have bounded independent expiry
 AI messages SHALL use `source: ai_message`, immutable `job_id`, prepared display text, resolved local image/audio, measured duration plus one second, and an absolute `expires_at`. They SHALL share the total pending capacity of twenty, run below protected alerts and in readiness order with low-priority alerts, and retain their own deadline rather than the ordinary ten-second command expiry. At capacity a new AI item MAY replace only the oldest pending AI item; otherwise it SHALL be dropped. Expiry SHALL be checked before playback; started playback SHALL finish normally unless explicitly canceled. Text MUST be rendered as text nodes, without speech tags. Existing OBS theme, transparency, volume, reduced-motion and safe media rules SHALL apply.
@@ -294,3 +289,30 @@ An approved character reply SHALL use the existing expiring AI alert path. The p
 #### Scenario: Deliver a reply
 - **WHEN** a character reply completes both moderation stages and synthesis before expiry
 - **THEN** one alert shows the exchange with the selected image and plays the reply once
+
+### Requirement: Show individual achievement artwork
+Live and isolated preview progression cards SHALL display achievement icons in the main portrait area and keep names in the text area. A missing icon SHALL use the shared progression emblem.
+
+#### Scenario: Combined unlocks
+- **WHEN** two accomplishments with different artwork share one progression alert
+- **THEN** both icons share the portrait area in the same order as their names
+
+#### Scenario: Achievement frame in live alerts and previews
+- **WHEN** a progression splash includes one or more visible achievements
+- **THEN** a single gold frame surrounds the splash and its inner glow pulses smoothly for the entire display duration
+- **AND** under reduced motion the frame glows steadily
+- **AND** a level-only splash has no achievement frame
+
+### Requirement: Contract completion identifies the objective
+The protected award card SHALL show the contract title, winner, original objective and XP once for either payout mode.
+
+#### Scenario: Publish after settlement
+- **WHEN** the operator confirms the winner for a contract
+- **THEN** the award frame carries the contract id, title and objective alongside the captured media and points
+
+### Requirement: Studio rehearses a catalog achievement
+Studio SHALL present the selected achievement with its real name, icon and progression sound in the isolated alert preview.
+
+#### Scenario: Replay a catalog entry
+- **WHEN** the operator selects an achievement and replays the sample
+- **THEN** the preview renders the selected entry without publishing a live alert or recording an unlock

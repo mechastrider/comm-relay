@@ -1,7 +1,7 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 test("live events show real awards, filters and durable history without changing chat", async ({ page, runtime }) => {
-  await page.locator("#live-events-tab").click();
+  await selectWorkspaceTab(page, "live", "events");
   await expect(page.locator(".live-events")).toContainText("No events in this category yet");
   const granted = await page.request.post(runtime.url + "/api/awards/grant", {
     data: { platform: "twitch", user_id: "e2e-viewer-0", award_id: "like" },
@@ -15,9 +15,9 @@ test("live events show real awards, filters and durable history without changing
   await expect(page.locator(".live-events__entry")).toHaveCount(1);
   await runtime.restart();
   await page.reload();
-  await page.locator("#live-events-tab").click();
+  await selectWorkspaceTab(page, "live", "events");
   await expect(page.locator(".live-events__entry")).toContainText("Night Owl");
-  await page.locator("#live-messages-tab").click();
+  await selectWorkspaceTab(page, "live", "messages");
   await expect(page.locator("#recent-messages > li")).toHaveCount(0);
 });
 
@@ -37,7 +37,7 @@ for (const width of [1280, 390]) {
     await page.route("**/api/live-events?*", (route) => fail
       ? route.fulfill({ status: 503, json: { error: "offline" } })
       : route.fulfill({ json: response }));
-    await page.locator("#live-events-tab").click();
+    await selectWorkspaceTab(page, "live", "events");
     await expect(page.locator(".live-events__entry")).toHaveCount(40);
     const body = page.locator(".live-events__body");
     await body.evaluate((element) => { element.scrollTop = 200; element.dispatchEvent(new Event("scroll")); });

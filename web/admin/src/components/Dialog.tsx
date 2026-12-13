@@ -45,7 +45,7 @@ export function Modal({
         close.current();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (!className.includes("prompt-dialog") && event.target === event.currentTarget) {
           const rect = event.currentTarget.getBoundingClientRect();
           if (
             event.clientX < rect.left ||

@@ -4,7 +4,11 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
+
+	"github.com/mechastrider/comm-relay/internal/packlock"
 
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
@@ -35,19 +39,47 @@ import (
 
 // App runs CommRelay HTTP services and connectors until stopped.
 type App struct {
-	Config      *config.Store
-	eventBus    *bus.Bus
-	runner      runnable.Runnable
-	viewerStore *store.Store
-	cancel      context.CancelFunc
-	done        chan struct{}
-	adminURL    string
-	healthURL   string
-	instanceID  string
+	simulateChat bool
+	listenAddr   string
+	sourceLock   *os.File
+	profileLock  *os.File
+	Config       *config.Store
+	eventBus     *bus.Bus
+	runner       runnable.Runnable
+	viewerStore  *store.Store
+	cancel       context.CancelFunc
+	done         chan struct{}
+	adminURL     string
+	healthURL    string
+	instanceID   string
 }
 
 // New wires config, event bus, WebSocket hub, HTTP API, and connectors without starting them.
 func New(opts Options) (*App, error) {
+	dir := filepath.Dir(opts.ConfigPath)
+	lock, err := packlock.Profile(dir, false)
+	if err != nil {
+		return nil, err
+	}
+	owned := false
+	defer func() {
+		if !owned {
+			_ = lock.Close()
+		}
+	}()
+	simulate := opts.simulationSource != ""
+	var sourceLock *os.File
+	if simulate {
+		sourceLock, err = packlock.Profile(filepath.Dir(opts.simulationSource), false)
+		if err != nil {
+			return nil, errors.Errorf("close the live instance before simulation: %w", err)
+		}
+		defer func() {
+			if !owned {
+				_ = sourceLock.Close()
+			}
+		}()
+	}
 	viewerStore, cfgStore, err := openProfile(opts)
 	if err != nil {
 		return nil, errors.Errorf("open profile: %w", err)
@@ -71,6 +103,9 @@ func New(opts Options) (*App, error) {
 	addr := opts.Addr
 	if addr == "" {
 		addr = cfg.ListenAddr()
+		if simulate {
+			addr = "127.0.0.1" + addr
+		}
 	}
 
 	webRoot := opts.WebRoot
@@ -81,6 +116,14 @@ func New(opts Options) (*App, error) {
 	}
 
 	eventBus := bus.New(0)
+	eventBus.SetHiddenAccountLookup(func(platform, id string) bool {
+		hidden, lookupErr := viewerStore.ChatHidden(platform, id)
+		if lookupErr != nil {
+			clog.Errorf(context.Background(), "classify incoming chat account: %w", lookupErr)
+			return true
+		}
+		return hidden
+	})
 
 	commandMatcher := command.NewMatcher(viewerStore)
 	hub, err := api.NewHub(eventBus, commandMatcher, cfgStore, viewerStore)
@@ -104,6 +147,7 @@ func New(opts Options) (*App, error) {
 	history := api.NewMessageHistory(0)
 	history.SetViewerStore(viewerStore)
 	history.SetConfigStore(cfgStore)
+	history.OnHidden = func() { hub.Broadcast([]byte(`{"type":"hidden_chat_updated"}`)) }
 	statusRegistry := status.NewRegistry()
 	runtimeInfo := runtime.NewInfo()
 	emoteHTTP := emote.NewHTTPClient()
@@ -124,13 +168,20 @@ func New(opts Options) (*App, error) {
 	avatarWorker := avatarcache.NewWorker(viewerStore, overlayassets.DirForConfig(opts.ConfigPath))
 	progressionReconciler := store.NewProgressionReconciler(viewerStore)
 	viewerIngest := api.NewViewerIngest(viewerStore, cfgStore, leaderboardPublisher, commandMatcher, hub, avatarWorker, visibilityController)
+	viewerIngest.SetRecapController(recapController)
 
-	aiMessages, err := aimessage.New(cfgStore, viewerStore, hub.Broadcast)
+	aiMessages, err := aimessage.New(cfgStore, viewerStore, hub.Broadcast, aimessage.Adapters{ReplyProgression: viewerIngest.PublishReplyProgression, ChatContext: history.CharacterChatContext})
 	if err != nil {
 		return nil, errors.Errorf("initialize AI messages: %w", err)
 	}
 	viewerIngest.SetAIMessages(aiMessages)
+	viewerIngest.SetMessageHistory(history)
+	var simulatorBus *bus.Bus
+	if simulate {
+		simulatorBus = eventBus
+	}
 	handler, err := api.NewHandler(api.Options{
+		SimulatorBus:          simulatorBus,
 		AIMessages:            aiMessages,
 		WebRoot:               webRoot,
 		Hub:                   hub,
@@ -163,10 +214,6 @@ func New(opts Options) (*App, error) {
 			return nil
 		}).Name("websocket-hub"),
 		runnable.Func(func(ctx context.Context) error {
-			history.Run(ctx, eventBus)
-			return nil
-		}).Name("message-history"),
-		runnable.Func(func(ctx context.Context) error {
 			defer leaderboardPublisher.Stop()
 			viewerIngest.Run(ctx, eventBus)
 			return nil
@@ -180,14 +227,6 @@ func New(opts Options) (*App, error) {
 			return nil
 		}).Name("emote-cache-maintenance"),
 		runnable.Func(func(ctx context.Context) error {
-			emoteRefresher.Run(ctx)
-			return nil
-		}).Name("emote-cache-refresh"),
-		runnable.Func(func(ctx context.Context) error {
-			youtubeEmojiRefresher.Run(ctx)
-			return nil
-		}).Name("youtube-emoji-refresh"),
-		runnable.Func(func(ctx context.Context) error {
 			avatarWorker.Run(ctx)
 			return nil
 		}).Name("avatar-cache"),
@@ -200,21 +239,33 @@ func New(opts Options) (*App, error) {
 		runnable.Func(progressionReconciler.Run).Name("progression-reconciliation"),
 	}
 
-	twitchConn := twitchconnector.New(eventBus, cfgStore, statusRegistry, emoteEnricher)
-	processes = append(processes, connectorRunnable("twitch", twitchConn.Run))
+	if !simulate {
+		mgr.RegisterService(
+			runnable.Func(func(ctx context.Context) error {
+				emoteRefresher.Run(ctx)
+				return nil
+			}).Name("emote-cache-refresh"),
+			runnable.Func(func(ctx context.Context) error {
+				youtubeEmojiRefresher.Run(ctx)
+				return nil
+			}).Name("youtube-emoji-refresh"),
+		)
+		twitchConn := twitchconnector.New(eventBus, cfgStore, statusRegistry, emoteEnricher)
+		processes = append(processes, connectorRunnable("twitch", twitchConn.Run))
 
-	youtubeConn := youtubeconnector.New(eventBus, cfgStore, statusRegistry, youtubeEmojiCatalog, emoteHTTP, youtubeEmojiRefresher)
-	processes = append(processes, connectorRunnable("youtube", youtubeConn.Run))
+		youtubeConn := youtubeconnector.New(eventBus, cfgStore, statusRegistry, youtubeEmojiCatalog, emoteHTTP, youtubeEmojiRefresher)
+		processes = append(processes, connectorRunnable("youtube", youtubeConn.Run))
 
-	gg := goodgame.New(eventBus, cfgStore, statusRegistry)
-	processes = append(processes, connectorRunnable("goodgame", gg.Run))
-	vkConn := vkconnector.New(eventBus, cfgStore, statusRegistry)
-	processes = append(processes, connectorRunnable("vk", vkConn.Run))
-
+		gg := goodgame.New(eventBus, cfgStore, statusRegistry)
+		processes = append(processes, connectorRunnable("goodgame", gg.Run))
+		vkConn := vkconnector.New(eventBus, cfgStore, statusRegistry)
+		processes = append(processes, connectorRunnable("vk", vkConn.Run))
+	}
 	mgr.Register(processes...)
 
 	closeViewerStore = false
-	return &App{Config: cfgStore,
+	owned = true
+	return &App{simulateChat: simulate, listenAddr: addr, sourceLock: sourceLock, Config: cfgStore, profileLock: lock,
 		eventBus:    eventBus,
 		runner:      mgr,
 		viewerStore: viewerStore,
@@ -278,11 +329,19 @@ func (a *App) Stop(ctx context.Context) error {
 		}
 		a.viewerStore = nil
 	}
+	if a.sourceLock != nil {
+		_ = a.sourceLock.Close()
+		a.sourceLock = nil
+	}
+	if a.profileLock != nil {
+		_ = a.profileLock.Close()
+		a.profileLock = nil
+	}
 
 	return nil
 }
 
 // LogStartup logs listen address and connector list after Start succeeds.
-func (a *App) LogStartup(ctx context.Context, addr, configPath, webRoot, logFile string, cfg *config.Config) {
-	logStartup(ctx, addr, configPath, webRoot, logFile, cfg)
+func (a *App) LogStartup(ctx context.Context, configPath, webRoot, logFile string) {
+	logStartup(ctx, a.listenAddr, configPath, webRoot, logFile, a.simulateChat)
 }

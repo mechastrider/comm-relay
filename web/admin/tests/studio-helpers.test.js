@@ -29,7 +29,6 @@ import {
   elementHasVerticalOverflow,
   syncStudioInspectorScrollInset,
 } from "../src/features/studio/studio-helpers.js";
-import { buildObsOverlayURL, buildObsRecapURL } from "../src/features/studio/overlay-url.js";
 import { buildLeaderboardURL } from "../src/features/studio/leaderboard-url.js";
 
 const ORIGIN = "http://127.0.0.1:17877";
@@ -42,14 +41,6 @@ assert.equal(
   overlaySourceURL({ origin: ORIGIN, pathname: "/overlay", presetId: "abc" }),
   ORIGIN + "/overlay?preset=abc"
 );
-assert.equal(buildObsOverlayURL({ origin: ORIGIN, followActive: true }), ORIGIN + "/overlay");
-assert.equal(
-  buildObsOverlayURL({ origin: ORIGIN, presetId: "scene-a" }),
-  ORIGIN + "/overlay?preset=scene-a"
-);
-assert.equal(buildObsOverlayURL("legacy-id"), "http://127.0.0.1/overlay?preset=legacy-id");
-assert.equal(buildObsRecapURL({ origin: ORIGIN, followActive: true }), ORIGIN + "/overlay/recap");
-assert.equal(buildObsRecapURL({ origin: ORIGIN, presetId: "scene-a" }), ORIGIN + "/overlay/recap?preset=scene-a");
 
 const followLeaderboard = buildLeaderboardURL({ origin: ORIGIN, period: "session", followActive: true });
 assert.ok(sourceUrlOmitsPreset(ORIGIN, followLeaderboard));

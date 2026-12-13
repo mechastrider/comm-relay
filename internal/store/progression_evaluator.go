@@ -2,17 +2,22 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/muonsoft/errors"
+
+	"github.com/mechastrider/comm-relay/internal/config"
 )
 
 // ProgressionEvaluationInput identifies one fact whose committed value may
 // cross a level or achievement threshold. Callers that mutate a fact use the
 // locked helper inside that same transaction.
 type ProgressionEvaluationInput struct {
+	// Response identifies the single new fact during live AI evaluation.
+	Response      *config.ReactionFilter
 	ViewerID      string
 	CauseMetric   ProgressionMetric
 	PreviousXP    int
@@ -25,6 +30,7 @@ type ProgressionEvaluationInput struct {
 // a derived level transition. It is safe to publish only after the enclosing
 // fact transaction commits.
 type ProgressionEvaluationResult struct {
+	LevelEventID  string
 	CauseMetric   ProgressionMetric
 	Backfilled    bool
 	PreviousLevel *ProgressionLevel
@@ -37,6 +43,7 @@ type ProgressionEvaluationResult struct {
 // committed. Evaluations remain available for diagnostics, while callers can
 // consume the deduplicated unlock and level-transition fields directly.
 type ProgressionResultBundle struct {
+	LevelEventID  string
 	Evaluations   []ProgressionEvaluationResult
 	PreviousLevel *ProgressionLevel
 	CurrentLevel  *ProgressionLevel
@@ -46,6 +53,9 @@ type ProgressionResultBundle struct {
 func newProgressionResultBundle(results ...ProgressionEvaluationResult) ProgressionResultBundle {
 	bundle := ProgressionResultBundle{Evaluations: results}
 	for _, result := range results {
+		if result.LevelEventID != "" {
+			bundle.LevelEventID = result.LevelEventID
+		}
 		if result.PreviousLevel != nil {
 			bundle.PreviousLevel = result.PreviousLevel
 		}
@@ -88,7 +98,7 @@ func (s *Store) EvaluateProgression(input ProgressionEvaluationInput) (Progressi
 func validProgressionMetric(metric ProgressionMetric) bool {
 	switch metric {
 	case ProgressionMetricMessageCount, ProgressionMetricXP, ProgressionMetricAwardCount,
-		ProgressionMetricCommandCount, ProgressionMetricSessionCount, ProgressionMetricContractWinCount:
+		ProgressionMetricCommandCount, ProgressionMetricSessionCount, ProgressionMetricCharacterReplyCount, ProgressionMetricAIResponseCount, ProgressionMetricContractWinCount:
 		return true
 	default:
 		return false
@@ -136,13 +146,14 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 	}
 
 	if !input.Backfilled && input.HasPreviousXP && result.PreviousLevel != nil && result.CurrentLevel != nil && result.CurrentLevel.MinXP > result.PreviousLevel.MinXP {
+		result.LevelEventID = uuid.NewString()
 		if _, insertErr := tx.Exec(`INSERT INTO viewer_level_events (id, viewer_id, session_id, level_title, created_at) VALUES (?, ?, ?, ?, ?)`,
-			uuid.NewString(), input.ViewerID, unlockSessionID.String, result.CurrentLevel.Title, formatInteractionEventTime(input.Now)); insertErr != nil {
+			result.LevelEventID, input.ViewerID, unlockSessionID.String, result.CurrentLevel.Title, formatInteractionEventTime(input.Now)); insertErr != nil {
 			return ProgressionEvaluationResult{}, errors.Errorf("record live level transition: %w", insertErr)
 		}
 	}
 
-	rows, err := tx.Query(`SELECT d.id, d.name, d.description, r.revision, r.metric, r.subject_id, r.target, r.repeatable
+	rows, err := tx.Query(`SELECT d.id, d.name, d.description, r.revision, r.metric, r.subject_id, r.subject_ids, r.response_type, r.character_id, r.image_id, r.rule_id, r.target, r.repeatable
 		FROM achievement_definitions d
 		JOIN achievement_revisions r ON r.achievement_id = d.id AND r.revision = d.active_revision
 		WHERE d.enabled = 1 AND d.deleted_at IS NULL AND r.metric = ?
@@ -154,12 +165,22 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 	for rows.Next() {
 		var achievementID, name, description string
 		var revision, target, repeatable int
+		var f config.ReactionFilter
 		var metric ProgressionMetric
-		var subjectID sql.NullString
-		if err := rows.Scan(&achievementID, &name, &description, &revision, &metric, &subjectID, &target, &repeatable); err != nil {
+		var subjectID, encodedIDs sql.NullString
+		if err := rows.Scan(&achievementID, &name, &description, &revision, &metric, &subjectID, &encodedIDs, &f.ResponseType, &f.CharacterID, &f.ImageID, &f.RuleID, &target, &repeatable); err != nil {
 			return ProgressionEvaluationResult{}, errors.Errorf("scan affected progression rule: %w", err)
 		}
-		value, err := progressionMetricValue(tx, input.ViewerID, metric, subjectID.String)
+		if metric == ProgressionMetricAIResponseCount && input.Response != nil && !f.Matches(*input.Response) {
+			continue
+		}
+		var ids []string
+		if encodedIDs.Valid {
+			if err := json.Unmarshal([]byte(encodedIDs.String), &ids); err != nil {
+				return ProgressionEvaluationResult{}, err
+			}
+		}
+		value, err := progressionMetricValue(tx, input.ViewerID, metric, subjectID.String, ids, f)
 		if err != nil {
 			return ProgressionEvaluationResult{}, err
 		}
@@ -169,7 +190,15 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 		} else if value >= target {
 			occurrences = 1
 		}
-		for occurrence := 1; occurrence <= occurrences; occurrence++ {
+		firstOccurrence := 1
+		if metric == ProgressionMetricAIResponseCount && input.Response != nil {
+			// A pending reconciliation owns thresholds satisfied before this dispatch.
+			if value%target != 0 || (repeatable == 0 && value != target) {
+				continue
+			}
+			firstOccurrence = value / target
+		}
+		for occurrence := firstOccurrence; occurrence <= occurrences; occurrence++ {
 			unlock := AchievementUnlock{ID: uuid.NewString(), ViewerID: input.ViewerID, AchievementID: achievementID, Revision: revision, Occurrence: occurrence, ProgressValue: value, Name: name, Description: description, Backfilled: input.Backfilled, UnlockedAt: input.Now.UTC()}
 			if unlockSessionID.Valid {
 				unlock.SessionID = unlockSessionID.String

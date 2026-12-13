@@ -109,6 +109,8 @@ func ServeFile(w http.ResponseWriter, r *http.Request, dir, name string) {
 
 func detectExtForKind(kind AssetKind, data []byte) (string, error) {
 	switch kind {
+	case KindAchievementIcon:
+		return achievementIconExtension(data)
 	case KindAlertImage:
 		if err := ValidateAlertImage(data); err != nil {
 			return "", err
@@ -250,4 +252,12 @@ func looksLikeText(data []byte) bool {
 		sample = sample[:64]
 	}
 	return !bytes.Contains(sample, []byte{0}) && strings.Contains(string(sample), "<")
+}
+
+// AlertAssetExtension validates portable media using the same rules as catalog uploads.
+func AlertAssetExtension(kind AssetKind, data []byte) (string, error) {
+	if kind != KindAchievementIcon && kind != KindAlertImage && kind != KindAlertSound {
+		return "", ErrInvalidKind
+	}
+	return detectExtForKind(kind, data)
 }

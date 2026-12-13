@@ -19,6 +19,7 @@ type OpenViewerContractInput struct {
 	Title     string
 	Objective string
 	RewardID  string
+	Points    int
 	Now       time.Time
 }
 
@@ -63,9 +64,12 @@ func (s *Store) OpenViewerContract(input OpenViewerContractInput) (*ViewerContra
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	award, err := getAward(tx, rewardID)
-	if err != nil {
-		return nil, err
+	award := &AwardType{Name: "XP", Points: input.Points, Sound: "ping", SoundVolume: 70, DurationMs: 5000, Layout: "banner", ImageFit: "contain", ImageSizePct: 100}
+	if rewardID != "" {
+		award, err = getAward(tx, rewardID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	contract := ViewerContract{
@@ -334,7 +338,7 @@ func normalizeViewerContractInput(input OpenViewerContractInput) (string, string
 	objective := strings.TrimSpace(input.Objective)
 	rewardID := strings.TrimSpace(input.RewardID)
 	if title == "" || len([]rune(title)) > maxViewerContractTitleCodePoints ||
-		objective == "" || len([]rune(objective)) > maxViewerContractObjectiveCodePoints || rewardID == "" {
+		objective == "" || len([]rune(objective)) > maxViewerContractObjectiveCodePoints || (rewardID == "" && (input.Points < 1 || input.Points > 2147483647)) || (rewardID != "" && input.Points != 0) {
 		return "", "", "", ErrInvalidViewerContract
 	}
 

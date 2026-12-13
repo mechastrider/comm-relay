@@ -47,11 +47,11 @@ test("offline save retains edits, explains retry and scopes success to its secti
   await page.unroute("**/api/config/update?partial=1");
   await page.locator("[data-section-save]").click();
   await expect(page.locator("[data-section-save]")).toBeDisabled();
-  await expect(page.locator(".settings-section > .notice")).toContainText(
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toContainText(
     "saved",
   );
   await page.locator("#settings-diagnostics-tab").click();
-  await expect(page.locator(".settings-section > .notice")).toHaveCount(0);
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Application status" }),
   ).toBeVisible();
@@ -123,7 +123,10 @@ test("inspector, progression lists and media previews expose valid accessible se
     page.locator('#awards-list [role="option"]').first(),
   ).toHaveAttribute("tabindex", "0");
   await page.goto(runtime.url + "/#/audience/greetings");
-  await expect(page.locator("#greeting-image-preview")).toHaveRole("group");
+  const name = "First-time viewer";
+  await page.getByRole("button", { name, exact: true }).click();
+  const editor = page.getByRole("region", { name, exact: true });
+  await expect(editor.getByRole("form", { name, exact: true })).toBeVisible();
 });
 
 test("achievement subject uses catalog names and preserves unavailable IDs with retry", async ({
@@ -262,13 +265,14 @@ test("Russian settings explain runtime, proxy and offline recovery without raw k
     page.getByText("Для Twitch пока недоступно.", { exact: false }),
   ).toContainText("«Сеть»");
   await page.locator("#settings-data-tab").click();
+  await page.locator("#activity-xp").locator("..").getByRole("button").click();
   await expect(
     page.getByText("XP начисляется без баннера", { exact: false }),
   ).not.toContainText("eligible");
   await page.locator("#streamer-display-name").fill("Черновик стримера");
   await page.route("**/api/config/update?partial=1", (route) => route.abort());
   await page.locator("[data-section-save]").click();
-  await expect(page.locator(".settings-section > .notice")).toContainText(
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toContainText(
     "Изменения остались в форме",
   );
   await expect(page.locator("#streamer-display-name")).toHaveValue(

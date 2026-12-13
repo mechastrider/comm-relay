@@ -116,6 +116,7 @@ func (c *Connector) runSession(ctx context.Context, channel string, proxyCfg *co
 		if strings.TrimSpace(chatMsg.Message) == "" {
 			return
 		}
+		chatMsg.Room = channel
 		imagelink.Enrich(&chatMsg, overlay.ImagePreviews)
 		if err := c.bus.Publish(bus.ChatMessageReceived(chatMsg)); err != nil {
 			clog.Errorf(ctx, "publish vk message: %w", err)

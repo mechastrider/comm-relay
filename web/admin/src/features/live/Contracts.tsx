@@ -53,6 +53,7 @@ export function Contracts() {
   );
   const titleRef = useRef<HTMLInputElement>(null),
     objectiveRef = useRef<HTMLTextAreaElement>(null),
+    pointsRef = useRef<HTMLInputElement>(null),
     rewardRef = useRef<HTMLSelectElement>(null);
   const contract = current.data?.contract;
   const awards = catalog.data?.awards ?? [];
@@ -81,7 +82,7 @@ export function Contracts() {
           ? titleRef
           : next.objective
             ? objectiveRef
-            : rewardRef
+            : draft.rewardID ? rewardRef : pointsRef
         ).current?.focus();
         return;
       }
@@ -91,7 +92,7 @@ export function Contracts() {
         ? {
             title: normalized.title,
             objective: normalized.objective,
-            reward_id: normalized.rewardID,
+            ...(normalized.rewardID ? {reward_id: normalized.rewardID} : {points: Number(draft.points)}),
           }
         : action === "award"
           ? { id: contract!.id, viewer_id: selected!.id }
@@ -107,7 +108,7 @@ export function Contracts() {
       if (!alive.current) return;
       if (action === "open") {
         current.receive({ contract: payload.contract ?? null });
-        setDraft({ title: "", objective: "", rewardID: "" });
+        setDraft({ title: "", objective: "", rewardID: "", points: "30" });
       }
       if (action === "award" || action === "close") {
         current.receive({ contract: null });
@@ -249,7 +250,7 @@ export function Contracts() {
               aria-invalid={!!errors.reward}
               aria-describedby="live-contract-reward-error"
             >
-              <option value="">{t("contracts.selectReward")}</option>
+              <option value="">{t("contracts.directXP")}</option>
               {awards.map((award) => (
                 <option key={award.id} value={award.id}>
                   {award.name} · +{award.points} XP
@@ -265,16 +266,16 @@ export function Contracts() {
               {errors.reward}
             </p>
           </Field>
-          {!awards.length && (
-            <p id="live-contracts-empty-catalog" className="notice__body">
-              {t("contracts.emptyCatalog")}
-            </p>
-          )}
+          {!draft.rewardID && <Field>
+            <label htmlFor="contract-points">{t("contracts.directXP")}</label>
+            <input ref={pointsRef} aria-invalid={!!errors.reward} aria-describedby="live-contract-reward-error" id="contract-points" type="number" min="1" max="2147483647" step="1" value={draft.points}
+              onChange={event => setDraft({...draft, points: event.target.value})} />
+          </Field>}
           <div className="live-contracts-actions">
             <Button variant="primary"
               id="live-contract-open"
               type="submit"
-              disabled={busy || fetching || !awards.length}
+              disabled={busy || fetching}
             >
               {t("contracts.announce")}
             </Button>
@@ -455,6 +456,7 @@ export function Contracts() {
                   })
                 : t("contracts.closeConfirmation")}
             </p>
+            {kind === "award" && <p>{contract?.objective}</p>}
             {error && <p role="alert">{error}</p>}
           </div>
           <footer className="viewer-contract-dialog__footer">

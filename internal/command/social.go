@@ -3,7 +3,6 @@ package command
 import (
 	"strings"
 
-	"github.com/mechastrider/comm-relay/internal/nicks"
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
@@ -26,16 +25,6 @@ const (
 	RejectAlreadyBuffed RejectReason = "already_buffed"
 	RejectAwardFull     RejectReason = "award_full"
 )
-
-// PrepareNickRemainder trims the social command payload and strips one leading @.
-func PrepareNickRemainder(remainder string) string {
-	return nicks.PrepareRemainder(remainder)
-}
-
-// NormalizeNickKey applies NFKC, casefold, and keeps letters and digits only.
-func NormalizeNickKey(raw string) string {
-	return nicks.NormalizeKey(raw)
-}
 
 // ReasonLabel returns a short operator-locale label for overlay/admin display.
 func ReasonLabel(reason RejectReason, operatorLocale string) string {

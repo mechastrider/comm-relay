@@ -1,0 +1,1 @@
+Use the existing Live Contracts form and the embedded queue dialog as the dock reference. Display the original objective in the final confirmation. Studio uses the existing alert-scenario selector and effect inspector. Zero volume mutes. The simulator shares the actor and nickname controls between messages and unlocks.

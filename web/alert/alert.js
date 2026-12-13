@@ -3,6 +3,7 @@
 import { t, setLocale } from "/shared/i18n.js";
 
 import {
+  applyThemeClasses,
   fontStack,
   panelBackground,
   normalizePanelImageFit,
@@ -11,15 +12,15 @@ import {
   normalizeAlertImageSizePct,
   overlayAssetURL,
   alertViewFromConfig,
-} from "/overlay/overlay-settings.js?v=9";
+} from "/overlay/overlay-settings.js?v=10";
 import { createChatRender } from "/shared/chat-render.js?v=12";
+import { createLevelBadge } from "/shared/viewer-visual-status.js";
 import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
-import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js";
+import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js?v=2";
 import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
-import { createAlertSplash } from "./alert-render.js?v=7";
-import { createAlertScheduler } from "./alert-scheduler.js?v=4";
-import { progressionAlertFromFrame } from "./alert-frame.js";
-import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.js?v=1";
+import { createAlertSplash } from "./alert-render.js?v=10";
+import { createAlertScheduler } from "./alert-scheduler.js?v=5";
+import { progressionAlertFromFrame } from "./alert-frame.js?v=2";
 import {
   activeAlertLayoutFromRoot,
   alertFontSizeForWidth,
@@ -31,13 +32,6 @@ const MAX_RECONNECT_MS = 30000;
 const DEFAULT_DURATION_MS = 5000;
 const OVERLAY_FONT_SIZE_MIN = 12;
 const OVERLAY_FONT_SIZE_MAX = 48;
-const THEME_CLASSES = [
-  "overlay-theme--default",
-  "overlay-theme--dashboard",
-  "overlay-theme--cockpit-panel",
-  "overlay-theme--cockpit-popups",
-  "overlay-theme--g-rebels-popups",
-];
 const PREVIEW_BACKGROUND_CLASSES = [
   "overlay-preview--white",
   "overlay-preview--checker",
@@ -49,7 +43,6 @@ const PREVIEW_BACKGROUND_CLASSES = [
 const params = new URLSearchParams(window.location.search);
 const samplePreviewEnabled = params.get("preview") === "sample";
 const previewEnabled = params.has("preview");
-const debugTestEnabled = isOverlayDebugPage(window.location);
 
 const root = document.getElementById("alert-root");
 let overlayView = alertViewFromConfig({ overlay: null }, params);
@@ -60,6 +53,7 @@ let reconnectDelayMs = INITIAL_RECONNECT_MS;
 let shouldRun = true;
 let audioCtx = null;
 let hideTimer = null;
+let visibleUntil = 0;
 let layoutFrame = null;
 let resizeObserver = null;
 const responsiveSizingAvailable = typeof ResizeObserver === "function";
@@ -68,6 +62,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matc
 
 const SAMPLE_ALERT = {
   source: "progression",
+  layout: "banner",
   viewer_id: "sample-viewer",
   name: "Spotter",
   avatar_url: "",
@@ -81,7 +76,7 @@ const SAMPLE_ALERT = {
 const { userAccent } = createChatRender();
 
 function wsURL() {
-  return overlayWebSocketURL(window.location);
+  return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
 }
 
 function resolvedBaseFontSize() {
@@ -167,12 +162,7 @@ function applyAppearance() {
     String(style.border_radius || 0) + "px"
   );
   document.body.style.fontFamily = fontStack(style.font_family);
-  THEME_CLASSES.forEach(function (cls) {
-    document.body.classList.remove(cls);
-  });
-  document.body.classList.add(
-    "overlay-theme--" + String(overlayView.theme || "default").replace(/_/g, "-")
-  );
+  applyThemeClasses(document.body, overlayView.theme);
   document.body.classList.remove(
     "overlay-text-edge--none",
     "overlay-text-edge--shadow",
@@ -247,11 +237,22 @@ function playSound(alert) {
   ensureAudioContext(audioCtx)
     .then(function (ctx) {
       audioCtx = ctx;
-      return play(ctx);
+      if (!alert.voice) return play(ctx);
     })
     .catch(function () {
       /* autoplay policy */
     });
+}
+
+function playLevelVoice(alert) {
+  if (!alert.voice) return;
+  return playAlertAudio(audioCtx, { sound_file: alert.voice.sound_file, sound_volume: alert.sound_volume }, name => overlayAssetURL(name, overlayAssetsRevision));
+}
+
+function finishSplash() {
+  clearSplash();
+  const next = scheduler.completeVisible();
+  if (next) showSplash(next);
 }
 
 function showSplash(alert, previewAudio) {
@@ -271,6 +272,7 @@ function showSplash(alert, previewAudio) {
       return userAccent(accentIdentity(name));
     },
     createEmblem: createAlertEmblem,
+    createLevelBadge,
   });
 
   root.append(splash);
@@ -289,20 +291,16 @@ function showSplash(alert, previewAudio) {
       ? alert.duration_ms
       : DEFAULT_DURATION_MS;
 
+  visibleUntil = Date.now() + durationMs;
   hideTimer = startSplashLifecycle({
     playSound: function () {
+      if (alert.voice) return playLevelVoice(alert);
       return previewAudio ? playCustomAlertSound(previewAudio, alert.sound_volume) : playSound(alert);
     },
-    durationMs,
+    durationMs: Math.max(durationMs, alert.voice?.duration_ms || 0),
     keepVisible: samplePreviewEnabled && params.get("scenario") !== "character_reply",
     setTimeout: window.setTimeout.bind(window),
-    onComplete: function () {
-      clearSplash();
-      const next = scheduler.completeVisible();
-      if (next) {
-        showSplash(next);
-      }
-    },
+    onComplete: finishSplash,
   });
 }
 
@@ -325,6 +323,7 @@ function handleSocketMessage(event) {
   }
   if (frame.type === "ai_message_cancel") {
     const result = scheduler.cancelAI(frame);
+    if (result.stopVoice) stopCustomAlertSound();
     if (result.canceledVisible) clearSplash();
     if (result.next) showSplash(result.next);
     return;
@@ -336,9 +335,17 @@ function handleSocketMessage(event) {
     }
     return;
   }
-  if (debugTestEnabled && frame.type === "debug_reset") {
-    scheduler.reset();
-    clearSplash();
+  if (frame.type === "level_voice") {
+    const visible = scheduler.attachLevelVoice(frame);
+    if (visible) {
+      // Keep the matching banner up until an on-time line can finish.
+      if (frame.duration_ms > 0) {
+        window.clearTimeout(hideTimer);
+        const remaining = Math.max(0, visibleUntil - Date.now());
+        hideTimer = window.setTimeout(finishSplash, Math.max(remaining, frame.duration_ms));
+      }
+      playLevelVoice(visible)?.catch(() => {});
+    }
     return;
   }
   if (frame.type === "viewer_progression") {
@@ -406,7 +413,16 @@ if (responsiveSizingAvailable && root) {
 } else {
   window.addEventListener("resize", scheduleLayoutAlerts);
 }
-if (samplePreviewEnabled && params.get("scenario") === "character_reply") {
+if (samplePreviewEnabled && params.get("scenario") === "achievement") {
+  const configured = loadServerConfig();
+  window.addEventListener("message", async event => {
+    if (event.origin !== location.origin || event.source !== window.parent || window.parent === window ||
+      event.data?.type !== "studio_achievement_preview") return;
+    await configured;
+    const alert = progressionAlertFromFrame(event.data.frame);
+    if (alert) showSplash(alert);
+  });
+} else if (samplePreviewEnabled && params.get("scenario") === "character_reply") {
   const configured = loadServerConfig();
   window.addEventListener("message", async function (event) {
     if (event.origin !== location.origin || event.source !== window.parent || window.parent === window) return;

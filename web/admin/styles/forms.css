@@ -394,3 +394,58 @@
   gap: var(--primitive-space-3);
   min-height: var(--control-min-height);
 }
+
+.field-help-heading {
+  display: flex;
+  align-items: center;
+  column-gap: 2px;
+}
+
+.settings-field-help {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.settings-field-help > button {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: help;
+}
+
+.settings-field-help > button > span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--heading-section-size);
+  block-size: var(--heading-section-size);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font: 600 calc(var(--heading-section-size) * .8)/1 sans-serif;
+}
+
+.settings-field-help > button:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+
+.settings-field-help > [role="tooltip"] {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  inline-size: max-content;
+  max-inline-size: min(18rem, 70vw);
+  padding: .4rem .6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: .8rem;
+  line-height: 1.4;
+}

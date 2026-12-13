@@ -16,10 +16,13 @@ func TestAISettings_LegacyUpgradeAndDisabledRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, c.Features.ExperimentalAIMessages)
 	require.Equal(t, 300, c.AIMessages.Limits.InputMaxChars)
+	require.Equal(t, AIChatContext{DialoguePairs: 3, DialogueBytes: 3000, RecentWindowSeconds: 60}, c.AIMessages.ChatContext)
 	c.AIMessages.StreamContext = "Custom context"
 	require.Equal(t, 4, c.AIMessages.Limits.BannerHoldSeconds)
 	c.AIMessages.Limits.BannerHoldSeconds = 0
 	c.AIMessages.Limits.ViewerCooldownSeconds = 0
+	c.AIMessages.ChatContext.DialoguePairs = 0
+	c.AIMessages.ChatContext.RecentWindowSeconds = 180
 	require.NoError(t, c.Save(path))
 	restored, err := Load(path)
 	require.NoError(t, err)

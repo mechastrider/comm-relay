@@ -111,15 +111,32 @@ test("renders one combined progression splash without parsing untrusted titles a
   assert.match(splash.className, /alert-splash--progression/);
   assert.equal(byClass(splash, "alert-progression-name").textContent, "Nova");
   assert.equal(byClass(splash, "alert-progression-level").textContent, title);
-  assert.equal(byClass(splash, "alert-progression-achievements").textContent, "Spotter · Meme Lord");
+  assert.deepEqual(byClass(splash, "alert-progression-achievements").children.map(entry => byClass(entry,"alert-achievement-name").textContent), ["Spotter", "Meme Lord"]);
   assert.equal(Object.hasOwn(byClass(splash, "alert-progression-level"), "innerHTML"), false);
 });
 
-test("keeps the progression fallback graphic free of generated text", function () {
+test("uses the new rank badge even when the viewer has a portrait", function () {
+  const level = { title: "Elite", emblem: "star" };
+  const badge = new FakeElement("span");
+  const splash = createAlertSplash(fakeDocument, {
+    source: "progression",
+    avatar_url: "https://example.test/nova.png",
+    level,
+  }, {
+    createLevelBadge(current) {
+      assert.deepEqual(current, level);
+      return badge;
+    },
+  });
+  assert.equal(splash.children[0], badge);
+  assert.equal(byClass(splash, "alert-avatar"), null);
+});
+
+test("keeps the achievement fallback graphic free of generated text", function () {
   const splash = createAlertSplash(fakeDocument, {
     source: "progression",
     name: "Nova",
-    level: { id: "veteran", title: "Veteran" },
+    achievements: [{ name: "Spotter" }],
   }, { createEmblem: createAlertEmblem });
 
   const emblem = byClass(splash, "alert-emblem--award");
@@ -186,4 +203,14 @@ test("renders stable distinct graphics for new and returning greetings", functio
   assert.equal(byClass(fresh, "alert-emblem").attributes["data-emblem-symbol"], "broadcast");
   assert.equal(byClass(returning, "alert-emblem").attributes["data-emblem-symbol"], "laurel-star");
   assert.equal(byClass(returning, "alert-text").textContent, "Welcome back, Alice!");
+});
+
+test("achievement artwork replaces the portrait and stays outside the text", () => {
+  const splash = createAlertSplash(fakeDocument, {
+    source: "progression", name: "Nova", avatar_url: "https://example.com/avatar.png",
+    achievements: [{name: "Scout", icon_asset: "scout.svg"}, {name: "Pilot", icon_asset: "pilot.png"}],
+  }, {overlayAssetURL: file => "/overlay/assets/" + file});
+  const artwork = byClass(splash, "alert-achievement-artwork");
+  assert.deepEqual(artwork.children.map(image => image.src), ["/overlay/assets/scout.svg", "/overlay/assets/pilot.png"]);
+  assert.equal(byClass(byClass(splash, "alert-content"), "alert-avatar"), null);
 });

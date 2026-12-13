@@ -1,0 +1,3 @@
+- [x] Preserve enabled flags in host snapshots and import paths.
+- [x] Verify mixed enabled states, dependent media, re-export and older host records.
+- [x] Update the operator changelog.

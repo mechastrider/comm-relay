@@ -1,0 +1,1 @@
+Reuse the existing contract snapshot and unlock tables. Runtime contracts, simulator history, progression playback preferences and Browser Source URL settings remain local to the profile or source. Achievement definitions and their existing artwork retain their content-pack representation.

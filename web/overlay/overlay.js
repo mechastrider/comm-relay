@@ -4,6 +4,7 @@ import { createViewerStatusClient } from "/shared/viewer-status-client.js";
 import { createAIChat } from "/shared/ai-status.js";
 import { setLocale, t } from "/shared/i18n.js";
 import {
+  applyThemeClasses,
   fontStack,
   panelBackground,
   normalizePanelImageFit,
@@ -11,7 +12,7 @@ import {
   normalizePreviewBackground,
   overlayAssetURL,
   overlayViewFromConfig
-} from "/overlay/overlay-settings.js?v=9";
+} from "/overlay/overlay-settings.js?v=10";
 import {
   findEntryByMessageKey,
   rememberPendingCommandCooldown,
@@ -32,7 +33,6 @@ import {
   restartRewardHighlight,
   rewardLabelText,
 } from "/overlay/reward-highlight.js?v=2";
-import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.js?v=1";
 
 "use strict";
 
@@ -44,7 +44,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   const DEFAULT_DISPLAY_MODE = "normal";
   const DEFAULT_THEME = "default";
   const DISPLAY_MODES = new Set(["normal", "compact"]);
-  const THEMES = new Set(["default", "dashboard", "cockpit_panel", "cockpit_popups", "g_rebels_popups"]);
+  const THEMES = new Set(["default", "dashboard", "cockpit_panel", "cockpit_popups", "polar_night", "g_rebels_popups"]);
   const INITIAL_RECONNECT_MS = 1000;
   const MAX_RECONNECT_MS = 30000;
   const LEAVE_ANIMATION_MS = 220;
@@ -54,7 +54,6 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   const params = new URLSearchParams(window.location.search);
   const samplePreviewEnabled = params.get("preview") === "sample";
   const previewEnabled = params.has("preview");
-  const debugTestEnabled = isOverlayDebugPage(window.location);
 
   function readPositiveInt(name, fallback) {
     const raw = params.get(name);
@@ -330,14 +329,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     document.body.classList.add(
       config.displayMode === "compact" ? "overlay--compact" : "overlay--normal"
     );
-    document.body.classList.remove(
-      "overlay-theme--default",
-      "overlay-theme--dashboard",
-      "overlay-theme--cockpit-panel",
-      "overlay-theme--cockpit-popups",
-      "overlay-theme--g-rebels-popups"
-    );
-    document.body.classList.add("overlay-theme--" + config.theme.replace(/_/g, "-"));
+    applyThemeClasses(document.body, config.theme);
     document.body.classList.remove(
       "overlay-platform-marker--stripe",
       "overlay-platform-marker--icon",
@@ -445,7 +437,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     },
   });
   let viewerStatuses = new Map();
-  const statusClient = samplePreviewEnabled || debugTestEnabled ? null : createViewerStatusClient({
+  const statusClient = samplePreviewEnabled ? null : createViewerStatusClient({
     identities: () => overlayView.show_level_badges || overlayView.show_command_ammo ? entries.map(entry => entry.frame) : [],
     receive: (statuses) => {
       viewerStatuses = statuses;
@@ -464,7 +456,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   let shouldRun = true;
 
   function wsURL() {
-    return overlayWebSocketURL(window.location);
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
 
   function clearReconnectTimer() {
@@ -583,31 +575,6 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     renderedMessageIDs.delete(key);
   }
 
-  function resetDebugSurface() {
-    entries.forEach(function (entry) {
-      if (entry.ttlTimer !== null) {
-        window.clearTimeout(entry.ttlTimer);
-      }
-      if (entry.rewardTimer !== null) {
-        window.clearTimeout(entry.rewardTimer);
-      }
-      if (entry.commandCooldownTimer !== null) {
-        window.clearTimeout(entry.commandCooldownTimer);
-      }
-      entry.el.remove();
-    });
-    entries.splice(0, entries.length);
-    renderedMessageIDs.clear();
-    pendingCommandCooldowns.clear();
-    pendingCommandMessages.forEach(function (held) {
-      if (held.waitTimer !== null) {
-        window.clearTimeout(held.waitTimer);
-      }
-    });
-    pendingCommandMessages.clear();
-    listEl.replaceChildren();
-  }
-
   function messageTTLMilliseconds(frame) {
     if (config.messageTTLSeconds <= 0) {
       return null;
@@ -671,7 +638,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   }
 
   function cockpitThemeEnabled() {
-    return config.theme === "cockpit_panel" || config.theme === "cockpit_popups" || config.theme === "g_rebels_popups";
+    return config.theme === "cockpit_panel" || config.theme === "cockpit_popups" || config.theme === "polar_night" || config.theme === "g_rebels_popups";
   }
 
   function normalizePlatform(platform) {
@@ -794,7 +761,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
   function updateViewerVisuals(row, frame) {
     const identity = row.querySelector(".message__identity");
     if (!identity) return;
-    const status = samplePreviewEnabled || debugTestEnabled
+    const status = samplePreviewEnabled
       ? frame.visual_status || sampleVisualStatus(0)
       : viewerStatuses.get(visualIdentityKey(frame));
     const signature = JSON.stringify([status, overlayView.show_level_badges, overlayView.show_command_ammo]);
@@ -1106,10 +1073,6 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       restyleRenderedMessages();
       return;
     }
-    if (debugTestEnabled && frame.type === "debug_reset") {
-      resetDebugSurface();
-      return;
-    }
     if (frame.type === "message_deleted") {
       aiChat.remove(frame.platform,frame.id);
       removeMessage(frame);
@@ -1120,7 +1083,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       return;
     }
     if (frame.type === "ai_message_status") {
-      aiChat.status(frame);
+      if (!isAutomaticGreeting(frame)) aiChat.status(frame);
       return;
     }
     if (frame.type === "command_outcome") {
@@ -1152,11 +1115,15 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
       fragments: Array.isArray(msg.fragments) ? msg.fragments : [],
       timestamp: typeof msg.timestamp === "string" ? msg.timestamp : "",
       is_command: msg.is_command === true,
-      is_ai_message: msg.is_ai_message === true,
+      is_ai_message: msg.is_ai_message === true && !isAutomaticGreeting(msg.ai_status),
       ai_status: msg.ai_status,
       ai_state: msg.ai_state,
       ai_display_text: msg.ai_display_text,
     };
+  }
+
+  function isAutomaticGreeting(status) {
+    return status?.kind === "keyword_reaction" || status?.reaction === "level_up" || status?.reaction === "new_viewer" || status?.reaction === "returning_viewer";
   }
 
   async function loadRecentMessages() {
@@ -1245,7 +1212,7 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     socket.addEventListener("open", function () {
       statusClient?.schedule();
       reconnectDelayMs = INITIAL_RECONNECT_MS;
-      if (!debugTestEnabled && historyBootstrapped) {
+      if (historyBootstrapped) {
         loadRecentMessages();
       }
     });
@@ -1269,9 +1236,6 @@ import { isOverlayDebugPage, overlayWebSocketURL } from "/shared/overlay-debug.j
     loadServerConfig().finally(renderSamplePreview);
   } else {
     loadServerConfig().then(function () {
-      if (debugTestEnabled) {
-        return undefined;
-      }
       return loadRecentMessages().then(function () {
         historyBootstrapped = true;
       });

@@ -69,6 +69,24 @@ permission to copy a whole page and fork its reusable controls.
   linked messages and focus/scroll recovery. For sticky actions, verify that the
   final field and its error remain reachable and unobscured.
 
+## Conditional checkbox groups
+
+Use the shared section and checkbox treatment for a visible multi-select group. Put long option text in a span so it can wrap beside its checkbox.
+
+```tsx
+<FormSection title={t("keywords.emotions")}>
+  {images.map(image => (
+    <label key={image.id} className="checkbox">
+      <input type="checkbox" checked={selected.includes(image.id)}
+        onChange={event => selectImage(image.id, event.target.checked)} />
+      <span>{image.description}</span>
+    </label>
+  ))}
+</FormSection>
+```
+
+A technical fieldset that disables a whole form uses a declared borderless class such as `.ai-fields`. Run admin ESLint to catch bare JSX fieldsets and inputs missing a type. For a conditional group, populate the prerequisite data and expand it before visual acceptance. Use a character with several long emotion descriptions, reach the last option with the keyboard, compare the computed border with the shared section treatment, and check that the dialog footer remains visible at 390px. Exercise light and dark system preferences with the palette the application actually ships.
+
 ## Verify appearance as well as behavior
 
 Typecheck, lint, build and passing request tests do **not** prove visual consistency.
@@ -107,3 +125,28 @@ parallel design system or broaden a local fix into a visual redesign.
 
 This skill governs implementation practice. Product-visible behavior remains in
 OpenSpec; internal skill/documentation changes alone do not need a changelog entry.
+
+## Pult rollout
+
+Read the [decision record and comparison prototypes](../../../docs/research/ux-ui/README.md)
+before extending the shell. The canonical admin specs describe shipped
+surfaces. Keep alternative prototypes separate from the chosen workflows.
+
+- Use Commands and Awards as catalog references and Settings Network and
+  Providers as leaf references. Reuse `components/SplitPane.tsx` with a
+  unique stable name, `components/useDraftGuard.tsx`, `SettingsTree`,
+  workspace `Tabs` and the shared styles in `web/admin/styles/pult.css`
+  and `web/admin/styles/workspaces.css`. Use `PaneDivider` for layouts
+  with dedicated compact modes, such as Studio and Viewers. Use
+  `JournalNav` for adjacent entries in a filtered journal.
+- One record or leaf owns the draft. Compose saves from fresh data. Keep
+  action feedback by the footer, preserve input on failure and expose the
+  pending state through `useReportSaveStatus`. Never post draft content to
+  the desktop shell. Route changes and local selection must both be guarded.
+- Use mixed-case labels and actions. Reserve uppercase for group and
+  workspace headings, amber for selection and primary actions, green for
+  success. Preserve separate keyboard focus styling.
+- Check 1100x760, 800x600 and 390x844 in Russian and English. Exercise
+  More, Back, narrow list return, divider keyboard reset, failed save and
+  retry. Keep existing hash links working. See `web/e2e/pult.spec.ts`
+  and `web/e2e/pult-workspaces.spec.ts`.

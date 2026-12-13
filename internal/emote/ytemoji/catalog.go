@@ -70,18 +70,6 @@ func (c *Catalog) ReplaceGlobal(entries map[string]Entry) {
 	c.globalLoaded = time.Now().UTC()
 }
 
-// GlobalLoadedAt reports when the global catalog was last refreshed.
-func (c *Catalog) GlobalLoadedAt() time.Time {
-	if c == nil {
-		return time.Time{}
-	}
-
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	return c.globalLoaded
-}
-
 // NeedsGlobalRefresh reports whether the global catalog should be fetched again.
 func (c *Catalog) NeedsGlobalRefresh(now time.Time) bool {
 	if c == nil {
@@ -127,16 +115,4 @@ func (c *Catalog) ClearChannel() {
 	defer c.mu.Unlock()
 
 	c.channel = make(map[string]Entry)
-}
-
-// Counts returns global and channel shortcut counts.
-func (c *Catalog) Counts() (global, channel int) {
-	if c == nil {
-		return 0, 0
-	}
-
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	return len(c.global), len(c.channel)
 }

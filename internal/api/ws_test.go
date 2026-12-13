@@ -121,3 +121,27 @@ func TestWebSocket_WhenMessageDeleted_ExpectDeletionEvent(t *testing.T) {
 	require.Equal(t, "youtube", deletionFrame["platform"])
 	require.Equal(t, "delete-1", deletionFrame["id"])
 }
+
+func decodeFrame(t *testing.T, payload []byte) map[string]any {
+	t.Helper()
+	var frame map[string]any
+	require.NoError(t, json.Unmarshal(payload, &frame))
+	return frame
+}
+
+func readWebSocketFrameSkippingLeaderboard(t *testing.T, conn *websocket.Conn) map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	require.NoError(t, conn.SetReadDeadline(deadline))
+	for time.Now().Before(deadline) {
+		_, payload, err := conn.ReadMessage()
+		require.NoError(t, err, "expected non-leaderboard frame before deadline")
+		frame := decodeFrame(t, payload)
+		if frame["type"] == wireLeaderboardType || frame["type"] == wireLeaderboardVisibilityType || frame["type"] == wireViewerContractStateType || frame["type"] == wireStreamRecapStateType {
+			continue
+		}
+		return frame
+	}
+	t.Fatal("timed out waiting for non-leaderboard frame")
+	return nil
+}

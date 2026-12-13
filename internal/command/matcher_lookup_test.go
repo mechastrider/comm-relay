@@ -9,8 +9,9 @@ import (
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
-func createAlertCommand(t *testing.T, s *store.Store, input store.CreateCommandInput) *store.Command {
+func createLeaderboardCommand(t *testing.T, s *store.Store, input store.CreateCommandInput) *store.Command {
 	t.Helper()
+	input.Action = store.CommandActionShowLeaderboard
 	if input.SplashTemplate == "" {
 		input.SplashTemplate = "ok"
 	}
@@ -23,7 +24,7 @@ func TestMatcher_WhenAliasHeate_ExpectHeatExactAlias(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	createAlertCommand(t, s, store.CreateCommandInput{
+	createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger: "heat",
 		Aliases: []string{"heate"},
 		Enabled: true,
@@ -42,7 +43,7 @@ func TestMatcher_WhenAliasFired_ExpectSharedCooldown(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	cmd := createAlertCommand(t, s, store.CreateCommandInput{
+	cmd := createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger:         "heat",
 		Aliases:         []string{"heate"},
 		Enabled:         true,
@@ -67,7 +68,7 @@ func TestMatcher_WhenDisabledHeatWithAlias_ExpectMiss(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	createAlertCommand(t, s, store.CreateCommandInput{
+	createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger: "heat",
 		Aliases: []string{"heate"},
 		Enabled: false,
@@ -83,7 +84,7 @@ func TestMatcher_WhenUniqueTypoHeate_ExpectFuzzyHeat(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	createAlertCommand(t, s, store.CreateCommandInput{
+	createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger: "heat",
 		Enabled: true,
 		Sound:   "chime",
@@ -109,12 +110,12 @@ func TestMatcher_WhenAmbiguousNeighbors_ExpectMiss(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	createAlertCommand(t, s, store.CreateCommandInput{
+	createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger: "heat",
 		Enabled: true,
 		Sound:   "chime",
 	})
-	createAlertCommand(t, s, store.CreateCommandInput{
+	createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger: "heal",
 		Enabled: true,
 		Sound:   "chime",
@@ -131,7 +132,7 @@ func TestMatcher_WhenExtraWords_ExpectMiss(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	createAlertCommand(t, s, store.CreateCommandInput{
+	createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger: "heat",
 		Enabled: true,
 		Sound:   "chime",
@@ -146,7 +147,7 @@ func TestMatcher_WhenTranspositionTypo_ExpectFuzzy(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	createAlertCommand(t, s, store.CreateCommandInput{
+	createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger: "heat",
 		Enabled: true,
 		Sound:   "chime",
@@ -164,7 +165,7 @@ func TestMatcher_WhenTypoOfLongAlias_ExpectFuzzy(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	createAlertCommand(t, s, store.CreateCommandInput{
+	createLeaderboardCommand(t, s, store.CreateCommandInput{
 		Trigger: "heat",
 		Aliases: []string{"heater"},
 		Enabled: true,

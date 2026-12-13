@@ -1,3 +1,6 @@
+import { useViewState } from "../../app/navigation";
+import { SplitPane } from "../../components/SplitPane";
+import { JournalNav } from "../../components/JournalNav";
 import { Button } from "../../components/Button";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "../../app/locale";
@@ -12,7 +15,10 @@ export function Archive() {
     "/api/sessions?limit=20",
     "sessions",
   );
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useViewState<string | null>(
+    "archive.id",
+    null,
+  );
   const detail = useResource<SessionDetail>(
     selected ? "/api/sessions/get?id=" + encodeURIComponent(selected) : null,
   );
@@ -64,6 +70,26 @@ export function Archive() {
   };
   const busy = sessions.loading || detail.loading || encoding;
   const failure = error || detail.error?.message || sessions.error?.message;
+  function back() {
+    const id = selected;
+    setSelected(null);
+    setStatus("");
+    setError("");
+    requestAnimationFrame(() => {
+      Array.from(
+        content.current?.querySelectorAll<HTMLButtonElement>(
+          "button[data-session-id]",
+        ) ?? [],
+      )
+        .find((button) => button.dataset.sessionId === id)
+        ?.focus();
+    });
+  }
+  function select(id: string) {
+    setError("");
+    setStatus("");
+    setSelected(id);
+  }
   return (
     <>
       <header className="audience-archive__toolbar">
@@ -72,25 +98,19 @@ export function Archive() {
         </h2>
         <div className="audience-archive__actions">
           {selected && (
+            <JournalNav
+              entries={sessions.entries}
+              current={selected}
+              select={select}
+              busy={busy}
+            />
+          )}
+          {selected && (
             <Button
               id="audience-archive-back"
               className="btn-small"
               disabled={busy}
-              onClick={() => {
-                const id = selected;
-                setSelected(null);
-                setStatus("");
-                setError("");
-                requestAnimationFrame(() => {
-                  Array.from(
-                    content.current?.querySelectorAll<HTMLButtonElement>(
-                      "button[data-session-id]",
-                    ) ?? [],
-                  )
-                    .find((button) => button.dataset.sessionId === id)
-                    ?.focus();
-                });
-              }}
+              onClick={back}
             >
               {t("recap.back")}
             </Button>
@@ -137,33 +157,47 @@ export function Archive() {
         className="audience-archive__content"
         aria-busy={busy}
       >
-        {selected ? (
-          detail.data && <RecapDetail detail={detail.data} historical />
-        ) : (
-          <>
-            {sessions.loaded && !sessions.entries.length && (
-              <p className="empty-state">{t("recap.historyEmpty")}</p>
+        <SplitPane
+          name="archive"
+          initial={0.4}
+          detail={!!selected}
+          onBack={back}
+          ready={sessions.loaded}
+          list={
+            <>
+              {sessions.loaded && !sessions.entries.length && (
+                <p className="empty-state">{t("recap.historyEmpty")}</p>
+              )}
+              <div className="live-recap-history">
+                {sessions.entries.map((session) => (
+                  <RecapHistoryRow
+                    key={session.id}
+                    active={selected === session.id}
+                    session={session}
+                    onSelect={select}
+                  />
+                ))}
+              </div>
+              {sessions.next && (
+                <Button
+                  className="btn-small"
+                  disabled={busy}
+                  onClick={() => void sessions.more()}
+                >
+                  {t("recap.loadMore")}
+                </Button>
+              )}
+            </>
+          }
+        >
+          <div className="pult-scroll" key={selected}>
+            {selected ? (
+              detail.data && <RecapDetail detail={detail.data} historical />
+            ) : (
+              <p className="empty-state">{t("pult.select")}</p>
             )}
-            <div className="live-recap-history">
-              {sessions.entries.map((session) => (
-                <RecapHistoryRow
-                  key={session.id}
-                  session={session}
-                  onSelect={setSelected}
-                />
-              ))}
-            </div>
-            {sessions.next && (
-              <Button
-                className="btn-small"
-                disabled={busy}
-                onClick={() => void sessions.more()}
-              >
-                {t("recap.loadMore")}
-              </Button>
-            )}
-          </>
-        )}
+          </div>
+        </SplitPane>
       </div>
     </>
   );

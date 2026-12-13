@@ -43,7 +43,7 @@ func readStoredCommandAction(action string) string {
 func normalizeCommandActionForSave(action string) (string, error) {
 	action = readStoredCommandAction(action)
 	switch action {
-	case CommandActionAlert, CommandActionShowLeaderboard, CommandActionLike, CommandActionBuff:
+	case CommandActionSnow, CommandActionFrost, CommandActionFireworks, CommandActionAlert, CommandActionShowLeaderboard, CommandActionLike, CommandActionBuff:
 		return action, nil
 	default:
 		return "", ErrInvalidCommandAction

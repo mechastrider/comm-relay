@@ -11,6 +11,8 @@ export interface CatalogRecord {
   splash_template?: string;
   sound?: string;
   duration_ms?: number;
+  phrase_rule?: { enabled: boolean; allow_typo: boolean; groups: string[][]; pause_seconds?: number };
+  effect_density_pct?: number;
   image_asset?: string;
   sound_file?: string;
   image_fit?: string;
@@ -30,6 +32,11 @@ export interface CatalogDraft {
   splash_template: string;
   sound: string;
   duration_ms: string;
+  phrase_enabled: boolean;
+  phrase_groups: string;
+  phrase_typo: boolean;
+  phrase_pause: string;
+  effect_density_pct: string;
   image_asset: string;
   sound_file: string;
   image_fit: string;

@@ -59,6 +59,9 @@ func TestAdmissionDeclineRecordsSafeCause(t *testing.T) {
 	}
 	check("second", "private-id", "viewer_cooldown", 60)
 	check("third", "private-other", "global_interval", 10)
+	require.Equal(t, now.Add(10*time.Second).UnixMilli(), s.MessageStatus("twitch", "third").CooldownUntil)
+	_, forceErr := s.ForceInteraction(ctx, "twitch", "third", "private-other", "private-name", "private-text", "")
+	require.ErrorContains(t, forceErr, "queue_full")
 	now = now.Add(11 * time.Second)
 	check("fourth", "private-other", "queue_full", 0)
 	s.backoff = now.Add(3 * time.Second)
@@ -495,6 +498,38 @@ func TestExplicitProviderTest_QuotaFailureAlsoPausesAdmission(t *testing.T) {
 	require.Empty(t, *frames)
 }
 
+func TestProviderPause_UpdatedKeyWorksButPreviewRequiresResume(t *testing.T) {
+	s, _, _ := fixture(t)
+	ctx := t.Context()
+	s.provider.Client.Transport = transportFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("xi-api-key") != "" {
+			return response(wave(1)), nil
+		}
+		if r.Header.Get("Authorization") != "Bearer replacement" {
+			rejected := response(nil)
+			rejected.StatusCode = http.StatusUnauthorized
+			return rejected, nil
+		}
+		return response(completion(t, map[string]string{"status": "ok"})), nil
+	})
+	_, err := s.Test(ctx, "llm")
+	require.Error(t, err)
+	t.Setenv("OPENAI_API_KEY", "replacement")
+	for _, profile := range []string{"llm", "tts"} {
+		result, testErr := s.Test(ctx, profile)
+		require.NoError(t, testErr)
+		require.Equal(t, true, result["resume_required"])
+	}
+	calls := mockProvider(t, s, "allow")
+	_, err = s.Preview(ctx, "jake", "Hello")
+	require.ErrorIs(t, err, ErrProviderPaused)
+	require.Zero(t, *calls)
+	require.NoError(t, s.Resume(ctx))
+	_, err = s.Preview(ctx, "jake", "Hello")
+	require.NoError(t, err)
+	require.Equal(t, 3, *calls)
+}
+
 func TestExplicitProviderTest_AcceptsConnectionAcknowledgement(t *testing.T) {
 	s, _, frames := fixture(t)
 	calls := 0
@@ -627,7 +662,13 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	require.Equal(t, 70, cfg.AIMessages.Characters[0].Images[0].Style.SoundVolume)
 	calls := mockProvider(t, s, "allow")
 	ctx := context.Background()
-	job, err := s.AdmitInteraction(ctx, "twitch", "m1", "viewer", "Viewer", text, id)
+	for _, subject := range []string{"", "jake", "another"} {
+		_, err := s.db.CreateAchievement(store.CreateAchievementInput{Name: "Character " + subject, Enabled: true, Metric: store.ProgressionMetricCharacterReplyCount, SubjectID: subject, Target: 1})
+		require.NoError(t, err)
+	}
+	var published *store.ReplyProgression
+	s.replyProgression = func(_ context.Context, r store.ReplyProgression) { published = &r }
+	job, err := s.AdmitInteraction(ctx, "twitch", "m1", "twitch:viewer", "Viewer", text, id)
 	require.NoError(t, err)
 	s.process(ctx, job.ID)
 	require.Equal(t, 3, *calls)
@@ -636,4 +677,14 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	require.Equal(t, "character_reply", (*frames)[0]["kind"])
 	require.Equal(t, float64(9000), (*frames)[0]["duration_ms"])
 	require.NotContains(t, s.List(ctx, "", "", 50).Items[0].Prepared.SpokenText(), text)
+	require.NotNil(t, published)
+	require.Len(t, published.Bundle.Unlocks, 2)
+	viewerID, ok := s.db.ViewerIDForIdentity("twitch", "viewer")
+	require.True(t, ok)
+	require.Equal(t, viewerID, published.ViewerID)
+	require.Equal(t, viewerID, s.List(ctx, "", "", 50).Items[0].ViewerID)
+	received, err := s.db.ProgressionMetricValue(viewerID, store.ProgressionMetricMessageCount, "")
+	require.NoError(t, err)
+	require.Zero(t, received)
+
 }

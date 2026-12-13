@@ -1,7 +1,7 @@
-import type { Values } from "./progression-model";
+import type { Values, FieldValue } from "./progression-model";
 export interface ProgressionFieldProps {
   values: Values;
   errors: Record<string, string>;
   busy: boolean;
-  change: (id: string, value: string | boolean) => void;
+  change: (id: string, value: FieldValue) => void;
 }

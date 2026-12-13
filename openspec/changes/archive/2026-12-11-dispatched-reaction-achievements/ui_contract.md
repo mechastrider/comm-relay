@@ -1,0 +1,1 @@
+In Audience → Progression use the existing achievement rule form. Select a response type, character, character-scoped image and host rule, with an unrestricted choice for each. Clearing the character clears its image. Existing secret and repeatable controls apply. Evaluation is automatic and introduces no live dock decision.

@@ -36,6 +36,7 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
   const desktop = status?.source === "desktop";
   const ready = desktop && status.state === "ready";
   const showSummary = ready && !editing;
+  const unsaved = status?.state === "unsaved";
   const fieldLabel = t(label ?? "ai.credentialKey");
 
   useLayoutEffect(() => {
@@ -62,6 +63,12 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
       setStatus(result);
       setMessage("");
     } catch (error) {
+      if (!connection && desktop && error instanceof Error && error.message === "409") {
+        setStatus({ source: "desktop", state: "unsaved" });
+        setValue("");
+        setMessage("");
+        return;
+      }
       setMessage(error instanceof Error && error.message === "413" ? "ai.credentialTooLarge" : "ai.credentialError");
     }
     finally { setBusy(false); }
@@ -117,7 +124,7 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
       </div>
     )}
     {!connection && <p id={id + "-help"} className="field-hint credential-help-text" hidden={!helpOpen}>{t("ai.keyHelpText")}</p>}
-    {desktop && !showSummary && <>
+    {desktop && !showSummary && !unsaved && <>
       <input ref={inputRef} id={id} type="password" autoComplete="off" value={value} disabled={busy}
         aria-describedby={message ? id + "-error" : undefined}
         onChange={e => setValue(e.target.value)} />
@@ -129,10 +136,10 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
     </>}
     {status && status.source !== "desktop" && <>
       <p>{t("ai.source." + status.source)}</p>
-      {!connection && <Button type="button" disabled={busy} onClick={() => void act("bind")}>{t("ai.credentialBind")}</Button>}
+      {!connection && !unsaved && <Button type="button" disabled={busy} onClick={() => void act("bind")}>{t("ai.credentialBind")}</Button>}
     </>}
     {status && !ready && <span role="status">{t("ai.credential." + status.state)}</span>}
     {message && <span id={id + "-error"} role="alert" className="field-error">{t(message)}</span>}
-    {(message || kind === "youtube-client-secret" || status?.state === "tokenPending" || status?.state === "unavailable" || (connection && status?.source === "file")) && <Button type="button" disabled={busy} onClick={() => void act(status?.state === "tokenPending" ? "retry" : "status")}>{t("ai.credentialRetry")}</Button>}
+    {(message || unsaved || kind === "youtube-client-secret" || status?.state === "tokenPending" || status?.state === "unavailable" || (connection && status?.source === "file")) && <Button type="button" disabled={busy} onClick={() => void act(status?.state === "tokenPending" ? "retry" : "status")}>{t("ai.credentialRetry")}</Button>}
   </Field>;
 }

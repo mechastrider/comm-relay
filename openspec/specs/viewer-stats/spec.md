@@ -52,7 +52,11 @@ Each `(platform, user_id)` pair SHALL map to exactly one canonical viewer. The s
 - **THEN** the transaction rolls back and both canonical viewers remain unchanged
 
 ### Requirement: Stream session and stats day are independent periods
-The system SHALL keep one current stream session. If none is open at start, it SHALL open one. `POST /api/sessions/start` SHALL end the current session and open a new empty session and SHALL be the only authoritative manual boundary for returning-viewer greetings. Starting a session SHALL create an empty ordinary-message greeting period independently of day and all-time counters. A stats day transition or process restart MUST NOT create a new greeting period. The stats day key SHALL use the operator's local timezone and `day_reset_hour` (0–23, default 6). Session totals MUST NOT reset at the day boundary; day totals MUST NOT reset when a new session starts.
+The system SHALL keep one open stream session, creating one on startup if necessary. Starting a session SHALL reset session counters and greeting eligibility while preserving daily and all-time totals. With `auto_start_stream` enabled (default), eligible chat activity SHALL start an untitled session when its local stats day is later than the open session’s start day. The stats day begins at `day_reset_hour` (0–23, default 6) in the operator’s local timezone.
+
+#### Scenario: No eligible viewer input
+- **WHEN** only the clock advances, settings are saved, or bot, AI, service, hidden or unidentified messages arrive
+- **THEN** the current session continues
 
 #### Scenario: New stream
 - **WHEN** the operator confirms a new stream
@@ -69,6 +73,15 @@ The system SHALL keep one current stream session. If none is open at start, it S
 #### Scenario: Restart mid-session
 - **WHEN** the process restarts after a viewer's first ordinary session message
 - **THEN** a later message in the same session is not treated as first in session
+
+#### Scenario: First viewer activity after a quiet weekend
+- **WHEN** an eligible message arrives several stats days after the open session began
+- **THEN** exactly one session starts and the triggering activity belongs to it
+- **AND** subsequent activity on that stats day reuses it
+
+#### Scenario: Automatic start disabled
+- **WHEN** a viewer sends a message on a later stats day with automatic starts disabled
+- **THEN** the current session continues until the operator starts another stream
 
 ### Requirement: Admin can list, search, and open a viewer
 `GET /api/viewers` SHALL return canonical viewers (not hidden merge sources) with last-seen identity fields, counters for session, day, and all-time, integer `session_count`, and `platforms`: a JSON array of unique platform ids for that viewer. Period counters SHALL use `xp` and `message_count`. `session_count` SHALL be the number of stream sessions in which that viewer has `message_count` greater than 0 and MUST NOT change with the operator's selected session/day/all-time period. `session_count` MUST NOT be confused with `session_message_count`. The payload MUST NOT include `score`. Platform ids SHALL be unique, lowercase, and ordered with the last-seen platform first, then remaining identities by last-seen time descending. The list MUST NOT include `identities` or per-identity logins. An optional `q` query SHALL filter by a case-insensitive Unicode substring of the canonical display name and of every linked identity's display name, username, or platform user id, including identities joined by a merge. ASCII-only case folding is not sufficient. `GET /api/viewers/get` SHALL accept `id` as a query parameter and return that viewer's identities, the same period `xp` counters, and the same `session_count`. Viewer identifiers MUST appear in query or JSON bodies, never as `/api/{id}` path segments.

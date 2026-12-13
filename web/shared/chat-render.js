@@ -133,7 +133,7 @@ export function initialsForName(name) {
     })
     .slice(0, 2)
     .map(function (part) {
-      return part.charAt(0).toUpperCase();
+      return String.fromCodePoint(part.codePointAt(0)).toUpperCase();
     })
     .join("") || "?";
 }

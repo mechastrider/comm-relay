@@ -36,16 +36,28 @@ func MapPrivateMessage(msg twitch.PrivateMessage, twitchEmotesEnabled bool) bus.
 		fragments = mapEmoteFragments(msg.Message, msg.Emotes)
 	}
 
+	replyToID, replyMention := "", ""
+	if msg.Reply != nil {
+		replyToID = msg.Reply.ParentMsgID
+		replyMention = msg.Tags["reply-thread-parent-user-login"]
+		if replyMention == "" {
+			replyMention = msg.Reply.ParentUserLogin
+		}
+	}
+
 	return bus.ChatMessage{
-		ID:          id,
-		Platform:    platformTwitch,
-		UserID:      msg.User.ID,
-		Username:    msg.User.Name,
-		DisplayName: displayName,
-		Message:     msg.Message,
-		Fragments:   fragments,
-		Badges:      badgeNames(msg.User.Badges),
-		Timestamp:   ts,
+		ID:           id,
+		Platform:     platformTwitch,
+		UserID:       msg.User.ID,
+		Username:     msg.User.Name,
+		DisplayName:  displayName,
+		Message:      msg.Message,
+		Room:         msg.RoomID,
+		ReplyToID:    replyToID,
+		ReplyMention: replyMention,
+		Fragments:    fragments,
+		Badges:       badgeNames(msg.User.Badges),
+		Timestamp:    ts,
 	}
 }
 

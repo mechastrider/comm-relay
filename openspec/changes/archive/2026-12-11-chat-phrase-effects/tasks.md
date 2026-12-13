@@ -1,0 +1,4 @@
+- [x] Persist and transfer optional rules.
+- [x] Share the matcher and dispatch ordinary chat effects.
+- [x] Integrate authoring, draft checks and dock feedback.
+- [x] Verify and sync specifications.

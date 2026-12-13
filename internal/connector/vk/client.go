@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
 	"github.com/mechastrider/comm-relay/internal/config"
@@ -125,7 +127,11 @@ func (c *defaultClient) RunSession(ctx context.Context, channel string, onMessag
 	select {
 	case <-ctx.Done():
 		_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
-		<-readDone
+		if err := <-readDone; err != nil {
+			if closeErr, ok := errors.As[*websocket.CloseError](err); !ok || closeErr.Code != websocket.CloseNormalClosure {
+				clog.Debug(ctx, "vk websocket read ended during shutdown", slog.Any("error", err))
+			}
+		}
 		return nil
 	case err := <-readDone:
 		if err != nil && ctx.Err() == nil {

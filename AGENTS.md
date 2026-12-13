@@ -4,6 +4,10 @@ This guide is for AI agents working on **CommRelay** — a local Go application 
 
 Product brief: [`docs/concept.md`](docs/concept.md) (Russian). Interactive-system hub and idea registry: [`docs/interactive/`](docs/interactive/) (Russian). Next horizon: [`docs/roadmap.md`](docs/roadmap.md) (Russian). Open product/UX questions (unresolved): [`docs/open-questions.md`](docs/open-questions.md) (Russian). Canonical implemented behavior: [`openspec/specs/`](openspec/specs/).
 
+## Branch workflow
+
+Before each repository task, follow [dev-branch-workflow](.agents/skills/dev-branch-workflow/SKILL.md) to check remote branches, restore a missing `dev` from `main`, and bring `main` into `dev` before starting work. If that merge conflicts, an explicitly requested independent hotfix may start from `origin/main` once the conflict is reported. Resume synchronization after the hotfix lands. Feature PRs target `dev` by default. Independent hotfixes and promotion of a stream-tested batch target `main`.
+
 ## Project Overview
 
 - **Local-only**: no cloud relay; one binary, HTTP + WebSocket on localhost.
@@ -30,7 +34,7 @@ comm-relay/
 │   ├── roadmap.md
 │   ├── open-questions.md   # unresolved product/UX questions (not a spec)
 │   ├── research/           # durable deep dives and dated archives
-│   └── task-tracker.md     # temporary legacy CR-023 delivery entry
+│   └── task-tracker.md     # archived CR delivery history
 └── .agents/skills/
 ```
 
@@ -42,6 +46,10 @@ comm-relay/
 4. **Logging**: `github.com/muonsoft/clog` (on `log/slog`) — Debug/Info/Warn/Error — see skill `golang-logging`. Important product events and silent skips must be observable via logs and/or diagnostics counters — see skill `comm-relay-observability`.
 5. **Small, explicit changes**: match existing package layout; plan behavior changes as OpenSpec deltas; triage stream/session ideas through `docs/interactive/backlog.md`; update `docs/concept.md` / `docs/roadmap.md` only when the product contract or committed horizon changes; capture unresolved product/UX questions in `docs/open-questions.md` instead of coding or roadmap churn.
 6. **Changelog for user-visible work**: when a task changes **product behavior** a streamer or OBS operator would notice — config, API contract, admin/overlay/dock UX, connectors as experienced in the UI, or README/FAQ text that changes install, setup, or how to use the app — append concise Russian bullets to `CHANGELOG.md` under `## [Unreleased]` (skill `changelog`). **Skip** marketing and repo-only edits: promo/hero images, banners, screenshots, typos in README that do not change instructions, refactors, file/module splits, tests-only, lint, or internal agent/tooling — even if `web/admin`, `web/overlay`, or README files changed. Never erase or rewrite existing `## [X.Y.Z]` sections while editing Unreleased.
+
+7. **Content pack compatibility**: when a feature changes a content data structure, adds fields to existing content, or introduces a content section, discuss the impact on Git backups during design. Use the [content pack specification](openspec/specs/content-packs/spec.md) to identify what should travel with the pack and what stays in the profile. If the boundary is unclear, ask the operator and record the decision in the proposal.
+
+8. **Live audio**: Every sound played by a CommRelay OBS source must also play in the application by default, even with OBS closed. Respect the app monitoring switch, event volume, silence, timing and cancellation. Verify both playback paths and avoid duplicating isolated previews.
 
 For every new or changed live operator decision, the existing OBS messages dock must support discovery, full decision context, the action, and confirmation or failure recovery. Specify the dock scenario in OpenSpec and verify it in OBS.
 
@@ -196,6 +204,7 @@ skills and the CLI; do not add a second provider-specific OpenSpec workflow.
 
 Before reporting a task as done:
 
+- For changes to portable content, update the shared importer and exporter, affected scripts, CLI and Settings section selections, and the content pack spec as needed. Verify that export → import into a fresh profile → export preserves the affected fields, IDs, references and media. Check that older packs still import and that importing a missing field or conflicting record preserves existing content according to the pack spec.
 - Review `git diff` — only relevant files changed.
 - `gofmt` / `goimports` on touched Go files.
 - `go test ./...` (or targeted packages); `-race` when changing concurrency.

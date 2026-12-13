@@ -1,6 +1,7 @@
 package command
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +24,17 @@ type cooldownKey struct {
 	platform  string
 	userID    string
 	commandID string
+}
+
+// ResetSimulatorCooldowns releases a test actor's commands, or all actors' on full reset.
+func (m *Matcher) ResetSimulatorCooldowns(actor string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for key := range m.cooldown {
+		if key.platform == "simulator" && (actor == "" || key.userID == actor) {
+			delete(m.cooldown, key)
+		}
+	}
 }
 
 // NewMatcher creates a matcher backed by the viewer store command catalog.
@@ -85,6 +97,7 @@ func (m *Matcher) LookupMatch(line string) (LookupMatch, bool) {
 		return LookupMatch{Token: token, Remainder: remainder}, true
 	}
 
+	commands = slices.DeleteFunc(commands, func(c store.Command) bool { return c.Action == store.CommandActionAlert })
 	if match, matched := m.matchTokenInCatalog(token, remainder, commands); matched {
 		return match, true
 	}

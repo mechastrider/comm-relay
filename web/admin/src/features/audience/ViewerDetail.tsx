@@ -1,13 +1,17 @@
+import {PaneDivider} from "../../components/SplitPane";
+import { AchievementIcon } from "./AchievementIcon";
+import { visibilityIconPaths } from "../../../../shared/reward-picker";
+import { setChatHidden } from "../../../../shared/chat-visibility";
 import { Field } from "../../components/Field";
 import { LevelBadge, ViewerAmmo } from "../../components/ViewerVisuals";
 import { Button, IconButton } from "../../components/Button";
-import { Fragment, useEffect, useRef, useState } from "react";
+import {useImperativeHandle,type Ref,Fragment, useEffect, useRef, useState } from "react";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { useResource } from "../../services/resource";
 import { useMediaQuery } from "../../services/useMediaQuery";
 import { post, upload } from "../../services/api";
-import { Dialog, Modal } from "../../components/Dialog";
+import { Dialog } from "../../components/Dialog";
 import { Portrait } from "./Portrait";
 import { ViewerHistory } from "./History";
 import { validateDisplayName } from "./viewer-model";
@@ -19,7 +23,7 @@ export function ViewerDetail({
   onChange,
   onMerged,
   onDirty,
-  onBusy,
+  onBusy, saveRef,
 }: {
   id: string;
   viewers: Viewer[];
@@ -28,6 +32,7 @@ export function ViewerDetail({
   onMerged: (id: string) => void;
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
+ saveRef:Ref<()=>Promise<boolean>>;
 }) {
   const { t } = useLocale(),
     { subscribe } = useRuntime();
@@ -41,6 +46,7 @@ export function ViewerDetail({
     [error, setError] = useState(""),
     [portraitError, setPortraitError] = useState(""),
     [status, setStatus] = useState("");
+  const [accountError, setAccountError] = useState<{ key: string; message: string } | null>(null);
   const [target, setTarget] = useState(""),
     [mergeOpen, setMergeOpen] = useState(false),
     [busy, setBusy] = useState(false);
@@ -48,10 +54,12 @@ export function ViewerDetail({
     alive = useRef(true),
     body = useRef<HTMLDivElement>(null);
   const viewer = detail.data;
+  const [spokenDraft,setSpokenDraft]=useState<string|null>(null);
+  const pronunciation=spokenDraft ?? viewer?.pronunciation ?? "";
   const name = nameDraft ?? viewer?.display_name ?? "";
   useEffect(() => {
-    onDirty(nameDraft !== null && nameDraft !== viewer?.display_name);
-  }, [nameDraft, viewer?.display_name, onDirty]);
+    onDirty((nameDraft !== null && nameDraft !== viewer?.display_name) || (spokenDraft !== null && spokenDraft !== (viewer?.pronunciation ?? "")));
+  }, [nameDraft, spokenDraft, viewer?.display_name, viewer?.pronunciation, onDirty]);
   useEffect(() => {
     onBusy(busy);
   }, [busy, onBusy]);
@@ -81,7 +89,7 @@ export function ViewerDetail({
   }, [wide, id, loaded]);
   const mutate = async (
     operation: () => Promise<unknown>,
-    success: string,
+    success: string | { accountKey: string },
     after?: () => void,
   ) => {
     if (pending.current) return;
@@ -89,22 +97,39 @@ export function ViewerDetail({
     setBusy(true);
     setError("");
     setStatus("");
+    setAccountError(null);
     try {
       await operation();
       if (!alive.current) return;
       after?.();
       onChange();
       await refresh();
-      if (alive.current) setStatus(t(success));
+      if (!alive.current) return;
+      if (typeof success === "string") setStatus(t(success));
+return true;
     } catch (cause) {
-      if (alive.current)
-        setError(cause instanceof Error ? cause.message : String(cause));
+      if (!alive.current) return;
+      const message = cause instanceof Error ? cause.message : String(cause);
+      if (typeof success !== "string") setAccountError({ key: success.accountKey, message });
+      else setError(message);
     } finally {
       pending.current = false;
       if (alive.current) setBusy(false);
     }
   };
-  const portrait = async (file?: File) => {
+  useImperativeHandle(saveRef,()=>async()=>{
+ if(!viewer)return false;
+ const key=nameDraft===null?null:validateDisplayName(name);
+ if(key){
+ setNameError(t(key));
+ requestAnimationFrame(()=>document.getElementById("viewer-display-name")?.focus());
+ return false;
+ }
+ return !!(await mutate(()=>post("/api/viewers/update",{
+ id,...(nameDraft===null?{}:{display_name:name.trim()}),...(spokenDraft===null?{}:{pronunciation})
+ }),"settings.saved",()=>{setNameDraft(null);setSpokenDraft(null)}));
+ });
+ const portrait = async (file?: File) => {
     setPortraitError("");
     await mutate(async () => {
       try {
@@ -140,7 +165,7 @@ export function ViewerDetail({
         <h2 id={prefix + "-heading"} className={shell + "__title"}>
           {t("audience.detailHeading")}
         </h2>
-        <IconButton
+        {wide?<IconButton
           id={prefix + "-close"}
           className={"icon-btn has-tooltip " + shell + "__close"}
           aria-label={t("audience.closeDetail")}
@@ -151,7 +176,7 @@ export function ViewerDetail({
           <span className="ui-tooltip" role="tooltip">
             {t("audience.closeDetail")}
           </span>
-        </IconButton>
+        </IconButton>:<Button id="audience-sheet-close" disabled={busy} onClick={onClose}>← {t("pult.backList")}</Button>}
       </header>
       <div
         ref={body}
@@ -273,6 +298,7 @@ export function ViewerDetail({
                 <ul className="audience-detail__identities">
                   {viewer.progression.achievements.map((item) => (
                     <li key={item.achievement.id}>
+                      <AchievementIcon asset={item.achievement.icon_asset} />
                       {item.achievement.name +
                         " · " +
                         (item.value || 0) +
@@ -341,6 +367,15 @@ export function ViewerDetail({
                 {t("viewers.saveName")}
               </Button>
             </form>
+            <Field>
+              <label htmlFor="viewer-pronunciation">{t("viewers.pronunciation")}</label>
+              <input type="text" id="viewer-pronunciation" value={pronunciation} maxLength={128} disabled={busy} onChange={e=>setSpokenDraft(e.target.value)}/>
+              <Button type="button" disabled={busy || spokenDraft===null} onClick={()=>void mutate(()=>post("/api/viewers/update",{id,pronunciation}),"viewers.pronunciationSaved",()=>setSpokenDraft(null))}>{t("settings.saveSection")}</Button>
+              <Button type="button" disabled={busy || !pronunciation.trim()} onClick={()=>void mutate(async ()=>{
+                const result=await post<{audio:string;audio_mime:string}>("/api/ai-messages/pronunciation-preview",{text:pronunciation});
+                await new Audio("data:"+result.audio_mime+";base64,"+result.audio).play();
+              },"viewers.playing")}>{t("viewers.listen")}</Button>
+            </Field>
             {(
               [
                 {
@@ -402,20 +437,38 @@ export function ViewerDetail({
             </h4>
             <ul className="audience-detail__identities">
               {viewer.identities?.length ? (
-                viewer.identities.map((identity) => (
-                  <li
-                    key={identity.platform + ":" + identity.user_id}
-                    title={identity.display_name || identity.username}
-                  >
-                    {t("viewers.identityLine", {
-                      platform: t("platform." + identity.platform),
-                      name:
-                        identity.display_name ||
-                        identity.username ||
-                        identity.user_id,
-                    })}
-                  </li>
-                ))
+                viewer.identities.map((identity) => {
+                  const key = identity.platform + ":" + identity.user_id;
+                  return (
+                    <li
+                      className="audience-detail__account"
+                      key={key}
+                      title={identity.display_name || identity.username}
+                    >
+                      <div className="audience-detail__account-info">
+                        <span>{t("viewers.identityLine", {
+                          platform: t("platform." + identity.platform),
+                          name: identity.display_name || identity.username || identity.user_id,
+                        })}</span>
+                        <span role="status" className="audience-detail__visibility" data-hidden={Boolean(identity.chat_hidden)}>
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            {visibilityIconPaths.map(path => <path key={path} d={path} />)}
+                            {identity.chat_hidden && <path d="M3 3l18 18" />}
+                          </svg>
+                          {t(identity.chat_hidden ? "chat.accountHidden" : "chat.accountVisible")}
+                        </span>
+                        {accountError?.key === key && <span role="alert" className="field-error">{accountError.message}</span>}
+                      </div>
+                      <Button type="button" className="btn-small" disabled={busy}
+                        onClick={() => void mutate(
+                          () => setChatHidden(identity, !identity.chat_hidden),
+                          { accountKey: key },
+                        )}>
+                        {t(identity.chat_hidden ? "chat.restore" : "chat.hide")}
+                      </Button>
+                    </li>
+                  );
+                })
               ) : (
                 <li>{t("viewers.noIdentities")}</li>
               )}
@@ -465,26 +518,18 @@ export function ViewerDetail({
   );
   return (
     <>
-      {wide ? (
-        <aside
+      {wide ? (<><PaneDivider name="viewers" initial={0.56} min={285} right={335}/><aside
           id="audience-inspector"
           className="audience-inspector"
           aria-labelledby="audience-inspector-heading"
         >
           {content}
-        </aside>
+        </aside></>
       ) : (
-        <Modal
-          id="audience-detail-sheet"
-          className="audience-detail-sheet"
-          labelledBy="audience-sheet-heading"
-          open
-          onClose={() => {
-            if (!pending.current) onClose();
-          }}
-        >
-          <div className="audience-detail-sheet__frame">{content}</div>
-        </Modal>
+        <section id="audience-detail-sheet" className="audience-detail-sheet" aria-labelledby="audience-sheet-heading"
+ onKeyDown={event=>{if(event.key==="Escape"&&!busy&&!event.defaultPrevented){event.preventDefault();onClose()}}}>
+ {content}
+ </section>
       )}
       <Dialog
         id="viewer-merge-prompt"

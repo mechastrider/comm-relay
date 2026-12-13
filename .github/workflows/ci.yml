@@ -94,3 +94,29 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+
+  windows-pack-cli:
+    name: Windows desktop pack CLI
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci && npm run build
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Verify the GUI subsystem executable from PowerShell and cmd
+        shell: pwsh
+        run: |
+          go build -tags wails,desktop,production -ldflags '-H windowsgui' -o CommRelay.exe ./cmd/comm-relay-desktop
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process .\CommRelay.exe -ArgumentList 'pack','--help' -Wait -PassThru -RedirectStandardOutput help.txt
+          if ($p.ExitCode -ne 0 -or (Get-Content help.txt -Raw) -notmatch 'Usage: pack') { throw 'Pack help failed' }
+          Set-Content verify.cmd "@echo off`r`nCommRelay.exe pack validate missing-pack 2>error.txt`r`nexit /b %errorlevel%"
+          cmd /c verify.cmd
+          if ($LASTEXITCODE -ne 1 -or (Get-Item error.txt).Length -eq 0) { throw 'Missing CLI error or exit code' }
+          exit 0

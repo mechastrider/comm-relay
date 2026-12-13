@@ -19,6 +19,7 @@ import (
 )
 
 type viewersHandler struct {
+	hub         *Hub
 	ai          *aimessage.Service
 	viewerStore *store.Store
 	cfgStore    *config.Store
@@ -47,6 +48,7 @@ func newViewersHandler(
 }
 
 type viewerIdentityResponse struct {
+	ChatHidden  bool   `json:"chat_hidden,omitempty"`
 	Platform    string `json:"platform"`
 	UserID      string `json:"user_id"`
 	Username    string `json:"username"`
@@ -68,6 +70,7 @@ type viewerSummaryResponse struct {
 	AvatarURL                 string                      `json:"avatar_url,omitempty"`
 	CustomAvatar              string                      `json:"custom_avatar,omitempty"`
 	LeaderboardHidden         bool                        `json:"leaderboard_hidden,omitempty"`
+	Pronunciation             string                      `json:"pronunciation,omitempty"`
 	GreetingsDisabled         bool                        `json:"greetings_disabled"`
 	ProgressionAlertsDisabled bool                        `json:"progression_alerts_disabled"`
 	MessageCount              int                         `json:"message_count"`
@@ -101,6 +104,7 @@ func viewerSummaryFromStore(viewer store.Viewer, includeIdentities bool, customA
 		DisplayName:               viewer.DisplayName,
 		AvatarURL:                 store.ViewerPortraitURL(viewer, customAvatarsEnabled),
 		LeaderboardHidden:         viewer.LeaderboardHidden,
+		Pronunciation:             viewer.Pronunciation,
 		GreetingsDisabled:         viewer.GreetingsDisabled,
 		ProgressionAlertsDisabled: viewer.ProgressionAlertsDisabled,
 		MessageCount:              viewer.MessageCount,
@@ -209,6 +213,16 @@ func (h *viewersHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 		customAvatarsEnabled = h.cfgStore.Snapshot().CustomAvatarsEnabled
 	}
 	response := viewerSummaryFromStore(*viewer, true, customAvatarsEnabled)
+	for i := range response.Identities {
+		identity := &response.Identities[i]
+		identity.ChatHidden, err = h.viewerStore.ChatHidden(identity.Platform, identity.UserID)
+		if err != nil {
+			clog.Errorf(r.Context(), "get viewer chat visibility: %w", err)
+			writeError(w, http.StatusInternalServerError, "failed to get viewer")
+			return
+		}
+	}
+
 	progress, err := h.viewerStore.GetViewerProgression(viewer.ID)
 	if err != nil {
 		clog.Errorf(r.Context(), "get viewer progression: %w", err)
@@ -278,6 +292,7 @@ type updateViewerRequest struct {
 	ID                        string  `json:"id"`
 	DisplayName               *string `json:"display_name"`
 	LeaderboardHidden         *bool   `json:"leaderboard_hidden"`
+	Pronunciation             *string `json:"pronunciation"`
 	GreetingsDisabled         *bool   `json:"greetings_disabled"`
 	ProgressionAlertsDisabled *bool   `json:"progression_alerts_disabled"`
 }
@@ -298,6 +313,20 @@ func (h *viewersHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	if request.ID == "" {
 		writeError(w, http.StatusBadRequest, "id is required")
 		return
+	}
+	if request.Pronunciation != nil {
+		if len([]rune(*request.Pronunciation)) > 128 {
+			writeError(w, 400, "pronunciation too long")
+			return
+		}
+		if err := h.viewerStore.UpdatePronunciation(request.ID, *request.Pronunciation); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, 404, "viewer not found")
+			} else {
+				writeError(w, 500, "failed to update viewer")
+			}
+			return
+		}
 	}
 	if request.DisplayName == nil && request.LeaderboardHidden == nil && request.GreetingsDisabled == nil && request.ProgressionAlertsDisabled == nil {
 		writeJSON(w, http.StatusOK, map[string]bool{"updated": true})
@@ -384,24 +413,40 @@ func (h *viewersHandler) handleStartSession(w http.ResponseWriter, r *http.Reque
 
 	var request struct {
 		Title string `json:"title"`
+		Timer *struct {
+			Enabled  *bool `json:"enabled"`
+			Duration int   `json:"duration_minutes"`
+		} `json:"timer"`
 	}
 	if r.Body != nil {
-		decoder := json.NewDecoder(io.LimitReader(r.Body, 8<<10))
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10))
 		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&request); err != nil && !errors.Is(err, io.EOF) {
+		if err := decoder.Decode(&request); !errors.Is(err, io.EOF) && (err != nil || rejectTrailingJSON(decoder) != nil) {
 			writeError(w, http.StatusBadRequest, "invalid JSON")
 			return
 		}
 	}
 
+	var settings *store.TimerSettings
+	if request.Timer != nil {
+		if request.Timer.Enabled == nil {
+			writeError(w, http.StatusBadRequest, "missing timer switch")
+			return
+		}
+		settings = &store.TimerSettings{Enabled: *request.Timer.Enabled, Duration: request.Timer.Duration}
+	}
 	start := func() error {
-		return h.viewerStore.StartNamedSession(time.Now(), request.Title)
+		return h.viewerStore.StartSessionWithTimer(time.Now(), request.Title, settings)
 	}
 	var err error
 	if h.recap != nil {
 		_, err = h.recap.HideAfter(start)
 	} else {
 		err = start()
+	}
+	if errors.Is(err, store.ErrTimerInput) {
+		writeError(w, http.StatusBadRequest, "invalid timer duration")
+		return
 	}
 	if errors.Is(err, store.ErrInvalidSessionTitle) {
 		writeError(w, http.StatusBadRequest, "invalid stream title")
@@ -413,6 +458,7 @@ func (h *viewersHandler) handleStartSession(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	h.hub.timerChanged()
 	if h.publisher != nil {
 		h.publisher.FlushNow()
 	}
@@ -485,4 +531,37 @@ func storeNormalizePeriod(period string) string {
 	default:
 		return "session"
 	}
+}
+
+func (h *viewersHandler) handleHiddenAccounts(w http.ResponseWriter, r *http.Request) {
+	if h.viewerStore == nil {
+		writeError(w, 503, "viewer store unavailable")
+		return
+	}
+	accounts, err := h.viewerStore.HiddenChatAccounts()
+	if err != nil {
+		writeError(w, 500, "cannot load accounts")
+		return
+	}
+	writeJSON(w, 200, accounts)
+}
+func (h *viewersHandler) updateHiddenAccount(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		store.ChatAccount
+		Hidden *bool `json:"hidden"`
+	}
+	if h.viewerStore == nil {
+		writeError(w, 503, "viewer store unavailable")
+		return
+	}
+	if r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body) != nil || body.Hidden == nil || body.Platform == "" || body.UserID == "" {
+		writeError(w, 400, "expected platform, user_id and hidden")
+		return
+	}
+	if err := h.viewerStore.SetChatHidden(body.ChatAccount, *body.Hidden); err != nil {
+		writeError(w, 500, "cannot update account")
+		return
+	}
+	clog.Info(r.Context(), "chat account visibility updated")
+	writeJSON(w, 200, map[string]bool{"hidden": *body.Hidden})
 }

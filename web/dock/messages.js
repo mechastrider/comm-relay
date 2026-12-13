@@ -1,12 +1,17 @@
+import { mountTimer } from "/shared/stream-timer.js";
+import {setChatHidden} from "/shared/chat-visibility.js";
+import { forceSpeech, remainingLabel, isSpeechCooldown } from "/shared/speech-cooldown.js";
 import { aiSeverity } from "/shared/ai-status.js";
-import { createAIReview } from "/shared/ai-review.js?v=1";
+import { createAIReview } from "/shared/ai-review.js?v=3";
 import { appendText, createChatRender } from "/shared/chat-render.js?v=12";
 import {
   createGrantFeedbackElement,
+  createStrokeIcon,
+  visibilityIconPaths,
   createMessageDeleteControl,
   mountMessageGrantActions,
   prefetchAwards,
-} from "/shared/reward-picker.js?v=6";
+} from "/shared/reward-picker.js?v=7";
 import { applyDomTranslations, setLocale, t } from "/shared/i18n.js?v=21";
 import {
   CONTRACT_CONTENT,
@@ -16,7 +21,6 @@ import {
 } from "/shared/viewer-contract-state.js?v=1";
 import {
   normalizeVisibilitySnapshot,
-  presetOptions,
   visibilityControlState,
   visibilitySecondsRemaining,
 } from "/dock/messages/leaderboard-controls.js?v=2";
@@ -24,25 +28,82 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
 "use strict";
 
-  const queueDialog = document.getElementById("interactive-queue");
+  const tabs = Array.from(document.querySelectorAll(".dock-tab"));
   const queueFrame = document.getElementById("queue-frame");
-  document.getElementById("open-queue").addEventListener("click", () => {
-    queueFrame.title = t("interactive.queue");
-    queueFrame.src = "/#/dock-queue";
-    queueDialog.showModal();
+  function showTab(next) {
+    for (const tab of tabs) {
+      const active = tab === next;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      const view = document.getElementById(tab.getAttribute("aria-controls"));
+      // Keep chat laid out while hidden, so arrivals preserve its reading anchor.
+      view.inert = !active;
+      if (view.dataset.route) {
+        view.hidden = !active;
+        if (active && !view.hasAttribute("src")) {
+          view.title = tab.getAttribute("aria-label");
+          view.src = "/#/" + view.dataset.route;
+        }
+      }
+    }
+    next.focus();
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => showTab(tab));
+    tab.addEventListener("keydown", event => {
+      const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      showTab(tabs[(next + tabs.length) % tabs.length]);
+    });
   });
-  queueDialog.addEventListener("close", () => queueFrame.removeAttribute("src"));
+  window.addEventListener("message", event => {
+    if (event.origin !== location.origin || event.source !== queueFrame.contentWindow ||
+        event.data?.type !== "comm-relay:review-complete") return;
+    const {platform, messageID, state} = event.data;
+    if (platform && messageID && typeof state === "string") {
+      finishReview(messageKey({platform, id:messageID}), state);
+    }
+    if (!queueFrame.hidden) showTab(tabs[0]);
+    void refreshQueueCount();
+  });
+  const stop = document.getElementById("dock-stop");
+  const feedback = document.getElementById("dock-feedback");
+  let feedbackTimer;
+  function showStopFeedback(message, error) {
+    clearTimeout(feedbackTimer);
+    feedback.textContent = t(message);
+    feedback.dataset.error = String(error);
+    feedback.hidden = false;
+    if (!error) feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 3500);
+  }
+  stop.addEventListener("click", async () => {
+    stop.disabled = true;
+    try {
+      const result = await fetch("/api/ai-messages/stop", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      });
+      if (!result.ok) throw new Error();
+      showStopFeedback("ai.stopped", false);
+      void refreshQueueCount();
+    } catch { showStopFeedback("ai.error.operation", true); }
+    finally { stop.disabled = false; }
+  });
+  let countTimer;
+  let countGeneration = 0;
   async function refreshQueueCount() {
+    window.clearTimeout(countTimer);
+    const generation = ++countGeneration;
     const count = document.getElementById("queue-count");
     try {
       const response = await fetch("/api/ai-messages?state=review_pending&limit=100", {cache:"no-store"});
       if (!response.ok) throw new Error("queue unavailable");
       const page = await response.json();
-      count.textContent = String(page.items.length);
+      if (generation === countGeneration) count.textContent = String(page.items.length);
     } catch {
-      count.textContent = "—";
+      if (generation === countGeneration) count.textContent = "—";
     } finally {
-      window.setTimeout(refreshQueueCount, 3000);
+      if (generation === countGeneration) countTimer = window.setTimeout(refreshQueueCount, 3000);
     }
   }
   void refreshQueueCount();
@@ -55,7 +116,6 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   const panel = document.getElementById("message-panel");
   const list = document.getElementById("messages");
   const emptyState = document.getElementById("empty-state");
-  const presetSelect = document.getElementById("leaderboard-preset");
   const visibilityStatus = document.getElementById("leaderboard-visibility-status");
   const visibilityCountdown = document.getElementById("leaderboard-visibility-countdown");
   const toolbarError = document.getElementById("leaderboard-toolbar-error");
@@ -74,7 +134,22 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
   let messages = [];
   const reviewPanels = new Map();
+  const visibilityFilter = document.getElementById("chat-visibility-filter");
+  const includesHidden = () => visibilityFilter.value === "all";
+  visibilityFilter.addEventListener("change", () => {
+    visibilityFilter.parentElement.dataset.active = String(includesHidden());
+    renderMessages(false);
+    if (includesHidden()) void loadRecentMessages();
+  });
   const aiStates = new Map();
+  // A successful HTTP decision can arrive before (or without) its status frame.
+  const decisions = new Map();
+  function finishReview(key, state) {
+    if (aiStates.has(key) && aiStates.get(key).state !== "review_pending") return;
+    decisions.set(key, state);
+    if (decisions.size > MESSAGE_LIMIT) decisions.delete(decisions.keys().next().value);
+    renderMessages(false);
+  }
   let socket = null;
   let reconnectTimer = null;
   let reconnectDelayMs = INITIAL_RECONNECT_MS;
@@ -84,7 +159,6 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   const visibilityActionsInFlight = new Set();
   let contractSnapshot = null;
   let contractActionInFlight = "";
-  let presetRequestInFlight = false;
   let previewSettings = {
     enabled: false,
     allowed_hosts: [],
@@ -103,11 +177,12 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   function applyDockLocale(locale) {
     const next = locale === "en-GB" ? "en-GB" : "ru-RU";
     setLocale(next);
+    timerPanel.tick();
     applyDomTranslations(document);
+    visibilityFilter.querySelector("optgroup").label = t("chat.visibilityFilter");
     if (emptyState) {
       emptyState.textContent = t("dock.waiting");
     }
-    presetSelect?.setAttribute("aria-label", t("dock.preset"));
     renderVisibilityStatus();
     renderVisibilityControls();
     renderContractControls();
@@ -120,6 +195,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   }
 
   let timeLocale = "ru-RU";
+  const timerPanel = mountTimer(document.querySelector(".stream-timer"), t);
   applyDockLocale(timeLocale);
   let timeFormatter = createTimeFormatter(timeLocale);
 
@@ -400,51 +476,10 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     }
   }
 
-  function renderPresets(config) {
-    if (!presetSelect) {
-      return;
-    }
-    const options = presetOptions(config);
-    presetSelect.textContent = "";
-    options.presets.forEach(function (preset) {
-      const option = document.createElement("option");
-      option.value = preset.id;
-      option.textContent = preset.name;
-      presetSelect.append(option);
-    });
-    presetSelect.value = options.activeId;
-    presetSelect.disabled = presetRequestInFlight || options.presets.length === 0;
+  function renderDisplaySettings(config) {
     const duration = config && config.leaderboard_visibility && config.leaderboard_visibility.display_seconds;
     visibilityDisplaySeconds = Number.isInteger(duration) ? duration : 15;
     renderVisibilityControls();
-  }
-
-  async function activatePreset(presetId) {
-    if (!presetSelect || presetRequestInFlight || presetId === "") {
-      return;
-    }
-    presetRequestInFlight = true;
-    presetSelect.disabled = true;
-    presetSelect.setAttribute("aria-busy", "true");
-    showToolbarError("");
-    try {
-      const response = await fetch("/api/overlay/activate", {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ preset_id: presetId }),
-      });
-      if (!response.ok) {
-        throw new Error("preset failed");
-      }
-      renderPresets(await response.json());
-    } catch {
-      showToolbarError(t("dock.presetFailed"));
-      await loadDisplaySettings();
-    } finally {
-      presetRequestInFlight = false;
-      presetSelect.disabled = presetSelect.options.length === 0;
-      presetSelect.setAttribute("aria-busy", "false");
-    }
   }
 
   function imagePreviewHostAllowed(hostname) {
@@ -553,7 +588,9 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     meta.appendChild(platform);
     meta.appendChild(time);
     const key = messageKey(message);
-    const aiState = aiStates.get(key) || message.ai_state || "queued";
+    const aiStatus = aiStates.get(key) || message.ai_status;
+    const reported = aiStatus?.state || message.ai_state || "queued";
+    const aiState = reported === "review_pending" ? decisions.get(key) || reported : reported;
     const actions = document.createElement("div");
     actions.className = "message-list__actions";
 
@@ -583,20 +620,73 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     }
     content.appendChild(meta);
     content.appendChild(text);
-    if (message.is_ai_message) {
+    if (message.is_ai_message || aiStates.has(key)) {
       item.dataset.aiSeverity = aiSeverity(aiState);
       const status = document.createElement("p");
       status.className = "message-list__ai-status";
       status.setAttribute("role", "status");
       status.textContent = "AI: " + t("ai.state." + aiState);
+      if (isSpeechCooldown(aiState)) {
+        status.textContent = t("ai.skip." + aiState);
+        const timer = document.createElement("span");
+        timer.dataset.cooldownUntil = String(aiStatus?.cooldown_until_ms || 0);
+        timer.textContent = remainingLabel(Number(timer.dataset.cooldownUntil), Date.now(), t);
+        status.appendChild(timer);
+        if (aiStatus?.kind !== "host_reaction") {
+          const force = document.createElement("button");
+          force.type = "button";
+          force.textContent = t("ai.force");
+          force.onclick = async () => {
+            force.disabled = true;
+            try { status.textContent = await forceSpeech(message.platform, message.id, t); }
+            catch (err) { grantFeedback.hidden=false; grantFeedback.textContent=String(err); force.disabled=false; }
+          };
+          status.appendChild(force);
+        }
+      }
       content.appendChild(status);
     }
-    if (message.is_ai_message && ["review_pending", "failed", "rejected"].includes(aiState)) {
+    if ((message.is_ai_message || aiStates.has(key)) && ["review_pending", "failed"].includes(aiState)) {
       const panelKey = key + "\0" + aiState;
-      if (!reviewPanels.has(panelKey)) reviewPanels.set(panelKey, createAIReview(message.platform, message.id, t, aiState));
+      if (!reviewPanels.has(panelKey)) reviewPanels.set(panelKey, createAIReview(message.platform, message.id, t, aiState, updated => {
+        finishReview(key, updated.state);
+        void refreshQueueCount();
+      }));
       content.appendChild(reviewPanels.get(panelKey));
     }
+    if (message.hidden) meta.append(t("chat.hiddenMark"));
+    if(message.user_id){
+      const button=document.createElement("button");
+      button.type="button";
+      let hidden=message.accountHidden ?? Boolean(message.hidden);
+      button.className = "message-list__icon-button has-tooltip";
+      const tooltip = document.createElement("span");
+      tooltip.className = "ui-tooltip";
+      const update = () => {
+        tooltip.textContent = t(hidden ? "chat.restore" : "chat.hide");
+        button.setAttribute("aria-label", tooltip.textContent);
+        button.replaceChildren(createStrokeIcon(hidden ? visibilityIconPaths : [...visibilityIconPaths, "M3 3l18 18"]), tooltip);
+      };
+      update();
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await setChatHidden(message, !hidden);
+          hidden = !hidden;
+          message.accountHidden = hidden;
+          update();
+          grantFeedback.textContent = t(hidden ? "chat.hidden" : "chat.restored");
+        } catch (err) {
+          grantFeedback.textContent = String(err);
+        } finally {
+          grantFeedback.hidden = false;
+          button.disabled = false;
+        }
+      };
+      actions.appendChild(button);if(!actions.parentNode)meta.appendChild(actions);
+    }
     content.appendChild(grantFeedback);
+    item.dataset.messageKey = key;
     item.appendChild(buildAvatar(message));
     item.appendChild(content);
     commandOutcomeLive.decorateListItem(item, message);
@@ -610,19 +700,22 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   function renderMessages(forceBottom) {
     const stickToBottom = forceBottom || isNearBottom();
     const previousTop = panel.scrollTop;
-    const previousHeight = panel.scrollHeight;
+    const anchor = !stickToBottom && Array.from(list.children).find(row =>
+      row.getBoundingClientRect().bottom > panel.getBoundingClientRect().top);
+    const offset = anchor && anchor.getBoundingClientRect().top;
     list.textContent = "";
-    messages.forEach(function (message) { list.appendChild(buildMessageItem(message)); });
+    messages.filter(m=>includesHidden() || !m.hidden).forEach(function (message) { list.appendChild(buildMessageItem(message)); });
     for (const [key, node] of reviewPanels) {
       if (!node.isConnected) reviewPanels.delete(key);
     }
-    emptyState.hidden = messages.length > 0;
+    emptyState.hidden = list.childElementCount > 0;
 
     window.requestAnimationFrame(function () {
       if (stickToBottom) {
         panel.scrollTop = panel.scrollHeight;
       } else {
-        panel.scrollTop = Math.max(0, previousTop + panel.scrollHeight - previousHeight);
+        const row = anchor && Array.from(list.children).find(node => node.dataset.messageKey === anchor.dataset.messageKey);
+        panel.scrollTop = row ? panel.scrollTop + row.getBoundingClientRect().top - offset : previousTop;
       }
     });
   }
@@ -714,7 +807,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
   async function loadRecentMessages() {
     try {
-      const response = await fetch("/api/messages/recent?limit=" + String(MESSAGE_LIMIT));
+      const response = await fetch("/api/messages/recent?limit=" + String(MESSAGE_LIMIT) + (includesHidden() ? "&include_hidden=1" : ""));
       if (!response.ok) {
         return;
       }
@@ -732,7 +825,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
         return;
       }
       const payload = await response.json();
-      renderPresets(payload);
+      renderDisplaySettings(payload);
       const settings = payload && payload.overlay && payload.overlay.image_previews;
       if (settings && typeof settings === "object") {
         previewSettings = settings;
@@ -775,6 +868,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     socket = nextSocket;
 
     nextSocket.addEventListener("open", function () {
+      timerPanel.connect(true);
       reconnectDelayMs = INITIAL_RECONNECT_MS;
       aiStates.clear();
       reviewPanels.clear();
@@ -785,12 +879,16 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     nextSocket.addEventListener("message", function (event) {
       try {
         const wire = JSON.parse(event.data);
-        if (wire && wire.type === "message_deleted") {
+        if (wire?.type === "stream_timer_changed") void timerPanel.refresh();
+        if(wire?.type==="hidden_chat_updated"){if(includesHidden())void loadRecentMessages();}
+        else if (wire && wire.type === "message_deleted") {
           removeMessage(wire.platform, wire.id);
         } else if (wire && wire.type === "message") {
           mergeMessages([wireToMessage(wire)]);
         } else if (wire && wire.type === "ai_message_status" && typeof wire.state === "string") {
-          aiStates.set(messageKey({platform: wire.message_platform, id: wire.message_id}), wire.state);
+          const key = messageKey({platform: wire.message_platform, id: wire.message_id});
+          if (wire.state !== "review_pending") decisions.delete(key);
+          aiStates.set(key, wire);
           if (aiStates.size > 100) aiStates.delete(aiStates.keys().next().value);
           renderMessages(false);
         } else if (wire && wire.type === "command_outcome") {
@@ -808,6 +906,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     });
     nextSocket.addEventListener("close", function () {
       if (socket === nextSocket) {
+        timerPanel.connect(false);
         socket = null;
       }
       scheduleReconnect();
@@ -816,6 +915,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   }
 
   window.addEventListener("beforeunload", function () {
+    timerPanel.destroy();
     shouldRun = false;
     if (reconnectTimer !== null) {
       window.clearTimeout(reconnectTimer);
@@ -847,12 +947,12 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     runContractDisplay(LEADERBOARD_CONTENT, "leaderboard");
   });
   contractRepeatButton?.addEventListener("click", repeatContractAnnouncement);
-  presetSelect?.addEventListener("change", function () {
-    activatePreset(presetSelect.value);
-  });
   window.setInterval(renderVisibilityStatus, 1000);
   window.setInterval(function () {
     commandOutcomeLive.tickCooldownLabels();
+    document.querySelectorAll("[data-cooldown-until]").forEach(timer => {
+      timer.textContent = remainingLabel(Number(timer.dataset.cooldownUntil), Date.now(), t);
+    });
   }, 1000);
 
   renderMessages(true);

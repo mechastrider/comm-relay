@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Frame } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -39,20 +39,24 @@ export const test = base.extend<{
     const bin = join(tmpdir(), "comm-relay-e2e-bin");
     const ext = process.platform === "win32" ? ".exe" : "";
     const config = join(dir, "config.json");
+    const port = await unusedPort();
+    let simulate = false;
     await writeFile(
       config,
       JSON.stringify({
+        ...(info.tags.includes("@simulator") ? { server_port: port } : {}),
         twitch: { enabled: false },
         youtube: { enabled: false },
         vk: { enabled: false },
         admin: { time_locale: "en-GB" },
       }),
     );
-    const port = await unusedPort();
     const url = "http://127.0.0.1:" + port;
     let logs = "";
     const start = async () => {
-      const args = ["-config", config, "-addr", "127.0.0.1:" + port];
+      const args = ["-config", config];
+      if (simulate) args.push("-simulate");
+      else args.push("-addr", "127.0.0.1:" + port);
       if (info.tags.includes("@provider-key")) args.push("-secret-env", "llm-api-key=COMM_RELAY_E2E_PROVIDER_KEY");
       if (process.env.COMM_RELAY_E2E_DISK) args.push("-web", "./web");
       const child = spawn(
@@ -110,6 +114,11 @@ export const test = base.extend<{
       } finally {
         db.close();
       }
+      if (info.tags.includes("@simulator")) {
+        await stop(child);
+        simulate = true;
+        child = await start();
+      }
       await use({
         url,
         restart: async () => {
@@ -124,7 +133,8 @@ export const test = base.extend<{
           body: logs,
           contentType: "text/plain",
         });
-      await rm(dir, { recursive: true, force: true });
+      // Windows can briefly retain SQLite files after the server exits.
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 });
     }
   },
   page: async ({ page, runtime }, use, info) => {
@@ -133,16 +143,37 @@ export const test = base.extend<{
     if (info.title.includes("@visual") || info.tags.includes("@visual"))
       await page.clock.setFixedTime(new Date("2026-01-02T12:00:00Z"));
     const failures: string[] = [];
+    const interrupted: { frame: Frame; url: string; error: string }[] = [];
+    const previews = new Map<string, Frame>();
+    page.on("requestfinished", (request) => {
+      if (request.resourceType() === "document" && request.frame().parentFrame() &&
+          request.url().startsWith(runtime.url + "/overlay")) {
+        previews.set(request.url(), request.frame());
+      }
+    });
     page.on("pageerror", (error) => failures.push(error.message));
     page.on("console", (message) => {
       if (
         message.type() === "error" &&
         !message.text().startsWith("Failed to load resource:") &&
-        !message.text().includes("WebSocket connection to")
+        !message.text().includes("WebSocket connection to") &&
+        // Firefox reports teardown of the local socket during a document reload.
+        !message.text().includes("The connection to " + runtime.url.replace("http:", "ws:") + "/ws was interrupted while the page was loading.")
       )
         failures.push(message.text());
     });
     page.on("requestfailed", (request) => {
+      const error = request.failure()?.errorText ?? "";
+      const url = request.url();
+      const type = request.resourceType();
+      const cancelled = ["Load request cancelled", "NS_ERROR_FAILURE"].includes(error);
+      const replacedPreview = ["<unknown error>", "Frame load interrupted"].includes(error) && type === "document" &&
+        url.startsWith(runtime.url + "/overlay") && new URL(url).searchParams.has("preview");
+      if ((cancelled || replacedPreview) && ["document", "stylesheet", "script"].includes(type) &&
+          url.startsWith(runtime.url + "/") && request.frame().parentFrame()) {
+        interrupted.push({ frame: request.frame(), url, error });
+        return;
+      }
       if (
         ["script", "stylesheet", "document"].includes(request.resourceType()) &&
         !["net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled"].includes(
@@ -159,10 +190,23 @@ export const test = base.extend<{
         /* Storage-denial tests intentionally disable preferences. */
       }
     });
+    // Wait for the initial live workspace to finish loading its award
+    // catalog before tests replace the document or stop the server.
+    const catalog = page.waitForResponse(runtime.url + "/api/awards");
     await page.goto(runtime.url);
+    await (await catalog).finished();
     await expect(page.locator("#workspace-live")).toBeVisible();
     await use(page);
     await page.unrouteAll({ behavior: "wait" });
+    // Replacing a preview can cancel subresources of its discarded frame.
+    // Do not excuse a failed request in a frame that is still in use.
+    for (const { frame, url, error } of interrupted) {
+      // Firefox can report an opaque error when replacing a preview after
+      // settings arrive. Require the exact URL to finish in another frame.
+      const replacement = previews.get(url);
+      if (!frame.isDetached() || (error === "<unknown error>" &&
+          (!replacement || replacement === frame))) failures.push(url + ": " + error);
+    }
     await page.close();
     if (failures.length)
       await info.attach("browser-errors.json", {
@@ -173,3 +217,10 @@ export const test = base.extend<{
   },
 });
 export { expect };
+
+export async function selectWorkspaceTab(page: import("@playwright/test").Page, workspace: string, id: string) {
+  const tab = page.locator("#" + workspace + "-" + id + "-tab");
+  await tab.waitFor({state:"attached"});
+  if (await tab.isVisible()) await tab.click();
+  else await page.locator("#workspace-" + workspace + " .pult-more").selectOption(id);
+}

@@ -1,7 +1,8 @@
+import {PaneDivider} from "../../components/SplitPane";
 import { Button, IconButton } from "../../components/Button";
 import type { ReactNode, KeyboardEvent } from "react";
 import { useLocale } from "../../app/locale";
-import type { Surface } from "./model";
+import type { StudioSource } from "./model";
 export function StudioFrame({
   mode,
   collapsed,
@@ -18,7 +19,7 @@ export function StudioFrame({
   setupCompleted: boolean;
   mode: string;
   collapsed: boolean;
-  surface: Surface;
+  surface: StudioSource;
   busy: boolean;
   dirty: boolean;
   canActivate: boolean;
@@ -327,6 +328,42 @@ export function StudioFrame({
                 {t("obs.surfaceRecap")}
               </span>
             </button>
+            <button
+              id="studio-surface-effects"
+              className="studio-surface-item obs-source-item has-tooltip"
+              type="button"
+              data-obs-preview-surface="effects"
+              data-i18n-aria-label="obs.surfaceEffects"
+              aria-pressed={surface === "effects"}
+              tabIndex={surface === "effects" ? 0 : -1}
+              onClick={() => action("studio-surface-effects")}
+              onKeyDown={(event) => surfaceKey(event)}
+              aria-label={t("obs.surfaceEffects")}
+            >
+              <svg
+                className="studio-surface-item__icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+              >
+                <path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" strokeLinejoin="round"></path>
+              </svg>
+              <span className="studio-surface-item__copy">
+                <span data-i18n="obs.surfaceEffects">
+                  {t("obs.surfaceEffects")}
+                </span>
+                <small>{"/overlay/effects/"}</small>
+              </span>
+              <span
+                className="ui-tooltip"
+                role="tooltip"
+                data-i18n="obs.surfaceEffects"
+              >
+                {t("obs.surfaceEffects")}
+              </span>
+            </button>
           </nav>
           <aside
             id="studio-setup-reminder"
@@ -390,6 +427,7 @@ export function StudioFrame({
         >
           {preview}
         </div>
+<PaneDivider name="studio" initial={0.57} min={195} right={250}/>
         <div
           id="studio-inspector-mount"
           className="studio-column studio-column--inspector studio-inspector-mount"

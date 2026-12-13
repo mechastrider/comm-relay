@@ -17,6 +17,6 @@ export function validateViewerContractDraft(draft) {
     titleValid: title !== "" && codePointLength(title) <= MAX_CONTRACT_TITLE_CODE_POINTS,
     objectiveValid:
       objective !== "" && codePointLength(objective) <= MAX_CONTRACT_OBJECTIVE_CODE_POINTS,
-    rewardValid: rewardID !== "",
+    rewardValid: rewardID !== "" || (Number.isInteger(Number(draft.points)) && Number(draft.points) > 0 && Number(draft.points) <= 2147483647),
   };
 }

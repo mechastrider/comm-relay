@@ -8,8 +8,10 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/shared/ai-review.css?v=1">
     <link rel="stylesheet" href="/shared/reward-picker.css?v=4">
+    <link rel="stylesheet" href="/shared/message-visibility.css">
     <link rel="stylesheet" href="/shared/tooltip.css?v=21">
-    <link rel="stylesheet" href="/dock/messages/messages.css?v=25">
+    <link rel="stylesheet" href="/dock/messages/messages.css?v=28">
+    <link rel="stylesheet" href="/shared/stream-timer.css">
     <script>
       (function () {
         try {
@@ -27,18 +29,30 @@
     <div class="dock-shell">
       <header class="leaderboard-toolbar" aria-labelledby="leaderboard-toolbar-title">
         <div class="leaderboard-toolbar__topline">
+          <div class="dock-tabs" role="tablist" data-i18n-aria-label="live.tabList">
+            <button type="button" class="dock-tab" role="tab" id="open-chat" aria-controls="message-panel" aria-selected="true" tabindex="0" data-i18n-aria-label="live.tabMessages" data-i18n-title="live.tabMessages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H9l-6 4zM7 9h10M7 13h6"/></svg><span class="dock-tab-label" data-i18n="live.tabMessages"></span></button>
+            <button type="button" class="dock-tab" role="tab" id="open-contracts" aria-controls="contracts-frame" aria-selected="false" tabindex="-1" data-i18n-aria-label="live.tabContracts" data-i18n-title="live.tabContracts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4H4v17h16V4h-2M9 3h6v4H9zM8 13l3 3 5-6"/></svg><span class="dock-tab-label" data-i18n="live.tabContracts"></span></button>
+            <button type="button" class="dock-tab" role="tab" id="open-queue" aria-controls="queue-frame" aria-selected="false" tabindex="-1" data-i18n-aria-label="live.tabReview" data-i18n-title="live.tabReview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l6 6L21 6"/></svg><span class="dock-tab-label" data-i18n="live.tabReview"></span><span id="queue-count"></span></button>
+          </div>
+          <div class="stream-timer"></div>
+          <button type="button" id="dock-stop" data-i18n-aria-label="ai.stop" data-i18n-title="ai.stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/></svg></button>
+          <label class="message-visibility" data-i18n-title="chat.visibilityFilter">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg>
+            <select id="chat-visibility-filter" aria-label="Message visibility" data-i18n-aria-label="chat.visibilityFilter">
+              <optgroup label="Message visibility">
+                <option value="ordinary" data-i18n="chat.ordinary">Ordinary messages</option>
+                <option value="all" data-i18n="chat.includingHidden">Including hidden messages</option>
+              </optgroup>
+            </select>
+          </label>
+        </div>
+        <div class="leaderboard-toolbar__control-row">
           <strong id="leaderboard-toolbar-title" data-i18n="dock.leaderboard">Leaderboard</strong>
-          <button id="open-queue" type="button"><span data-i18n="ai.review">Queue</span> <span id="queue-count"></span></button>
           <span class="leaderboard-toolbar__state">
             <span id="leaderboard-visibility-status" class="leaderboard-toolbar__status" role="status" aria-live="polite"></span>
             <span id="leaderboard-visibility-countdown" class="leaderboard-toolbar__countdown" role="timer" aria-live="off"></span>
           </span>
-        </div>
-        <label class="leaderboard-toolbar__preset">
-          <span data-i18n="dock.preset">Preset</span>
-          <select id="leaderboard-preset" aria-label="Preset"></select>
-        </label>
-        <div class="leaderboard-toolbar__control-row">
+
           <div id="leaderboard-always-actions" class="leaderboard-toolbar__always-actions" hidden>
             <label class="leaderboard-toolbar__switch">
               <input id="leaderboard-always-visible" type="checkbox" role="switch">
@@ -77,18 +91,16 @@
             </button>
           </div>
         </div>
+        <p id="dock-feedback" role="status" hidden></p>
         <p id="leaderboard-toolbar-error" class="leaderboard-toolbar__error" role="alert" hidden></p>
       </header>
-      <main id="message-panel" class="message-panel">
+      <main role="tabpanel" aria-labelledby="open-chat" id="message-panel" class="message-panel">
         <ol id="messages" class="message-list" aria-live="polite" aria-relevant="additions"></ol>
         <p id="empty-state" class="empty-state">Waiting for chat messages</p>
       </main>
+      <iframe id="contracts-frame" class="dock-frame" role="tabpanel" aria-labelledby="open-contracts" data-route="dock-contracts" hidden></iframe>
+      <iframe id="queue-frame" class="dock-frame" role="tabpanel" aria-labelledby="open-queue" data-route="dock-queue" hidden></iframe>
     </div>
-    <dialog id="interactive-queue" aria-labelledby="queue-title">
-      <header><strong id="queue-title" data-i18n="interactive.queue">Queue and history</strong>
-      <form method="dialog"><button data-i18n="ai.close">Close</button></form></header>
-      <iframe title="Queue" id="queue-frame"></iframe>
-    </dialog>
-    <script type="module" src="/dock/messages/messages.js?v=29"></script>
+    <script type="module" src="/dock/messages/messages.js?v=32"></script>
   </body>
 </html>

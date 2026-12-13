@@ -28,6 +28,15 @@ test("recap model bounds hostile data and keeps authored strings as plain values
   assert.equal(snapshot.achievement_groups[0].count, 1);
 });
 
+test("recap keeps local achievement icons and rejects paths and non-images", () => {
+  const snapshot = normalizeRecapSnapshot({
+    ...SAMPLE_RECAP,
+    achievement_groups: ["pilot.svg", "pilot.jpg", "../pilot.png", "https://host/a.png", "voice.wav", undefined]
+      .map(icon_asset => ({ icon_asset })),
+  });
+  assert.deepEqual(snapshot.achievement_groups.map(group => group.icon_asset), ["pilot.svg", "pilot.jpg", "", "", "", ""]);
+});
+
 test("recap state accepts only stream recap frames and hides exactly", function () {
   assert.equal(visibleRecapFromFrame({ type: "leaderboard" }), undefined);
   assert.equal(visibleRecapFromFrame({ type: "stream_recap_state", visible: false, snapshot: SAMPLE_RECAP }), null);

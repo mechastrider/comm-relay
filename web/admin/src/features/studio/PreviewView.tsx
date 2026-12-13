@@ -2,13 +2,14 @@ import { Button, IconButton } from "../../components/Button";
 import { CopyButton } from "../../components/CopyButton";
 import type { RefObject, CSSProperties } from "react";
 import { useLocale } from "../../app/locale";
-import type { Surface } from "./model";
+import type { StudioSource } from "./model";
 export function PreviewView({
   values,
   change,
   action,
   copy,
   surface,
+  replayDisabled,
   overflow,
   url,
   frameKey,
@@ -23,7 +24,8 @@ export function PreviewView({
   change: (id: string, value: string) => void;
   action: (id: string) => void;
   copy: (id: string) => void;
-  surface: Surface;
+  surface: StudioSource;
+  replayDisabled?: boolean;
   overflow: boolean;
   url: string;
   frameKey: string;
@@ -52,6 +54,7 @@ export function PreviewView({
         <div className="overlay-preview-chrome__main">
           <IconButton
             id="overlay-preview-replay"
+            disabled={replayDisabled}
             className="has-tooltip"
             type="button"
             data-i18n-aria-label="obs.replay"
@@ -83,11 +86,12 @@ export function PreviewView({
           >
             <input
               id="studio-follow-url-compact"
-              className="visually-hidden"
+              className={copyStatus ? undefined : "visually-hidden"}
               type="text"
-              readOnly={true}
-              tabIndex={-1}
-              aria-hidden="true"
+              readOnly
+              tabIndex={copyStatus ? 0 : -1}
+              aria-label={t("obs.followActivePreset")}
+              aria-hidden={!copyStatus}
               value={values["studio-follow-url-compact"] ?? ""}
             />
             <CopyButton
@@ -273,7 +277,7 @@ export function PreviewView({
                     </option>
                   </select>
                 </div>
-                <div className="preview-control preview-control--full studio-url-pinned">
+                <div hidden={surface === "effects"} className="preview-control preview-control--full studio-url-pinned">
                   <label
                     id="studio-pinned-url-label"
                     htmlFor="studio-pinned-url"
@@ -377,7 +381,7 @@ export function PreviewView({
               ? "obs.previewNoteRecap"
               : surface === "alerts"
                 ? "obs.previewNoteAlerts"
-                : "obs.previewNoteLeaderboard",
+                : surface === "effects" ? "effects.previewNote" : "obs.previewNoteLeaderboard",
         )}
       </p>
       <p

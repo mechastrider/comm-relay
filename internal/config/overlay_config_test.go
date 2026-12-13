@@ -508,6 +508,7 @@ func TestOverlayPreset_WhenRecapOpacityOmitted_ExpectThemeDefaultWithoutMaterial
 		{OverlayThemeDashboard, 0.58},
 		{OverlayThemeCockpitPanel, 0.70},
 		{OverlayThemeCockpitPopups, 0.76},
+		{OverlayThemePolarNight, 0.76},
 		{OverlayThemeGRebelsPopups, 0.78},
 	}
 	for _, tc := range tests {

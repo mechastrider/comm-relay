@@ -18,3 +18,12 @@
 .overlay-theme--g-rebels-popups .viewer-ammo--like { color: #f7de91; }
 .overlay-theme--g-rebels-popups .viewer-ammo--buff { color: #dedabb; }
 .overlay-theme--g-rebels-popups .viewer-ammo--empty { color: #b2ae96; }
+
+.viewer-level-badge__polar { display: none; }
+.overlay-theme--polar-night .viewer-level-badge svg:first-child { display: none; }
+.overlay-theme--polar-night .viewer-level-badge__polar {
+  display: block;
+  color: #d3f3ff;
+  fill: #274c82;
+  stroke-width: 1.5;
+}

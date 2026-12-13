@@ -16,12 +16,13 @@ var ErrClosed = errors.New("bus closed")
 
 // Bus fans out events to subscribers with bounded per-subscriber buffers.
 type Bus struct {
-	mu      sync.Mutex
-	subs    map[uint64]subscription
-	nextID  uint64
-	cap     int
-	closed  bool
-	metrics *observability.Registry
+	mu            sync.Mutex
+	subs          map[uint64]subscription
+	nextID        uint64
+	cap           int
+	closed        bool
+	hiddenAccount func(string, string) bool
+	metrics       *observability.Registry
 }
 
 type subscription struct {
@@ -40,6 +41,13 @@ func New(capacity int) *Bus {
 		cap:     capacity,
 		metrics: observability.Default,
 	}
+}
+
+// SetHiddenAccountLookup installs the chat filter before starting connectors.
+func (b *Bus) SetHiddenAccountLookup(lookup func(string, string) bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.hiddenAccount = lookup
 }
 
 // SetMetricsRegistry wires a custom observability registry. Production uses [observability.Default].
@@ -94,6 +102,12 @@ func (b *Bus) Publish(event Event) error {
 		return ErrClosed
 	}
 
+	if event.Type == EventChatMessageReceived && b.hiddenAccount != nil {
+		event.Message.Hidden = b.hiddenAccount(event.Message.Platform, event.Message.UserID)
+		if event.Message.Hidden && b.metrics != nil {
+			b.metrics.RecordHiddenChat()
+		}
+	}
 	eventType := string(event.Type)
 	for _, sub := range b.subs {
 		select {

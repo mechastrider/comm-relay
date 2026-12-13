@@ -37,3 +37,32 @@ The shipped local application SHALL serve the complete admin without Node or a f
 #### Scenario: Native save cancelled
 - **WHEN** an operator cancels the native PNG save dialog
 - **THEN** no browser download is triggered and cancellation is not reported as a successful save
+
+### Requirement: Restore the desktop window on launch
+
+The desktop shell SHALL store its normal window bounds and maximized state in the active SQLite profile on orderly close. At the next launch it SHALL restore the placement where the window system permits and keep the window reachable if the saved display is unavailable.
+
+#### Scenario: Reopen a moved and resized window
+- **WHEN** the operator moves and resizes the window, closes it, and opens the same profile again
+- **THEN** the window returns to its saved normal bounds on the available display
+
+#### Scenario: Close while maximized
+- **WHEN** the operator closes a maximized window and reopens the profile
+- **THEN** the window opens maximized and restoring down returns to its saved normal bounds
+
+#### Scenario: First launch or changed displays
+- **WHEN** there is no usable placement for this platform or the previous display was disconnected
+- **THEN** the window opens on an available display
+
+### Requirement: Windows desktop caption
+
+The Windows desktop shell SHALL provide a branded draggable title bar above the admin with keyboard-accessible minimize, maximize or restore, and close controls. Other platforms SHALL retain their native frames.
+
+#### Scenario: Manage the Windows window
+- **WHEN** an operator double-clicks the caption or activates its maximize control
+- **THEN** the window toggles between normal and maximized and the control reflects the native state
+- **AND** the normal window supports edge resizing
+
+#### Scenario: Close from the caption
+- **WHEN** an operator closes the window with pending edits
+- **THEN** the existing discard confirmation protects the draft before normal shutdown and placement saving

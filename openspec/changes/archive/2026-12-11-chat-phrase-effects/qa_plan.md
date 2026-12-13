@@ -1,0 +1,1 @@
+Check exact and approximate phrases, multiple groups, viewer exclusions, manual overlap, cross-viewer pause and ordinary message classification. Verify draft matching, isolated preview, dock output and command pack round trip.

@@ -25,6 +25,7 @@ type Pack struct {
 	Greetings     []GreetingSpec  `yaml:"greetings"`
 	Commands      []CommandSpec   `yaml:"commands"`
 	packDir       string
+	characters    *characterPack
 }
 
 // PackMeta describes pack identity metadata.
@@ -78,22 +79,24 @@ type ResolvedGreeting struct {
 
 // CommandSpec is one chat command entry from pack.yaml.
 type CommandSpec struct {
-	ID              string   `yaml:"id"`
-	Trigger         string   `yaml:"trigger"`
-	Aliases         []string `yaml:"aliases"`
-	Action          string   `yaml:"action"`
-	Enabled         *bool    `yaml:"enabled"`
-	Splash          string   `yaml:"splash"`
-	Sound           string   `yaml:"sound"`
-	SoundFile       string   `yaml:"sound_file"`
-	DurationMs      int      `yaml:"duration_ms"`
-	CooldownSeconds int      `yaml:"cooldown_seconds"`
-	Layout          string   `yaml:"layout"`
-	ImageFit        string   `yaml:"image_fit"`
-	SoundVolume     *int     `yaml:"sound_volume"`
-	ImageSizePct    *int     `yaml:"image_size_pct"`
-	Image           string   `yaml:"image"`
-	Audio           string   `yaml:"audio"`
+	ID              string            `yaml:"id"`
+	Trigger         string            `yaml:"trigger"`
+	Aliases         []string          `yaml:"aliases"`
+	Action          string            `yaml:"action"`
+	Enabled         *bool             `yaml:"enabled"`
+	Splash          string            `yaml:"splash"`
+	Sound           string            `yaml:"sound"`
+	SoundFile       string            `yaml:"sound_file"`
+	DurationMs      int               `yaml:"duration_ms"`
+	DensityPct      *int              `yaml:"effect_density_pct"`
+	PhraseRule      *store.PhraseRule `yaml:"phrase_rule"`
+	CooldownSeconds int               `yaml:"cooldown_seconds"`
+	Layout          string            `yaml:"layout"`
+	ImageFit        string            `yaml:"image_fit"`
+	SoundVolume     *int              `yaml:"sound_volume"`
+	ImageSizePct    *int              `yaml:"image_size_pct"`
+	Image           string            `yaml:"image"`
+	Audio           string            `yaml:"audio"`
 }
 
 // ResolvedCommand merges defaults and per-command fields for import.
@@ -107,6 +110,8 @@ type ResolvedCommand struct {
 	Sound           string
 	SoundFile       string
 	DurationMs      int
+	DensityPct      *int
+	PhraseRule      *store.PhraseRule
 	CooldownSeconds int
 	Layout          string
 	ImageFit        string
@@ -135,8 +140,14 @@ func LoadPackDir(packDir string) (*Pack, error) {
 	}
 
 	pack.packDir = absDir
+	if err := loadCharacterPack(&pack); err != nil {
+		return nil, err
+	}
 	return &pack, nil
 }
+
+// HasCharacters reports whether this pack includes a portable character catalog.
+func (p *Pack) HasCharacters() bool { return p.characters != nil }
 
 // Dir returns the absolute pack directory path.
 func (p *Pack) Dir() string {
@@ -287,6 +298,8 @@ func (p *Pack) resolveCommand(spec CommandSpec) ResolvedCommand {
 		Sound:           strings.TrimSpace(spec.Sound),
 		SoundFile:       strings.TrimSpace(spec.SoundFile),
 		DurationMs:      spec.DurationMs,
+		DensityPct:      spec.DensityPct,
+		PhraseRule:      spec.PhraseRule,
 		CooldownSeconds: spec.CooldownSeconds,
 		Layout:          layout,
 		ImageFit:        imageFit,
@@ -304,8 +317,8 @@ func validateSchema(pack *Pack) error {
 	if strings.TrimSpace(pack.Pack.Slug) == "" {
 		return errors.New("pack.slug is required")
 	}
-	if len(pack.Commands) == 0 {
-		return errors.New("commands must contain at least one entry")
+	if len(pack.Commands) == 0 && len(pack.Greetings) == 0 && (pack.characters == nil || len(pack.characters.Settings.Characters) == 0) {
+		return errors.New("pack must contain at least one command, greeting or character")
 	}
 
 	usedNames := make(map[string]struct{}, len(pack.Commands))

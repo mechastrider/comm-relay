@@ -54,11 +54,12 @@ export function RecapTotalsView({ totals }: { totals: RecapTotals }) {
     </dl>
   );
 }
-export function RecapHistoryRow({
+export function RecapHistoryRow({active,
   session,
   onSelect,
 }: {
   session: SessionSummary;
+  active?:boolean;
   onSelect: (id: string) => void;
 }) {
   const { t } = useLocale();
@@ -67,7 +68,7 @@ export function RecapHistoryRow({
     <button
       type="button"
       className="live-recap-history-row"
-      data-session-id={session.id}
+      aria-current={active||undefined} data-session-id={session.id}
       onClick={() => onSelect(session.id)}
     >
       {session.title && (
@@ -193,7 +194,17 @@ export function RecapDetail({
                       <strong>
                         {group.viewer_display_name || t("viewers.unnamed")}
                       </strong>
-                      <span>{group.name}</span>
+                      <span className="live-recap-achievement-name">
+                        {group.icon_asset && (
+                          <img
+                            key={group.icon_asset}
+                            src={"/overlay/assets/" + encodeURIComponent(group.icon_asset)}
+                            alt=""
+                            onError={(event) => { event.currentTarget.hidden = true; }}
+                          />
+                        )}
+                        <span>{group.name}</span>
+                      </span>
                       {group.description && <small>{group.description}</small>}
                     </span>
                   </li>

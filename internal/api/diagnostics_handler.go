@@ -69,21 +69,21 @@ func (h *diagnosticsHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 		emoteCache = h.emoteCache.Diagnostics()
 	}
 
+	connectors := connectorStatuses(cfg, h.registry)
+	enabled := enabledConnectors(cfg)
+	if connectors.Simulator != nil {
+		enabled = []string{"simulator"}
+	}
 	profileDir, _ := filepath.Abs(filepath.Dir(h.store.Path()))
 	writeJSON(w, http.StatusOK, diagnosticsResponse{ProfileDir: profileDir, LegacyArchive: h.store.LegacyArchive,
 		AppVersion:        version.Version,
 		UptimeSeconds:     uptimeSeconds,
 		WebSocketClients:  wsClients,
-		EnabledConnectors: enabledConnectors(cfg),
+		EnabledConnectors: enabled,
 		MessageCounts:     messageCounts,
 		Pipeline:          observability.Default.Snapshot(),
-		Connectors: statusResponse{
-			Twitch:   twitchStatusResponse(cfg, h.registry),
-			YouTube:  youtubeStatusResponse(cfg, h.registry),
-			GoodGame: goodGameStatusResponse(cfg, h.registry),
-			VK:       vkStatusResponse(cfg, h.registry),
-		},
-		EmoteCache: emoteCache,
+		Connectors:        connectors,
+		EmoteCache:        emoteCache,
 	})
 }
 

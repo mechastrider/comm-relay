@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"flag"
@@ -13,7 +14,10 @@ import (
 	"path/filepath"
 	goruntime "runtime"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/mechastrider/comm-relay/internal/packcli"
 
 	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
@@ -23,6 +27,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/mechastrider/comm-relay/internal/bootstrap"
@@ -47,6 +52,20 @@ func (api *DesktopAPI) SavePNGFile(dialogTitle, defaultFilename, pngBase64 strin
 	return desktopbridge.WritePNGWithSaveDialog(api.app.wailsCtx, dialogTitle, defaultFilename, pngBase64)
 }
 
+// ChoosePackDirectory opens a directory picker in the trusted desktop shell.
+func (api *DesktopAPI) ChoosePackDirectory(directory string) (string, error) {
+	if api == nil || api.app == nil || api.app.wailsCtx == nil {
+		return "", errors.New("desktop api not ready")
+	}
+	options := runtime.OpenDialogOptions{CanCreateDirectories: true}
+	if filepath.IsAbs(directory) {
+		if info, err := os.Stat(directory); err == nil && info.IsDir() {
+			options.DefaultDirectory = directory
+		}
+	}
+	return runtime.OpenDirectoryDialog(api.app.wailsCtx, options)
+}
+
 //go:embed frontend
 var frontendAssets embed.FS
 
@@ -60,35 +79,50 @@ type desktopApp struct {
 	wailsCtx   context.Context
 	logSession *logging.Session
 
-	navMu     sync.Mutex
-	viewReady bool
-	navigated bool
+	windowStore atomic.Pointer[config.Store]
+	draft       atomic.Bool
+	navMu       sync.Mutex
+	viewReady   bool
+	navigated   bool
 }
 
 func (a *desktopApp) tryNavigateAdmin() {
 	a.navMu.Lock()
-	defer a.navMu.Unlock()
 
-	if a.navigated || a.adminURL == "" || !a.viewReady || a.wailsCtx == nil {
+	if a.navigated || a.adminURL == "" || !a.viewReady {
+		a.navMu.Unlock()
 		return
 	}
 
 	a.navigated = true
-	js := fmt.Sprintf(`window.openAdmin(%q);`, a.adminURL)
-	runtime.WindowExecJS(a.wailsCtx, js)
+	ctx, settings, url := a.wailsCtx, a.relay.Config, a.adminURL
+	a.navMu.Unlock()
+	saved := settings.Snapshot().DesktopWindow
+	if err := restoreWindow(saved); err != nil {
+		clog.Warn(ctx, "restore desktop window", slog.Any("error", err))
+	}
+	a.windowStore.Store(settings)
+	js := fmt.Sprintf(`window.openAdmin(%q);`, url)
+	runtime.WindowExecJS(ctx, js)
 }
 
 func (a *desktopApp) startup(ctx context.Context) {
 	a.wailsCtx = ctx
 	logging.SetupStderr(a.debug)
-	a.ensureLinuxDesktopEntry(ctx)
+	if !simulateChatFlag {
+		a.ensureLinuxDesktopEntry(ctx)
+	}
 
 	configPath := a.configPath()
-	app, err := bootstrap.New(bootstrap.Options{
+	opts := bootstrap.Options{
 		ConfigPath: configPath, Desktop: true,
 		WebRoot: a.webRoot(),
 		Debug:   a.debug,
-	})
+	}
+	if simulateChatFlag {
+		opts = opts.WithChatSimulator()
+	}
+	app, err := bootstrap.New(opts)
 	if err != nil {
 		clog.Errorf(ctx, "initialize relay: %w", err)
 		runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
@@ -102,7 +136,7 @@ func (a *desktopApp) startup(ctx context.Context) {
 
 	snapshot := app.Config.Snapshot()
 	cfg := &snapshot
-	logSession, logErr := logging.Setup(cfg.Logging, configPath, a.debug)
+	logSession, logErr := logging.Setup(cfg.Logging, opts.ConfigPath, a.debug)
 	if logErr != nil {
 		clog.Warn(ctx, "session log file unavailable", slog.Any("error", logErr))
 	}
@@ -121,21 +155,50 @@ func (a *desktopApp) startup(ctx context.Context) {
 		return
 	}
 
+	a.navMu.Lock()
 	a.relay = app
 	a.adminURL = app.AdminURL()
-	app.LogStartup(ctx, cfg.ListenAddr(), configPath, a.webRoot(), logSession.FilePath(), cfg)
+	a.navMu.Unlock()
+	if simulateChatFlag {
+		runtime.BrowserOpenURL(ctx, app.AdminURL()+"simulator/")
+	}
+	app.LogStartup(ctx, opts.ConfigPath, a.webRoot(), logSession.FilePath())
 	clog.Info(ctx, "comm-relay desktop ready", slog.String("admin_url", a.adminURL))
 	a.tryNavigateAdmin()
 }
 
-func (a *desktopApp) domReady(ctx context.Context) {
-	a.wailsCtx = ctx
+const customTitlebar = goruntime.GOOS == "windows"
 
+func (a *desktopApp) domReady(ctx context.Context) {
+	if customTitlebar {
+		runtime.WindowExecJS(ctx, fmt.Sprintf("window.showTitlebar(%q)", desktopWindowTitle()))
+	}
 	a.navMu.Lock()
 	a.viewReady = true
 	a.navMu.Unlock()
 
 	a.tryNavigateAdmin()
+}
+
+func (a *desktopApp) beforeClose(ctx context.Context) bool {
+	if a.preventDraftLoss(ctx, runtime.WindowExecJS) {
+		return true
+	}
+	settings := a.windowStore.Load()
+	if settings == nil {
+		return false
+	}
+	frame, err := captureWindow()
+	if err == nil && frame.Valid() {
+		err = settings.Mutate(func(cfg *config.Config) error {
+			cfg.DesktopWindow = frame
+			return nil
+		})
+	}
+	if err != nil {
+		clog.Warn(ctx, "save desktop window", slog.Any("error", err))
+	}
+	return false
 }
 
 func (a *desktopApp) shutdown(ctx context.Context) {
@@ -198,16 +261,33 @@ func (a *desktopApp) ensureLinuxDesktopEntry(ctx context.Context) {
 }
 
 var (
-	configPathFlag string
-	webRootFlag    string
-	debugFlag      bool
+	configPathFlag   string
+	webRootFlag      string
+	debugFlag        bool
+	simulateChatFlag bool
 )
 
+func desktopWindowTitle() string {
+	if simulateChatFlag {
+		return "CommRelay · Simulator"
+	}
+	return "CommRelay"
+}
+
+func desktopWindowClass() string {
+	if simulateChatFlag {
+		return "CommRelaySimulatorWindow"
+	}
+	return "CommRelayMainWindow"
+}
+
 func main() {
+	packcli.Dispatch()
 	flag.StringVar(&configPathFlag, "config", "", "path to config.json (default: OS user config dir)")
 	flag.StringVar(&webRootFlag, "web", "", "path to web static assets on disk (default: embedded)")
 	flag.BoolVar(&debugFlag, "debug", false, "enable debug logging")
 	dataDir := flag.String("data-dir", "", "profile directory")
+	flag.BoolVar(&simulateChatFlag, "simulate", false, "open test chat on the normal port with isolated activity")
 	flag.Parse()
 	if *dataDir != "" {
 		if configPathFlag != "" {
@@ -220,8 +300,13 @@ func main() {
 	app := &desktopApp{debug: debugFlag}
 	desktopAPI := &DesktopAPI{app: app}
 
+	instanceID := "mechastrider.comm-relay.desktop"
+	if simulateChatFlag {
+		instanceID += ".simulator"
+	}
 	err := wails.Run(&options.App{
-		Title:             "CommRelay",
+		Title:             desktopWindowTitle(),
+		Frameless:         customTitlebar,
 		Width:             1100,
 		Height:            760,
 		MinWidth:          800,
@@ -232,6 +317,11 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Assets: frontendAssets,
 			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/appicon.png" {
+					w.Header().Set("Content-Type", "image/png")
+					http.ServeContent(w, r, "appicon.png", time.Time{}, bytes.NewReader(appIcon))
+					return
+				}
 				if r.URL.Path != "/shared/message-audio.js" {
 					http.NotFound(w, r)
 					return
@@ -239,9 +329,11 @@ func main() {
 				http.ServeFileFS(w, r, webassets.FS, "shared/message-audio.js")
 			}),
 		},
-		OnStartup:  app.startup,
-		OnDomReady: app.domReady,
-		OnShutdown: app.shutdown,
+		OnStartup:     app.startup,
+		OnDomReady:    app.domReady,
+		OnShutdown:    app.shutdown,
+		OnBeforeClose: app.beforeClose,
+		Windows:       &windows.Options{WindowClassName: desktopWindowClass()},
 		Bind: []interface{}{
 			desktopAPI,
 		},
@@ -260,7 +352,7 @@ func main() {
 			},
 		},
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId: "mechastrider.comm-relay.desktop",
+			UniqueId: instanceID,
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
 				if app.wailsCtx == nil {
 					return

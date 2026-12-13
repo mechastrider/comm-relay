@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, selectWorkspaceTab } from "./fixtures";
 
 // Fault injection is deliberately limited to the endpoint named by each test.
 test("failed save preserves draft and retry; fresh config preserves concurrent settings", async ({
@@ -36,7 +36,7 @@ test("failed save preserves draft and retry; fresh config preserves concurrent s
     ).ok(),
   ).toBeTruthy();
   await page.locator("[data-section-save]").click();
-  await expect(page.locator(".settings-section > .notice")).toHaveText("Section saved.");
+  await expect(page.locator(".pult-page .pult-actions [role=status]")).toHaveText("Section saved.");
   const saved = await (
     await page.request.get(runtime.url + "/api/config")
   ).json();
@@ -67,37 +67,30 @@ test("real WebSocket reconnect recovers after server restart without duplicate s
   await expect
     .poll(() => sockets.filter((url) => url.endsWith("/ws")).length)
     .toBe(2);
-  await page.locator("#live-leaderboard-tab").click();
+  await selectWorkspaceTab(page, "live", "leaderboard");
   await page.locator("#live-leaderboard-period").selectOption("all");
   await expect(page.locator("#live-leaderboard-table-body")).toContainText(
     "Night Owl",
   );
 });
 
-test("dedicated overlay test channel remains isolated without restoring the Studio panel", { tag: ["@core", "@browser"] }, async ({page,runtime}) => {
-  await page.goto(runtime.url + '/#/studio');
-  await page.locator('[data-studio-add-to-obs-action="done"]').click();
-  await page.locator('#studio-mode-all').click();
-  await expect(page.locator('#overlay-debug-toggle')).toHaveCount(0);
-  const socketReady = page.waitForEvent('websocket', { predicate: socket => socket.url().endsWith('/ws/overlay-debug') });
-  await page.goto(runtime.url + '/overlay/test/chat');
-  const socket = await socketReady;
-  const delivered = socket.waitForEvent('framereceived');
-  const result = await page.request.post(runtime.url + '/api/overlay-debug/scenario/fire', {data:{scenario:'message',display_name:'Regression viewer',message:'Real isolated delivery'}});
-  expect(result.ok()).toBeTruthy();
-  await delivered;
-  await expect(page.locator('body')).toContainText('Real isolated delivery');
-  await page.request.post(runtime.url + '/api/overlay-debug/session/reset', {data:{}});
-  await expect(page.locator('body')).not.toContainText('Real isolated delivery');
-  const recent = await (await page.request.get(runtime.url + '/api/messages/recent?limit=20')).json();
-  expect(recent.messages).toHaveLength(0);
+test("retired test sources cannot open a live overlay", async ({page, runtime}) => {
+  const sockets: string[] = [];
+  page.on("websocket", socket => sockets.push(socket.url()));
+  for (const path of ["/overlay/test/chat", "/overlay/test/alert", "/overlay/test/leaderboard", "/ws/overlay-debug"]) {
+    expect((await page.goto(runtime.url + path))?.status()).toBe(404);
+  }
+  expect(sockets).toEqual([]);
+  for (const path of ["overlay-debug/scenario/fire", "overlay-debug/session/reset", "greetings/preview", "progression/preview"]) {
+    expect([404, 405]).toContain((await page.request.post(runtime.url + "/api/" + path, {data: {}})).status());
+  }
 });
 
 test("recap browser PNG download and native bridge cancellation use the shared exporter", { tag: ["@browser"] }, async ({
   page,
   runtime,
 }) => {
-  await page.locator("#live-recap-button").click();
+  await selectWorkspaceTab(page, "live", "recap");
   await page.locator("#live-recap-show").click();
   await page.locator("#live-recap-confirm").click();
   await expect(page.locator("#live-recap-download")).toBeEnabled();
@@ -138,7 +131,7 @@ test("recap browser PNG download and native bridge cancellation use the shared e
       ),
     )
     .toBe(1);
-  await expect(page.locator("#live-recap-dialog")).toContainText(/cancelled/i);
+  await expect(page.locator("#live-recap")).toContainText(/cancelled/i);
   expect(
     await page.evaluate(() =>
       (

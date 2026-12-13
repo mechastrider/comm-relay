@@ -1,8 +1,20 @@
-import { BuiltinSpeech } from "../ai-messages/BuiltinSpeech";
 import { Button } from "../../components/Button";
 import { useReportSaveStatus } from "../../app/save-status";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useBlocker } from "react-router";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  type Ref,
+  useRef,
+  useState,
+} from "react";
+import { useNavigation } from "../../app/navigation";
+import { SplitPane } from "../../components/SplitPane";
+import {
+  useDraftGuard,
+  type DraftActions,
+} from "../../components/useDraftGuard";
 import { useLocale } from "../../app/locale";
 import { Dialog } from "../../components/Dialog";
 import { ApiError, post } from "../../services/api";
@@ -15,13 +27,17 @@ import {
   validateAwardPoints,
   formatCommandAliasesForEditor,
 } from "../audience/viewer-model";
-import { buildCommandPayload, normalizeCommandAction } from "./command-model";
+import {
+  buildCommandPayload,
+  phraseRuleFromDraft,
+  normalizeCommandAction,
+  screenEffects,
+} from "./command-model";
 import { readCatalogMediaFromRecord } from "./media-model";
 import { CommandFields, AwardFields } from "./Fields";
 import { useMedia } from "./useMedia";
 import type { CatalogRecord, CatalogDraft } from "./types";
 type Kind = "commands" | "awards";
-const speechCommand: CatalogRecord = { id: "__builtin_speech__", trigger: "say", aliases: ["m"] };
 const fresh = { id: "" };
 export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
   const media = readCatalogMediaFromRecord(record);
@@ -30,13 +46,22 @@ export function toDraft(record: CatalogRecord, kind: Kind): CatalogDraft {
     points: String(record.points ?? (kind === "commands" ? 25 : 10)),
     trigger: record.trigger || "",
     aliases: formatCommandAliasesForEditor(record.aliases),
-    action: normalizeCommandAction(record.action),
+    action: normalizeCommandAction(
+      record.id ? record.action : "show_leaderboard",
+    ),
     enabled: record.enabled ?? true,
     cooldown_seconds: String(record.cooldown_seconds ?? 30),
     award_id: record.award_id || "",
     splash_template: record.splash_template || "",
     sound: record.sound || "",
     duration_ms: String(record.duration_ms ?? 5000),
+    phrase_enabled: record.phrase_rule?.enabled ?? false,
+    phrase_groups:
+      record.phrase_rule?.groups?.map((group) => group.join("|")).join("\n") ??
+      "",
+    phrase_typo: record.phrase_rule?.allow_typo ?? false,
+    phrase_pause: String(record.phrase_rule?.pause_seconds ?? 30),
+    effect_density_pct: String(record.effect_density_pct ?? 100),
     image_asset: media.imageAsset,
     sound_file: media.soundFile,
     sound_volume: String(media.soundVolume),
@@ -49,44 +74,95 @@ export function Catalog({ kind }: { kind: Kind }) {
   const { t } = useLocale();
   const resource = useResource<Record<Kind, CatalogRecord[]>>("/api/" + kind);
   const catalog = resource.data?.[kind] ?? [];
-  const rows = kind === "commands" && resource.data
-    ? [...catalog, speechCommand].sort((a, b) => (a.trigger || "").localeCompare(b.trigger || ""))
-    : catalog;
-  const [selected, setSelected] = useState<string | null>(null);
+  const { lists } = useNavigation();
+  const previous = lists.get(kind);
+  const [query, setQuery] = useState(previous?.query ?? "");
+  const [detail, setDetail] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const editor = useRef<DraftActions>(null);
+  const available =
+    kind === "commands" && resource.data
+      ? catalog
+          .filter((item) => item.action && item.action !== "alert")
+          .sort((a, b) => (a.trigger || "").localeCompare(b.trigger || ""))
+      : catalog;
+  const filter = query.trim().toLocaleLowerCase().replace(/^!/, "");
+  const rows = available.filter(
+    (item) =>
+      [item.name, item.trigger, ...(item.aliases ?? [])].some((value) =>
+        value?.toLocaleLowerCase().includes(filter),
+      ) || !filter,
+  );
+  const [selected, setSelected] = useState<string | null>(
+    previous?.selection ?? null,
+  );
   const [revision, setRevision] = useState(0);
   const [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false);
-  const [pendingSelection, setPendingSelection] = useState<string | null>(null);
   const refs = useRef(new Map<string, HTMLLIElement>());
-  const activeID = selected ?? rows[0]?.id ?? "";
+  const activeID =
+    selected === "__new__" || available.some((r) => r.id === selected)
+      ? selected!
+      : (available[0]?.id ?? "");
+  useEffect(() => {
+    lists.set(kind, {
+      ...lists.get(kind),
+      query,
+      selection: selected === "__new__" ? undefined : (selected ?? undefined),
+    });
+  }, [lists, kind, query, selected]);
   const record =
     activeID === "__new__"
       ? fresh
       : catalog.find((item) => item.id === activeID);
   useReportSaveStatus(dirty, busy);
-  const blocker = useBlocker(dirty || busy);
-  const select = (id: string, focus = true) => {
-    if (busy) return;
-    if (id !== activeID && dirty) {
-      setPendingSelection(id);
-      return;
-    }
-    setSelected(id);
-    requestAnimationFrame(() => {
-      if (focus) refs.current.get(id)?.focus();
-      if (matchMedia("(max-width: 1023px)").matches)
-        document
-          .getElementById(kind + "-editor")
-          ?.scrollIntoView({ block: "start" });
-      if (id === "__new__")
-        document
-          .getElementById(
-            kind === "commands" ? "command-trigger-input" : "award-name-input",
-          )
-          ?.focus();
-    });
+  const reset = () => {
+    setFeedback("");
+    setDirty(false);
+    if (selected === "__new__") setSelected(null);
+    setRevision((n) => n + 1);
   };
+  const guard = useDraftGuard(dirty, busy, {
+    reset,
+    save: async () => (await editor.current?.save()) ?? false,
+  });
+  // Focus the newly mounted editor before the operator can move to the
+  // next field. A deferred focus could redirect the next keystrokes.
+  const focusSelection = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = focusSelection.current;
+    if (!id || id !== activeID) return;
+    focusSelection.current = null;
+    const row = refs.current.get(id);
+    if (row?.offsetWidth) row.focus();
+    else document.getElementById(
+      kind === "commands" ? "command-trigger-input" : "award-name-input",
+    )?.focus();
+  }, [activeID, detail, kind, selected]);
+  const select = (id: string, open = true) => {
+    if (busy) return;
+    const show = () => {
+      setDetail(open);
+      setFeedback("");
+      focusSelection.current = id;
+      setSelected(id);
+    };
+    if (id === activeID) show();
+    else guard.request(show);
+  };
+  const back = () =>
+    guard.request(() => {
+      setDetail(false);
+      setSelected((current) => current === "__new__" ? null : current);
+      requestAnimationFrame(() =>
+        (
+          refs.current.get(activeID) ??
+          document.getElementById(kind + "-search")
+        )?.focus({ preventScroll: true }),
+      );
+    });
   const onState = useCallback((nextDirty: boolean, nextBusy: boolean) => {
+    if (nextDirty) setFeedback("");
     setDirty(nextDirty);
     setBusy(nextBusy);
   }, []);
@@ -99,6 +175,8 @@ export function Catalog({ kind }: { kind: Kind }) {
       CatalogRecord[]
     >);
     setSelected(value.id);
+    setFeedback(t("settings.sectionSaved"));
+    if (activeID === "__new__") setQuery("");
     setRevision((value) => value + 1);
     setDirty(false);
     setBusy(false);
@@ -113,6 +191,8 @@ export function Catalog({ kind }: { kind: Kind }) {
       CatalogRecord[]
     >);
     setSelected(next);
+    setDetail(false);
+    setFeedback("");
     setRevision((value) => value + 1);
     setDirty(false);
     setBusy(false);
@@ -121,182 +201,194 @@ export function Catalog({ kind }: { kind: Kind }) {
       else document.getElementById(kind + "-create-button")?.focus();
     });
   };
-  const discard = () => {
-    setDirty(false);
-    if (pendingSelection !== null) {
-      const next = pendingSelection;
-      setPendingSelection(null);
-      setSelected(next);
-    } else if (blocker.state === "blocked") blocker.proceed();
-  };
-  const cancel = () => {
-    setPendingSelection(null);
-    if (blocker.state === "blocked") blocker.reset();
-  };
   return (
-    <div className="audience-catalog-layout">
-      <section
-        id={`${kind}-list-region`}
-        className="audience-catalog-list"
-        aria-labelledby={`${kind}-list-heading`}
-        aria-busy={resource.loading}
-      >
-        <header className="audience-catalog-list__header">
-          <h2
-            id={`${kind}-list-heading`}
-            className="audience-catalog-list__title"
-          >
-            {t(kind + ".listHeading")}
-          </h2>
-          <Button
-            id={`${kind}-create-button`}
-            className="btn-small"
-            disabled={busy}
-            onClick={() => select("__new__", false)}
-          >
-            {t("catalog.create")}
-          </Button>
-        </header>
-        <div className="audience-catalog-list__body">
-          <ul
-            id={`${kind}-list`}
-            className="audience-catalog-items"
-            role="listbox"
-            aria-labelledby={`${kind}-list-heading`}
-            hidden={!rows.length && !!resource.data}
-          >
-            {rows.map((item, index) => (
-              <li
-                key={item.id}
-                ref={(node) => {
-                  if (node) refs.current.set(item.id, node);
-                  else refs.current.delete(item.id);
-                }}
-                role="option"
-                className={
-                  "audience-catalog-items__item" +
-                  (item.id === activeID
-                    ? " audience-catalog-items__item--selected"
-                    : "")
-                }
-                aria-selected={item.id === activeID}
-                tabIndex={
-                  item.id === activeID ||
-                  (index === 0 && !rows.some((entry) => entry.id === activeID))
-                    ? 0 : -1
-                }
-                data-command-id={kind === "commands" ? item.id : undefined}
-                data-award-id={kind === "awards" ? item.id : undefined}
-                onClick={() => select(item.id)}
-                onKeyDown={(event) => {
-                  if (
-                    ![
-                      "ArrowUp",
-                      "ArrowDown",
-                      "Home",
-                      "End",
-                      "Enter",
-                      " ",
-                    ].includes(event.key)
-                  )
-                    return;
-                  event.preventDefault();
-                  const next =
-                    event.key === "Home"
+    <SplitPane
+      name={kind}
+      detail={detail || dirty || busy}
+      onBack={back}
+      scrollTop={previous?.top}
+      onListScroll={(top) => lists.set(kind, { ...lists.get(kind), top })}
+      list={
+        <section
+          id={`${kind}-list-region`}
+          className="audience-catalog-list"
+          aria-labelledby={`${kind}-list-heading`}
+          aria-busy={resource.loading}
+        >
+          <header className="audience-catalog-list__header">
+            <h2
+              id={`${kind}-list-heading`}
+              className="audience-catalog-list__title"
+            >
+              {t(kind + ".listHeading")}
+            </h2>
+            <Button
+              id={`${kind}-create-button`}
+              className="btn-small"
+              disabled={busy}
+              variant="primary"
+              onClick={() => select("__new__")}
+            >
+              {t("catalog.create")}
+            </Button>
+            <input
+              type="search"
+              id={kind + "-search"}
+              value={query}
+              aria-label={t("pult.search")}
+              placeholder={t("pult.search")}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </header>
+          <div className="audience-catalog-list__body">
+            <ul
+              id={`${kind}-list`}
+              className="audience-catalog-items"
+              role="listbox"
+              aria-labelledby={`${kind}-list-heading`}
+              hidden={!rows.length && !!resource.data}
+            >
+              {rows.map((item, index) => (
+                <li
+                  key={item.id}
+                  ref={(node) => {
+                    if (node) refs.current.set(item.id, node);
+                    else refs.current.delete(item.id);
+                  }}
+                  role="option"
+                  className={
+                    "audience-catalog-items__item" +
+                    (item.id === activeID
+                      ? " audience-catalog-items__item--selected"
+                      : "")
+                  }
+                  aria-selected={item.id === activeID}
+                  tabIndex={
+                    item.id === activeID ||
+                    (index === 0 &&
+                      !rows.some((entry) => entry.id === activeID))
                       ? 0
-                      : event.key === "End"
-                        ? rows.length - 1
-                        : event.key === "ArrowDown"
-                          ? Math.min(rows.length - 1, index + 1)
-                          : event.key === "ArrowUp"
-                            ? Math.max(0, index - 1)
-                            : index;
-                  select(rows[next].id);
-                }}
-              >
-                {kind === "commands" ? (
-                  <>
-                    <div className="audience-catalog-items__label">
-                      <span className="audience-catalog-items__primary">
-                        !{item.trigger}
-                      </span>
-                      {!!item.aliases?.length && (
-                        <span className="audience-catalog-items__aliases">
-                          {item.aliases.map((alias) => "!" + alias).join(", ")}
+                      : -1
+                  }
+                  data-command-id={kind === "commands" ? item.id : undefined}
+                  data-award-id={kind === "awards" ? item.id : undefined}
+                  onClick={() => select(item.id)}
+                  onKeyDown={(event) => {
+                    if (
+                      ![
+                        "ArrowUp",
+                        "ArrowDown",
+                        "Home",
+                        "End",
+                        "Enter",
+                        " ",
+                      ].includes(event.key)
+                    )
+                      return;
+                    event.preventDefault();
+                    const next =
+                      event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? rows.length - 1
+                          : event.key === "ArrowDown"
+                            ? Math.min(rows.length - 1, index + 1)
+                            : event.key === "ArrowUp"
+                              ? Math.max(0, index - 1)
+                              : index;
+                    select(
+                      rows[next].id,
+                      event.key === "Enter" || event.key === " ",
+                    );
+                  }}
+                >
+                  {kind === "commands" ? (
+                    <>
+                      <div className="audience-catalog-items__label">
+                        <span className="audience-catalog-items__primary">
+                          !{item.trigger}
                         </span>
-                      )}
-                    </div>
-                    <span className="audience-catalog-items__meta">
-                      {item === speechCommand ? t("ai.builtin") : <>{t(
-                        "commands.action" +
-                          ({
-                            show_leaderboard: "Leaderboard",
-                            like: "Like",
-                            buff: "Buff",
-                            alert: "Alert",
-                          }[item.action || "alert"] ?? "Alert") +
-                          "Short",
-                      )}{" "}
-                      ·{" "}
-                      {t(
-                        item.enabled
-                          ? "commands.enabledShort"
-                          : "commands.disabledShort",
-                      )}</>}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="audience-catalog-items__primary">
-                      {item.name}
-                    </span>
-                    <span className="audience-catalog-items__meta">
-                      {t("awards.pointsShort", { points: item.points || 0 })}
-                    </span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          {!rows.length && resource.data && !resource.error && (
-            <div
-              id={`${kind}-list-empty`}
-              className="empty-state audience-region-empty"
-            >
-              <p className="audience-region-empty__message">
-                {t(kind + ".empty")}
-              </p>
-              <Button
-                id={`${kind}-empty-create`}
-                className="btn-small"
-                onClick={() => select("__new__", false)}
+                        {!!item.aliases?.length && (
+                          <span className="audience-catalog-items__aliases">
+                            {item.aliases
+                              .map((alias) => "!" + alias)
+                              .join(", ")}
+                          </span>
+                        )}
+                      </div>
+                      <span className="audience-catalog-items__meta">
+                        {item.action && screenEffects.includes(item.action)
+                          ? t("effects." + item.action)
+                          : t(
+                              "commands.action" +
+                                ({
+                                  show_leaderboard: "Leaderboard",
+                                  like: "Like",
+                                  buff: "Buff",
+                                  alert: "Alert",
+                                }[item.action || "alert"] ?? "Alert") +
+                                "Short",
+                            )}{" "}
+                        ·{" "}
+                        {t(
+                          item.enabled
+                            ? "commands.enabledShort"
+                            : "commands.disabledShort",
+                        )}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="audience-catalog-items__primary">
+                        {item.name}
+                      </span>
+                      <span className="audience-catalog-items__meta">
+                        {t("awards.pointsShort", { points: item.points || 0 })}
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {!rows.length && resource.data && !resource.error && (
+              <div
+                id={`${kind}-list-empty`}
+                className="empty-state audience-region-empty"
               >
-                {t("catalog.create")}
-              </Button>
-            </div>
-          )}
-          {resource.loading && !resource.data && (
-            <p className="empty-state">{t("state.loading")}</p>
-          )}
-          {resource.error && (
-            <div
-              id={`${kind}-list-error`}
-              className="notice notice--error audience-region-error"
-            >
-              <p className="notice__body">{resource.error.message}</p>
-              <Button
-                className="state-retry btn-small"
-                onClick={() => void resource.refresh()}
+                <p className="audience-region-empty__message">
+                  {t(filter ? "pult.noResults" : kind + ".empty")}
+                </p>
+                <Button
+                  id={`${kind}-empty-create`}
+                  className="btn-small"
+                  onClick={() => select("__new__")}
+                >
+                  {t("catalog.create")}
+                </Button>
+              </div>
+            )}
+            {resource.loading && !resource.data && (
+              <p className="empty-state">{t("state.loading")}</p>
+            )}
+            {resource.error && (
+              <div
+                id={`${kind}-list-error`}
+                className="notice notice--error audience-region-error"
               >
-                {t("state.retry")}
-              </Button>
-            </div>
-          )}
-        </div>
-      </section>
-      {activeID === speechCommand.id && kind === "commands" ? (
-        <BuiltinSpeech onDirtyChange={setDirty} />
-      ) : record ? (
+                <p className="notice__body">{resource.error.message}</p>
+                <Button
+                  className="state-retry btn-small"
+                  onClick={() => void resource.refresh()}
+                >
+                  {t("state.retry")}
+                </Button>
+              </div>
+            )}
+          </div>
+        </section>
+      }
+    >
+      {record ? (
         <Editor
           key={`${activeID}:${revision}`}
           kind={kind}
@@ -304,6 +396,9 @@ export function Catalog({ kind }: { kind: Kind }) {
           onSaved={saved}
           onDeleted={deleted}
           onState={onState}
+          actionsRef={editor}
+          onCancel={guard.cancel}
+          feedback={feedback}
         />
       ) : (
         <aside
@@ -318,14 +413,6 @@ export function Catalog({ kind }: { kind: Kind }) {
             >
               {t(kind + ".editorHeading")}
             </h2>
-            <div className="audience-catalog-editor__actions">
-              <Button className="btn-small" disabled>
-                {t("catalog.save")}
-              </Button>
-              <Button variant="danger" className="btn-small" disabled>
-                {t("catalog.delete")}
-              </Button>
-            </div>
           </header>
           <p
             id={`${kind}-editor-empty`}
@@ -335,33 +422,8 @@ export function Catalog({ kind }: { kind: Kind }) {
           </p>
         </aside>
       )}
-      <Dialog
-        id="discard-changes-dialog"
-        className="prompt-dialog"
-        open={pendingSelection !== null || blocker.state === "blocked"}
-        title={t("dialog.discardUnsavedTitle")}
-        onClose={cancel}
-        actions={
-          <>
-            <Button
-              id="discard-changes-cancel"
-              onClick={cancel}
-            >
-              {t("dialog.keepEditing")}
-            </Button>
-            <Button variant="danger"
-              id="discard-changes-confirm"
-              disabled={busy}
-              onClick={discard}
-            >
-              {t("dialog.discardChanges")}
-            </Button>
-          </>
-        }
-      >
-        <p>{t("settings.discardConfirm")}</p>
-      </Dialog>
-    </div>
+      {guard.dialog}
+    </SplitPane>
   );
 }
 function Editor({
@@ -370,7 +432,13 @@ function Editor({
   onSaved,
   onDeleted,
   onState,
+  actionsRef,
+  onCancel,
+  feedback,
 }: {
+  actionsRef: Ref<DraftActions>;
+  onCancel: () => void;
+  feedback: string;
   kind: Kind;
   record: CatalogRecord;
   onSaved: (record: CatalogRecord) => void;
@@ -397,7 +465,7 @@ function Editor({
     setErrors((previous) => ({ ...previous, [key]: message })),
   );
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onState(dirty, busy || media.uploading);
   }, [dirty, busy, media.uploading, onState]);
   const focusError = (fields: Record<string, string>) =>
@@ -407,7 +475,7 @@ function Editor({
       if (Object.values(fields).some(Boolean)) first?.focus();
     });
   const save = async () => {
-    if (inFlight.current || media.uploading) return;
+    if (inFlight.current || media.uploading) return false;
     const fields: Record<string, string> = {};
     if (kind === "commands") {
       const trigger = validateCommandTrigger(draft.trigger);
@@ -439,7 +507,7 @@ function Editor({
     setError("");
     if (Object.keys(fields).length) {
       focusError(fields);
-      return;
+      return false;
     }
     const presentation = {
       splash_template: draft.splash_template,
@@ -460,6 +528,13 @@ function Editor({
               aliases: parseCommandAliasesText(draft.aliases),
               enabled: draft.enabled,
               action: draft.action,
+              phrase_rule:
+                draft.phrase_enabled ||
+                record.phrase_rule ||
+                draft.phrase_groups
+                  ? phraseRuleFromDraft(draft)
+                  : undefined,
+              effect_density_pct: Number(draft.effect_density_pct),
               cooldown_seconds: Number(draft.cooldown_seconds),
               award_id: draft.award_id,
               points: Number(draft.points),
@@ -476,6 +551,7 @@ function Editor({
       );
       media.commit(saved);
       onSaved(saved);
+      return true;
     } catch (cause) {
       if (cause instanceof ApiError) {
         setErrors(cause.fields);
@@ -484,11 +560,16 @@ function Editor({
       setError(
         cause instanceof Error ? cause.message : t("catalog.saveFailed"),
       );
+      return false;
     } finally {
       inFlight.current = false;
       setBusy(false);
     }
   };
+  useImperativeHandle(actionsRef, () => ({
+    save,
+    reset: () => setDraft(baseline),
+  }));
   const remove = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -522,35 +603,7 @@ function Editor({
         >
           {t(kind + ".editorHeading")}
         </h2>
-        <div className="audience-catalog-editor__actions">
-          <Button variant="primary"
-            id={`${kind}-save-button`}
-            className="btn-small"
-            type="submit"
-            form={`${kind}-editor-form`}
-            disabled={busy || media.uploading}
-          >
-            {t("catalog.save")}
-          </Button>
-          <Button variant="danger"
-            id={`${kind}-delete-button`}
-            className="btn-small"
-            disabled={busy || media.uploading || !record.id}
-            onClick={() => setDeleting(true)}
-          >
-            {t("catalog.delete")}
-          </Button>
-        </div>
       </header>
-      <p
-        id={`${kind}-editor-status`}
-        className="catalog-editor-status notice notice--error"
-        role="alert"
-        aria-live="polite"
-        hidden={!error}
-      >
-        {error}
-      </p>
       <Fields
         draft={draft}
         errors={errors}
@@ -565,6 +618,42 @@ function Editor({
         media={media}
         onSubmit={() => void save()}
       />
+      <footer className="pult-actions">
+        <Button
+          variant="danger"
+          id={kind + "-delete-button"}
+          type="button"
+          disabled={busy || media.uploading || !record.id}
+          onClick={() => setDeleting(true)}
+        >
+          {t("catalog.delete")}
+        </Button>
+        <span
+          id={kind + "-editor-status"}
+          role={error ? "alert" : "status"}
+          className={
+            error ? "field-error" : dirty ? "pult-dirty" : "pult-success"
+          }
+        >
+          {error || (dirty ? t("settings.sectionDirty") : feedback)}
+        </span>
+        <Button
+          type="button"
+          disabled={busy || media.uploading || !dirty}
+          onClick={onCancel}
+        >
+          {t("pult.undo")}
+        </Button>
+        <Button
+          variant="primary"
+          id={kind + "-save-button"}
+          type="submit"
+          form={kind + "-editor-form"}
+          disabled={busy || media.uploading || !dirty}
+        >
+          {t(busy ? "shell.saving" : error ? "state.retry" : "catalog.save")}
+        </Button>
+      </footer>
       <Dialog
         id="catalog-delete-prompt"
         className="prompt-dialog"
@@ -582,7 +671,8 @@ function Editor({
             >
               {t("dialog.cancel")}
             </Button>
-            <Button variant="danger"
+            <Button
+              variant="danger"
               id="catalog-delete-confirm"
               disabled={busy}
               onClick={() => void remove()}

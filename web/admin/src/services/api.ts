@@ -12,6 +12,7 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly fields: Record<string, string> = {},
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -28,6 +29,7 @@ export class NetworkError extends Error {
 export async function request<T>(
   path: string,
   init: RequestInit = {},
+  onHeaders?: (headers: Headers) => void,
 ): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData))
@@ -58,8 +60,10 @@ export async function request<T>(
         ? details.error
         : `HTTP ${response.status}`,
       fields,
+      typeof details.code === "string" ? details.code : undefined,
     );
   }
+  onHeaders?.(response.headers);
   return body as T;
 }
 

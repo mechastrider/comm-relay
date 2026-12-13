@@ -255,9 +255,11 @@ export function applyCommandOutcomeChrome(item, outcome, nowMs, translate) {
   }
 
   if (kind === "accepted") {
-    const label = translate("msg.commandAccepted");
+    const phrase = outcome.reason === "phrase_effect";
+    const label = phrase ? translate("effects." + outcome.reason_label) : translate("msg.commandAccepted");
     badge.className = OUTCOME_BADGE_CLASS + " message-list__command-outcome--accepted";
-    replaceBadgeContent(badge, [createCheckIcon()]);
+    badge.classList.toggle("message-list__command-outcome--phrase", phrase);
+    replaceBadgeContent(badge, phrase ? [createCheckIcon(), document.createTextNode(label)] : [createCheckIcon()]);
     badge.setAttribute("aria-label", label);
     badge.setAttribute("title", label);
     item.setAttribute("aria-label", label);

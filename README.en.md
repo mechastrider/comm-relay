@@ -2,18 +2,28 @@
 
 **Language / Язык:** [English](README.en.md) · [Русский](README.md)
 
-[CommRelay landing page](site/) · [Publishing instructions](docs/landing.md)
-
 [![CI](https://github.com/mechastrider/comm-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/mechastrider/comm-relay/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mechastrider/comm-relay?label=release)](https://github.com/mechastrider/comm-relay/releases) ![Go](https://img.shields.io/github/go-mod/go-version/mechastrider/comm-relay) [![License](https://img.shields.io/github/license/mechastrider/comm-relay)](LICENSE) ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue) ![OBS](https://img.shields.io/badge/OBS-Browser%20Source-9146FF?logo=obsstudio&logoColor=white) [![Wails](https://img.shields.io/badge/desktop-Wails%20v2-DF2C2C)](https://wails.io/) [![DonationAlerts](https://img.shields.io/badge/DonationAlerts-Поддержать-FD6535)](https://www.donationalerts.com/r/mechastrider)
 
-CommRelay is a local interactive system for livestreams. It brings Twitch, YouTube Live, GoodGame, and VK Live chat together, tracks viewer contribution, and sends chat, leaderboards, commands, and rewards to OBS — without a cloud relay server.
+**A local multichat app for livestreams with audience interactions and AI characters.**
 
-**AI characters on stream.** A viewer can type `!say Hello everyone!` and a character will read the greeting aloud. You can also give a character a custom command, such as `!bot`. When a viewer types `!bot How are you today?`, the character answers out loud and an OBS banner shows both the question and the reply.
+CommRelay brings **Twitch, YouTube Live, VK Video Live and GoodGame** chats together in one window. Read messages from every platform, overlay chat on your game in OBS and manage your stream from the OBS dock. The chat runs on your computer without a cloud relay server.
 
-> [!WARNING]
-> The interactive system is experimental and under continuous development. Features, workflows, and the progression model may change significantly between releases. Check [`CHANGELOG.md`](CHANGELOG.md) and back up your user data before updating.
+## Chat writes. Your stream answers.
 
-![CommRelay 0.7 — the multichat dashboard and an AI character’s spoken reply on an OBS overlay](docs/images/poster.jpg)
+Give viewers a part to play in your stream. Reward helpful messages, set challenges and create achievements and titles. Viewers earn XP, compete on the leaderboard and trigger visual effects right from chat.
+
+**Create your own AI characters** with distinct personalities, looks and voices. They greet viewers, answer questions, remember conversations and react to jokes in chat. Viewers hear the replies and see them on banners in OBS.
+
+**[See it in action (Russian)](https://commrelay.mechastrider.ru/)** · [Download CommRelay](https://github.com/mechastrider/comm-relay/releases/latest) · [User guide (Russian)](docs/user-guide.md)
+
+Vega spots a red crate by the ramp. You click the reward next to her message and “Eagle Eye” appears in OBS. Vega earns 15 XP and asks the ship’s mechanic, `!farad Do you have to fix everything again?`
+
+![Farad replies in OBS, “Yep. I hope that red crate had spare parts in it.”](site/assets/reply.webp)
+
+Farad is an example of a character you can create in **Interactive → Characters**. Give him a role, portrait, voice and chat command. Add “engine” as a keyword and he can join the conversation even when nobody calls him by name. [Character setup and moderation (Russian)](docs/experimental-ai-messages.md)
+
+> [!IMPORTANT]
+> Spoken AI replies are experimental. They require a text model and speech synthesis. Providers receive text and selected chat context and may charge for requests. Back up your data and check the [changelog](CHANGELOG.md) before updating.
 
 ## See it in action
 
@@ -25,15 +35,14 @@ The best way to evaluate CommRelay is to see it running on the author's streams:
 
 ## Features
 
-- **Rehearse a character before going live.** Choose the character reply sample in Studio’s alert preview to see how the dialogue fits your theme. Connect a text model and a speech provider to try your own lines. Providers may charge for generation. Replaying a preview reuses the recording. [Character setup and moderation (Russian)](docs/experimental-ai-messages.md)
+- **Characters remember conversations.** Choose how much of the current stream to include in a reply. Add names, nicknames and inside jokes to shared dictionaries. Pick a host to greet viewers and celebrate level-ups.
+- **Rehearse before going live.** Preview the character reply banner in Studio and try commands and rewards in the test chat.
 - **One chat feed.** Twitch, YouTube Live, GoodGame, and VK Live / VK Video, Twitch/FFZ/BTTV/7TV emotes, image previews, and automatic reconnection. Read messages and grant rewards from Live or the OBS dock.
 - **Viewer contribution and progress.** Operator rewards and configurable activity grants earn XP. Customize levels, titles, emblems, and achievements; compare session, day, and all-time stats and manually merge a viewer's platform accounts.
-- **Audience interaction.** Custom alert commands, `!like nickname`, `!buff`, automatic greetings, and viewer tasks with an operator-selected winner in **Live → Viewer rewards**. Configure limits, visuals, and sounds.
-- **Four OBS surfaces.** Chat, leaderboard, alerts, and recap, with themes, presets, custom media, transparency, automatic scaling, and a Studio preview-and-publish workflow.
+- **Audience interaction.** Offer XP for a challenge, unlock an achievement for talking to every character or let chat launch fireworks. Viewers can thank each other with `!like nickname` and boost rewards with `!buff`.
+- **Five OBS sources.** Position chat, leaderboard, banners, effects and recap independently. Choose a theme, adjust sounds and preview the result in Studio.
 - **Stream history.** Named sessions, live events, reward history, archived streams, immutable session recaps, and shareable PNG images. An all-time presentation is also available.
 - **Local data.** Settings, viewer history, and media stay on your computer; diagnostics help investigate connections and missing events. No separate database server is required.
-
-This describes the current main branch; see [CHANGELOG](CHANGELOG.md) for features included in published versions.
 
 The [user guide (Russian)](docs/user-guide.md) walks through OBS setup, XP, progression, audience commands, running a stream, recaps, and backups. Installation and connection details follow below.
 
@@ -82,19 +91,30 @@ Do not move the `CommRelay` folder after installing the shortcut without running
 1. Launch the app. The CommRelay window opens and the local server starts inside it.
 2. Open **Settings → Platforms** and enable the platforms you need.
 3. Click **Save** on that section after changing settings.
-4. Open **Studio**: on first visit **Add to OBS** opens with Browser Source steps and copyable URLs; then customize the on-stream surfaces (chat, leaderboard, alerts, recap).
-5. Before going live, confirm **New stream** in Live and review the session title. Restarting the application does not start another session.
+4. Open **Studio**: on first visit **Add to OBS** opens with Browser Source steps and copyable URLs; then customize the on-stream surfaces (chat, leaderboard, alerts, effects, recap).
+5. The first viewer message or command of a new statistics day automatically starts a stream by default. Choose **Live → New stream** to start manually or set a countdown.
 
 By default CommRelay listens on `127.0.0.1:17877`. The admin panel is available at `http://127.0.0.1:17877/`, and the overlay at `http://127.0.0.1:17877/overlay`.
 
+### Manual chat testing
+
+Close the app. From the extracted release folder run `.\CommRelay.exe -simulate` in Windows PowerShell, `./CommRelay -simulate` on Linux or `open CommRelay.app --args -simulate` on macOS to open the [test chat](http://127.0.0.1:17877/simulator/). For headless use, run `comm-relay-server -simulate` with the same data directory and open the logged URL. Simulation uses the profile's usual port (17877 by default). Keep your existing local OBS sources and docks.
+
+Choose Alice, Boris or Sam, type a message or command, and press Enter. The optional nickname accepts up to 64 Unicode characters, including spaces and emoji. Renaming a viewer preserves their ID and rewards. Messages use the ordinary pipeline with platform `simulator`. Real chat connectors stay off.
+
+Choose “Reset viewer” next to the actor selector to clear their progress and messages while keeping their nickname. Merged viewers cannot be reset individually. “Reset entire simulation” below the achievement form clears all test viewers, session history and contracts and starts a fresh session. Both actions require confirmation and leave the ordinary profile intact.
+
+Each launch refreshes settings, catalogs and referenced media from the ordinary profile. Simulator edits to settings and catalogs are temporary. Test viewers, XP, achievements, history and contract outcomes persist separately in `chat-simulator/`. Before the first refresh of an existing test database, a backup named `before-simulation-refresh-*.db` is saved alongside it. Close the simulator and restart without the flag to go live.
+
 ## OBS Browser Source
 
-1. In CommRelay open **Studio**: on the left, the on-stream surface list (chat, leaderboard, alerts, recap). **Add to OBS** opens Browser Source steps and all copyable URLs.
-2. Select a surface and copy **Follow active preset** from the preview — or open **Add to OBS** and copy the URL for the source you need. In OBS add a **Browser** source (chat, leaderboard, alerts, recap) or a Custom Browser Dock (message log).
+1. In CommRelay open **Studio**: on the left, the on-stream surface list (chat, leaderboard, alerts, effects, recap). **Add to OBS** opens Browser Source steps and all copyable URLs.
+2. Select a surface and copy **Follow active preset** from the preview — or open **Add to OBS** and copy the URL for the source you need. In OBS add a **Browser** source (chat, leaderboard, alerts, effects, recap) or a Custom Browser Dock (message log).
 3. The primary chat, leaderboard, alert, and recap URLs **omit** `?preset=` — the source follows the active preset. For a scene-specific look, copy the **Pinned preset** URL in **Add to OBS** or from **Preview options** (⋯) on the preview. For example, recap uses `http://127.0.0.1:17877/overlay/recap` to follow the active preset and `http://127.0.0.1:17877/overlay/recap?preset=default` to stay pinned. The leaderboard also includes `period` and, when needed, `layout` / `font_size_px`.
 4. For **Alerts** (`/overlay/alert`) add a separate Browser Source on the scene. Banner sound plays in that source — enable **Control audio via OBS** on the source to hear it in the recording and stream.
 5. Set the size for your scene layout. Size the recap source to the full canvas (for example, `1920×1080`) and place it above ordinary scene sources; keep the alert source separate. Do not add a background manually: on-stream sources are already transparent.
-6. Keep CommRelay running during the stream.
+6. In **Studio → Effects**, copy the URL and add a full-canvas Browser Source above the scene. If OBS captures audio twice, turn off **Play stream sounds in the app** in CommRelay settings.
+7. Keep CommRelay running during the stream.
 
 If you changed the port in settings, update the URL in OBS.
 
@@ -102,7 +122,7 @@ If you changed the port in settings, update the URL in OBS.
 
 In **Live**, click **Recap**, review the current stream summary, and confirm **Capture and show recap**. The first confirmation permanently stores the snapshot for that session: later messages, XP, and achievements continue to count in the current session, but the captured recap does not update and every later Show reuses it.
 
-Showing, hiding, or showing the recap again never ends the stream, creates a session, or resets counters. Starting another session still requires the separate confirmed **New stream** action. The recap dialog's **History** view provides compact summaries for the current and earlier sessions, including sessions without a captured recap; this version cannot replay a historical session on air.
+Showing, hiding, or showing the recap again never ends the stream, creates a session, or resets counters. You can disable automatic starts in **Settings → Data** and start a session manually with **New stream**. The recap dialog's **History** view provides compact summaries for the current and earlier sessions, including sessions without a captured recap; this version cannot replay a historical session on air.
 
 The `/overlay/recap` source uses the selected active or pinned preset and displays its system labels in the application language. It remains transparent while the recap is hidden. If Browser Source briefly disconnects, it restores the same visible immutable snapshot after reconnecting. A full CommRelay process restart intentionally resets visibility: the snapshot remains in history, but you must click **Show recap** again to put it on air.
 
@@ -117,7 +137,9 @@ CommRelay can show a separate chat feed directly in the OBS interface. This pane
 3. Enter a name, for example `CommRelay Messages`, and paste the copied URL.
 4. Click **Apply**, then place the new panel in a convenient part of the OBS interface.
 
-A pinned leaderboard toolbar sits above the log. It shows the authoritative on-air state and countdown and can switch the active appearance preset. In **Always visible**, it has one **Show leaderboard** switch. In **Automatic** and **On request**, it provides **Show for N seconds**, a **Pin** toggle, and **Hide**; while pinned, timed Show is unavailable but Hide remains immediate. The message body restores up to the last 100 entries and scrolls independently: new messages do not reset your position when you have scrolled up. **Delete** removes an entry from local history, the admin panel, the dock, and the active overlay. **Reward** grants an award from the **Audience** catalog — same as in Live.
+The dock has tabs for chat, tasks and approvals. Use the toolbar to control the leaderboard, stop speech and check the stream timer. Switch the active preset in Live.
+
+In **Always visible**, the leaderboard toolbar has one **Show leaderboard** switch. In **Automatic** and **On request**, it provides **Show for N seconds**, a **Pin** toggle, and **Hide**; while pinned, timed Show is unavailable but Hide remains immediate. The message body restores up to the last 100 entries and scrolls independently: new messages do not reset your position when you have scrolled up. **Delete** removes an entry from local history, the admin panel, the dock, and the active overlay. **Reward** grants an award from the **Awards** catalog — same as in Live.
 
 If the CommRelay port was changed, replace `17877` in the URL. The app must stay running during the stream. To show messages to viewers, continue using a separate **Browser** source with the `/overlay` URL.
 
@@ -131,14 +153,14 @@ Open **Studio** in the CommRelay control panel.
 | **Message TTL** | How long a message stays on screen: chips **8 s**, **20 s**, or **Until replaced** (0 — do not remove by time). A custom value is in **Advanced**. |
 | **Font size** | Text size in the overlay, from **12 to 48 px**. |
 | **Spacing** | **Comfortable** — normal padding. **Compact** — denser when many lines are on screen. |
-| **Theme** | **Default** — cards with a semi-transparent background. **Text only** — text only, no background. **Cockpit panel** — shared HUD panel. **Cockpit popups** — separate MW5 HUD pop-up messages. **G-Rebels Cockpit popups** — pop-up messages in a gold aviation HUD style. The same theme styles chat and the leaderboard. |
+| **Theme** | **Default** — cards with a semi-transparent background. **Text only** — text only, no background. **MW5 Mercs** — separate MW5 HUD pop-up messages. **G-Rebels** — pop-up messages in a gold aviation HUD style. **Polar Night** — blue frosted cards, entry snow and icy rank emblems. The selected theme styles chat, leaderboards, alerts and the stream recap. |
 | **Presets** | A named look for a scene or game: theme, limit, TTL, density, text edge, platform marker, panel, plus leaderboard automatic/fixed sizing, title, layout (`panel` / `chips`), and rank cap. An older `config.json` without presets becomes the **Default** preset. |
 | **Follow / Pinned URL** | On the selected surface — **Follow active preset** (no `?preset=`). A pinned URL with `?preset=` is in **Add to OBS** or **Preview options** (⋯). Existing sources that already include `preset` keep working. |
 | **Preview** | The surface list on the left switches the preview (**Chat / Leaderboard / Alerts / Recap**); the leaderboard uses a fictitious top-5, and Recap uses an isolated sample that never changes production. Preview backdrop (white, checkerboard, game footage, black) is in **Preview options** (⋯). |
 
 ### Leaderboard size and content
 
-Choose the global policy in **Settings → Data → Leaderboard visibility**: **Always visible**, **Automatic**, or **On request**. A fresh config defaults to a 15-second display, 300-second cooldown, 900-second changed-board reminder, and triggers after rewards or top-three changes. On request still accepts dock actions and Audience commands whose action is **Show leaderboard**; that command uses the global duration and creates no alert. **Hide** pauses automatic displays for the configured cooldown in Automatic, and ends the current display without blocking the next command in On request. An older config without the visibility block keeps the previous always-visible behavior. Manual dock pin/hide state resets when CommRelay restarts. Page visibility does not toggle the OBS source-eye control.
+Choose the global policy in **Settings → Data → Leaderboard visibility**: **Always visible**, **Automatic**, or **On request**. A fresh config defaults to a 15-second display, 300-second cooldown, 900-second changed-board reminder, and triggers after rewards or top-three changes. On request still accepts dock actions and chat commands whose action is **Show leaderboard**; that command uses the global duration and creates no alert. **Hide** pauses automatic displays for the configured cooldown in Automatic, and ends the current display without blocking the next command in On request. An older config without the visibility block keeps the previous always-visible behavior. Manual dock pin/hide state resets when CommRelay restarts. Page visibility does not toggle the OBS source-eye control.
 
 For localhost diagnostics, use `GET /api/leaderboard/visibility` and JSON `{}` with `POST /api/leaderboard/show`, `/hide`, `/pin`, or `/resume`. These control the production page, not Studio presets or OBS source visibility.
 
@@ -160,7 +182,7 @@ If published changes do not appear, check the selected preset and URL overrides,
 
 **Tip:** to compare themes, wait for several chat messages — the difference is not visible on an empty screen.
 
-For **Cockpit panel**, **Cockpit popups**, and **G-Rebels Cockpit popups** themes, panel size is set by the Browser Source size in OBS. Place the source over the desired scene area and the theme stretches to that rectangle.
+For **MW5 Mercs**, and **G-Rebels** themes, panel size is set by the Browser Source size in OBS. Place the source over the desired scene area and the theme stretches to that rectangle.
 
 **Chat should look like your stream, not a generic widget.** Need a message theme for your brand, game, or HUD style? I can make OBS styling for you. Write in [Telegram](https://t.me/mechastrider_apps/2).
 
@@ -217,6 +239,23 @@ Operator settings and characters live in `comm-relay.db`. Media stays in `overla
 
 Do not publish `config.pre-migration.json` if it contains an OAuth client secret or tokens.
 
+## Content packs in Git
+
+Open **Settings → Data → Content packs** to preview and transfer commands, greetings, characters and media, host reactions, award types, levels and achievements. Select the host section explicitly to switch the active host. Provider configuration, credentials and viewer history stay in the profile.
+
+Close CommRelay before using its installed executable against the profile. Start a v2 export in a new or empty directory. Commit the entire directory, including `pack.yaml`, the section directories with one JSON document per ID, and `media/`.
+
+```sh
+comm-relay-desktop pack export ./packs/my-stream --data-dir ./profile
+comm-relay-desktop pack validate ./packs/my-stream
+comm-relay-desktop pack import ./packs/my-stream --data-dir ./profile --dry-run
+comm-relay-desktop pack import ./packs/my-stream --data-dir ./profile --apply-host
+```
+
+Edits on both sides produce a per-record conflict. Unrelated records continue. Review both versions before choosing the source with `--resolve awards/clutch`. Removing a file keeps the profile entry. Use `--section achievements --id achievement_on_point` to include one achievement and its subject, or `--external-dependencies` to export the reference alone. Use `pack inspect`, `--json` or `pack --help` for automation. Exit 3 reports skipped conflicts or invalid records. Import v1 directly and export v2 into a separate directory. On macOS invoke the executable under `Contents/MacOS/`. The server executable also supports `pack`.
+
+To take the pack version for all selected records, enable **Import with replacement** before previewing or pass `--replace-existing` to the import command. Profile-only records are kept. `pack validate` checks the pack in a temporary profile and reports fields that need correction.
+
 ## Updating
 
 **Before launching the new version**, close CommRelay and copy the entire user-data directory, including `config.json`, `comm-relay.db`, any companion database files, and `overlay-assets`. The database holds viewers, XP, catalogs, and history; the assets folder holds images, audio, and portraits.
@@ -247,6 +286,7 @@ More on typical overlay and OBS issues on Linux: [`docs/FAQ.en.md`](docs/FAQ.en.
 
 ## Documentation and development
 
+- [Landing page source](site/) · [Publishing instructions](docs/landing.md)
 - [Technical documentation for developers](docs/development.en.md) — local development, checks, Wails builds, and the release workflow.
 - [Product concept](docs/concept.md), [interactive-system map](docs/interactive/README.md), and [roadmap](docs/roadmap.md).
 - [FAQ](docs/FAQ.en.md) — common OBS, overlay, and platform issues.
@@ -255,11 +295,11 @@ More on typical overlay and OBS issues on Linux: [`docs/FAQ.en.md`](docs/FAQ.en.
 
 - **Questions, suggestions, and feedback** — [Telegram support chat](https://t.me/mechastrider_apps/2).
 - **Source code and issues** — [GitHub](https://github.com/mechastrider/comm-relay).
-- In the admin panel: **Settings → About** (version and support links).
+- In the admin panel: **About** (version and support links).
 
 ### A message theme for your stream
 
-Built-in themes are only a starting point. If you want chat **in the style of your channel**, game, or scene, I can make an **OBS message theme** for you: colors, fonts, HUD, popups. Write in [Telegram](https://t.me/mechastrider_apps/2) — we can discuss references and what should appear on stream.
+Want your chat and alerts to match your channel or a favorite game? Get in touch on [Telegram](https://t.me/mechastrider_apps/2) or [GitHub](https://github.com/mechastrider/comm-relay/issues) to discuss colors, fonts and message styles for OBS, or a custom version of CommRelay with features for your stream. If you have a scene screenshot or design reference, include it.
 
 ## Support the author
 

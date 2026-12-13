@@ -39,12 +39,12 @@ export function useMedia(
       for (const filename of pending) void deleteAsset(filename);
       pending.clear();
     };
-    window.addEventListener("beforeunload", cleanup);
+    window.addEventListener("pagehide", cleanup);
     return () => {
       alive.current = false;
       cleanup();
       stop();
-      window.removeEventListener("beforeunload", cleanup);
+      window.removeEventListener("pagehide", cleanup);
     };
   }, []);
   const abandon = (filename: string) => {

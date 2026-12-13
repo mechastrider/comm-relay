@@ -1,0 +1,3 @@
+- [x] Add per-record import choices to the shared engine and CLI.
+- [x] Implement the Settings comparison, reversible choices and summary.
+- [x] Cover persisted acceptance, stale preview and browser interaction.

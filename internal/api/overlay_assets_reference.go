@@ -30,6 +30,15 @@ func overlayAssetReferenced(name string, cfg config.Config, viewerStore *store.S
 		return false, nil
 	}
 
+	achievements, err := viewerStore.ListAchievements()
+	if err != nil {
+		return false, err
+	}
+	for _, a := range achievements {
+		if a.IconAsset == name {
+			return true, nil
+		}
+	}
 	commands, err := viewerStore.ListCommands()
 	if err != nil {
 		return false, errors.Errorf("list commands for overlay asset reference: %w", err)

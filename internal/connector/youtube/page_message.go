@@ -32,14 +32,15 @@ func MapPageChatMessage(item innertube.LiveChatItem) bus.ChatMessage {
 	}
 
 	return bus.ChatMessage{
-		ID:          id,
-		Platform:    platformYouTube,
-		UserID:      item.UserID,
-		Username:    displayName,
-		DisplayName: displayName,
-		Message:     item.Message,
-		AvatarURL:   item.AvatarURL,
-		Badges:      item.Badges,
-		Timestamp:   ts,
+		ID:             id,
+		Platform:       platformYouTube,
+		UserID:         item.UserID,
+		Username:       displayName,
+		DisplayName:    displayName,
+		Message:        item.Message,
+		ServiceMessage: item.ServiceMessage,
+		AvatarURL:      item.AvatarURL,
+		Badges:         item.Badges,
+		Timestamp:      ts,
 	}
 }

@@ -36,12 +36,16 @@ func MapLiveChatMessage(item *youtube.LiveChatMessage) bus.ChatMessage {
 
 	message := ""
 	messageText := ""
+	room := ""
+	serviceMessage := false
 	if item.Snippet != nil {
+		room = item.Snippet.LiveChatId
 		message = item.Snippet.DisplayMessage
 		if item.Snippet.TextMessageDetails != nil {
 			messageText = item.Snippet.TextMessageDetails.MessageText
 		}
 		if item.Snippet.Type != "" && item.Snippet.Type != "textMessageEvent" {
+			serviceMessage = true
 			if message == "" {
 				message = item.Snippet.Type
 			}
@@ -73,15 +77,17 @@ func MapLiveChatMessage(item *youtube.LiveChatMessage) bus.ChatMessage {
 	}
 
 	return bus.ChatMessage{
-		ID:          id,
-		Platform:    platformYouTube,
-		UserID:      userID,
-		Username:    username,
-		DisplayName: displayName,
-		Message:     message,
-		AvatarURL:   avatarURL,
-		Badges:      badges,
-		Timestamp:   ts,
+		ID:             id,
+		Platform:       platformYouTube,
+		UserID:         userID,
+		Username:       username,
+		DisplayName:    displayName,
+		Message:        message,
+		Room:           room,
+		ServiceMessage: serviceMessage,
+		AvatarURL:      avatarURL,
+		Badges:         badges,
+		Timestamp:      ts,
 	}
 }
 

@@ -1,0 +1,93 @@
+/* Each surface keeps the geometry and responsive rules of MW5 Popups. */
+body.overlay-theme--polar-night {
+  --hud-cyan: #96dcff;
+  --hud-green: #c6e9ff;
+  --hud-amber: #ffda92;
+  --platform-twitch: #c9c4ff;
+  --platform-youtube: #ffbdc7;
+  --platform-vk: #9bdfff;
+  --platform-default: #e2efff;
+  --recap-accent: #8bcfff;
+  --recap-accent-strong: #dbf3ff;
+  --recap-secondary: #b7ceff;
+  --recap-text: #f0f8ff;
+  --recap-muted: #bdd9f3;
+  --recap-section-border: #8cbde0;
+  --recap-section-bg: rgb(10 36 78 / var(--recap-panel-opacity));
+  --polar-frost: url("/shared/polar-frost.svg");
+  --polar-glass: linear-gradient(118deg, rgb(41 97 164 / 0.38), transparent 66%);
+}
+
+body.overlay-theme--polar-night .alert-splash,
+body.overlay-theme--polar-night.leaderboard-layout--chips .leaderboard-row,
+body.overlay-theme--polar-night.leaderboard-layout--panel .leaderboard,
+body.overlay-theme--polar-night.leaderboard-content--contract .leaderboard {
+  border-color: #85bddd;
+  background: var(--polar-frost) left top / 160px 10px repeat-x,
+    var(--polar-glass), var(--overlay-panel-bg);
+  box-shadow: inset 0 -2px 0 rgb(71 125 194 / 0.36);
+}
+
+/* Keep the preset's optional chat artwork beneath a translucent blue glaze. */
+body.overlay-theme--polar-night .message {
+  border-radius: 0;
+  box-shadow: inset 0 0 55px rgb(34 96 177 / 0.42), inset 0 -2px #486e9a;
+}
+
+body.overlay-theme--polar-night .message::before {
+  inset: 0 0 auto;
+  height: 11px;
+  opacity: 1;
+  background: var(--polar-frost) left top / 160px 11px repeat-x;
+}
+
+body.overlay-theme--polar-night .message::after {
+  inset: 2px 8px auto;
+  height: 9px;
+  width: auto;
+  border: 0;
+  background: radial-gradient(circle at 9px 3px, white 1px, transparent 2px),
+    radial-gradient(circle at 32px 7px, #bdeaff 1px, transparent 2px);
+  background-size: 57px 9px;
+  opacity: 0;
+}
+
+
+body.overlay-theme--polar-night .alert-splash::before {
+  top: 2px;
+  height: 9px;
+  background: var(--polar-frost) left top / 160px 9px repeat-x;
+  opacity: 0;
+}
+
+body.overlay-theme--polar-night .recap-total::before,
+body.overlay-theme--polar-night .recap-section::before {
+  top: 0;
+  height: 10px;
+  background: var(--polar-frost) left top / 160px 10px repeat-x;
+}
+
+body.overlay-theme--polar-night .recap::before {
+  background: radial-gradient(ellipse at 86% 0, rgb(80 151 245 / 0.28), transparent 45%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body.overlay-theme--polar-night .message::after {
+    animation: polar-snow 650ms ease-out;
+  }
+
+  body.overlay-theme--polar-night .alert-splash::before {
+    transform-origin: left;
+    animation: polar-glint 850ms ease-out;
+  }
+}
+
+@keyframes polar-snow {
+  from { opacity: 0.95; transform: translateY(-4px); }
+  to { opacity: 0; transform: translate(3px, 8px); }
+}
+
+@keyframes polar-glint {
+  from { opacity: 0.9; transform: scaleX(0.06); }
+  to { opacity: 0; transform: scaleX(1); }
+}

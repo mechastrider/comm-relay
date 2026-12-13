@@ -55,3 +55,11 @@ The desktop credential controls SHALL show the credential name, saved status, an
 - **WHEN** the operator hovers or focuses the help icon next to a provider credential
 - **THEN** the field shows the setup guidance in a tooltip
 - **AND** activating the icon toggles the same guidance inline
+
+### Requirement: Credential entry follows endpoint save
+The operator SHALL be able to enter or bind a provider credential only for the saved endpoint.
+
+#### Scenario: Operator edits the endpoint
+- **WHEN** the endpoint differs from the saved address
+- **THEN** the form explains that the endpoint must be saved and withholds credential actions
+- **AND** after saving, the credential status and available actions refresh without navigation.

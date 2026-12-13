@@ -1,0 +1,467 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CommRelay · Каталог · Прототип</title>
+<style>
+:root {
+  /* Color primitives */
+  --primitive-gray-950: #08080a;
+  --primitive-gray-900: #0d0d10;
+  --primitive-gray-850: #101013;
+  --primitive-gray-800: #111114;
+  --primitive-gray-750: #151518;
+  --primitive-gray-700: #171719;
+  --primitive-gray-650: #202025;
+  --primitive-gray-600: #242428;
+  --primitive-gray-550: #28282c;
+  --primitive-gray-500: #2e2e34;
+  --primitive-gray-450: #333338;
+  --primitive-gray-400: #3a3a3e;
+  --primitive-gray-350: #444448;
+  --primitive-gray-300: #66666c;
+  --primitive-gray-200: #8c8c93;
+  --primitive-gray-150: #98989f;
+  --primitive-gray-100: #d9d9dd;
+  --primitive-gray-50: #f0f3f4;
+  --primitive-orange-500: #ff7627;
+
+  --primitive-amber-500: #d4a017;
+  --primitive-amber-700: #8a6a10;
+  --primitive-green-500: #33cc66;
+  --primitive-green-700: #1c6e3a;
+  --primitive-red-500: #ff6268;
+  --primitive-red-700: #962428;
+  --primitive-yellow-500: #ffcc00;
+  --primitive-blue-500: #2f5f8f;
+
+  /* Typography */
+  --primitive-font-mono: Consolas, "Courier New", monospace;
+  --primitive-font-size-2xs: 9px;
+  --primitive-font-size-xs: 10px;
+  --primitive-font-size-sm: 11px;
+  --primitive-font-size-md: 12px;
+  --primitive-font-size-lg: 14px;
+  --primitive-font-size-xl: 18px;
+
+  /* Spacing */
+  --primitive-space-1: 4px;
+  --primitive-space-2: 6px;
+  --primitive-space-3: 8px;
+  --primitive-space-4: 10px;
+  --primitive-space-5: 12px;
+  --primitive-space-6: 14px;
+  --primitive-space-7: 16px;
+  --primitive-space-8: 20px;
+
+  /* Radius */
+  --primitive-radius-sm: 2px;
+  --primitive-radius-md: 3px;
+
+  /* Shadow */
+  --primitive-shadow-lg: 0 22px 42px rgba(0, 0, 0, 0.36);
+
+  /* Motion */
+  --primitive-duration-fast: 120ms;
+  --primitive-duration-normal: 160ms;
+  --primitive-ease-standard: ease;
+}
+:root {
+  color-scheme: dark;
+
+  /* Semantic surfaces */
+  --color-bg-app: var(--primitive-gray-700);
+  --color-bg-elevated: var(--primitive-gray-600);
+  --color-bg-raised: var(--primitive-gray-500);
+  --color-bg-sunken: var(--primitive-gray-900);
+  --color-bg-inset: var(--primitive-gray-950);
+
+  /* Semantic text */
+  --color-brand-primary: var(--primitive-gray-50);
+  --color-brand-accent: var(--primitive-orange-500);
+  --color-text-primary: var(--primitive-gray-100);
+  --color-text-secondary: var(--primitive-gray-150);
+  --color-text-muted: var(--primitive-gray-150);
+  --color-text-accent: var(--primitive-amber-500);
+  --color-text-success: var(--primitive-green-500);
+  --color-text-warning: var(--primitive-yellow-500);
+  --color-text-danger: var(--primitive-red-500);
+  --color-text-info: #d8ecff;
+
+  /* Semantic borders */
+  --color-border-default: var(--primitive-gray-350);
+  --color-border-strong: var(--primitive-gray-300);
+  --color-border-subtle: var(--primitive-gray-850);
+  --color-border-accent: var(--primitive-amber-700);
+  --color-border-success: var(--primitive-green-700);
+  --color-border-danger: var(--primitive-red-700);
+  --color-border-info: var(--primitive-blue-500);
+
+  /* Semantic status */
+  --color-focus-ring: var(--primitive-green-500);
+  --color-status-success: var(--primitive-green-500);
+  --color-status-warning: var(--primitive-yellow-500);
+  --color-status-danger: var(--primitive-red-500);
+
+  /* Legacy aliases (existing workspace CSS) */
+  --panel-bg: var(--color-bg-app);
+  --surface: var(--color-bg-elevated);
+  --surface-raised: var(--color-bg-raised);
+  --surface-dark: var(--color-bg-sunken);
+  --surface-darker: var(--color-bg-inset);
+  --border: var(--color-border-default);
+  --border-strong: var(--color-border-strong);
+  --border-dark: var(--color-border-subtle);
+  --text: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --subtle: var(--color-text-muted);
+  --amber: var(--color-text-accent);
+  --amber-dim: var(--color-border-accent);
+  --focus: var(--color-focus-ring);
+  --danger: var(--color-status-danger);
+  --success: var(--color-status-success);
+  --warning: var(--color-status-warning);
+  --shadow: var(--primitive-shadow-lg);
+  --mono: var(--primitive-font-mono);
+
+  /* Density */
+  --control-min-height: 38px;
+  --control-min-height-compact: var(--control-min-height);
+  --touch-target-min: var(--control-min-height);
+  --control-font-size: var(--primitive-font-size-md);
+  --control-padding-inline: var(--primitive-space-5);
+  --field-font-size: var(--primitive-font-size-lg);
+  --heading-panel-size: var(--primitive-font-size-lg);
+  --heading-section-size: var(--primitive-font-size-md);
+  --section-gap: var(--primitive-space-5);
+  --touch-target-narrow: 44px;
+  --sidebar-width-expanded: 196px;
+  --sidebar-width-collapsed: 64px;
+  --sidebar-icon-size: 20px;
+
+  font-family: var(--mono);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18px 18px, var(--primitive-gray-450) 1.5px, transparent 2px),
+    radial-gradient(circle at calc(100% - 18px) 18px, var(--primitive-gray-450) 1.5px, transparent 2px),
+    radial-gradient(circle at 18px calc(100% - 18px), var(--primitive-gray-450) 1.5px, transparent 2px),
+    radial-gradient(circle at calc(100% - 18px) calc(100% - 18px), var(--primitive-gray-450) 1.5px, transparent 2px),
+    var(--panel-bg);
+  background-size: 100% 100%;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+/* Buttons */
+.btn-physical,
+.button-secondary,
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-top-color: var(--border-strong);
+  border-left-color: var(--border-strong);
+  border-bottom-color: var(--border-dark);
+  border-right-color: var(--border-dark);
+  border-radius: var(--primitive-radius-sm);
+  background: linear-gradient(180deg, var(--primitive-gray-400) 0%, var(--primitive-gray-550) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  transition:
+    background var(--primitive-duration-fast) var(--primitive-ease-standard),
+    border-color var(--primitive-duration-fast) var(--primitive-ease-standard),
+    box-shadow var(--primitive-duration-fast) var(--primitive-ease-standard),
+    color var(--primitive-duration-fast) var(--primitive-ease-standard);
+  user-select: none;
+}
+
+.btn-physical,
+.button-secondary {
+  min-height: var(--control-min-height);
+  min-width: var(--touch-target-min);
+  padding: var(--primitive-space-2) var(--control-padding-inline);
+  font-size: var(--control-font-size);
+  line-height: 1.4;
+  gap: var(--primitive-space-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.btn-physical:hover:not(:disabled),
+.button-secondary:hover:not(:disabled),
+.icon-btn:hover:not(:disabled) {
+  color: var(--amber);
+  border-top-color: color-mix(in srgb, var(--amber) 72%, var(--border-strong));
+  border-left-color: color-mix(in srgb, var(--amber) 72%, var(--border-strong));
+  border-bottom-color: var(--amber-dim);
+  border-right-color: var(--amber-dim);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.btn-physical:active:not(:disabled),
+.button-secondary:active:not(:disabled),
+.icon-btn:active:not(:disabled) {
+  border-top-color: var(--border-dark);
+  border-left-color: var(--border-dark);
+  border-bottom-color: var(--border-strong);
+  border-right-color: var(--border-strong);
+  background: linear-gradient(180deg, var(--primitive-gray-550) 0%, var(--primitive-gray-400) 100%);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.btn-physical:has(input:disabled),
+.btn-physical:disabled,
+.button-secondary:disabled,
+.btn-physical.state-busy,
+.button-secondary.state-busy,
+.icon-btn:disabled,
+.icon-btn.state-busy {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.btn-physical:focus-visible,
+.button-secondary:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.btn-start,
+.btn-physical.btn-start {
+  border-color: var(--color-border-success);
+  color: var(--success);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--success) 10%, var(--primitive-gray-400)), var(--primitive-gray-550));
+}
+
+.btn-physical.btn-start:hover:not(:disabled) {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.btn-danger,
+.btn-physical.btn-danger {
+  border-color: var(--color-border-danger);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--danger) 12%, var(--primitive-gray-400)), var(--primitive-gray-550));
+  color: #ffd2d5;
+}
+
+.btn-danger:hover:not(:disabled),
+.btn-physical.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: #fff;
+}
+body{background:var(--panel-bg);font-size:14px;min-height:0}button{cursor:pointer;color:inherit}input,select,textarea{width:100%;border:1px solid var(--border-strong);background:var(--surface-dark);min-height:38px;border-radius:2px;color:var(--primitive-gray-50);padding:8px 10px}textarea{resize:vertical;display:block}input[type=checkbox]{min-height:0;width:17px;height:17px;accent-color:var(--success);margin:0}input[type=range]{accent-color:var(--amber);padding:0}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px}h1,h2,h3,p{margin:0}h1{font-size:18px}h2{font-size:16px}h3,.cap,label span,summary{font-size:12px;letter-spacing:1px;font-weight:bold;text-transform:uppercase}
+small,.hint{color:#b4b4bd;font-size:13px}b,h1,h2{color:#f0f3f4}em,.gold{font-style:normal;color:#ffce55}.ok{color:var(--success)}.error{color:#ff979a}
+#app{height:100dvh;max-width:1550px;margin:auto;display:flex;flex-direction:column}
+header,nav,.task,.bar,.row,footer,.check{display:flex;align-items:center;gap:10px}
+header{padding:10px 18px;justify-content:space-between;background:#101013;border-bottom:1px solid var(--border)}
+.logo{font-size:18px;font-weight:900;color:#f0f3f4;letter-spacing:1px}.logo i{color:var(--color-brand-accent);font-style:normal}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--border);border-bottom:1px solid var(--border)}
+nav button,.mode{border:none;background:var(--surface);padding:12px 4px;box-shadow:inset 0 -3px transparent}
+nav button b{font-weight:400;color:#acacb3;margin-right:8px}
+nav button:hover,.mode:hover,.item:hover{background:#333338}
+nav [aria-pressed=true],.mode[aria-pressed=true]{color:#ffcf55;background:#352d1d;box-shadow:inset 0 -3px var(--amber)}
+nav [aria-pressed=true] b{color:#ffcf55}
+.task{background:#1e1e21;justify-content:space-between;padding:10px 18px;border-bottom:1px solid var(--border);font-size:13px}
+.task strong{color:#ffce55}.trial{border:1px solid var(--border-strong);background:transparent;padding:6px 12px;white-space:nowrap;min-height:38px}
+main{flex:1;min-height:0;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.bar{justify-content:space-between;flex-wrap:wrap}.row{flex-wrap:wrap}.mode{padding:9px 14px;min-height:38px;font-size:13px}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(265px,31%) minmax(0,1fr);gap:14px}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:3px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.box>.bar,.box>footer,.head{padding:12px 16px;background:#28282c;border-bottom:1px solid var(--border)}
+.box>footer{border-top:1px solid var(--border);border-bottom:none;justify-content:end;flex-wrap:wrap}
+footer span{margin-right:auto;font-size:13px}
+.scroll{overflow:auto;min-height:0;flex:1;padding:16px;scrollbar-color:#606066 transparent}
+.stack{display:flex;flex-direction:column;gap:14px}.stack>*{flex-shrink:0}
+.item{display:block;width:100%;background:#202025;border:0;border-bottom:1px solid #3a3a3e;border-left:3px solid transparent;text-align:left;padding:13px 15px;overflow-wrap:anywhere}
+.item small{display:block;margin-top:3px}.item[aria-current=true]{background:#352e20;border-left-color:var(--amber)}.item[aria-current=true] b{color:#ffcf55}
+.list{padding:0}.list button:focus-visible{outline-offset:-3px}
+label span{display:block;margin-bottom:5px}.check{flex-direction:row;cursor:pointer}.check span{margin:0}.group,details{border:1px solid #48484f;border-radius:3px;padding:14px}summary{cursor:pointer}details[open] summary{margin-bottom:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.single{width:min(920px,100%);align-self:center;flex:1}.stretch{flex:1}
+dialog{color:inherit;background:var(--surface);border:1px solid var(--border-strong);padding:0;box-shadow:var(--shadow);width:min(665px,95vw);max-height:94dvh;max-width:100%;border-radius:3px}
+dialog::backdrop{background:#060608bc}dialog .box{max-height:90dvh}#prompt{width:min(500px,92vw);padding:20px}#prompt p{margin:14px 0 20px}
+.preview{display:flex;flex-direction:column;gap:12px;justify-content:center;align-items:center;overflow:auto;background:repeating-conic-gradient(#1b1b20 0 25%,#202025 0 50%) 0/24px 24px;min-height:130px;padding:16px}
+.bubble{padding:14px;width:min(450px,100%);border-left:3px solid var(--amber);overflow-wrap:anywhere}.portrait{width:84px;aspect-ratio:1;display:grid;place-items:center;font-size:32px;background:#383124;border:1px solid var(--amber-dim);color:#ffc840;border-radius:50%}
+.log{display:grid;grid-template-columns:90px 1fr 2fr 95px;align-items:center;gap:8px;padding:14px;border-bottom:1px solid var(--border)}.log:nth-child(even){background:#202025}
+#notice{color:#77de94}.empty{padding:24px;color:#c5c5ce}
+@media(min-width:761px){.onlySmall{display:none}.reverse{grid-template-columns:minmax(0,1fr) minmax(290px,35%)}}
+@media(max-width:760px){
+:root{--control-min-height:44px}header{padding:6px 10px}.logo{font-size:15px}header small{font-size:11px}nav{grid-template-columns:repeat(3,1fr)}nav button,.mode,.trial{font-size:12px;padding:6px;min-height:44px}nav button b{display:none}
+.task{padding:6px 10px;font-size:12px;gap:4px}main{padding:8px;gap:8px}.split,.two{grid-template-columns:minmax(0,1fr)}.two{gap:10px}.wide{display:none!important}.box>.bar,.box>footer,.head,.scroll{padding:10px}.list{padding:0}.box>footer{gap:6px;justify-content:space-between}footer span{width:100%}.btn-physical{padding:5px 8px;letter-spacing:0;font-size:12px}h1,h2{font-size:15px}.bar{gap:6px}.row{gap:6px}.log{grid-template-columns:1fr 1fr;padding:10px}.group{padding:10px}.reverse{grid-template-rows:30% minmax(0,1fr)}.preview{min-height:0;padding:6px}input,select{min-height:44px}.stack{gap:10px}}
+@media(max-height:610px){body{overflow:auto}#app{height:680px}dialog .box{max-height:90dvh}}
+#right h2{flex:1;min-width:0;overflow-wrap:anywhere;max-height:65px;overflow:auto}#note{color:#7bdf97;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#note:empty{display:none}#prompt{width:min(590px,94vw);overflow-wrap:anywhere}.task .check{color:#ffcb6b;flex-shrink:0}#left .head{gap:9px}.task{flex-wrap:wrap}#prompt .row button{flex:auto}#prompt .row{gap:6px}#fields [aria-invalid=true]{outline-color:var(--danger)}@media(max-width:760px){.task{gap:6px}.task .check{flex-shrink:1}.task>div{display:none}.check{min-height:32px}#right h2{font-size:14px}#right .bar{flex-wrap:nowrap}}</style>
+<body><div id="app"></div><dialog aria-label="Редактор правила" id="modal"></dialog><dialog id="prompt" aria-labelledby="question"></dialog>
+<script>
+const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),ask=$('#prompt')
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const rules=[['Первый рейд','рейд|налёт','Поприветствуй гостей канала и спроси, откуда они пришли.'],['Хорошая игра','gg|гг','Поздравь команду с хорошей игрой.'],['Вопрос о стриме','когда|сколько\nстрим|эфир','Расскажи о расписании эфиров.'],['Спасибо за помощь','спасибо|благодарю','Коротко ответь зрителю.'],['Пауза на чай','чай|кофе','Предложи зрителям сделать перерыв.'],['Прощание','пока|до встречи','Попрощайся со зрителем.']].map(([name,words,role],i)=>({name,words,role,who:i===1?'Маяк':'Текущий ведущий',enabled:i!==4,typo:false}))
+const btn=(a,t,c='',extra='')=>`<button type="button" class="btn-physical ${c}" data-a="${a}" ${extra}>${t}</button>`
+const choice=(a,label,on)=>`<button type="button" class="mode" data-a="${a}" aria-pressed="${on}">${label}</button>`
+function field(key,title,kind='text',help=''){
+ const v=draft[key],attr=`data-k="${key}" id="k-${key}"`,val=safe(v)
+ let widget=kind==='area'?`<textarea ${attr} rows="2" required>${val}</textarea>`:Array.isArray(kind)?`<select ${attr}>${kind.map(x=>`<option ${v===x?'selected':''}>${x}</option>`).join('')}</select>`:kind==='check'?`<input type="checkbox" ${attr} ${v?'checked':''}>`:`<input type="${kind}" ${attr} value="${val}" required ${kind==='range'?(key==='size'?'min=12 max=48':'min=0 max=100'):key==='port'?'min=1 max=65535':''}>`
+ return kind==='check'?`<label class="check">${widget}<span>${title}</span></label>`:`<label><span>${title}</span>${widget}${help?`<small>${help}</small>`:''}</label>`
+}
+
+const small=matchMedia('(max-width:760px)')
+const blank={name:'',words:'',role:'',who:'Текущий ведущий',enabled:true,typo:false}
+let selected=rules[0],origin=selected,draft={...selected},show=!small.matches,query='',busy=false,fail=false,notice='',next,decision
+const dirty=()=>!!draft&&JSON.stringify(draft)!==JSON.stringify(origin)
+const visible=()=>rules.filter(r=>r.name.toLowerCase().includes(query.trim().toLowerCase()))
+const act=a=>$(`[data-a="${a}"]`)
+app.innerHTML=`<header><div class="logo">COMM-<i>RELAY</i></div><small>Макет · Только в этой вкладке</small></header>
+<div class="task"><div><strong>Попробуйте.</strong> Измените правило и выберите другое. Проверьте переход при ошибке.</div><label class="check"><input id="fail" type="checkbox">Ошибка при следующем сохранении</label></div>
+<main><div class="bar"><h1>Реакции на слова</h1><small id="count"></small></div>
+<div class="split"><section id="left" class="box"><div class="head stack">${btn('add','+ Создать правило')}<input type="search" aria-label="Поиск правил" id="search" placeholder="Поиск по названию"></div><div class="scroll list" id="items"></div></section><section id="right" class="box"></section></div><div role="status" id="note"></div></main>`
+function list(){
+ const y=$('#items').scrollTop,v=visible()
+ $('#items').innerHTML=v.map(r=>`<button type="button" class="item" aria-current="${r===selected&&origin!==blank}" data-a="pick-${rules.indexOf(r)}"><b>${safe(r.name)}</b><small>${r.enabled?'Вкл.':'Выкл.'} · ${safe(r.words.replaceAll('|',' / ').replaceAll('\n',' + '))}</small></button>`).join('')||`<div class="empty">${rules.length?'Нет совпадений. Измените запрос.':'Правил пока нет. Создайте первое.'}</div>`
+ $('#items').scrollTop=y
+ $('#count').textContent='Показано '+v.length+' из '+rules.length
+ $('#left').classList.toggle('wide',show)
+ $('#right').classList.toggle('wide',!show)
+ act('add').disabled=origin===blank
+}
+function status(err=''){
+ $('#note').textContent=notice
+ if(!draft)return
+ const s=$('#state')
+ s.textContent=err||(busy?'Сохранение…':dirty()?'Есть изменения':origin===blank?'Черновик':'Без изменений')
+ s.className=err?'error':dirty()?'gold':'hint'
+ act('save').disabled=!dirty()||busy
+ act('undo').disabled=(!dirty()&&origin!==blank)||busy
+ if(act('delete'))act('delete').disabled=busy
+}
+function draw(){
+ list()
+ $('#right').innerHTML=!draft?'<p class="empty">Выберите правило или создайте новое.</p>':`<div class="bar">${btn('back','← К списку','onlySmall')}<h2>${origin===blank?'Новое правило':safe(origin.name)}</h2>${origin===blank?'':btn('delete','Удалить','btn-danger')}</div>
+ <div class="scroll stack" id="fields">${field('name','Название правила')}${field('words','Слова и фразы','area','Каждая строка — обязательная группа. Варианты разделяйте знаком |.')}${field('who','Кто ответит',['Текущий ведущий','Маяк','Луна','Архивариус'])}${field('role','Что сказать в ответ','area')}<div class="row">${field('typo','Учитывать опечатки','check')}${field('enabled','Включено','check')}</div></div>
+ <footer><span role="status" id="state"></span>${btn('undo',origin===blank?'Отменить создание':'Отменить изменения')}${btn('save','Сохранить','btn-start')}</footer>`
+ status()
+}
+function focusList(){
+ let row=$('.item[aria-current=true]')||$('.item')
+ if(row){row.focus({preventScroll:true});row.scrollIntoView({block:'nearest'})}else (rules.length?$('#search'):act('add')).focus()
+}
+function openRecord(r,expanded=true){
+ if(r!==blank)selected=r
+ origin=r;draft=r?{...r}:null;show=expanded&&!!r;draw()
+ if(show)$('#k-name').focus();else focusList()
+}
+function promptUser(title,text,destructive,fn,offerSave=false){
+ decision=fn
+ ask.innerHTML=`<h2 id="question">${title}</h2><p>${safe(text)}</p><div class="row">${btn('stay',offerSave?'Остаться':'Назад')}${btn('discard',destructive,'btn-danger')}${offerSave?btn('continue','Сохранить и перейти','btn-start'):''}</div>`
+ ask.showModal()
+}
+function leave(fn,destination){
+ if(!dirty())return fn()
+ promptUser('Есть несохранённые изменения',`Сейчас открыто правило «${draft.name||'Без названия'}». ${destination}`,'Перейти без сохранения',fn,true)
+}
+function validate(){
+ for(let x of document.querySelectorAll('#fields [required]')){
+  x.setCustomValidity(!x.value.trim()?'Заполните поле':x.dataset.k==='name'&&rules.some(r=>r!==origin&&r.name.toLowerCase()===x.value.trim().toLowerCase())?'Это название уже занято':'')
+  if(!x.checkValidity()){x.setAttribute('aria-invalid','true');x.focus();x.reportValidity();status(x.validationMessage);return false}
+ }
+ return true
+}
+async function save(fn){
+ if(!validate())return
+ busy=true;notice='';app.inert=true;status()
+ await new Promise(resolve=>setTimeout(resolve,450))
+ app.inert=false;busy=false
+ if($('#fail').checked){$('#fail').checked=false;status('Ошибка. Правки на месте.');act('save').focus();return}
+ const y=$('#fields').scrollTop
+ draft.name=draft.name.trim()
+ if(origin===blank){selected={...draft};rules.push(selected);origin=selected}
+ else Object.assign(origin,draft)
+ notice='Сохранено в макете · '+origin.name
+ if(!visible().includes(origin))notice+=' · Скрыто фильтром'
+ if(fn)return fn()
+ draw();$('#fields').scrollTop=y
+ $('.item[aria-current=true]')?.scrollIntoView({block:'nearest'})
+ $('#right h2').tabIndex=-1;$('#right h2').focus({preventScroll:true})
+}
+function remove(){
+ let v=visible(),i=v.indexOf(selected)
+ rules.splice(rules.indexOf(selected),1)
+ v=visible();notice='Правило «'+selected.name+'» удалено из макета'
+ openRecord(v[Math.min(Math.max(0,i),v.length-1)]||null,!small.matches)
+ if(!small.matches)focusList()
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('button[data-a]')?.dataset.a
+ if(!a||busy)return
+ if(ask.open){
+  let fn=decision;ask.close()
+  if(a==='discard')fn()
+  if(a==='continue')save(fn)
+  return
+ }
+ notice='';$('#note').textContent=''
+ if(a.startsWith('pick-')){
+  const r=rules[Number(a.slice(5))]
+  if(r===origin&&show)return
+  leave(()=>openRecord(r),`Перейти к правилу «${r.name}»?`)
+ }
+ if(a==='add')leave(()=>openRecord(blank),'Перейти к созданию нового правила?')
+ if(a==='back')leave(()=>openRecord(selected,false),'Вернуться к списку?')
+ if(a==='save')save()
+ if(a==='undo'){
+  let fn=()=>openRecord(selected,origin!==blank||!small.matches)
+  if(dirty())promptUser(origin===blank?'Отменить создание?':'Отменить изменения?',`Введённые данные для «${draft.name||'Без названия'}» будут потеряны.`,'Отменить правки',fn)
+  else fn()
+ }
+ if(a==='delete')promptUser('Удалить правило?',`Правило «${origin.name}» будет удалено из макета.${dirty()?' Несохранённые правки тоже будут потеряны.':''}`,'Удалить правило',remove)
+})
+document.addEventListener('input',e=>{
+ const x=e.target
+ if(x.id==='search'){query=x.value;list();$('#items').scrollTop=0;return}
+ if(!x.dataset.k)return
+ draft[x.dataset.k]=x.type==='checkbox'?x.checked:x.value
+ x.setCustomValidity('');x.removeAttribute('aria-invalid');notice='';status()
+})
+window.addEventListener('beforeunload',e=>{if(dirty()||busy){e.preventDefault();e.returnValue=true}})
+draw()
+</script></body></html>

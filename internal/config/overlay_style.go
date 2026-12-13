@@ -94,6 +94,10 @@ func defaultOverlayStyleForTheme(theme string) OverlayStyleConfig {
 		style.TextEdge = OverlayTextEdgeOutline
 	case OverlayThemeCockpitPanel:
 		style.PanelOpacity = 0
+	case OverlayThemePolarNight:
+		style.PanelColor = "#081b38"
+		style.PanelOpacity = 0.76
+		style.PlatformMarker = OverlayPlatformMarkerBoth
 	case OverlayThemeCockpitPopups, OverlayThemeGRebelsPopups:
 		style.PlatformMarker = OverlayPlatformMarkerBoth
 		style.PanelOpacity = 0
@@ -110,7 +114,7 @@ func defaultRecapPanelOpacityForTheme(theme string) float64 {
 		return 0.58
 	case OverlayThemeCockpitPanel:
 		return 0.70
-	case OverlayThemeCockpitPopups:
+	case OverlayThemeCockpitPopups, OverlayThemePolarNight:
 		return 0.76
 	case OverlayThemeGRebelsPopups:
 		return 0.78
