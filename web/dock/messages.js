@@ -1,3 +1,4 @@
+import { mountTimer } from "/shared/stream-timer.js";
 import {setChatHidden} from "/shared/chat-visibility.js";
 import { forceSpeech, remainingLabel, isSpeechCooldown } from "/shared/speech-cooldown.js";
 import { aiSeverity } from "/shared/ai-status.js";
@@ -176,6 +177,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   function applyDockLocale(locale) {
     const next = locale === "en-GB" ? "en-GB" : "ru-RU";
     setLocale(next);
+    timerPanel.tick();
     applyDomTranslations(document);
     visibilityFilter.querySelector("optgroup").label = t("chat.visibilityFilter");
     if (emptyState) {
@@ -193,6 +195,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   }
 
   let timeLocale = "ru-RU";
+  const timerPanel = mountTimer(document.querySelector(".stream-timer"), t);
   applyDockLocale(timeLocale);
   let timeFormatter = createTimeFormatter(timeLocale);
 
@@ -865,6 +868,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     socket = nextSocket;
 
     nextSocket.addEventListener("open", function () {
+      timerPanel.connect(true);
       reconnectDelayMs = INITIAL_RECONNECT_MS;
       aiStates.clear();
       reviewPanels.clear();
@@ -875,6 +879,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     nextSocket.addEventListener("message", function (event) {
       try {
         const wire = JSON.parse(event.data);
+        if (wire?.type === "stream_timer_changed") void timerPanel.refresh();
         if(wire?.type==="hidden_chat_updated"){if(includesHidden())void loadRecentMessages();}
         else if (wire && wire.type === "message_deleted") {
           removeMessage(wire.platform, wire.id);
@@ -901,6 +906,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     });
     nextSocket.addEventListener("close", function () {
       if (socket === nextSocket) {
+        timerPanel.connect(false);
         socket = null;
       }
       scheduleReconnect();
@@ -909,6 +915,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   }
 
   window.addEventListener("beforeunload", function () {
+    timerPanel.destroy();
     shouldRun = false;
     if (reconnectTimer !== null) {
       window.clearTimeout(reconnectTimer);

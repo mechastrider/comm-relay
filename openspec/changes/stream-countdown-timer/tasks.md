@@ -9,9 +9,9 @@
 > **Allowed fallout** Fixtures, migration, tests and translations.
 > **Blocked** Changes to session eligibility or content transfer.
 
-- [ ] 1.1 Backend — migrate singleton state and test upgrade, reopen, simulator reset and rollback.
-- [ ] 1.2 Backend — validate optional timer input, implement snapshot reads and seed both session paths with legacy request tests.
-- [ ] 1.3 Frontend — implement remembered setup, hold and manual five-minute controls, finish preview, cancellation and dialog tests.
+- [x] 1.1 Backend — migrate singleton state and test upgrade, reopen, simulator reset and rollback.
+- [x] 1.2 Backend — validate optional timer input, implement snapshot reads and seed both session paths with legacy request tests.
+- [x] 1.3 Frontend — implement remembered setup, hold and manual five-minute controls, finish preview, cancellation and dialog tests.
 
 ## Slice: Manage time during the show
 
@@ -22,13 +22,13 @@
 > **Allowed fallout** Diagnostics, cache versions, localized strings, tests and docs.
 > **Blocked** Viewer output, OBS control, signing and publication.
 
-- [ ] 2.1 Backend — implement guarded live actions and test simultaneous edits, invalid requests and overtime.
-- [ ] 2.2 Backend — publish post-commit invalidations including auto-start and verify logs and pipeline drop counters.
-- [ ] 2.3 Frontend — share balance calculation, threshold tests, snapshot refresh and stale-state recovery.
-- [ ] 2.4 Frontend — add global header controls and verify accessible actions and errors against existing toolbar controls.
-- [ ] 2.5 Frontend — add pinned dock controls and test narrow layouts, tab switches and leaderboard independence.
-- [ ] 2.6 Frontend — add Playwright coverage for two surfaces, reconnects and conflict recovery.
-- [ ] 2.7 Docs — document usage, add Russian Unreleased notes and sync implemented OpenSpec deltas at closeout.
+- [x] 2.1 Backend — implement guarded live actions and test simultaneous edits, invalid requests and overtime.
+- [x] 2.2 Backend — publish post-commit invalidations including auto-start and verify logs and pipeline drop counters.
+- [x] 2.3 Frontend — share balance calculation, threshold tests, snapshot refresh and stale-state recovery.
+- [x] 2.4 Frontend — add global header controls and verify accessible actions and errors against existing toolbar controls.
+- [x] 2.5 Frontend — add pinned dock controls and test narrow layouts, tab switches and leaderboard independence.
+- [x] 2.6 Frontend — add Playwright coverage for two surfaces, reconnects and conflict recovery.
+- [x] 2.7 Docs — document usage, add Russian Unreleased notes and sync implemented OpenSpec deltas at closeout.
 
 ## Gate: qa
 
@@ -38,7 +38,7 @@
 
 ## Gate: review
 
-- [ ] R.1 Review the fresh diff for atomic transitions, stale clients, privacy and keyboard access. Resolve critical findings and rerun affected checks.
+- [x] R.1 Review the fresh diff for atomic transitions, stale clients, privacy and keyboard access. Resolve critical findings and rerun affected checks.
 
 ## Gate: distribution-readiness
 

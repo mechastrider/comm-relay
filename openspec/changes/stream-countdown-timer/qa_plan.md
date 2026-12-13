@@ -38,3 +38,11 @@ Run verification commands in tasks.md. Use injected clocks and isolated profiles
 ## Evidence and Explicit Skips
 
 Record OS, build, OBS version, screenshots, command outcomes and untested environments. Skip native notifications and audio playback tests because the reminder is visual only.
+
+## Implementation evidence
+
+- The SQLite 38 upgrade fixture verifies the previous session and pre-migration backup. An injected insert failure rolls back the entire transition. Store tests cover simultaneous extensions, reopening, automatic rollover and simulator reset.
+- The API suite covers legacy starts, invalid durations, live edits, stale revisions and WebSocket drops. Targeted Go race tests passed.
+- Playwright exercised the embedded server in Chromium, Firefox and WebKit, including restart, disabled setup, remembered duration, late start, synchronized color and dock extension. Chromium also exercised conflicting edits.
+- Compared the Live header and New stream dialog at 1260 and 375 pixels with existing history, diagnostics and title controls. Checked the messages dock at 280, 320 and 525 pixels alongside the leaderboard. Reduced narrow toolbar spacing after the first pass.
+- Native OBS and packaged desktop sessions on Windows, macOS and Linux remain unverified. Browser engine results cover the web surfaces only. Verify distribution rollback with the matching previous binary and profile before release.

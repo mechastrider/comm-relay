@@ -130,6 +130,7 @@ func (v *ViewerIngest) startStreamOnNewDay(ctx context.Context, now time.Time, r
 		_, err = start()
 	}
 	if started {
+		v.hub.timerChanged()
 		clog.Info(ctx, "stream started on first activity of new stats day", slog.String("stats_day", store.DayKey(now, resetHour)))
 		if v.ai != nil {
 			v.ai.CancelAll(ctx, "new_stream")
