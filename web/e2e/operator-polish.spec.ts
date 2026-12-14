@@ -117,7 +117,9 @@ test("leaderboard ranking stays top aligned across themes and rectangles", { tag
           if (!child) return false;
           const bounds = element.getBoundingClientRect();
           const expectedTop = bounds.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
-          return style.justifyContent === "flex-start" && Math.abs(child.getBoundingClientRect().top - expectedTop) < 2;
+          // Chromium serializes flex-start as flow-start for this column.
+          const aligned = style.justifyContent === "flex-start" || style.justifyContent === "flow-start";
+          return aligned && Math.abs(child.getBoundingClientRect().top - expectedTop) < 2;
         })).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
       }
