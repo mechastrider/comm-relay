@@ -220,7 +220,7 @@ Before reporting a task as done:
 
 ## Cursor Cloud specific instructions
 
-CommRelay is a **single Go binary** at runtime — no Docker or Node runtime; SQLite is embedded. Frontend builds require Node 24+. The VM needs **Go 1.27.1+** (see `go.mod`).
+CommRelay is a **single Go binary** at runtime — no Docker or Node runtime; SQLite is embedded. Frontend builds require Node 24+. The VM needs **Go 1.27.5+** (see `go.mod`).
 
 ### Dependencies and checks
 
@@ -229,7 +229,7 @@ Standard commands from the repo root (documented in **Completion Checklist** abo
 - Refresh modules: `go mod download`
 - Tests: `go test ./...` (use `-race` when changing concurrency)
 - Build: `npm ci && npm run build`, then `go build -o comm-relay ./cmd/comm-relay-server` or `go build ./...`
-- **golangci-lint** v2.13.2: `golangci-lint run ./...` (install: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2`)
+- **golangci-lint** v2.16.0: `golangci-lint run ./...` (install: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0`)
 - **Frontend** (React admin and static OBS surfaces): `npm ci && npm run typecheck && npm run lint` (Node 24+; config: `eslint.config.js`)
 
 ### Running the server
