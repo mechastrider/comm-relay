@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 env:
-  WAILS_VERSION: v2.16.0
+  WAILS_VERSION: v2.17.2
   WAILS_PROJECT_DIR: cmd/comm-relay-desktop
   WAILS_BIN_DIR: cmd/comm-relay-desktop/build/bin
 
@@ -48,7 +48,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.13.2
+          version: v2.16.0
 
       - name: Resolve release version
         id: version

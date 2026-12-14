@@ -205,50 +205,52 @@ func New(opts Options) (*App, error) {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	mgr := runnable.Manager().ShutdownTimeout(10 * time.Second)
+	const shutdownTimeout = 10 * time.Second
+	mgr := runnable.NewManager(
+		runnable.ProcessShutdownTimeout(shutdownTimeout),
+		runnable.ServiceShutdownTimeout(shutdownTimeout),
+	)
 	mgr.RegisterService(
-		runnable.Func(aiMessages.Run).Name("ai-messages"),
-		runnable.Func(visibilityController.Run).Name("leaderboard-visibility"),
-		runnable.Func(func(ctx context.Context) error {
+		runnable.Named("ai-messages", runnable.Func(aiMessages.Run)),
+		runnable.Named("leaderboard-visibility", runnable.Func(visibilityController.Run)),
+		runnable.Named("websocket-hub", runnable.Func(func(ctx context.Context) error {
 			hub.Run(ctx)
 			return nil
-		}).Name("websocket-hub"),
-		runnable.Func(func(ctx context.Context) error {
+		})),
+		runnable.Named("viewer-ingest", runnable.Func(func(ctx context.Context) error {
 			defer leaderboardPublisher.Stop()
 			viewerIngest.Run(ctx, eventBus)
 			return nil
-		}).Name("viewer-ingest"),
-		runnable.Func(func(ctx context.Context) error {
+		})),
+		runnable.Named("message-counter", runnable.Func(func(ctx context.Context) error {
 			statusRegistry.RunMessageCounter(ctx, eventBus)
 			return nil
-		}).Name("message-counter"),
-		runnable.Func(func(ctx context.Context) error {
+		})),
+		runnable.Named("emote-cache-maintenance", runnable.Func(func(ctx context.Context) error {
 			emoteCache.RunMaintenance(ctx)
 			return nil
-		}).Name("emote-cache-maintenance"),
-		runnable.Func(func(ctx context.Context) error {
+		})),
+		runnable.Named("avatar-cache", runnable.Func(func(ctx context.Context) error {
 			avatarWorker.Run(ctx)
 			return nil
-		}).Name("avatar-cache"),
+		})),
 	)
 
 	processes := []runnable.Runnable{
-		runnable.HTTPServer(srv).
-			ShutdownTimeout(10 * time.Second).
-			Name("http"),
-		runnable.Func(progressionReconciler.Run).Name("progression-reconciliation"),
+		runnable.Named("http", runnable.HTTPServer(srv, runnable.DrainTimeout(shutdownTimeout))),
+		runnable.Named("progression-reconciliation", runnable.Func(progressionReconciler.Run)),
 	}
 
 	if !simulate {
 		mgr.RegisterService(
-			runnable.Func(func(ctx context.Context) error {
+			runnable.Named("emote-cache-refresh", runnable.Func(func(ctx context.Context) error {
 				emoteRefresher.Run(ctx)
 				return nil
-			}).Name("emote-cache-refresh"),
-			runnable.Func(func(ctx context.Context) error {
+			})),
+			runnable.Named("youtube-emoji-refresh", runnable.Func(func(ctx context.Context) error {
 				youtubeEmojiRefresher.Run(ctx)
 				return nil
-			}).Name("youtube-emoji-refresh"),
+			})),
 		)
 		twitchConn := twitchconnector.New(eventBus, cfgStore, statusRegistry, emoteEnricher)
 		processes = append(processes, connectorRunnable("twitch", twitchConn.Run))
@@ -261,7 +263,7 @@ func New(opts Options) (*App, error) {
 		vkConn := vkconnector.New(eventBus, cfgStore, statusRegistry)
 		processes = append(processes, connectorRunnable("vk", vkConn.Run))
 	}
-	mgr.Register(processes...)
+	mgr.RegisterProcess(processes...)
 
 	closeViewerStore = false
 	owned = true
@@ -276,12 +278,12 @@ func New(opts Options) (*App, error) {
 }
 
 func connectorRunnable(name string, run func(context.Context) error) runnable.Runnable {
-	return runnable.Func(func(ctx context.Context) error {
+	return runnable.Named(name, runnable.Func(func(ctx context.Context) error {
 		if err := run(ctx); err != nil {
 			clog.Errorf(ctx, "%s connector stopped with error: %w", name, err)
 		}
 		return nil
-	}).Name(name)
+	}))
 }
 
 // AdminURL is the loopback URL of the admin panel (trailing slash).

@@ -6,7 +6,7 @@ This document covers local development, desktop builds, and the release workflow
 
 ## Requirements
 
-- **Go 1.27.1+** — pinned in [`go.mod`](../go.mod).
+- **Go 1.27.5+** — pinned in [`go.mod`](../go.mod).
 - **Node.js 24+** — required to build the React admin and run frontend checks; installed applications do not need Node.
 - [Task](https://taskfile.dev/) — recommended for the complete development loop.
 - [Wails v2](https://wails.io/) — required only for desktop builds.
@@ -18,6 +18,8 @@ The admin lives in `web/admin/src/` (React, TypeScript, hash router). `npm run b
 Playwright starts an isolated Go server with temporary config/SQLite for each test, without using personal data. See the [E2E strategy](e2e-testing.md) for the risk inventory, browser matrix, local/CI commands, and visual baseline review rules. For disk mode: `COMM_RELAY_E2E_DISK=1 npm run test:e2e`. Report: `playwright-report/index.html`.
 
 ## Main checks
+
+Run `npm run typecheck` to use TypeScript 7 via the `typescript-compiler` npm alias. The `typescript` package stays on version 6 for compatibility with `typescript-eslint` 8.75.
 
 ```bash
 npm ci
@@ -35,7 +37,7 @@ npm run test:e2e -- --project=chromium --project=webkit
 Install and run the same Go linter used in CI:
 
 ```bash
-go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 golangci-lint run ./...
 ```
 
@@ -86,7 +88,7 @@ Build a headless binary:
 Install the Wails CLI:
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
 ```
 
 Build from the repository root:
@@ -100,7 +102,7 @@ The resulting binary is placed in `cmd/comm-relay-desktop/build/bin/`.
 
 ### Windows
 
-- Requires **Go 1.27.1+** and **WebView2** (normally already installed on Windows 11).
+- Requires **Go 1.27.5+** and **WebView2** (normally already installed on Windows 11).
 - Wails does not require an additional SDK.
 - Check the environment with `wails doctor`.
 
@@ -120,7 +122,7 @@ The **Browser** source and **Custom Browser Docks** are not available in every O
 
 ### macOS
 
-- Requires **Go 1.27.1+** and **Xcode Command Line Tools** (`xcode-select --install`).
+- Requires **Go 1.27.5+** and **Xcode Command Line Tools** (`xcode-select --install`).
 - Build for the current machine with `wails build`.
 - Build a universal binary as in CI with `wails build -platform darwin/universal`.
 - Open an unsigned local build through **Open** in the Finder context menu or from the terminal.

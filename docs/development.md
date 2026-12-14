@@ -6,7 +6,7 @@
 
 ## Требования
 
-- **Go 1.27.1+** — версия зафиксирована в [`go.mod`](../go.mod).
+- **Go 1.27.5+** — версия зафиксирована в [`go.mod`](../go.mod).
 - **Node.js 24+** — нужен для сборки React-админки и frontend-проверок; установленному приложению Node не нужен.
 - [Task](https://taskfile.dev/) — рекомендуется для полного dev-цикла.
 - [Wails v2](https://wails.io/) — нужен только для сборки desktop-приложения.
@@ -18,6 +18,8 @@
 Playwright запускает отдельный Go-сервер с временными config/SQLite для каждого теста. Пользовательские данные не затрагиваются. Распределение рисков между unit/e2e, браузерная матрица и правила визуальных эталонов описаны в [стратегии e2e](e2e-testing.md). Для disk mode: `COMM_RELAY_E2E_DISK=1 npm run test:e2e`. Отчёт: `playwright-report/index.html`.
 
 ## Основные проверки
+
+Команда `npm run typecheck` запускает TypeScript 7 через npm-псевдоним `typescript-compiler`. Пакет `typescript` остаётся на версии 6 для совместимости с `typescript-eslint` 8.75.
 
 ```bash
 npm ci
@@ -35,7 +37,7 @@ npm run test:e2e -- --project=chromium --project=webkit
 Линтер Go как в CI:
 
 ```bash
-go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 golangci-lint run ./...
 ```
 
@@ -86,7 +88,7 @@ go run ./cmd/comm-relay-server -web ./web
 Установите Wails CLI:
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
 ```
 
 Соберите приложение из корня репозитория:
@@ -100,7 +102,7 @@ wails build
 
 ### Windows
 
-- Нужны **Go 1.27.1+** и **WebView2** (в Windows 11 обычно уже установлен).
+- Нужны **Go 1.27.5+** и **WebView2** (в Windows 11 обычно уже установлен).
 - Дополнительные SDK для Wails не нужны.
 - Проверка окружения: `wails doctor`.
 
@@ -120,7 +122,7 @@ sudo apt install build-essential pkg-config \
 
 ### macOS
 
-- Нужны **Go 1.27.1+** и **Xcode Command Line Tools** (`xcode-select --install`).
+- Нужны **Go 1.27.5+** и **Xcode Command Line Tools** (`xcode-select --install`).
 - Сборка под текущую машину: `wails build`.
 - Универсальная сборка как в CI: `wails build -platform darwin/universal`.
 - Неподписанную локальную сборку открывайте через **Open** в контекстном меню Finder или из терминала.
