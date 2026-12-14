@@ -4,7 +4,7 @@
 #include "placement.h"
 
 static NSWindow *window;
-static NSRect normal;
+static NSRect normalFrame;
 
 static void onMain(dispatch_block_t block) {
     if ([NSThread isMainThread]) block();
@@ -13,7 +13,7 @@ static void onMain(dispatch_block_t block) {
 
 static void rememberNormal(void) {
     if (!window.isMiniaturized && !window.isZoomed && !(window.styleMask & NSWindowStyleMaskFullScreen))
-        normal = window.frame;
+        normalFrame = window.frame;
 }
 
 int restoreDesktopFrame(DesktopFrame f, const char *title) {
@@ -26,7 +26,7 @@ int restoreDesktopFrame(DesktopFrame f, const char *title) {
             }
         }
         if (!window) return;
-        normal = window.frame;
+        normalFrame = window.frame;
         if (f.width > 0) {
             NSRect frame = NSMakeRect(f.x, f.y, f.width, f.height);
             NSScreen *screen = window.screen ?: NSScreen.mainScreen;
@@ -43,7 +43,7 @@ int restoreDesktopFrame(DesktopFrame f, const char *title) {
             frame.origin.x = MAX(NSMinX(area), MIN(f.x, NSMaxX(area) - NSWidth(frame)));
             frame.origin.y = MAX(NSMinY(area), MIN(f.y, NSMaxY(area) - NSHeight(frame)));
             [window setFrame:frame display:YES];
-            normal = window.frame;
+            normalFrame = window.frame;
             if (f.maximized && !window.isZoomed) [window zoom:nil];
         }
         for (NSString *name in @[NSWindowDidMoveNotification, NSWindowDidResizeNotification]) {
@@ -58,8 +58,8 @@ int captureDesktopFrame(DesktopFrame *f) {
     onMain(^{
         if (!window) return;
         rememberNormal();
-        *f = (DesktopFrame){normal.origin.x, normal.origin.y, normal.size.width,
-                            normal.size.height, window.isZoomed};
+        *f = (DesktopFrame){normalFrame.origin.x, normalFrame.origin.y, normalFrame.size.width,
+                            normalFrame.size.height, window.isZoomed};
     });
     return window != nil;
 }
