@@ -6,6 +6,14 @@ on:
   pull_request:
 
 jobs:
+  macos-placement:
+    name: macOS window placement
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Objective-C against the macOS SDK
+        run: xcrun clang -fsyntax-only -fblocks -arch arm64 -arch x86_64 cmd/comm-relay-desktop/placement_darwin.m
+
   test:
     name: test
     runs-on: ubuntu-latest
