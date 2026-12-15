@@ -37,6 +37,13 @@ type supportOpenResponse struct {
 
 func isAllowedSupportURL(url string) bool {
 	switch url {
+	case "https://console.cloud.google.com/projectcreate",
+		"https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+		"https://console.cloud.google.com/auth/branding",
+		"https://console.cloud.google.com/auth/audience",
+		"https://console.cloud.google.com/auth/scopes",
+		"https://console.cloud.google.com/auth/clients":
+		return true
 	case supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues", donationAlertsURL:
 		return true
 	default:

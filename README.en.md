@@ -210,10 +210,10 @@ By default **Simple (video URL)** is used — no Google Cloud or OAuth:
 
 For **API (OAuth)** (automatic chat reading for an authorized account) choose **Connection mode → API (OAuth)**:
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/).
-2. Create an OAuth client and enable **YouTube Data API v3**.
-3. Add redirect URI: `http://127.0.0.1:17877/oauth/youtube/callback`.
-4. Save the **OAuth client ID** in settings. In desktop enter the **client secret** and click **Save key**.
+1. Click **How to set up OAuth** next to **OAuth client ID**. The guide links to the required Google Cloud pages.
+2. In the same project, enable [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com), configure consent and [create a client](https://console.cloud.google.com/auth/clients) of type **Web application**.
+3. Paste the address from the guide into **Authorized redirect URIs**. The default is `http://127.0.0.1:17877/oauth/youtube/callback`.
+4. Save the **OAuth client ID** in YouTube settings. In the desktop app, enter the **Client Secret** and click **Save** next to the secret field. CommRelay obtains tokens automatically after sign-in.
 5. Click **Connect** — the system browser opens for Google sign-in. After successful authorization return to CommRelay.
 6. Enable the YouTube connector and save settings again.
 

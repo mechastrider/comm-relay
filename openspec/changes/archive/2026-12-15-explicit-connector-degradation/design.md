@@ -20,6 +20,10 @@ The pubsub protocol returns an `error` object for rejected connects and subscrip
 
 Use native details and summary with the same neutral styling in Settings and About. Select YouTube notes from the current form value so switching modes keeps the disclosure open. Use the existing router for Diagnostics so the draft guard remains in effect. No live operator decision or OBS dock change is involved.
 
+### Google OAuth setup help
+
+Use the shared dialog and system browser action for the six fixed Google Cloud destinations. Reject arbitrary paths and query strings. Show the callback derived from the same saved server port as the OAuth handler. Keep credentials and login separate from help. Provide selectable text if the clipboard or browser is unavailable.
+
 ## Non-goals
 
 - No official VK API integration. `video.getLongPollServer` and `video.getComments` require the `video` access right, granted only in exceptional cases.

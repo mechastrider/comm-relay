@@ -14,7 +14,14 @@ import (
 func TestSupportOpen_WhenAllowlistedURL_ExpectOpened(t *testing.T) {
 	t.Parallel()
 
-	for _, url := range []string{supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues", donationAlertsURL} {
+	for _, url := range []string{supportTelegramURL, projectGitHubURL, projectGitHubURL + "/issues", donationAlertsURL,
+		"https://console.cloud.google.com/projectcreate",
+		"https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+		"https://console.cloud.google.com/auth/branding",
+		"https://console.cloud.google.com/auth/audience",
+		"https://console.cloud.google.com/auth/scopes",
+		"https://console.cloud.google.com/auth/clients",
+	} {
 		t.Run(url, func(t *testing.T) {
 			var openedURL string
 			handler := newSupportOpenHandler()
@@ -72,4 +79,16 @@ func TestSupportOpen_WhenOpenerFails_ExpectInternalError(t *testing.T) {
 	handler.handleOpen(rec, httptest.NewRequest(http.MethodPost, "/api/support/open", bytes.NewReader(body)))
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
+}
+
+func TestSupportOpen_WhenGoogleDestinationModified_ExpectRejected(t *testing.T) {
+	t.Parallel()
+	for _, url := range []string{
+		"https://console.cloud.google.com/auth/clients?next=other",
+		"https://console.cloud.google.com/auth/other",
+		"https://console.cloud.google.com.example.com/auth/clients",
+		"http://console.cloud.google.com/auth/clients",
+	} {
+		require.False(t, isAllowedSupportURL(url), url)
+	}
 }

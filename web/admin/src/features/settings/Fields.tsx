@@ -1,3 +1,4 @@
+import { YouTubeOAuthHelp } from "./YouTubeOAuthHelp";
 import { ConnectionNotes } from "../ConnectionNotes";
 import { Link } from "react-router";
 import {FieldHelp} from "../../components/FieldHelp";
@@ -285,12 +286,12 @@ export function PlatformsFields({
                 </p>
               </Field>
               <Field>
-                <label
-                  htmlFor="youtube-client-id"
-                  data-i18n="conn.oauthClientId"
-                >
-                  {t("conn.oauthClientId")}
-                </label>
+                <div className="field-help-heading youtube-client-heading">
+                  <label htmlFor="youtube-client-id" data-i18n="conn.oauthClientId">
+                    {t("conn.oauthClientId")}
+                  </label>
+                  {youtubeApi && platform === "youtube" && <YouTubeOAuthHelp />}
+                </div>
                 <input
                   id="youtube-client-id"
                   name="youtube_client_id"
@@ -302,7 +303,9 @@ export function PlatformsFields({
                     onChange("youtube-client-id", event.currentTarget.value)
                   }
                   aria-invalid={Boolean(errors["youtube_client_id"])}
+                  aria-describedby="youtube-client-hint"
                 />
+                <p id="youtube-client-hint" className="field-hint">{t("oauth.hint")}</p>
               </Field>
               <CredentialField connection kind="youtube-client-secret" label="conn.oauthClientSecret" replacementLabel="conn.newOAuthClientSecret" />
             </div>

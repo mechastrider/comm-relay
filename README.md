@@ -225,10 +225,10 @@ CommRelay может показывать отдельную ленту чата
 
 Для **API (OAuth)** (автоматическое чтение чата авторизованного аккаунта) выберите **Режим подключения** (Connection mode) → **API (OAuth)**:
 
-1. Откройте [Google Cloud Console](https://console.cloud.google.com/).
-2. Создайте OAuth client и включите **YouTube Data API v3**.
-3. Добавьте redirect URI: `http://127.0.0.1:17877/oauth/youtube/callback`.
-4. Сохраните **OAuth client ID** в настройках. В desktop введите **client secret** и нажмите **Сохранить ключ**.
+1. Рядом с **OAuth client ID** нажмите **Как настроить OAuth**. В инструкции есть ссылки на все нужные страницы Google Cloud.
+2. В одном проекте включите [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com), настройте экран согласия и [создайте клиент](https://console.cloud.google.com/auth/clients) типа **Web application**.
+3. В **Authorized redirect URIs** вставьте адрес из инструкции. По умолчанию это `http://127.0.0.1:17877/oauth/youtube/callback`.
+4. Сохраните **OAuth client ID** в настройках YouTube. В настольном приложении введите **Client Secret** и нажмите **Сохранить** рядом с полем секрета. Токены CommRelay получит автоматически после входа.
 5. Нажмите **Подключить** (Connect) — откроется системный браузер для входа Google. После успешной авторизации вернитесь в CommRelay.
 6. Включите YouTube connector и сохраните настройки ещё раз.
 

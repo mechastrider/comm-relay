@@ -7,6 +7,7 @@ VK Live is read through public web endpoints that VK does not document as an int
 - Reconnect waits keep an operator-facing reason, the retry delay and the attempt number in the connector status detail.
 - VK distinguishes a missing WebSocket token, a rejected WebSocket connection and a generic session failure.
 - VK classifies incoming WebSocket frames. Consecutive unrecognized payloads raise a visible status warning instead of a silent skip.
+- YouTube API setup help includes a copyable local callback and approved Google Cloud links.
 - The platform status pill exposes the current detail and last error as a tooltip.
 - README documents the product limits: read-only ingest, local-only operation, public-chat requirements and platform source risks.
 

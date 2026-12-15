@@ -14,6 +14,8 @@
 - [x] Add localized disclosures for Twitch, YouTube, VK Live, GoodGame and About.
 - [x] Follow the draft YouTube mode and link to Diagnostics through the draft guard.
 - [x] Verify keyboard access, localized layouts, validation and navigation.
+- [x] Add YouTube OAuth setup steps, system-browser links and the configured callback URI.
+- [x] Verify allowed destinations, copy fallback, draft preservation and keyboard focus.
 
 ## Tests
 
