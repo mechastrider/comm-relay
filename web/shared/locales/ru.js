@@ -1757,6 +1757,7 @@ export default {
   "platform.connecting": "подключение",
   "platform.disconnected": "отключён",
   "platform.error": "ошибка",
+  "platform.reconnecting": "переподключение",
   "platform.unknown": "неизвестно",
   "platform.twitch": "Twitch",
   "platform.youtube": "YouTube",

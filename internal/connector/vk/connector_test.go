@@ -2,6 +2,7 @@ package vk
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -118,12 +119,92 @@ func TestConnector_RunSession_PublishesMappedMessage(t *testing.T) {
 	<-done
 }
 
+func TestConnector_Run_WhenSessionFails_ExpectReconnectDetail(t *testing.T) {
+	t.Parallel()
+
+	eventBus := bus.New(8)
+	registry := status.NewRegistry()
+	store := testStore(t, config.VKConfig{Enabled: true, Channel: "vkplay"})
+	connector := New(eventBus, store, registry)
+	connector.newClient = func(proxyCfg *config.SOCKS5Config) (chatClient, error) {
+		return &failingFakeClient{err: errNoWebSocketToken}, nil
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = connector.Run(ctx)
+	}()
+
+	require.Eventually(t, func() bool {
+		snap := registry.VK()
+		return snap.State == status.StateReconnecting &&
+			strings.Contains(snap.Detail, "token unavailable") &&
+			strings.Contains(snap.Detail, "attempt 1")
+	}, time.Second, 5*time.Millisecond)
+
+	cancel()
+	<-done
+}
+
+func TestConnector_RunSession_WhenEventsUnrecognized_ExpectDegradedDetail(t *testing.T) {
+	t.Parallel()
+
+	eventBus := bus.New(8)
+	registry := status.NewRegistry()
+	store := testStore(t, config.VKConfig{Enabled: true, Channel: "vkplay"})
+	connector := New(eventBus, store, registry)
+
+	frames := make([][]byte, unrecognizedEventThreshold)
+	for i := range frames {
+		frames[i] = []byte(`{"push":{"pub":{"data":{"unexpected":true}}}}`)
+	}
+	connector.newClient = func(proxyCfg *config.SOCKS5Config) (chatClient, error) {
+		return &framesFakeClient{frames: frames}, nil
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = connector.Run(ctx)
+	}()
+
+	require.Eventually(t, func() bool {
+		return strings.Contains(registry.VK().Detail, "unrecognized events")
+	}, time.Second, 5*time.Millisecond)
+
+	cancel()
+	<-done
+}
+
 type sessionFakeClient struct {
 	raw []byte
 }
 
 func (f *sessionFakeClient) RunSession(ctx context.Context, channel string, onMessage func([]byte)) error {
 	onMessage(f.raw)
+	<-ctx.Done()
+	return nil
+}
+
+type failingFakeClient struct {
+	err error
+}
+
+func (f *failingFakeClient) RunSession(context.Context, string, func([]byte)) error {
+	return f.err
+}
+
+type framesFakeClient struct {
+	frames [][]byte
+}
+
+func (f *framesFakeClient) RunSession(ctx context.Context, channel string, onMessage func([]byte)) error {
+	for _, frame := range f.frames {
+		onMessage(frame)
+	}
 	<-ctx.Done()
 	return nil
 }

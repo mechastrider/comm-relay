@@ -49,6 +49,54 @@ type contentBlock struct {
 	IsAnimated  bool   `json:"isAnimated"`
 }
 
+type wsPayloadKind int
+
+const (
+	wsPayloadService wsPayloadKind = iota
+	wsPayloadChat
+	wsPayloadUnknown
+)
+
+// ClassifyWSMessage reports whether a VK Live WebSocket frame is a chat
+// message, a protocol/service frame, or an unrecognized payload.
+func ClassifyWSMessage(raw []byte) (wsPayloadKind, string) {
+	var envelope struct {
+		Push *struct {
+			Pub *struct {
+				Data *struct {
+					Type string `json:"type"`
+				} `json:"data"`
+			} `json:"pub"`
+		} `json:"push"`
+		Connect   json.RawMessage `json:"connect"`
+		Subscribe json.RawMessage `json:"subscribe"`
+		Reply     json.RawMessage `json:"reply"`
+		Ping      json.RawMessage `json:"ping"`
+		Pong      json.RawMessage `json:"pong"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return wsPayloadUnknown, "invalid_json"
+	}
+
+	if envelope.Push != nil && envelope.Push.Pub != nil && envelope.Push.Pub.Data != nil {
+		switch envelope.Push.Pub.Data.Type {
+		case "message":
+			return wsPayloadChat, "message"
+		case "":
+			return wsPayloadUnknown, "push_without_type"
+		default:
+			return wsPayloadService, envelope.Push.Pub.Data.Type
+		}
+	}
+
+	if len(envelope.Connect) > 0 || len(envelope.Subscribe) > 0 ||
+		len(envelope.Reply) > 0 || len(envelope.Ping) > 0 || len(envelope.Pong) > 0 {
+		return wsPayloadService, "protocol"
+	}
+
+	return wsPayloadUnknown, "unrecognized"
+}
+
 // MapWSMessage converts a VK Live WebSocket chat payload to the unified chat model.
 func MapWSMessage(raw []byte, vkEmotesEnabled bool) (bus.ChatMessage, bool) {
 	var msg wsChatMessage

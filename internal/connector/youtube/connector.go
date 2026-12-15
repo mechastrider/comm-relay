@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/muonsoft/clog"
@@ -53,6 +54,7 @@ type Connector struct {
 	newGRPC         grpcClientFactory
 	newPageClient   func(proxyCfg *config.SOCKS5Config) (pageChatClient, error)
 	newLiveResolver func(proxyCfg *config.SOCKS5Config) liveVideoResolver
+	retryAttempt    atomic.Int32
 }
 
 // New creates a YouTube Live Chat connector.
@@ -221,8 +223,15 @@ func (c *Connector) runAPIMode(ctx context.Context, cfg config.Config, backoff r
 
 func (c *Connector) scheduleReconnect(ctx context.Context, backoff retry.Backoff) (retry.Backoff, bool) {
 	wait := backoff.Current()
-	c.setStatus(status.StateReconnecting, "", "")
-	clog.Info(ctx, "youtube reconnect scheduled", slog.Duration("after", wait))
+	attempt := int(c.retryAttempt.Add(1))
+	reason := "YouTube chat connection lost"
+	if c.registry != nil {
+		if detail := strings.TrimSpace(c.registry.YouTube().Detail); detail != "" {
+			reason = strings.TrimSuffix(detail, ".")
+		}
+	}
+	c.setStatus(status.StateReconnecting, status.RetryDetail(reason, attempt, wait), "")
+	clog.Info(ctx, "youtube reconnect scheduled", slog.Duration("after", wait), slog.Int("attempt", attempt))
 	if err := retry.Wait(ctx, wait); err != nil {
 		return backoff, false
 	}
@@ -466,6 +475,7 @@ func (c *Connector) setStatus(state status.State, detail, lastError string) {
 		snap.LastError = lastError
 	}
 	if state == status.StateConnected {
+		c.retryAttempt.Store(0)
 		snap.LastError = ""
 		if detail == "" {
 			snap.Detail = ""

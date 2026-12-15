@@ -1,0 +1,28 @@
+## Decisions
+
+### Keep the existing state set
+
+The change reuses `reconnecting`, `connected` and `error` instead of adding a `degraded` state. A new state would touch the HTTP status contract, the admin type union, translations and every consumer for little gain. The detail string carries the nuance while the state stays truthful: retrying, connected with a warning, or failed configuration.
+
+### One shared retry detail formatter
+
+`status.RetryDetail` formats `reason. Retrying in <delay> (attempt N).` so Twitch, VK, GoodGame and YouTube can converge on one tone later. VK and GoodGame use it in this change. The reason is always bounded and secret-free; raw errors still go through `status.SanitizeError` into `last_error`.
+
+### Classify frames before mapping
+
+`ClassifyWSMessage` separates protocol/service frames from chat frames and unrecognized payloads. Protocol frames stay quiet at `Debug`. Consecutive unrecognized payloads are counted and logged at `Warn` on the first frame and then every threshold, and the status detail is raised after ten. A valid chat frame resets the counter. This detects the dangerous case where the socket is healthy but the event schema changed.
+
+### Parse Centrifuge error envelopes
+
+The pubsub protocol returns an `error` object for rejected connects and subscriptions. The read loop now returns that as a typed error wrapping `errWSRejected`, so the operator sees "rejected" instead of a generic read failure.
+
+## Non-goals
+
+- No official VK API integration. `video.getLongPollServer` and `video.getComments` require the `video` access right, granted only in exceptional cases.
+- No headless browser fallback. It would add Chromium to a single-binary, low-memory product.
+- No new platform or chat-send support.
+
+## Risks
+
+- The threshold of ten consecutive unrecognized frames could fire during a protocol extension. It only adds a warning detail and is cleared by the next parsed chat message.
+- Detail strings are English like the existing connector details; the surrounding admin labels stay localized.

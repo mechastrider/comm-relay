@@ -225,9 +225,22 @@ Simple mode uses the undocumented InnerTube API (like the YouTube web player). T
 
 OAuth is not required. Enter the channel slug or `live.vkvideo.ru` URL, then enable the VK connector and save settings.
 
+VK has no public chat API for third-party apps, so CommRelay reads the same public endpoints as the web player. If VK changes them, the connector switches to `reconnecting` and **Settings → Diagnostics** shows the reason and the time until the next attempt.
+
 ### GoodGame
 
-In connection settings, open **GoodGame**, enter a channel name (for example, `Miker`) or its URL, enable the connector and save. New public messages appear in the shared chat feed. Guest access requires no GoodGame account.
+In connection settings, open **GoodGame**, enter a channel name (for example, `Miker`) or its URL, enable the connector and save. New public messages appear in the shared chat feed. Guest access requires no GoodGame account: guests read chat in read-only mode over the published GoodGame v2 protocol.
+
+## Limitations
+
+- **Read-only.** CommRelay reads public chat; it does not send messages, ban users or moderate. OAuth is only needed to read YouTube chat through the API.
+- **One computer.** The server, overlay and OBS Browser Source are meant for one machine or one reachable local network. There is no cloud relay.
+- **Public chat.** Messages require an active stream with chat enabled. Private, paid or subscriber-only chats may not be exposed by the source.
+- **Chat sources.** Twitch is read over anonymous IRC, YouTube simple mode uses InnerTube, VK Live uses public web-player endpoints, and GoodGame uses its published chat protocol v2. Official VK API `video.*` methods require the `video` access right, which is granted only in exceptional cases. Even documented formats may change; the connector then shows the reason in its status.
+- **`reconnecting` status.** It is not a hang: the connector is waiting before retrying. The reason and attempt number are shown in **Settings → Diagnostics** and in the platform status tooltip.
+- **Viewer counts.** These are CommRelay observations from messages and activity, not official platform statistics.
+- **Secrets.** Keys live in the OS credential store (desktop) or the app profile. Do not publish `config.pre-migration.json`.
+- **Port and access.** The server listens on `127.0.0.1:17877`. Do not expose it to the internet without your own protection.
 
 ## Where settings are stored
 
