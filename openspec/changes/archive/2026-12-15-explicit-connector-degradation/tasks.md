@@ -9,6 +9,12 @@
 - [x] Admin: show connector detail and last error in the status pill tooltip.
 - [x] Locales: add the missing `platform.reconnecting` label.
 
+## Connection guidance
+
+- [x] Add localized disclosures for Twitch, YouTube, VK Live, GoodGame and About.
+- [x] Follow the draft YouTube mode and link to Diagnostics through the draft guard.
+- [x] Verify keyboard access, localized layouts, validation and navigation.
+
 ## Tests
 
 - [x] `status.RetryDetail` formatting.

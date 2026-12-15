@@ -16,6 +16,10 @@ The change reuses `reconnecting`, `connected` and `error` instead of adding a `d
 
 The pubsub protocol returns an `error` object for rejected connects and subscriptions. The read loop now returns that as an error wrapping `errWSRejected` with only the numeric code, so the operator sees "rejected" instead of a generic read failure.
 
+### Explain limits where operators configure chat
+
+Use native details and summary with the same neutral styling in Settings and About. Select YouTube notes from the current form value so switching modes keeps the disclosure open. Use the existing router for Diagnostics so the draft guard remains in effect. No live operator decision or OBS dock change is involved.
+
 ## Non-goals
 
 - No official VK API integration. `video.getLongPollServer` and `video.getComments` require the `video` access right, granted only in exceptional cases.

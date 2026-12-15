@@ -14,8 +14,9 @@ VK Live is read through public web endpoints that VK does not document as an int
 
 ### Modified Capabilities
 
+- `admin-and-dock`: localized expandable help explains platform limits in Settings and local operation in About.
 - `platform-connectors`: connector degradation is explicit in status, and VK event-format drift is observable.
 
 ## Impact
 
-No database, configuration or portable-content changes. Operators see more specific status text in Diagnostics and a tooltip on platform pills. The VK public endpoint contract is unchanged; this only makes its failure modes visible.
+No database, configuration or portable-content changes. Operators see more specific status text in Diagnostics and a tooltip on platform pills. Settings and About explain platform and local access limits. The VK public endpoint contract is unchanged.

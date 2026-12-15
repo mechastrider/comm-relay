@@ -1,3 +1,4 @@
+import { ConnectionNotes } from "../ConnectionNotes";
 import { Link } from "react-router";
 import {FieldHelp} from "../../components/FieldHelp";
 import { CredentialField } from "../../components/CredentialField";
@@ -20,6 +21,7 @@ export function PlatformsFields({
   platform,
 }: SettingsFieldsProps) {
   const { t } = useLocale();
+  const youtubeApi = values["youtube-connection-mode"] === "api";
   return (
     <>
       <section
@@ -99,6 +101,7 @@ export function PlatformsFields({
                 {t("conn.twitchProxyHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
+            <ConnectionNotes topic="twitch" />
           </div>
         </section>
       </section>
@@ -121,7 +124,7 @@ export function PlatformsFields({
               className="button-secondary"
               type="button"
               data-i18n="conn.connect"
-              hidden={values["youtube-connection-mode"] !== "api"}
+              hidden={!youtubeApi}
               onClick={() => onAction("oauth")}
             >
               {t("conn.connect")}
@@ -168,14 +171,14 @@ export function PlatformsFields({
                   {t("conn.youtubeApi")}
                 </option>
               </select>
-              <p className="field-hint" data-i18n="conn.youtubeSimpleHint">
+              <p className="field-hint" data-i18n="conn.youtubeSimpleHint" hidden={youtubeApi}>
                 {t("conn.youtubeSimpleHint")}
               </p>
             </Field>
             <div
               id="youtube-page-fields"
               className="youtube-page-fields"
-              hidden={values["youtube-connection-mode"] === "api"}
+              hidden={youtubeApi}
             >
               <Field>
                 <label
@@ -249,7 +252,7 @@ export function PlatformsFields({
             </div>
             <div
               id="youtube-api-fields"
-              hidden={values["youtube-connection-mode"] !== "api"}
+              hidden={!youtubeApi}
             >
               <Field>
                 <label
@@ -321,6 +324,7 @@ export function PlatformsFields({
                 {t("conn.proxyNetworkHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
+            <ConnectionNotes topic={youtubeApi ? "youtubeApi" : "youtubePage"} />
           </div>
         </section>
       </section>
@@ -401,6 +405,7 @@ export function PlatformsFields({
                 {t("conn.proxyNetworkHint")}{" "}<Link to="/settings/network/proxy">{t("conn.socks5Proxy")}</Link>
               </p>
             </Field>
+            <ConnectionNotes topic="vk" />
           </div>
         </section>
       </section>
@@ -465,6 +470,7 @@ export function PlatformsFields({
                 {errors["goodgame_channel"]}
               </p>
             </Field>
+            <ConnectionNotes topic="goodgame" />
           </div>
         </section>
       </section>
