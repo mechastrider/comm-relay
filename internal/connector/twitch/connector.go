@@ -59,7 +59,6 @@ func (c *Connector) Run(ctx context.Context) error {
 	defer clog.Info(ctx, "twitch connector stopped", slog.String("platform", platformTwitch))
 
 	backoff := retry.NewBackoff(time.Second, 30*time.Second)
-	attempt := 0
 
 	for {
 		if ctx.Err() != nil {
@@ -70,7 +69,6 @@ func (c *Connector) Run(ctx context.Context) error {
 		if !twitchCfg.Enabled {
 			c.setStatus(status.StateDisabled, "", "")
 			backoff = backoff.Reset()
-			attempt = 0
 			if err := retry.Wait(ctx, configPollInterval); err != nil {
 				return nil
 			}
@@ -91,18 +89,14 @@ func (c *Connector) Run(ctx context.Context) error {
 			slog.String("channel", channel),
 		))
 
-		err := c.runSession(sessionCtx, channel)
+		err := c.runSession(sessionCtx, channel, func() { backoff = backoff.Reset() })
 		if ctx.Err() != nil {
 			return nil
 		}
 
-		if c.wasConnected() {
-			attempt = 0
-		}
-		wait := backoff.Current()
+		attempt, wait := backoff.Attempt(), backoff.Current()
 
 		if err != nil {
-			attempt++
 			clog.Errorf(sessionCtx, "twitch session ended: %w", err)
 			detail := status.RetryDetail("Twitch IRC connection lost", attempt, wait)
 			c.setStatus(status.StateReconnecting, detail, status.SanitizeError(err.Error()))
@@ -112,7 +106,7 @@ func (c *Connector) Run(ctx context.Context) error {
 			)
 		} else {
 			clog.Info(sessionCtx, "twitch session ended")
-			c.setStatus(status.StateReconnecting, status.RetryDetail("Twitch IRC disconnected", 0, wait), "")
+			c.setStatus(status.StateReconnecting, status.RetryDetail("Twitch IRC disconnected", attempt, wait), "")
 		}
 		clog.Info(sessionCtx, "twitch reconnect scheduled", slog.Duration("after", wait))
 		if err := retry.Wait(ctx, wait); err != nil {
@@ -123,12 +117,13 @@ func (c *Connector) Run(ctx context.Context) error {
 	}
 }
 
-func (c *Connector) runSession(ctx context.Context, channel string) error {
+func (c *Connector) runSession(ctx context.Context, channel string, connected func()) error {
 	c.setStatus(status.StateConnecting, "", "")
 
 	client := c.newClient()
 
 	client.OnConnect(func() {
+		connected()
 		clog.Info(ctx, "twitch irc connected")
 		c.setStatus(status.StateConnected, "", "")
 	})
@@ -178,18 +173,5 @@ func (c *Connector) setStatus(state status.State, detail, lastError string) {
 	if c.registry == nil {
 		return
 	}
-	snap := c.registry.Twitch()
-	snap.State = state
-	snap.Detail = detail
-	if lastError != "" {
-		snap.LastError = lastError
-	}
-	if state == status.StateConnected {
-		snap.LastError = ""
-	}
-	c.registry.SetTwitch(snap)
-}
-
-func (c *Connector) wasConnected() bool {
-	return c.registry != nil && c.registry.Twitch().State == status.StateConnected
+	c.registry.SetConnectionDetail(status.PlatformTwitch, state, detail, lastError)
 }

@@ -15,6 +15,8 @@
 - [x] VK reconnect detail after a failed session.
 - [x] VK degraded detail after unrecognized events.
 - [x] VK frame classification and protocol error parsing.
+- [x] Verify VK schema changes, warning recovery and rejection text suppression.
+- [x] Verify consecutive YouTube bootstrap failures, successful recovery and retry cap behavior.
 
 ## Documentation
 

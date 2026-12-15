@@ -226,7 +226,7 @@ func TestNormalizeChannel(t *testing.T) {
 	require.Equal(t, "vkplay", normalizeChannel("/vkplay"))
 }
 
-func TestClassifyWSMessage(t *testing.T) {
+func TestParseWSMessage(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -237,7 +237,7 @@ func TestClassifyWSMessage(t *testing.T) {
 	}{
 		{
 			name: "chat message",
-			raw:  `{"push":{"pub":{"data":{"type":"message","data":{}}}}}`,
+			raw:  `{"push":{"pub":{"data":{"type":"message","data":{"data":[]}}}}}`,
 			kind: wsPayloadChat,
 			typ:  "message",
 		},
@@ -257,13 +257,13 @@ func TestClassifyWSMessage(t *testing.T) {
 			name: "invalid json",
 			raw:  `{`,
 			kind: wsPayloadUnknown,
-			typ:  "invalid_json",
+			typ:  "invalid_payload",
 		},
 		{
 			name: "push without type",
 			raw:  `{"push":{"pub":{"data":{"unexpected":true}}}}`,
 			kind: wsPayloadUnknown,
-			typ:  "push_without_type",
+			typ:  "unrecognized",
 		},
 	}
 
@@ -271,7 +271,7 @@ func TestClassifyWSMessage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			kind, typ := ClassifyWSMessage([]byte(tt.raw))
+			_, kind, typ := parseWSMessage([]byte(tt.raw))
 			require.Equal(t, tt.kind, kind)
 			require.Equal(t, tt.typ, typ)
 		})

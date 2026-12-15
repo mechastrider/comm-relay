@@ -6,15 +6,15 @@ The change reuses `reconnecting`, `connected` and `error` instead of adding a `d
 
 ### One shared retry detail formatter
 
-`status.RetryDetail` formats `reason. Retrying in <delay> (attempt N).` so Twitch, VK, GoodGame and YouTube can converge on one tone later. VK and GoodGame use it in this change. The reason is always bounded and secret-free; raw errors still go through `status.SanitizeError` into `last_error`.
+`status.RetryDetail` formats `reason. Retrying in <delay> (attempt N).` for all four connectors. The backoff tracks attempts independently of the delay cap. Confirmed connections reset both values. YouTube waits for a successful chat response in page, REST and gRPC modes. The reason is always bounded and secret-free; raw errors still go through `status.SanitizeError` into `last_error`.
 
 ### Classify frames before mapping
 
-`ClassifyWSMessage` separates protocol/service frames from chat frames and unrecognized payloads. Protocol frames stay quiet at `Debug`. Consecutive unrecognized payloads are counted and logged at `Warn` on the first frame and then every threshold, and the status detail is raised after ten. A valid chat frame resets the counter. This detects the dangerous case where the socket is healthy but the event schema changed.
+`parseWSMessage` separates protocol/service frames from chat frames and unrecognized payloads. Protocol frames stay quiet at `Debug`. Consecutive unrecognized payloads are counted and logged at `Warn` on the first frame and then every threshold, and the status detail is raised after ten. A valid chat frame resets the counter. This detects the dangerous case where the socket is healthy but the event schema changed.
 
 ### Parse Centrifuge error envelopes
 
-The pubsub protocol returns an `error` object for rejected connects and subscriptions. The read loop now returns that as a typed error wrapping `errWSRejected`, so the operator sees "rejected" instead of a generic read failure.
+The pubsub protocol returns an `error` object for rejected connects and subscriptions. The read loop now returns that as an error wrapping `errWSRejected` with only the numeric code, so the operator sees "rejected" instead of a generic read failure.
 
 ## Non-goals
 

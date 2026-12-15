@@ -148,35 +148,41 @@ func TestConnector_Run_WhenSessionFails_ExpectReconnectDetail(t *testing.T) {
 	<-done
 }
 
-func TestConnector_RunSession_WhenEventsUnrecognized_ExpectDegradedDetail(t *testing.T) {
+func TestConnector_RunSession_WhenSchemaChanges_ExpectWarningUntilValidChat(t *testing.T) {
 	t.Parallel()
-
-	eventBus := bus.New(8)
-	registry := status.NewRegistry()
-	store := testStore(t, config.VKConfig{Enabled: true, Channel: "vkplay"})
-	connector := New(eventBus, store, registry)
-
-	frames := make([][]byte, unrecognizedEventThreshold)
-	for i := range frames {
-		frames[i] = []byte(`{"push":{"pub":{"data":{"unexpected":true}}}}`)
+	for name, raw := range map[string]string{
+		"missing type":    `{"push":{"pub":{"data":{"unexpected":true}}}}`,
+		"renamed event":   `{"push":{"pub":{"data":{"type":"message_v2"}}}}`,
+		"invalid message": `{"push":{"pub":{"data":{"type":"message","data":"bad shape"}}}}`,
+		"missing content": `{"push":{"pub":{"data":{"type":"message","data":{}}}}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			registry := status.NewRegistry()
+			connector := New(bus.New(8), testStore(t, config.VKConfig{}), registry)
+			client := &framesFakeClient{}
+			connector.newClient = func(*config.SOCKS5Config) (chatClient, error) { return client, nil }
+			client.send = func(send func([]byte)) {
+				for range unrecognizedEventThreshold - 1 {
+					send([]byte(raw))
+				}
+				require.Empty(t, registry.VK().Detail)
+				send([]byte(raw))
+				require.Contains(t, registry.VK().Detail, "unrecognized events")
+				send([]byte(`{"push":{"pub":{"data":{"type":"system","data":"notice"}}}}`))
+				require.Contains(t, registry.VK().Detail, "unrecognized events")
+				send([]byte(`{"push":{"pub":{"data":{"type":"message","data":{"data":[]}}}}}`))
+				require.Empty(t, registry.VK().Detail)
+				for range unrecognizedEventThreshold - 1 {
+					send([]byte(raw))
+				}
+				require.Empty(t, registry.VK().Detail)
+			}
+			resets := 0
+			require.NoError(t, connector.runSession(t.Context(), "vkplay", nil, func() { resets++ }))
+			require.Equal(t, 1, resets)
+		})
 	}
-	connector.newClient = func(proxyCfg *config.SOCKS5Config) (chatClient, error) {
-		return &framesFakeClient{frames: frames}, nil
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_ = connector.Run(ctx)
-	}()
-
-	require.Eventually(t, func() bool {
-		return strings.Contains(registry.VK().Detail, "unrecognized events")
-	}, time.Second, 5*time.Millisecond)
-
-	cancel()
-	<-done
 }
 
 type sessionFakeClient struct {
@@ -197,14 +203,9 @@ func (f *failingFakeClient) RunSession(context.Context, string, func([]byte)) er
 	return f.err
 }
 
-type framesFakeClient struct {
-	frames [][]byte
-}
+type framesFakeClient struct{ send func(func([]byte)) }
 
 func (f *framesFakeClient) RunSession(ctx context.Context, channel string, onMessage func([]byte)) error {
-	for _, frame := range f.frames {
-		onMessage(frame)
-	}
-	<-ctx.Done()
+	f.send(onMessage)
 	return nil
 }

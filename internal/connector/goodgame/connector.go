@@ -71,7 +71,6 @@ func (c *Connector) Run(ctx context.Context) error {
 
 func (c *Connector) listen(ctx context.Context, key string) {
 	backoff := retry.NewBackoff(time.Second, 30*time.Second)
-	attempt := 0
 	// Keep a bounded window across reconnects to suppress repeated upstream IDs.
 	var recent [256]string
 	next := 0
@@ -93,7 +92,6 @@ func (c *Connector) listen(ctx context.Context, key string) {
 	for ctx.Err() == nil {
 		c.registry.SetConnectionDetail(status.PlatformGoodGame, status.StateConnecting, "", "")
 		err := c.client.read(ctx, key, func() {
-			attempt = 0
 			c.registry.SetConnectionDetail(status.PlatformGoodGame, status.StateConnected, "", "")
 			clog.Info(ctx, "GoodGame chat joined", slog.String("channel", key))
 			backoff = backoff.Reset()
@@ -101,8 +99,7 @@ func (c *Connector) listen(ctx context.Context, key string) {
 		if ctx.Err() != nil {
 			return
 		}
-		attempt++
-		wait := backoff.Current()
+		attempt, wait := backoff.Attempt(), backoff.Current()
 		clog.Errorf(ctx, "GoodGame session ended: %w", err)
 		c.registry.SetConnectionDetail(status.PlatformGoodGame, status.StateReconnecting,
 			status.RetryDetail("GoodGame chat connection lost", attempt, wait),

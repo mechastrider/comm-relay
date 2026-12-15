@@ -163,35 +163,18 @@ func (c *defaultClient) readLoop(conn *websocket.Conn, onMessage func([]byte)) e
 	}
 }
 
-type wsProtocolError struct {
-	Code    int
-	Message string
-}
-
-func (e *wsProtocolError) Error() string {
-	if e.Message == "" {
-		return "vk websocket rejected (code " + strconv.Itoa(e.Code) + ")"
-	}
-	return "vk websocket rejected (code " + strconv.Itoa(e.Code) + "): " + e.Message
-}
-
-func (e *wsProtocolError) Unwrap() error {
-	return errWSRejected
-}
-
 // parseProtocolError reports Centrifuge replies that carry an error envelope.
 func parseProtocolError(data []byte) error {
 	var envelope struct {
 		Error *struct {
-			Code    int    `json:"code"`
-			Message string `json:"message"`
+			Code int `json:"code"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(data, &envelope); err != nil || envelope.Error == nil {
 		return nil
 	}
 
-	return &wsProtocolError{Code: envelope.Error.Code, Message: envelope.Error.Message}
+	return errors.Errorf("%w (code %d)", errWSRejected, envelope.Error.Code)
 }
 
 func (c *defaultClient) fetchWebSocketToken(ctx context.Context) (string, error) {

@@ -46,20 +46,18 @@ func (c *Connector) Run(ctx context.Context) error {
 	defer clog.Info(ctx, "vk connector stopped", slog.String("platform", platformVK))
 
 	backoff := retry.NewBackoff(time.Second, 30*time.Second)
-	attempt := 0
 
 	for {
 		if ctx.Err() != nil {
 			return nil
 		}
 
-		vkCfg := c.store.Snapshot().VK
 		cfg := c.store.Snapshot()
+		vkCfg := cfg.VK
 		proxyCfg := config.EffectiveSOCKS5(cfg.Network.SOCKS5, vkCfg.UseProxy)
 		if !vkCfg.Enabled {
 			c.setStatus(status.StateDisabled, "", "")
 			backoff = backoff.Reset()
-			attempt = 0
 			if err := retry.Wait(ctx, configPollInterval); err != nil {
 				return nil
 			}
@@ -80,18 +78,14 @@ func (c *Connector) Run(ctx context.Context) error {
 			slog.String("channel", channel),
 		))
 
-		err := c.runSession(sessionCtx, channel, proxyCfg)
+		err := c.runSession(sessionCtx, channel, proxyCfg, func() { backoff = backoff.Reset() })
 		if ctx.Err() != nil {
 			return nil
 		}
 
-		if c.wasConnected() {
-			attempt = 0
-		}
-		wait := backoff.Current()
+		attempt, wait := backoff.Attempt(), backoff.Current()
 
 		if err != nil {
-			attempt++
 			clog.Errorf(sessionCtx, "vk session ended: %w", err)
 			detail := vkRetryDetail(err, attempt, wait)
 			c.setStatus(status.StateReconnecting, detail, status.SanitizeError(err.Error()))
@@ -102,7 +96,7 @@ func (c *Connector) Run(ctx context.Context) error {
 			)
 		} else {
 			clog.Info(sessionCtx, "vk session ended")
-			c.setStatus(status.StateReconnecting, status.RetryDetail("VK Live chat disconnected", 0, wait), "")
+			c.setStatus(status.StateReconnecting, status.RetryDetail("VK Live chat disconnected", attempt, wait), "")
 		}
 
 		if err := retry.Wait(ctx, wait); err != nil {
@@ -111,10 +105,6 @@ func (c *Connector) Run(ctx context.Context) error {
 
 		backoff = backoff.Next()
 	}
-}
-
-func (c *Connector) wasConnected() bool {
-	return c.registry != nil && c.registry.VK().State == status.StateConnected
 }
 
 func vkRetryDetail(err error, attempt int, wait time.Duration) string {
@@ -131,7 +121,7 @@ func vkRetryDetail(err error, attempt int, wait time.Duration) string {
 	return status.RetryDetail(reason, attempt, wait)
 }
 
-func (c *Connector) runSession(ctx context.Context, channel string, proxyCfg *config.SOCKS5Config) error {
+func (c *Connector) runSession(ctx context.Context, channel string, proxyCfg *config.SOCKS5Config, connected func()) error {
 	client, err := c.newClient(proxyCfg)
 	if err != nil {
 		return err
@@ -140,11 +130,13 @@ func (c *Connector) runSession(ctx context.Context, channel string, proxyCfg *co
 
 	unrecognized := 0
 	return client.RunSession(ctx, channel, func(raw []byte) {
-		kind, eventType := ClassifyWSMessage(raw)
+		frame, kind, eventType := parseWSMessage(raw)
 		switch kind {
 		case wsPayloadChat:
+			connected()
 			unrecognized = 0
-			c.publishChat(ctx, channel, raw)
+			c.setStatus(status.StateConnected, "", "")
+			c.publishChat(ctx, channel, frame)
 		case wsPayloadService:
 			clog.Debug(ctx, "vk service event", slog.String("event_type", eventType))
 		default:
@@ -155,7 +147,7 @@ func (c *Connector) runSession(ctx context.Context, channel string, proxyCfg *co
 					slog.Int("consecutive", unrecognized),
 				)
 			}
-			if unrecognized >= unrecognizedEventThreshold {
+			if unrecognized == unrecognizedEventThreshold {
 				c.setStatus(status.StateConnected,
 					"VK Live is sending unrecognized events; the public chat API may have changed. See server logs.", "")
 			}
@@ -163,9 +155,9 @@ func (c *Connector) runSession(ctx context.Context, channel string, proxyCfg *co
 	})
 }
 
-func (c *Connector) publishChat(ctx context.Context, channel string, raw []byte) {
+func (c *Connector) publishChat(ctx context.Context, channel string, frame wsChatMessage) {
 	overlay := c.store.Snapshot().Overlay
-	chatMsg, ok := MapWSMessage(raw, overlay.Emotes.VK)
+	chatMsg, ok := frame.mapChat(overlay.Emotes.VK)
 	if !ok {
 		clog.Debug(ctx, "vk chat message skipped", slog.String("reason", "empty or unsupported content"))
 		return
@@ -182,21 +174,11 @@ func (c *Connector) publishChat(ctx context.Context, channel string, raw []byte)
 		slog.String("message_id", chatMsg.ID),
 		slog.String("user_id", chatMsg.UserID),
 	)
-	c.setStatus(status.StateConnected, "", "")
 }
 
 func (c *Connector) setStatus(state status.State, detail, lastError string) {
 	if c.registry == nil {
 		return
 	}
-	snap := c.registry.VK()
-	snap.State = state
-	snap.Detail = detail
-	if lastError != "" {
-		snap.LastError = lastError
-	}
-	if state == status.StateConnected {
-		snap.LastError = ""
-	}
-	c.registry.SetVK(snap)
+	c.registry.SetConnectionDetail(status.PlatformVK, state, detail, lastError)
 }

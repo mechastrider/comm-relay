@@ -20,6 +20,8 @@ func TestBackoff_WhenDoubled_ExpectCappedAtMax(t *testing.T) {
 		b = b.Next()
 	}
 	require.Equal(t, 30*time.Second, b.Current())
+	require.Equal(t, 12, b.Attempt())
+	require.Equal(t, 1, b.Reset().Attempt())
 }
 
 func TestBackoff_WhenReset_ExpectInitialDelay(t *testing.T) {
