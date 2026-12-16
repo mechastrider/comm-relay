@@ -49,3 +49,13 @@ func TestRegistry_RunMessageCounter_ExpectIncrements(t *testing.T) {
 		return reg.YouTube().MessageCount == 1
 	}, time.Second, 10*time.Millisecond)
 }
+
+func TestRegistry_SetConnectionDetail_WhenRecovered_ExpectCountPreservedAndErrorCleared(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	reg.RecordMessage(PlatformVK)
+	reg.SetConnectionDetail(PlatformVK, StateReconnecting, "retrying", "failure")
+	reg.RecordMessage(PlatformVK)
+	reg.SetConnectionDetail(PlatformVK, StateConnected, "", "")
+	require.Equal(t, Snapshot{State: StateConnected, MessageCount: 2}, reg.VK())
+}

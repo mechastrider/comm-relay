@@ -66,6 +66,17 @@ func (r *Registry) SetConnection(platform string, state State, lastError string)
 	r.platforms[platform] = snap
 }
 
+// SetConnectionDetail changes connection state and detail while preserving the live message count.
+func (r *Registry) SetConnectionDetail(platform string, state State, detail, lastError string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	snap := r.platforms[platform]
+	snap.State = state
+	snap.Detail = detail
+	snap.LastError = lastError
+	r.platforms[platform] = snap
+}
+
 // Get returns the current status for a platform.
 func (r *Registry) Get(platform string) Snapshot {
 	r.mu.RLock()

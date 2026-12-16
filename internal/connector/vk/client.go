@@ -155,8 +155,26 @@ func (c *defaultClient) readLoop(conn *websocket.Conn, onMessage func([]byte)) e
 			continue
 		}
 
+		if err := parseProtocolError(data); err != nil {
+			return err
+		}
+
 		onMessage(data)
 	}
+}
+
+// parseProtocolError reports Centrifuge replies that carry an error envelope.
+func parseProtocolError(data []byte) error {
+	var envelope struct {
+		Error *struct {
+			Code int `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(data, &envelope); err != nil || envelope.Error == nil {
+		return nil
+	}
+
+	return errors.Errorf("%w (code %d)", errWSRejected, envelope.Error.Code)
 }
 
 func (c *defaultClient) fetchWebSocketToken(ctx context.Context) (string, error) {

@@ -159,6 +159,7 @@ export function SettingsTree({
       const labels = [
         title,
         pageTitle(item, t),
+        ...(group === "platforms" ? [t("notes.connection")] : []),
         ...(hints[item] ?? []).map((k) => t(k)),
       ];
       // Match word starts so "ключ" does not match "подключение".

@@ -80,7 +80,8 @@ func (c *defaultPageClient) RunSession(ctx context.Context, videoID string, onIt
 			return errStreamEnded
 		}
 
-		if len(result.Items) > 0 && onItems != nil {
+		// An empty poll also confirms a working chat connection.
+		if onItems != nil {
 			if err := onItems(result.Items); err != nil {
 				return err
 			}

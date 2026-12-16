@@ -89,20 +89,25 @@ func (c *Connector) Run(ctx context.Context) error {
 			slog.String("channel", channel),
 		))
 
-		err := c.runSession(sessionCtx, channel)
+		err := c.runSession(sessionCtx, channel, func() { backoff = backoff.Reset() })
 		if ctx.Err() != nil {
 			return nil
 		}
 
+		attempt, wait := backoff.Attempt(), backoff.Current()
+
 		if err != nil {
 			clog.Errorf(sessionCtx, "twitch session ended: %w", err)
-			c.setStatus(status.StateError, "Twitch connection failed — will retry.", status.SanitizeError(err.Error()))
+			detail := status.RetryDetail("Twitch IRC connection lost", attempt, wait)
+			c.setStatus(status.StateReconnecting, detail, status.SanitizeError(err.Error()))
+			clog.Warn(sessionCtx, "twitch connector degraded",
+				slog.Int("attempt", attempt),
+				slog.Duration("retry_in", wait),
+			)
 		} else {
 			clog.Info(sessionCtx, "twitch session ended")
+			c.setStatus(status.StateReconnecting, status.RetryDetail("Twitch IRC disconnected", attempt, wait), "")
 		}
-
-		wait := backoff.Current()
-		c.setStatus(status.StateReconnecting, "", "")
 		clog.Info(sessionCtx, "twitch reconnect scheduled", slog.Duration("after", wait))
 		if err := retry.Wait(ctx, wait); err != nil {
 			return nil
@@ -112,12 +117,13 @@ func (c *Connector) Run(ctx context.Context) error {
 	}
 }
 
-func (c *Connector) runSession(ctx context.Context, channel string) error {
+func (c *Connector) runSession(ctx context.Context, channel string, connected func()) error {
 	c.setStatus(status.StateConnecting, "", "")
 
 	client := c.newClient()
 
 	client.OnConnect(func() {
+		connected()
 		clog.Info(ctx, "twitch irc connected")
 		c.setStatus(status.StateConnected, "", "")
 	})
@@ -167,15 +173,5 @@ func (c *Connector) setStatus(state status.State, detail, lastError string) {
 	if c.registry == nil {
 		return
 	}
-	snap := c.registry.Twitch()
-	snap.State = state
-	snap.Detail = detail
-	if lastError != "" {
-		snap.LastError = lastError
-	}
-	if state == status.StateConnected {
-		snap.LastError = ""
-		snap.Detail = ""
-	}
-	c.registry.SetTwitch(snap)
+	c.registry.SetConnectionDetail(status.PlatformTwitch, state, detail, lastError)
 }

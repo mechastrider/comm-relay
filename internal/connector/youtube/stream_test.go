@@ -57,6 +57,7 @@ func TestRunStream_WhenMessagesArrive_ExpectPublish(t *testing.T) {
 	store := testStore(t, testEnabledYouTubeConfig())
 	connector := New(eventBus, store, nil, nil, nil, nil)
 
+	connector.backoff = connector.backoff.Next()
 	text := "stream hello"
 	grpcClient := &fakeGRPCClient{
 		responses: []*grpcproto.LiveChatMessageListResponse{
@@ -92,6 +93,7 @@ func TestRunStream_WhenMessagesArrive_ExpectPublish(t *testing.T) {
 	}()
 
 	require.NoError(t, connector.runStream(ctx, grpcClient, liveSessionInfo{LiveChatID: "chat-id"}))
+	require.Equal(t, 1, connector.backoff.Attempt())
 	require.Equal(t, []string{"yt-stream-1"}, collectMessageIDs(events))
 }
 

@@ -53,6 +53,7 @@ type Connector struct {
 	newGRPC         grpcClientFactory
 	newPageClient   func(proxyCfg *config.SOCKS5Config) (pageChatClient, error)
 	newLiveResolver func(proxyCfg *config.SOCKS5Config) liveVideoResolver
+	backoff         retry.Backoff
 }
 
 // New creates a YouTube Live Chat connector.
@@ -66,6 +67,7 @@ func New(
 ) *Connector {
 	return &Connector{
 		bus:          eventBus,
+		backoff:      retry.NewBackoff(2*time.Second, 30*time.Second),
 		store:        store,
 		registry:     registry,
 		emojiCatalog: emojiCatalog,
@@ -98,8 +100,6 @@ func (c *Connector) Run(ctx context.Context) error {
 	clog.Info(ctx, "youtube connector starting", slog.String("platform", platformYouTube))
 	defer clog.Info(ctx, "youtube connector stopped", slog.String("platform", platformYouTube))
 
-	backoff := retry.NewBackoff(2*time.Second, 60*time.Second)
-
 	for {
 		if ctx.Err() != nil {
 			return nil
@@ -108,7 +108,7 @@ func (c *Connector) Run(ctx context.Context) error {
 		cfg := c.store.Snapshot()
 		if !cfg.YouTube.Enabled {
 			c.setStatus(status.StateDisabled, "", "")
-			backoff = backoff.Reset()
+			c.backoff = c.backoff.Reset()
 			if err := retry.Wait(ctx, configPollInterval); err != nil {
 				return nil
 			}
@@ -119,9 +119,9 @@ func (c *Connector) Run(ctx context.Context) error {
 
 		var cont bool
 		if connectionMode == config.YouTubeConnectionModePage {
-			backoff, cont = c.runPageMode(ctx, cfg, backoff)
+			cont = c.runPageMode(ctx, cfg)
 		} else {
-			backoff, cont = c.runAPIMode(ctx, cfg, backoff)
+			cont = c.runAPIMode(ctx, cfg)
 		}
 		if !cont {
 			return nil
@@ -129,16 +129,16 @@ func (c *Connector) Run(ctx context.Context) error {
 	}
 }
 
-func (c *Connector) runPageMode(ctx context.Context, cfg config.Config, backoff retry.Backoff) (retry.Backoff, bool) {
+func (c *Connector) runPageMode(ctx context.Context, cfg config.Config) bool {
 	proxyCfg := config.EffectiveSOCKS5(cfg.Network.SOCKS5, cfg.YouTube.UseProxy)
 	videoID, autoDetect, resolveErr := c.resolvePageVideoID(ctx, cfg.YouTube, proxyCfg)
 	if resolveErr != nil {
 		if errors.Is(resolveErr, channel.ErrNoLiveStream) {
 			c.setStatus(status.StateConnecting, "No live stream on channel — checking again…", "")
 			if err := retry.Wait(ctx, channelLivePollInterval); err != nil {
-				return backoff, false
+				return false
 			}
-			return backoff, true
+			return true
 		}
 		if errors.Is(resolveErr, errNoVideoInput) {
 			c.setStatus(status.StateError, "Set channel handle or live video URL in admin.", "")
@@ -148,9 +148,9 @@ func (c *Connector) runPageMode(ctx context.Context, cfg config.Config, backoff 
 			c.setStatus(status.StateError, "Invalid YouTube video URL or ID.", status.SanitizeError(resolveErr.Error()))
 		}
 		if err := retry.Wait(ctx, configPollInterval); err != nil {
-			return backoff, false
+			return false
 		}
-		return backoff, true
+		return true
 	}
 
 	sessionCtx := clog.NewContext(ctx, slog.Default().With(
@@ -162,71 +162,62 @@ func (c *Connector) runPageMode(ctx context.Context, cfg config.Config, backoff 
 
 	err := c.runPageSession(sessionCtx, videoID, proxyCfg)
 	if ctx.Err() != nil {
-		return backoff, false
-	}
-
-	if err != nil {
-		clog.Errorf(sessionCtx, "youtube page session ended: %w", err)
-		c.setStatusFromError(err)
-	} else {
-		clog.Info(sessionCtx, "youtube page session ended")
-		c.setStatus(status.StateDisconnected, "", "")
+		return false
 	}
 
 	if autoDetect && (err == nil || errors.Is(err, errStreamEnded)) {
 		c.setStatus(status.StateConnecting, "Live stream ended — checking channel again…", "")
 		if waitErr := retry.Wait(ctx, channelLivePollInterval); waitErr != nil {
-			return backoff, false
+			return false
 		}
-		return backoff.Reset(), true
+		c.backoff = c.backoff.Reset()
+		return true
 	}
 
-	return c.scheduleReconnect(sessionCtx, backoff)
+	return c.scheduleReconnect(sessionCtx, err)
 }
 
-func (c *Connector) runAPIMode(ctx context.Context, cfg config.Config, backoff retry.Backoff) (retry.Backoff, bool) {
+func (c *Connector) runAPIMode(ctx context.Context, cfg config.Config) bool {
 	if !cfg.YouTube.OAuth.HasClientCredentials() {
 		c.setStatus(status.StateError, "Set YouTube OAuth client ID and secret in admin.", "")
 		if err := retry.Wait(ctx, configPollInterval); err != nil {
-			return backoff, false
+			return false
 		}
-		return backoff, true
+		return true
 	}
 
 	if !cfg.YouTube.OAuth.Connected() {
 		c.setStatus(status.StateError, "Connect YouTube in admin (OAuth).", "")
 		if err := retry.Wait(ctx, configPollInterval); err != nil {
-			return backoff, false
+			return false
 		}
-		return backoff, true
+		return true
 	}
 
 	sessionCtx := clog.NewContext(ctx, slog.Default().With(slog.String("platform", platformYouTube)))
 
 	err := c.runSession(sessionCtx, cfg)
 	if ctx.Err() != nil {
-		return backoff, false
+		return false
 	}
 
-	if err != nil {
-		clog.Errorf(sessionCtx, "youtube session ended: %w", err)
-		c.setStatusFromError(err)
-	} else {
-		clog.Info(sessionCtx, "youtube session ended")
-		c.setStatus(status.StateDisconnected, "", "")
-	}
-
-	return c.scheduleReconnect(sessionCtx, backoff)
+	return c.scheduleReconnect(sessionCtx, err)
 }
 
-func (c *Connector) scheduleReconnect(ctx context.Context, backoff retry.Backoff) (retry.Backoff, bool) {
-	wait := backoff.Current()
-	c.setStatus(status.StateReconnecting, "", "")
-	clog.Info(ctx, "youtube reconnect scheduled", slog.Duration("after", wait))
-	if err := retry.Wait(ctx, wait); err != nil {
-		return backoff, false
+func (c *Connector) scheduleReconnect(ctx context.Context, sessionErr error) bool {
+	wait, attempt := c.backoff.Current(), c.backoff.Attempt()
+	reason, lastError := "YouTube chat disconnected", ""
+	if sessionErr != nil {
+		clog.Errorf(ctx, "youtube session ended: %w", sessionErr)
+		reason, lastError = reconnectReason(sessionErr)
 	}
-	return backoff.Next(), true
+	c.setStatus(status.StateReconnecting, status.RetryDetail(reason, attempt, wait), lastError)
+	clog.Info(ctx, "youtube reconnect scheduled", slog.Duration("after", wait), slog.Int("attempt", attempt))
+	if err := retry.Wait(ctx, wait); err != nil {
+		return false
+	}
+	c.backoff = c.backoff.Next()
+	return true
 }
 
 func (c *Connector) resolvePageVideoID(ctx context.Context, ytCfg config.YouTubeConfig, proxyCfg *config.SOCKS5Config) (string, bool, error) {
@@ -271,9 +262,8 @@ func (c *Connector) runPageSession(ctx context.Context, videoID string, proxyCfg
 		return errors.New("youtube page client is not configured")
 	}
 
-	c.setStatus(status.StateConnected, "", "")
-
 	return client.RunSession(ctx, videoID, func(items []innertube.LiveChatItem) error {
+		c.connected("")
 		c.publishPageChatItems(ctx, videoID, items)
 		return nil
 	})
@@ -327,8 +317,6 @@ func (c *Connector) runSession(ctx context.Context, cfg config.Config) error {
 		clog.Debug(sessionCtx, "youtube channel emoji refresh failed", slog.Any("error", err))
 	}
 
-	c.setStatus(status.StateConnected, "", "")
-
 	chatMode := cfg.YouTube.ChatMode
 	if chatMode == "" {
 		chatMode = config.YouTubeChatModeStream
@@ -336,13 +324,12 @@ func (c *Connector) runSession(ctx context.Context, cfg config.Config) error {
 
 	switch chatMode {
 	case config.YouTubeChatModePoll:
-		return c.runPoll(sessionCtx, client, session)
+		return c.runPoll(sessionCtx, client, session, "")
 	case config.YouTubeChatModeAuto:
 		grpcClient, closer, err := c.newGRPC(sessionCtx, tokenSource, proxyCfg)
 		if err != nil {
 			clog.Warn(sessionCtx, "youtube grpc unavailable, falling back to REST polling", slog.Any("error", err))
-			c.setStatus(status.StateConnected, "Using REST polling (gRPC unavailable).", "")
-			return c.runPoll(sessionCtx, client, session)
+			return c.runPoll(sessionCtx, client, session, "Using REST polling (gRPC unavailable).")
 		}
 		defer func() { _ = closer.Close() }()
 
@@ -352,8 +339,7 @@ func (c *Connector) runSession(ctx context.Context, cfg config.Config) error {
 		}
 		if isStreamUnavailable(err) {
 			clog.Warn(sessionCtx, "youtube stream failed, falling back to REST polling", slog.Any("error", err))
-			c.setStatus(status.StateConnected, "Using REST polling (gRPC stream failed).", "")
-			return c.runPoll(sessionCtx, client, session)
+			return c.runPoll(sessionCtx, client, session, "Using REST polling (gRPC stream failed).")
 		}
 		return err
 	default:
@@ -367,7 +353,7 @@ func (c *Connector) runSession(ctx context.Context, cfg config.Config) error {
 	}
 }
 
-func (c *Connector) runPoll(ctx context.Context, client liveChatAPI, session liveSessionInfo) error {
+func (c *Connector) runPoll(ctx context.Context, client liveChatAPI, session liveSessionInfo, detail string) error {
 	pageToken := ""
 	pollInterval := 5 * time.Second
 
@@ -386,6 +372,7 @@ func (c *Connector) runPoll(ctx context.Context, client liveChatAPI, session liv
 			return errors.Errorf("list live chat messages: %w", err)
 		}
 
+		c.connected(detail)
 		c.publishLiveChatItems(ctx, resp.Items)
 
 		if resp.NextPageToken != "" {
@@ -455,59 +442,44 @@ func (c *Connector) markMessageID(id string) bool {
 	return c.seenMessages.add(id)
 }
 
-func (c *Connector) setStatus(state status.State, detail, lastError string) {
-	if c.registry == nil {
-		return
-	}
-	snap := c.registry.YouTube()
-	snap.State = state
-	snap.Detail = detail
-	if lastError != "" {
-		snap.LastError = lastError
-	}
-	if state == status.StateConnected {
-		snap.LastError = ""
-		if detail == "" {
-			snap.Detail = ""
-		}
-	}
-	c.registry.SetYouTube(snap)
+func (c *Connector) connected(detail string) {
+	c.backoff = c.backoff.Reset()
+	c.setStatus(status.StateConnected, detail, "")
 }
 
-func (c *Connector) setStatusFromError(err error) {
+func (c *Connector) setStatus(state status.State, detail, lastError string) {
+	if c.registry != nil {
+		c.registry.SetConnectionDetail(status.PlatformYouTube, state, detail, lastError)
+	}
+}
+
+func reconnectReason(err error) (reason, lastError string) {
 	if isQuotaError(err) {
-		c.setStatus(status.StateError, "YouTube API quota exceeded — try again later.", "")
-		return
+		return "YouTube API quota exceeded — try again later.", ""
 	}
 	if errors.Is(err, errNoLiveChat) {
-		c.setStatus(status.StateError, "No active YouTube live stream for this account.", "")
-		return
+		return "No active YouTube live stream for this account.", ""
 	}
 	if errors.Is(err, errStreamEnded) {
-		c.setStatus(status.StateError, "YouTube live stream ended or chat is offline.", "")
-		return
+		return "YouTube live stream ended or chat is offline.", ""
 	}
 	if errors.Is(err, errNoVideoInput) {
-		c.setStatus(status.StateError, "Set channel handle or live video URL in admin.", "")
-		return
+		return "Set channel handle or live video URL in admin.", ""
 	}
 	if errors.Is(err, channel.ErrNoLiveStream) {
-		c.setStatus(status.StateConnecting, "No live stream on channel — checking again…", "")
-		return
+		return "No live stream on channel — checking again…", ""
 	}
 	if errors.Is(err, errNotConnected) || errors.Is(err, ErrNotConfigured) {
-		c.setStatus(status.StateError, err.Error(), "")
-		return
+		return err.Error(), ""
 	}
 
 	if apiErr, ok := errors.As[*googleapi.Error](err); ok {
 		if apiErr.Code == http.StatusUnauthorized || apiErr.Code == http.StatusForbidden {
-			c.setStatus(status.StateError, "YouTube authorization failed — reconnect in admin.", "")
-			return
+			return "YouTube authorization failed — reconnect in admin.", ""
 		}
 	}
 
-	c.setStatus(status.StateError, "YouTube connector error — see server logs.", status.SanitizeError(err.Error()))
+	return "YouTube connector error — see server logs.", status.SanitizeError(err.Error())
 }
 
 func isQuotaError(err error) bool {

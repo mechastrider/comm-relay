@@ -125,11 +125,10 @@ visual reference and verify rendered consistency, not just functional behavior.
 | Skill | Use when |
 |-------|----------|
 | `skill-authoring` | Editing or publishing skills in `muonsoft/skills` — hub vs consumer boundaries, `catalog.yaml`, `lint-hub` |
-| `task-delegation` | Delegating bounded coding slices; hub skill push/pull workflow |
 | `work-intake` | Default research-first entry point for an idea, symptom, question, or underspecified request; investigate the repo before asking and select the appropriate OpenSpec profile/tier |
 | `open-questions` | Unresolved product/UX decisions in `docs/open-questions.md` — capture, triage, promote to roadmap/OpenSpec; no implementation without explicit human approval |
-| `codex-orchestration` | Opt-in Codex-native workflow with Sol design/review, broad Terra slices, desktop-profile QA, and OpenSpec closeout |
-| `change-orchestration` | Opt-in Codex/Claude + Cursor workflow for a substantial change: parent-owned design, broad Composer slices, profile QA, fresh review, and closeout |
+| `change-execution` | Opt-in workflow for implementing, verifying, reviewing and closing out one change |
+| `codex-orchestration` | Opt-in Codex adapter for `change-execution`. The session agent implements and verifies by default. |
 | `openspec-propose` | Create a change and generate all planning artifacts in one step |
 | `openspec-explore` | Think through ideas, problems, and requirements before or during a change |
 | `openspec-apply-change` | Implement tasks from an existing change |
@@ -137,10 +136,8 @@ visual reference and verify rendered consistency, not just functional behavior.
 | `openspec-sync-specs` | Sync canonical specs from a change without archiving |
 | `openspec-archive-change` | Archive a completed change |
 
-Cursor also installs the opt-in `/cursor-orchestration` command and its
-provider-specific skill under `.cursor/`. Use it only when the user explicitly
-requests the Cursor-native Grok + Composer workflow; ordinary task language
-starts with `work-intake`.
+Ordinary task requests start with `work-intake`. Use the full execution
+workflow only when explicitly requested or selected by project instructions.
 
 ## OpenSpec workflow
 
@@ -255,6 +252,6 @@ With the server running:
 
 <!-- agentmem:closeout:start -->
 This repository is registered in agentmem as `mechastrider/comm-relay`.
-Run `@closeout for mechastrider/comm-relay` after non-trivial work (skill: `.agents/skills/closeout/SKILL.md`).
+Run `closeout` for `mechastrider/comm-relay` after non-trivial work (skill: `.agents/skills/closeout/SKILL.md`).
 Consult `.agents/skills/agent-memory-usage/SKILL.md` for MCP usage.
 <!-- agentmem:closeout:end -->

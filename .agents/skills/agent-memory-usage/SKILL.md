@@ -22,7 +22,7 @@ Install this skill in project repos that connect to agentmem MCP.
 
 ## Session closeout
 
-At session end, invoke `@closeout` in repos that ship the `closeout` skill (including `agentmem` itself).
+At session end, run `closeout` in repos that ship the `closeout` skill (including `agentmem` itself).
 The agent reads the transcript, retrospects, and records events via MCP.
 
 Review whether the user confirmed a reusable success — not every passing command deserves memory.

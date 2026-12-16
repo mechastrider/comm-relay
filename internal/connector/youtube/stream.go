@@ -76,6 +76,7 @@ func (c *Connector) runStream(ctx context.Context, grpcClient grpcproto.V3DataLi
 				return errNoLiveChat
 			}
 
+			c.connected("")
 			c.publishLiveChatItems(ctx, protoMessagesToAPI(resp.GetItems()))
 		}
 	}

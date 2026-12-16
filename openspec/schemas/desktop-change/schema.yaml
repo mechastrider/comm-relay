@@ -88,12 +88,16 @@ artifacts:
       Group UI, core logic, IPC/platform adapters, state migration, tests and
       packaging fallout by coherent user outcome. Do not split jobs per layer or
       per OS unless the platform work has independent acceptance. Include QA,
-      fresh review, and distribution-readiness without publishing.
+      review, and distribution-readiness without publishing.
     requires: [specs, design, ui_contract, platform_contract, persistence_schema, distribution_plan, qa_plan]
 apply:
   requires: [tasks]
   tracks: tasks.md
   instruction: |
-    Implement semantic slices, execute qa_plan on the supported matrix, obtain a
-    fresh review, and verify distribution readiness without signing/publishing.
+    Implement semantic slices, execute qa_plan on the supported matrix, complete
+    review, and verify distribution readiness without signing/publishing.
     Pause on platform, migration, security, or compatibility ambiguity.
+    Self-review the diff. Require additional independent review for Tier 3
+    or material risk unless explicitly overridden by the user or project.
+    Record review mode, overrides and gaps. Missing required review,
+    blocking evidence gaps, CRITICAL or HIGH findings block completion.

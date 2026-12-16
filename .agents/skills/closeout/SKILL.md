@@ -1,13 +1,13 @@
 ---
 name: closeout
-description: End-of-session retrospective from chat transcript and agentmem MCP capture. Invoke manually with @closeout when finishing non-trivial work.
+description: End-of-session retrospective from chat transcript and agentmem MCP capture. Invoke manually when finishing non-trivial work.
 ---
 
 # Closeout
 
-Run this skill **manually** when a session is done — invoke `@closeout` or ask the agent to run the closeout skill.
+Run this skill **manually** when a session is done — ask the agent to run the closeout skill.
 
-Works in Cursor IDE and Cloud Agent (no project hooks required). Reads the session transcript for a full retrospective, then writes evidence to agentmem via MCP.
+Reads the session transcript for a full retrospective, then writes evidence to agentmem via MCP.
 
 Principle: *Capture freely. Retrieve cautiously. Promote deliberately.*
 
@@ -25,7 +25,7 @@ Principle: *Capture freely. Retrieve cautiously. Promote deliberately.*
 Default prompt (adapt `project_id` for client repos):
 
 ```text
-@closeout for <owner>/<repo>
+Run closeout for <owner>/<repo>
 ```
 
 Optional: user may name a specific conversation or paste a transcript path.
@@ -49,17 +49,9 @@ If MCP fails, stop after the retrospective summary and tell the user memory capt
 
 Primary source of truth for what actually happened (not just the latest assistant message).
 
-**Transcript location (Cursor):**
-
-```text
-~/.cursor/projects/<workspace-slug>/agent-transcripts/<conversation-id>/<conversation-id>.jsonl
-```
-
-**How to find it:**
-
-1. If the user or environment provides `transcript_path` / `conversation_id`, use that file.
-2. Otherwise list `~/.cursor/projects/*/agent-transcripts/*/*.jsonl` and pick the most recently modified file for the current workspace, or the file whose early user messages match this chat.
-3. If no transcript is readable (Cloud Agent without path access), fall back to messages visible in the current conversation only — note the limitation in your summary.
+Use the current session transcript provided by the host or user. If it is
+unavailable, use the visible conversation and describe the limitation. Avoid
+guessing the session from file timestamps.
 
 **How to read:**
 
@@ -119,7 +111,7 @@ Trust model: events are **evidence only**; `propose_entry` creates **draft**; hu
   },
   "evidence": [{ "kind": "file", "uri": "path/from/repo/root" }],
   "tags": ["closeout", "workflow"],
-  "agent_client": "cursor"
+  "agent_client": "<actual client>"
 }
 ```
 
@@ -151,10 +143,6 @@ End with:
 - [ ] `memory.propose_entry` for durable rules
 - [ ] `memory.record_feedback` if context pack misled you
 - [ ] User briefed; no secrets in captured text
-
-## Insurance
-
-Scheduled **Cursor Automation** with `memory-curation` can backfill when closeout was skipped — see [session-closeout-automation.md](https://github.com/muonsoft/agentmem/blob/main/docs/agent-memory/session-closeout-automation.md).
 
 ## Related skills
 
