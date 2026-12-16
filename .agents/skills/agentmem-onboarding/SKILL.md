@@ -97,7 +97,7 @@ agentmem projects attach --yes --json \
 
 Run with `--dry-run` first if you want to inspect the plan without writes. On success stdout
 is one JSON document with per-area `actions` (`registration`, `skillsLock`, `captureSkills`,
-`agentsMd`, `mcpClaudeCode`, `mcpCursor`, `verification`). `attach` is idempotent — fix any
+`agentsMd`, configured MCP clients, `verification`). `attach` is idempotent — fix any
 failure and re-run.
 
 Export `AGENTMEM_MCP_API_KEY` (or pass `--mcp-key`) so the MCP client configs are written;
@@ -132,7 +132,7 @@ See the `agent-memory-usage` skill for MCP tool conventions.
 
 `attach` vendors the capture skills (`closeout`, `agent-memory-usage`) and locks the preset
 from the hub. **Those preset skills now supersede this onboarding skill** — load them for
-day-to-day work and invoke `@closeout` at session end.
+day-to-day work and run `closeout` at session end.
 
 Once `attach` completes successfully, `agentmem-onboarding` can be ignored or removed from
 `.agents/skills/`.

@@ -2,7 +2,7 @@ version: 5
 hub:
     repo: https://github.com/muonsoft/skills.git
     ref: main
-    commit: e793c4107d95d17e8a2fc8214988e331ea511cc7
+    commit: ffc055e5901dacaaacc24614df15321720799e3b
 preset: desktop-app
 include:
     - theme: backend/go
@@ -30,12 +30,13 @@ selected_packages:
     - agentmem-onboarding
     - banner-design
     - brand
+    - change-execution
     - closeout
     - codex-orchestration
-    - cursor-orchestration
     - database-migrations
     - design
     - design-system
+    - desktop-credentials
     - form-field-help
     - go-library-release
     - golang-errors
@@ -70,24 +71,24 @@ selected_packages:
 packages:
     agent-memory-usage:
         hub_path: devtools/agent-memory-usage
-        upstream_hash: sha256:78d0a36fb2d7bdf1341dcd977332a2af077d6a65122a6216ef498d2b6e78060c
+        upstream_hash: sha256:98a165f8e7dbb291e654819347ec35139d92413a3c90f6ce9dd0931f28e4362c
         artifacts:
             - id: skill
               kind: skill
               mode: tree
               src: .
               dest: .agents/skills/agent-memory-usage
-              installed_hash: sha256:78d0a36fb2d7bdf1341dcd977332a2af077d6a65122a6216ef498d2b6e78060c
+              installed_hash: sha256:98a165f8e7dbb291e654819347ec35139d92413a3c90f6ce9dd0931f28e4362c
     agentmem-onboarding:
         hub_path: devtools/agentmem-onboarding
-        upstream_hash: sha256:ffe3203eac7725247536cd61ae569ba2a2daffabcf85fdfc947473dd90896798
+        upstream_hash: sha256:a1fb57c78febf1971ea35fa4e6caa08efbda0c2b76fd28cccdc41e6e41e903ae
         artifacts:
             - id: skill
               kind: skill
               mode: tree
               src: .
               dest: .agents/skills/agentmem-onboarding
-              installed_hash: sha256:ffe3203eac7725247536cd61ae569ba2a2daffabcf85fdfc947473dd90896798
+              installed_hash: sha256:a1fb57c78febf1971ea35fa4e6caa08efbda0c2b76fd28cccdc41e6e41e903ae
     banner-design:
         hub_path: frontend/design/banner-design
         upstream_hash: sha256:019571299f908ac821dfdf754fc2a31a2cfb1d663c87e1f21cef30442314de7c
@@ -108,46 +109,36 @@ packages:
               src: .
               dest: .agents/skills/brand
               installed_hash: sha256:795e2e9c6307f7f3ad6ea58f96a3a905d45491a1976d946bbe33a1912dcc54cf
+    change-execution:
+        hub_path: process/change-execution
+        upstream_hash: sha256:a405bbb4904f9464b69470a785cc366378050a3e99943cd30f03fd04cb4195e5
+        artifacts:
+            - id: skill
+              kind: skill
+              mode: tree
+              src: .
+              dest: .agents/skills/change-execution
+              installed_hash: sha256:a405bbb4904f9464b69470a785cc366378050a3e99943cd30f03fd04cb4195e5
     closeout:
         hub_path: devtools/closeout
-        upstream_hash: sha256:5a27c7df3ffe03131b5a986696d097a562dc54e2a16542dfe0139fcd18474a87
+        upstream_hash: sha256:f3121898427c45055484a849a967f7df651f6f716aa7ed15b44c1f2a682d3b50
         artifacts:
             - id: skill
               kind: skill
               mode: tree
               src: .
               dest: .agents/skills/closeout
-              installed_hash: sha256:5a27c7df3ffe03131b5a986696d097a562dc54e2a16542dfe0139fcd18474a87
+              installed_hash: sha256:f3121898427c45055484a849a967f7df651f6f716aa7ed15b44c1f2a682d3b50
     codex-orchestration:
         hub_path: process/codex-orchestration
-        upstream_hash: sha256:f6169ec13b1b66ef7a4d6c8d3cf8708de5edae2b34dd77f9e2d54dbc510b8ce4
+        upstream_hash: sha256:f8a5e3011aa99c9be488475cac6de8d552014c5a84fc433281445cea6de18b1a
         artifacts:
             - id: skill
               kind: skill
               mode: tree
               src: .
               dest: .agents/skills/codex-orchestration
-              installed_hash: sha256:f6169ec13b1b66ef7a4d6c8d3cf8708de5edae2b34dd77f9e2d54dbc510b8ce4
-    cursor-orchestration:
-        hub_path: process/cursor-orchestration
-        upstream_hash: sha256:7ce3d1ed3e64a34fcfd3873883e8bbb2e77f15b9b721614bd100548060033d76
-        artifacts:
-            - id: cursor-orchestration-command
-              kind: command
-              mode: file
-              src: commands/cursor-orchestration.md
-              dest: .cursor/commands/cursor-orchestration.md
-              providers:
-                - cursor
-              installed_hash: sha256:0ae53d06221c73d8f5337021f261ef7d6799d2aa5d1935e2b3bacc3339b026dc
-            - id: cursor-orchestration-skill
-              kind: skill
-              mode: tree
-              src: cursor-orchestration
-              dest: .cursor/skills/cursor-orchestration
-              providers:
-                - cursor
-              installed_hash: sha256:85641f5ae002fd66b64ce9e959845a234a267bf9f61927aeb24a12767a5bbae8
+              installed_hash: sha256:f8a5e3011aa99c9be488475cac6de8d552014c5a84fc433281445cea6de18b1a
     database-migrations:
         hub_path: databases/database-migrations
         upstream_hash: sha256:14f4bf07ebf3ef1d67feedf3733648c73d718c8127bdeaff1d1d84dbac77bece
@@ -178,6 +169,23 @@ packages:
               src: .
               dest: .agents/skills/design-system
               installed_hash: sha256:7b311c35d4ae1f8d9464ba76d642501ab873e1b1f91920bb0454fa2909cf42d4
+    desktop-credentials:
+        global:
+            tag: desktop-credentials-v1.0.0
+            skill_path: integration/desktop-credentials
+            repository: https://github.com/muonsoft/skills.git
+            minimum_version: 1.0.0
+            commit: 44a84e63f3ae3f9b869353f7463b0f981e68eeb9
+            tree_hash: sha256:59cb566dd5967fb4460cb1d103f6f658da84dc263bb761279ebc44126d4598bb
+        hub_path: integration/desktop-credentials
+        upstream_hash: sha256:59cb566dd5967fb4460cb1d103f6f658da84dc263bb761279ebc44126d4598bb
+        artifacts:
+            - id: skill
+              kind: skill
+              mode: tree
+              src: .
+              dest: .agents/skills/desktop-credentials
+              installed_hash: sha256:59cb566dd5967fb4460cb1d103f6f658da84dc263bb761279ebc44126d4598bb
     form-field-help:
         hub_path: frontend/ux/form-field-help
         upstream_hash: sha256:13f28ae74a22ded63e6046fc80c3df1d4e76316df4977db81527edd30470dde1
@@ -370,14 +378,14 @@ packages:
               installed_hash: sha256:789681f16ef67be1800fce841dec6d7f105a6428b8fc8b639e56edc098770883
     openspec-workflow:
         hub_path: process/openspec-workflow
-        upstream_hash: sha256:059100a614d6c8564a3ac6487c8a843fd2c66f428c5ab61293fe3d3bca96cf9b
+        upstream_hash: sha256:5df57edc6cbc0f1842e3f9828b9e0fe6a92c6765e628c5e86d676b2bf893a628
         artifacts:
             - id: desktop-change-schema
               kind: schema
               mode: tree
               src: schemas/desktop-change
               dest: openspec/schemas/desktop-change
-              installed_hash: sha256:750464eee09bb8df9379e622f163ff2e33de3f07ff2af131f13bc50209edf740
+              installed_hash: sha256:9dfca948fe4632dc216db7756978ace35e11111bfff68fea15b0a260fada2154
             - id: qa-report-template
               kind: template
               mode: file
@@ -530,11 +538,11 @@ packages:
               installed_hash: sha256:0fe7f2a99b793b0b7d80073d040ec449f4748a4c33153815b9750dd647e35529
     work-intake:
         hub_path: process/work-intake
-        upstream_hash: sha256:f57f6930dac1445ea8815a4101b578f14cc17e4b75b789f2fe8527c6b90eeb39
+        upstream_hash: sha256:f44ed10054b85f56aca4216d3311a195db042d0fe1602baeece91fde6b55593b
         artifacts:
             - id: skill
               kind: skill
               mode: tree
               src: .
               dest: .agents/skills/work-intake
-              installed_hash: sha256:f57f6930dac1445ea8815a4101b578f14cc17e4b75b789f2fe8527c6b90eeb39
+              installed_hash: sha256:f44ed10054b85f56aca4216d3311a195db042d0fe1602baeece91fde6b55593b

@@ -1,9 +1,18 @@
-# Independent review
+# Reviewing the change
 
-Review happens after implementation and profile QA in a fresh, read-only
-context on the resolved review model (the parent model by default; see
-[model routing](model-routing.md)). It supplements OpenSpec validation and project verification; it does
-not replace either.
+The owner self-reviews every diff against acceptance, scope and tests. After
+QA, apply the full checklist for substantive changes. A trivial Tier 1 edit
+can use focused checks and a light diff review.
+
+Default to additional independent review for Tier 3 or material risk at any
+tier. Examples include migrations, data loss, public contracts, authorization,
+concurrency, cross-component interactions, major architecture decisions and
+weak automated coverage. Treat this default as a completion gate unless explicitly overridden by
+authorized user or project instructions. Record any override. Missing tools
+alone never waive review.
+Use a fresh read-only reviewer or independent human with the inputs below.
+Never present self-review as independent. If required review is unavailable,
+record the gap and leave the gate open. Review complements validation and QA.
 
 ## Inputs
 
