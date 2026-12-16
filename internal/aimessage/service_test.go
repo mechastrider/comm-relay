@@ -688,3 +688,68 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	require.Zero(t, received)
 
 }
+
+func TestExternalDialogue(t *testing.T) {
+	s, cs, frames := fixture(t)
+	ctx := t.Context()
+	require.NoError(t, cs.Mutate(func(c *config.Config) error {
+		c.AIMessages.External.Enabled = true
+		c.AIMessages.External.Role = "Commander"
+		c.AIMessages.External.HideQuestion = true
+		c.AIMessages.Characters[0].External = &config.ExternalCharacter{Enabled: true, VoiceNames: "Jake", Relationship: "Friend"}
+		return nil
+	}))
+	calls := mockProvider(t, s, "allow")
+	viewer, err := s.AdmitInteraction(ctx, "twitch", "v", "viewer", "Viewer", "Hello", "jake")
+	require.NoError(t, err)
+	j, err := s.AdmitExternal(ctx, "one", "jake", "secret question")
+	require.NoError(t, err)
+	require.Equal(t, []string{j.ID, viewer.ID}, s.queue)
+	replay, err := s.AdmitExternal(ctx, "one", "jake", "secret question")
+	require.NoError(t, err)
+	require.Equal(t, j.ID, replay.ID)
+	_, err = s.AdmitExternal(ctx, "one", "jake", "different")
+	require.Equal(t, "request_conflict", AdmissionReason(err))
+	_, err = s.AdmitExternal(ctx, "two", "jake", "new")
+	require.Equal(t, "cooldown", AdmissionReason(err))
+	s.process(ctx, j.ID)
+	require.Equal(t, 3, *calls)
+	require.Equal(t, "dispatched", s.jobs[j.ID].State)
+	require.Equal(t, "Friend", s.jobs[j.ID].Dialogue.Relationship)
+	require.Empty(t, s.dialogueLocked(&viewer, cs.Snapshot().AIMessages).History)
+	require.Len(t, s.dialogueLocked(&j, cs.Snapshot().AIMessages).History, 1)
+	data, err := json.Marshal(*frames)
+	require.NoError(t, err)
+	require.NotContains(t, string(data), "secret question")
+	pause := true
+	s.ExternalState(&pause)
+	_, err = s.AdmitExternal(ctx, "two", "jake", "new")
+	require.Equal(t, "paused", AdmissionReason(err))
+}
+
+func TestConcurrentExternalReplay(t *testing.T) {
+	s, cs, _ := fixture(t)
+	require.NoError(t, cs.Mutate(func(c *config.Config) error {
+		c.AIMessages.External.Enabled = true
+		c.AIMessages.Characters[0].External = &config.ExternalCharacter{Enabled: true, VoiceNames: "Jake"}
+		return nil
+	}))
+	var wg sync.WaitGroup
+	ids := make([]string, 8)
+	errs := make([]error, len(ids))
+	for i := range ids {
+		wg.Go(func() { j, err := s.AdmitExternal(t.Context(), "shared", "jake", "Hello"); ids[i], errs[i] = j.ID, err })
+	}
+	wg.Wait()
+	require.Len(t, s.queue, 1)
+	for i, id := range ids {
+		require.NoError(t, errs[i])
+		require.Equal(t, s.queue[0], id)
+	}
+	restarted, err := New(cs, s.db, nil)
+	require.NoError(t, err)
+	j, err := restarted.AdmitExternal(t.Context(), "shared", "jake", "Hello")
+	require.NoError(t, err)
+	require.Equal(t, ids[0], j.ID)
+	require.Empty(t, restarted.queue)
+}

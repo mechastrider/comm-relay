@@ -15,6 +15,7 @@ export interface AIImage {
   description: string;
 }
 export interface AICharacter {
+  external?: {enabled:boolean;voice_names:string;relationship:string};
   chat_name?: string;
   use_when?: string;
   speech_disabled?: boolean;
@@ -38,6 +39,7 @@ export interface AIChatContextSettings {
 }
 export interface DictionaryArticle { id:string; dictionary_id:string; title:string; aliases:string[]; text:string }
 export interface AISettings {
+  external?: {enabled:boolean;name:string;role:string;recent_chat:boolean;hide_question:boolean;cooldown_seconds:number;requests_per_hour:number};
  dictionaries?:{ id:string; name:string; enabled:boolean }[];
  articles?:DictionaryArticle[];
  keyword_rules?:KeywordRule[];
@@ -54,6 +56,7 @@ export interface AISettings {
   characters: AICharacter[];
 }
 export interface AIJob {
+  streamer?:boolean;
   platform?: string;
   message_id?: string;
  keyword?:KeywordRule;

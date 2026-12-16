@@ -436,7 +436,7 @@ func TestCharacterAchievementPackRoundTrip(t *testing.T) {
 	require.NoError(t, png.Encode(portrait, image.NewRGBA(image.Rect(0, 0, 2, 2))))
 	require.NoError(t, portrait.Close())
 	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
-		c.AIMessages.Characters = []config.AICharacter{{ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}}}
+		c.AIMessages.Characters = []config.AICharacter{{External: &config.ExternalCharacter{Enabled: true, VoiceNames: "Jake", Relationship: "Friend"}, ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}}}
 		return nil
 	}))
 	icon := "familiar.svg"
@@ -449,6 +449,7 @@ func TestCharacterAchievementPackRoundTrip(t *testing.T) {
 	require.FileExists(t, filepath.Join(dir, "characters", "jake.json"))
 	o.Action = "import"
 	require.False(t, transfer(t, dst, o).HasSkips())
+	require.Equal(t, src.Config.Snapshot().AIMessages.Characters[0].External, dst.Config.Snapshot().AIMessages.Characters[0].External)
 	restored, err := dst.DB.GetAchievement("familiar")
 	require.NoError(t, err)
 	require.Equal(t, "jake", restored.Revision.SubjectID)

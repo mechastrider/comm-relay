@@ -25,6 +25,7 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
+	externalPaused      bool
 	replyProgression    func(context.Context, store.ReplyProgression)
 	captureGeneration   uint64
 	capture             bool
@@ -172,7 +173,7 @@ func (s *Service) persistJobLocked(ctx context.Context, j *Job) (*store.ReplyPro
 	j.Revision++
 	j.UpdatedAt = s.now()
 	r, err := record(j)
-	if err == nil && j.State == "dispatched" && (j.Kind == "character_reply" || j.Kind == "keyword_reaction") && j.Prepared != nil && j.ViewerID != "" {
+	if err == nil && j.State == "dispatched" && (j.Kind == "character_reply" || j.Kind == "keyword_reaction") && j.Prepared != nil && !j.Streamer && j.ViewerID != "" {
 		response := config.ReactionFilter{ResponseType: j.Kind, CharacterID: j.Prepared.CharacterID, ImageID: j.Prepared.ImageID}
 		if j.Kind == "keyword_reaction" {
 			response.RuleID = j.Prepared.RuleID
@@ -327,6 +328,18 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.syncLocked(ctx)
 	c := s.cfg.Snapshot()
 	now := s.now()
+	streamer := kind == "external"
+	var fingerprint string
+	if streamer {
+		kind = "character_reply"
+		name = c.AIMessages.External.Name
+		hash := sha256.Sum256([]byte(target + "\x00" + text))
+		fingerprint = hex.EncodeToString(hash[:])
+		previous, err := s.checkExternal(ctx, c, messageID, target, fingerprint, now)
+		if err != nil || previous != "" {
+			return Job{ID: previous, TargetID: target, State: "duplicate"}, err
+		}
+	}
 	var candidates []KeywordCandidate
 	if kind == "keyword_reaction" {
 		candidates = MatchKeywords(text, c.AIMessages.KeywordRules, c.AIMessages.HostID)
@@ -394,7 +407,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		if !ok || status.configRevision != s.revision || status.Kind != kind || (status.State != "viewer_cooldown" && status.State != "global_interval") {
 			return Job{}, decline(ErrConflict, "not_accepted", 0)
 		}
-	} else if kind != "keyword_reaction" {
+	} else if !streamer && kind != "keyword_reaction" {
 		if wait := s.cooldowns[viewerID].Sub(now); wait > 0 {
 			observability.Default.RecordAIMessage("rate_limited")
 			return Job{}, decline(ErrConflict, "viewer_cooldown", wait)
@@ -419,7 +432,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if messageID == "" {
 		sourceKey = "ephemeral:" + uuid.NewString()
 	}
-	job := &Job{Candidates: candidates, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
+	job := &Job{Streamer: streamer, Candidates: candidates, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
 	for _, ch := range c.AIMessages.Characters {
 		if ch.ID == target {
 			sessionID, err := s.db.CurrentSessionID()
@@ -469,6 +482,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if err != nil {
 		return Job{}, err
 	}
+	if streamer {
+		r.ExternalJob = &job.ID
+		r.Fingerprint = &fingerprint
+	}
 	if err = s.db.CreateAIRecord(ctx, r, sourceKey); err != nil {
 		if errors.Is(err, store.ErrGreetingReserved) {
 			return Job{}, decline(ErrConflict, "already_greeted", 0)
@@ -484,13 +501,15 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.trimHistoryLocked(ctx)
 	s.emitStatus(job)
 	if job.State == "queued" {
-		if len(candidates) == 0 && waiting < len(s.queue) {
+		if streamer {
+			s.enqueueStreamer(job.ID)
+		} else if len(candidates) == 0 && waiting < len(s.queue) {
 			s.queue = slices.Insert(s.queue, waiting, job.ID)
 		} else {
 			s.queue = append(s.queue, job.ID)
 		}
 	}
-	if len(candidates) == 0 {
+	if !streamer && len(candidates) == 0 {
 		s.cooldowns[viewerID] = now.Add(time.Duration(c.AIMessages.Limits.ViewerCooldownSeconds) * time.Second)
 		s.lastAdmission = now
 	}

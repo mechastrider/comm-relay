@@ -89,9 +89,33 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     } catch { showStopFeedback("ai.error.operation", true); }
     finally { stop.disabled = false; }
   });
+  const external = document.getElementById("external-pause");
+  let paused = false;
+  let externalBusy = false;
+  async function updateExternal(toggle) {
+    if (!external || externalBusy) return;
+    externalBusy = true;
+    external.disabled = true;
+    try {
+      const response = await fetch("/api/ai-messages/external-control", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(toggle ? {paused:!paused} : {}),
+      });
+      if (!response.ok) throw new Error();
+      const state = await response.json();
+      paused = state.state === "external_paused";
+      external.hidden = !state.enabled;
+      external.textContent = t(paused ? "external.resume" : "external.pause");
+      if (toggle) showStopFeedback(paused ? "external.paused" : "external.active",false);
+    } catch {
+      if (toggle) showStopFeedback("ai.error.operation",true);
+    } finally { externalBusy = false; external.disabled = false; }
+  }
+  external?.addEventListener("click",()=>void updateExternal(true));
   let countTimer;
   let countGeneration = 0;
   async function refreshQueueCount() {
+    void updateExternal(false);
     window.clearTimeout(countTimer);
     const generation = ++countGeneration;
     const count = document.getElementById("queue-count");

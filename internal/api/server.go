@@ -124,6 +124,7 @@ func NewHandler(opts Options) (http.Handler, error) {
 	mux.HandleFunc("POST /api/packs/import", packHandler(opts))
 	mux.HandleFunc("POST /api/packs/export", packHandler(opts))
 	registerAIRoutes(mux, opts.AIMessages)
+	registerExternalRoutes(mux, opts)
 	mux.HandleFunc("POST /api/ai-messages/force", messagesHandler.handleForce)
 	instanceID := ""
 	if rt != nil {
