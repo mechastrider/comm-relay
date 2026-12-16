@@ -1,6 +1,6 @@
 ---
 name: work-intake
-description: "Use when the user asks to investigate, start, pick up, shape, or begin work from an idea, symptom, tracker issue, or free-text request. Researches the repository before asking answerable questions, turns uncertain input into a change brief, classifies project profile and effort, and routes to exploration, direct work, an OpenSpec schema, product foundation, or an outer orchestration workflow."
+description: "Use when the user asks to investigate, start, pick up, shape, or begin work from an idea, symptom, tracker issue, or free-text request. Researches the repository before asking answerable questions, turns uncertain input into a change brief, classifies project profile and effort, and routes to exploration, direct work, an OpenSpec schema, product foundation, or change-execution."
 ---
 
 # Work Intake
@@ -79,7 +79,7 @@ assumptions.
 | **Research** | The problem, cause, or desired outcome is still unclear | Continue exploration; no implementation yet |
 | **Shaping** | The problem is understood, but scope, behavior, or approach still has material alternatives | Produce options and a recommended change brief |
 | **Ready** | Outcome, scope, acceptance, and blocking decisions are clear | Classify profile/tier and select a planning route |
-| **Execution** | A plan or OpenSpec change already exists and is coherent | Route to update, apply, verify, or orchestration |
+| **Execution** | A plan or OpenSpec change already exists and is coherent | Route to update, apply, verify, or change-execution |
 
 Research may legitimately end with “no change needed,” a documentation answer,
 or a follow-up investigation. Do not force every inquiry into implementation.
@@ -154,7 +154,7 @@ Use scope and uncertainty signals rather than estimated token counts:
 | **1 — Quick fix** | One local behavior, no new contract or migration, no open decision | Direct implementation and focused verification |
 | **2 — Bounded change** | Coherent change that fits one focused implementation pass | Short plan or base `spec-driven` OpenSpec |
 | **2.5 — Contract change** | Public interface, persistence, UI contract, or platform boundary needs explicit design | Profile OpenSpec schema; one broad semantic implementation pass when safe |
-| **3 — Full feature** | Several facets, cross-component behavior, migrations, or substantial QA/release risk | Profile OpenSpec schema plus outer orchestration |
+| **3 — Full feature** | Several facets, cross-component behavior, migrations, or substantial QA/release risk | Profile OpenSpec schema plus incremental execution and independent review |
 | **4 — Product/program** | New product or a series of dependent features | Product-foundation / roadmap process |
 
 The tier is a working estimate. If research or implementation reveals a new
@@ -188,15 +188,22 @@ for bounded work. Report the missing profile as a project-configuration option;
 intake does not vendor schemas or edit the skills lock as a side effect.
 
 Schema selection is part of the handoff, not hidden executor policy. When the
-intake runs inside an explicitly invoked outer orchestrator, that orchestrator
+intake runs inside an explicitly invoked execution workflow, the owner
 may continue with the recommended schema without a second confirmation unless a
 material product decision remains open.
 
 ## Step 8 — Route by tier
 
+Route an explicitly selected cycle to [change-execution](../change-execution/SKILL.md)
+or its [Codex adapter](../codex-orchestration/SKILL.md). Honor project routing.
+Ordinary task or delegation requests alone do not activate a full cycle.
+Standalone intake ends with the brief and recommended next action.
+
+The following routes describe downstream work. Standalone intake only recommends a route.
+
 ### Tier 1 — Direct
 
-Implement directly or hand off to the active outer orchestrator. If behavior
+Recommend direct implementation. If behavior
 covered by main specs changes, update it through the project's OpenSpec sync
 workflow. Run focused checks and a light diff review.
 
@@ -208,25 +215,15 @@ one coherent outcome into layer-by-layer worker jobs.
 
 ### Tier 2.5 — Profile OpenSpec
 
-Create the selected profile change, author the required artifacts, resolve
-blocking questions, then implement as one broad semantic slice or a small number
-of independently reviewable slices. Do not introduce phased orchestration merely
+Recommend profile artifacts, resolution of blocking questions and one broad
+implementation or a few independently reviewable slices. Do not introduce phased orchestration merely
 because the schema contains several artifacts.
 
-### Tier 3 — Full orchestration
+### Tier 3 — Incremental execution
 
-Use the profile schema and the outer orchestrator selected by the user or
-project:
-
-- **cursor-orchestration** for the Cursor-native Grok + Composer workflow;
-- **codex-orchestration** for the Codex-native session-capped GPT-6 workflow.
-
-An explicit invocation of any of these orchestration skills confirms its full
-cycle.
-Ambient “start this task” or “delegate this task” language does not auto-select
-a provider-specific orchestrator. Start Cursor only when the user explicitly
-requests Cursor execution or invokes its orchestration workflow; availability,
-project defaults, and use of Herdr alone do not authorize that choice.
+Recommend a profile schema, independently verifiable milestones, profile QA
+and independent review. The session agent can implement all milestones.
+Tier sets planning and verification depth. Delegate only for a concrete benefit.
 
 ### Tier 4 — Product foundation
 

@@ -16,7 +16,7 @@
 - [ ] Q.1 Execute `qa_plan.md`; record matrix coverage and evidence
 
 ## Gate: review
-- [ ] R.1 Fresh diff review; CRITICAL=0; affected checks green
+- [ ] R.1 Self-review plus independent review by default for Tier 3 or material risk; CRITICAL=0, HIGH=0, required reviews complete, no blocking evidence gaps, affected checks green
 
 ## Gate: distribution-readiness
 - [ ] D.1 Validate package/update readiness without signing or publishing
