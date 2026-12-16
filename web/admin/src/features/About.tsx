@@ -1,3 +1,4 @@
+import { ConnectionNotes } from "./ConnectionNotes";
 import { useToast } from "../components/Toasts";
 import { Button } from "../components/Button";
 import { SupportLinkActions } from "../components/SupportLinkActions";
@@ -78,6 +79,7 @@ export function About({ version }: { version: string }) {
               {t("about.privacy")}
             </p>
           </div>
+          <ConnectionNotes topic="about" />
           <section
             className="about-section"
             aria-labelledby="about-support-heading"

@@ -202,6 +202,13 @@ export function Shell() {
     const label = t(key);
     return label === key ? state.replaceAll("_", " ") : label;
   }
+  function connectorTitle(name: string) {
+    const connector = diagnostics?.connectors[name];
+    const detail = typeof connector?.detail === "string" ? connector.detail : "";
+    const lastError =
+      typeof connector?.last_error === "string" ? connector.last_error : "";
+    return [detail, lastError].filter(Boolean).join(" · ") || undefined;
+  }
   const issues = Object.values(diagnostics?.connectors ?? {}).filter(
     ({ enabled, state }) =>
       enabled && ["disconnected", "reconnecting", "error"].includes(state),
@@ -300,6 +307,7 @@ export function Shell() {
               <span className="indicator__label">{"Twitch"}</span>
               <span
                 id="twitch-status"
+                title={connectorTitle("twitch")}
                 className={
                   "status-pill status-pill--" + connectorState("twitch")
                 }
@@ -311,6 +319,7 @@ export function Shell() {
               <span className="indicator__label">{"YouTube"}</span>
               <span
                 id="youtube-status"
+                title={connectorTitle("youtube")}
                 className={
                   "status-pill status-pill--" + connectorState("youtube")
                 }
@@ -322,6 +331,7 @@ export function Shell() {
               <span className="indicator__label">{"VK Live"}</span>
               <span
                 id="vk-status"
+                title={connectorTitle("vk")}
                 className={"status-pill status-pill--" + connectorState("vk")}
               >
                 {connectorLabel("vk")}
@@ -332,6 +342,7 @@ export function Shell() {
                 <span className="indicator__label">{"GoodGame"}</span>
                 <span
                   id="goodgame-status"
+                  title={connectorTitle("goodgame")}
                   className={
                     "status-pill status-pill--" + connectorState("goodgame")
                   }

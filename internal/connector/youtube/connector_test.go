@@ -12,6 +12,7 @@ import (
 
 	"github.com/mechastrider/comm-relay/internal/bus"
 	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/connector/retry"
 	"github.com/mechastrider/comm-relay/internal/connector/status"
 	"github.com/mechastrider/comm-relay/internal/connector/youtube/grpcproto"
 	"github.com/mechastrider/comm-relay/internal/emote/ytemoji"
@@ -263,6 +264,7 @@ func TestConnectorRunSession_WhenAutoAndStreamFails_ExpectPollFallback(t *testin
 	cfg.YouTube.ChatMode = config.YouTubeChatModeAuto
 	require.NoError(t, connector.runSession(ctx, cfg))
 	require.Equal(t, []string{"yt-1"}, collectMessageIDs(events))
+	require.Contains(t, connector.registry.YouTube().Detail, "REST polling")
 }
 
 func testEnabledYouTubeConfig() config.YouTubeConfig {
@@ -276,6 +278,29 @@ func testEnabledYouTubeConfig() config.YouTubeConfig {
 			RefreshToken: "refresh-token",
 		},
 	}
+}
+
+func TestPageMode_WhenBootstrapFailsTwice_ExpectIncreasingAttemptsUntilSuccessfulPoll(t *testing.T) {
+	t.Parallel()
+	registry := status.NewRegistry()
+	c := New(nil, nil, registry, nil, nil, nil)
+	c.backoff = retry.NewBackoff(time.Millisecond, 10*time.Millisecond)
+	var cfg config.Config
+	cfg.YouTube.VideoInput = "dQw4w9WgXcQ"
+	c.newPageClient = func(*config.SOCKS5Config) (pageChatClient, error) {
+		return &defaultPageClient{httpClient: &staticPageHTTPClient{}}, nil
+	}
+	for _, want := range []string{"attempt 1", "attempt 2"} {
+		require.True(t, c.runPageMode(t.Context(), cfg))
+		require.Equal(t, status.StateReconnecting, registry.YouTube().State)
+		require.Contains(t, registry.YouTube().Detail, want)
+	}
+	c.newPageClient = func(*config.SOCKS5Config) (pageChatClient, error) { return &fakePageChatClient{}, nil }
+	require.NoError(t, c.runPageSession(t.Context(), cfg.YouTube.VideoInput, nil))
+	require.Equal(t, status.StateConnected, registry.YouTube().State)
+	require.Empty(t, registry.YouTube().LastError)
+	require.Equal(t, 1, c.backoff.Attempt())
+	require.Equal(t, time.Millisecond, c.backoff.Current())
 }
 
 type fakePageChatClient struct {

@@ -3,7 +3,6 @@ package vk
 import (
 	"context"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/muonsoft/clog"
@@ -16,7 +15,10 @@ import (
 	"github.com/mechastrider/comm-relay/internal/imagelink"
 )
 
-const configPollInterval = 2 * time.Second
+const (
+	configPollInterval         = 2 * time.Second
+	unrecognizedEventThreshold = 10
+)
 
 // Connector reads VK Live / VK Video chat via the public WebSocket API and publishes unified messages.
 type Connector struct {
@@ -50,8 +52,8 @@ func (c *Connector) Run(ctx context.Context) error {
 			return nil
 		}
 
-		vkCfg := c.store.Snapshot().VK
 		cfg := c.store.Snapshot()
+		vkCfg := cfg.VK
 		proxyCfg := config.EffectiveSOCKS5(cfg.Network.SOCKS5, vkCfg.UseProxy)
 		if !vkCfg.Enabled {
 			c.setStatus(status.StateDisabled, "", "")
@@ -76,22 +78,27 @@ func (c *Connector) Run(ctx context.Context) error {
 			slog.String("channel", channel),
 		))
 
-		err := c.runSession(sessionCtx, channel, proxyCfg)
+		err := c.runSession(sessionCtx, channel, proxyCfg, func() { backoff = backoff.Reset() })
 		if ctx.Err() != nil {
 			return nil
 		}
 
+		attempt, wait := backoff.Attempt(), backoff.Current()
+
 		if err != nil {
 			clog.Errorf(sessionCtx, "vk session ended: %w", err)
-			c.setStatusFromError(err)
+			detail := vkRetryDetail(err, attempt, wait)
+			c.setStatus(status.StateReconnecting, detail, status.SanitizeError(err.Error()))
+			clog.Warn(sessionCtx, "vk connector degraded",
+				slog.Int("attempt", attempt),
+				slog.Duration("retry_in", wait),
+				slog.String("reason", detail),
+			)
 		} else {
 			clog.Info(sessionCtx, "vk session ended")
-			c.setStatus(status.StateDisconnected, "", "")
+			c.setStatus(status.StateReconnecting, status.RetryDetail("VK Live chat disconnected", attempt, wait), "")
 		}
 
-		wait := backoff.Current()
-		c.setStatus(status.StateReconnecting, "", "")
-		clog.Info(sessionCtx, "vk reconnect scheduled", slog.Duration("after", wait))
 		if err := retry.Wait(ctx, wait); err != nil {
 			return nil
 		}
@@ -100,62 +107,78 @@ func (c *Connector) Run(ctx context.Context) error {
 	}
 }
 
-func (c *Connector) runSession(ctx context.Context, channel string, proxyCfg *config.SOCKS5Config) error {
+func vkRetryDetail(err error, attempt int, wait time.Duration) string {
+	reason := "VK Live chat connection failed"
+	switch {
+	case errors.Is(err, errChannelNotFound):
+		reason = "VK channel not found; check the channel slug"
+	case errors.Is(err, errNoWebSocketToken):
+		reason = "VK Live chat token unavailable; the public chat API may have changed"
+	case errors.Is(err, errWSRejected):
+		reason = "VK Live rejected the chat connection; the public chat API may have changed"
+	}
+
+	return status.RetryDetail(reason, attempt, wait)
+}
+
+func (c *Connector) runSession(ctx context.Context, channel string, proxyCfg *config.SOCKS5Config, connected func()) error {
 	client, err := c.newClient(proxyCfg)
 	if err != nil {
 		return err
 	}
 	c.setStatus(status.StateConnecting, "", "")
 
+	unrecognized := 0
 	return client.RunSession(ctx, channel, func(raw []byte) {
-		overlay := c.store.Snapshot().Overlay
-		chatMsg, ok := MapWSMessage(raw, overlay.Emotes.VK)
-		if !ok {
-			return
+		frame, kind, eventType := parseWSMessage(raw)
+		switch kind {
+		case wsPayloadChat:
+			connected()
+			unrecognized = 0
+			c.setStatus(status.StateConnected, "", "")
+			c.publishChat(ctx, channel, frame)
+		case wsPayloadService:
+			clog.Debug(ctx, "vk service event", slog.String("event_type", eventType))
+		default:
+			unrecognized++
+			if unrecognized == 1 || unrecognized%unrecognizedEventThreshold == 0 {
+				clog.Warn(ctx, "vk chat event not recognized",
+					slog.String("payload", eventType),
+					slog.Int("consecutive", unrecognized),
+				)
+			}
+			if unrecognized == unrecognizedEventThreshold {
+				c.setStatus(status.StateConnected,
+					"VK Live is sending unrecognized events; the public chat API may have changed. See server logs.", "")
+			}
 		}
-		if strings.TrimSpace(chatMsg.Message) == "" {
-			return
-		}
-		chatMsg.Room = channel
-		imagelink.Enrich(&chatMsg, overlay.ImagePreviews)
-		if err := c.bus.Publish(bus.ChatMessageReceived(chatMsg)); err != nil {
-			clog.Errorf(ctx, "publish vk message: %w", err)
-			return
-		}
-		clog.Debug(ctx, "chat message published",
-			slog.String("platform", platformVK),
-			slog.String("message_id", chatMsg.ID),
-			slog.String("user_id", chatMsg.UserID),
-		)
-		c.setStatus(status.StateConnected, "", "")
 	})
+}
+
+func (c *Connector) publishChat(ctx context.Context, channel string, frame wsChatMessage) {
+	overlay := c.store.Snapshot().Overlay
+	chatMsg, ok := frame.mapChat(overlay.Emotes.VK)
+	if !ok {
+		clog.Debug(ctx, "vk chat message skipped", slog.String("reason", "empty or unsupported content"))
+		return
+	}
+
+	chatMsg.Room = channel
+	imagelink.Enrich(&chatMsg, overlay.ImagePreviews)
+	if err := c.bus.Publish(bus.ChatMessageReceived(chatMsg)); err != nil {
+		clog.Errorf(ctx, "publish vk message: %w", err)
+		return
+	}
+	clog.Debug(ctx, "chat message published",
+		slog.String("platform", platformVK),
+		slog.String("message_id", chatMsg.ID),
+		slog.String("user_id", chatMsg.UserID),
+	)
 }
 
 func (c *Connector) setStatus(state status.State, detail, lastError string) {
 	if c.registry == nil {
 		return
 	}
-	snap := c.registry.VK()
-	snap.State = state
-	snap.Detail = detail
-	if lastError != "" {
-		snap.LastError = lastError
-	}
-	if state == status.StateConnected {
-		snap.LastError = ""
-		snap.Detail = ""
-	}
-	c.registry.SetVK(snap)
-}
-
-func (c *Connector) setStatusFromError(err error) {
-	if errors.Is(err, errChannelNotFound) {
-		c.setStatus(status.StateError, "VK channel not found — check the channel slug.", "")
-		return
-	}
-	if errors.Is(err, errNoWebSocketToken) {
-		c.setStatus(status.StateError, "VK Live chat token unavailable — try again later.", "")
-		return
-	}
-	c.setStatus(status.StateError, "VK connector error — see server logs.", status.SanitizeError(err.Error()))
+	c.registry.SetConnectionDetail(status.PlatformVK, state, detail, lastError)
 }

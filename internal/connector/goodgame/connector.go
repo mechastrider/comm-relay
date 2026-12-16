@@ -42,7 +42,7 @@ func (c *Connector) Run(ctx context.Context) error {
 		}
 	}
 	defer stop()
-	c.registry.SetConnection(status.PlatformGoodGame, status.StateDisabled, "")
+	c.registry.SetConnectionDetail(status.PlatformGoodGame, status.StateDisabled, "", "")
 	var current config.GoodGameConfig
 	for {
 		cfg := c.store.Snapshot().GoodGame
@@ -58,7 +58,7 @@ func (c *Connector) Run(ctx context.Context) error {
 					c.listen(session, cfg.ChannelKey())
 				}()
 			} else {
-				c.registry.SetConnection(status.PlatformGoodGame, status.StateDisabled, "")
+				c.registry.SetConnectionDetail(status.PlatformGoodGame, status.StateDisabled, "", "")
 			}
 		}
 		select {
@@ -90,18 +90,25 @@ func (c *Connector) listen(ctx context.Context, key string) {
 		clog.Debug(ctx, "GoodGame message published", slog.String("message_id", msg.ID))
 	}
 	for ctx.Err() == nil {
-		c.registry.SetConnection(status.PlatformGoodGame, status.StateConnecting, "")
+		c.registry.SetConnectionDetail(status.PlatformGoodGame, status.StateConnecting, "", "")
 		err := c.client.read(ctx, key, func() {
-			c.registry.SetConnection(status.PlatformGoodGame, status.StateConnected, "")
+			c.registry.SetConnectionDetail(status.PlatformGoodGame, status.StateConnected, "", "")
 			clog.Info(ctx, "GoodGame chat joined", slog.String("channel", key))
 			backoff = backoff.Reset()
 		}, publish)
 		if ctx.Err() != nil {
 			return
 		}
+		attempt, wait := backoff.Attempt(), backoff.Current()
 		clog.Errorf(ctx, "GoodGame session ended: %w", err)
-		c.registry.SetConnection(status.PlatformGoodGame, status.StateReconnecting, status.SanitizeError(err.Error()))
-		if retry.Wait(ctx, backoff.Current()) != nil {
+		c.registry.SetConnectionDetail(status.PlatformGoodGame, status.StateReconnecting,
+			status.RetryDetail("GoodGame chat connection lost", attempt, wait),
+			status.SanitizeError(err.Error()))
+		clog.Warn(ctx, "GoodGame connector degraded",
+			slog.Int("attempt", attempt),
+			slog.Duration("retry_in", wait),
+		)
+		if retry.Wait(ctx, wait) != nil {
 			return
 		}
 		backoff = backoff.Next()

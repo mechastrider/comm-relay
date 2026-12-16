@@ -7,13 +7,13 @@ export function SupportLinkActions({ links }: {
   links: { label: string; url: string; primary?: boolean }[];
 }) {
   const { t } = useLocale();
-  const [failed, setFailed] = useState(false);
+  const [failedURL, setFailedURL] = useState("");
   async function openLink(url: string) {
     try {
       await post("/api/support/open", { url });
-      setFailed(false);
+      setFailedURL("");
     } catch {
-      setFailed(true);
+      setFailedURL(url);
     }
   }
 
@@ -27,7 +27,7 @@ export function SupportLinkActions({ links }: {
           </Button>
         ))}
       </div>
-      {failed && <p role="alert">{t("banner.couldNotOpenLink")}</p>}
+      {failedURL && <p role="alert" className="support-link-error">{t("banner.couldNotOpenLink")} <code>{failedURL}</code></p>}
     </>
   );
 }

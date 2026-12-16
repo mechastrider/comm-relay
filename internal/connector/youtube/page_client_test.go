@@ -92,3 +92,24 @@ func TestDefaultPageClient_RunSession_WhenPollReturnsMessage_ExpectCallback(t *t
 	require.Len(t, received, 1)
 	require.Equal(t, "hello", received[0].Message)
 }
+
+func TestDefaultPageClient_RunSession_WhenPollEmpty_ExpectCallback(t *testing.T) {
+	t.Parallel()
+	const bootstrap = `<script>window["ytInitialData"] = {"contents":{"liveChatRenderer":{"continuations":[{"liveChatContinuationData":{"continuation":"boot"}}]}}};</script><script>"INNERTUBE_API_KEY":"test"</script>`
+	const poll = `{"continuationContents":{"liveChatContinuation":{"actions":[],"continuations":[{"timedContinuationData":{"continuation":"next"}}]}}}`
+	client := &defaultPageClient{httpClient: &staticPageHTTPClient{responses: []*http.Response{
+		{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(bootstrap))},
+		{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(poll))},
+	}}}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	called := false
+	err := client.RunSession(ctx, "video-id", func(items []innertube.LiveChatItem) error {
+		require.Empty(t, items)
+		called = true
+		cancel()
+		return nil
+	})
+	require.NoError(t, err)
+	require.True(t, called)
+}

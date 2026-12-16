@@ -13,25 +13,32 @@ import (
 const platformVK = "vk"
 
 type wsChatMessage struct {
-	Push struct {
+	ID        int64 `json:"id"`
+	CreatedAt int64 `json:"createdAt"`
+	Author    struct {
+		ID                 int64  `json:"id"`
+		DisplayName        string `json:"displayName"`
+		IsChatModerator    bool   `json:"isChatModerator"`
+		IsChannelModerator bool   `json:"isChannelModerator"`
+		AvatarURL          string `json:"avatarUrl"`
+		Roles              []struct {
+			Name string `json:"name"`
+		} `json:"roles"`
+	} `json:"author"`
+	Data []contentBlock `json:"data"`
+}
+
+type wsEnvelope struct {
+	Connect   json.RawMessage `json:"connect"`
+	Subscribe json.RawMessage `json:"subscribe"`
+	Reply     json.RawMessage `json:"reply"`
+	Ping      json.RawMessage `json:"ping"`
+	Pong      json.RawMessage `json:"pong"`
+	Push      struct {
 		Pub struct {
 			Data struct {
-				Type string `json:"type"`
-				Data struct {
-					ID        int64 `json:"id"`
-					CreatedAt int64 `json:"createdAt"`
-					Author    struct {
-						ID                 int64  `json:"id"`
-						DisplayName        string `json:"displayName"`
-						IsChatModerator    bool   `json:"isChatModerator"`
-						IsChannelModerator bool   `json:"isChannelModerator"`
-						AvatarURL          string `json:"avatarUrl"`
-						Roles              []struct {
-							Name string `json:"name"`
-						} `json:"roles"`
-					} `json:"author"`
-					Data []contentBlock `json:"data"`
-				} `json:"data"`
+				Type string          `json:"type"`
+				Data json.RawMessage `json:"data"`
 			} `json:"data"`
 		} `json:"pub"`
 	} `json:"push"`
@@ -49,18 +56,49 @@ type contentBlock struct {
 	IsAnimated  bool   `json:"isAnimated"`
 }
 
+type wsPayloadKind int
+
+const (
+	wsPayloadService wsPayloadKind = iota
+	wsPayloadChat
+	wsPayloadUnknown
+)
+
+func parseWSMessage(raw []byte) (wsChatMessage, wsPayloadKind, string) {
+	var frame wsEnvelope
+	var msg wsChatMessage
+	if err := json.Unmarshal(raw, &frame); err != nil {
+		return msg, wsPayloadUnknown, "invalid_payload"
+	}
+	event := frame.Push.Pub.Data
+	switch event.Type {
+	case "message":
+		if err := json.Unmarshal(event.Data, &msg); err != nil || msg.Data == nil {
+			return msg, wsPayloadUnknown, "invalid_message"
+		}
+		return msg, wsPayloadChat, "message"
+	case "system", "message_deleted":
+		return msg, wsPayloadService, event.Type
+	case "":
+		if len(frame.Connect) > 0 || len(frame.Subscribe) > 0 || len(frame.Reply) > 0 || len(frame.Ping) > 0 || len(frame.Pong) > 0 {
+			return msg, wsPayloadService, "protocol"
+		}
+		return msg, wsPayloadUnknown, "unrecognized"
+	default:
+		return msg, wsPayloadUnknown, "unknown_type"
+	}
+}
+
 // MapWSMessage converts a VK Live WebSocket chat payload to the unified chat model.
 func MapWSMessage(raw []byte, vkEmotesEnabled bool) (bus.ChatMessage, bool) {
-	var msg wsChatMessage
-	if err := json.Unmarshal(raw, &msg); err != nil {
+	frame, kind, _ := parseWSMessage(raw)
+	if kind != wsPayloadChat {
 		return bus.ChatMessage{}, false
 	}
+	return frame.mapChat(vkEmotesEnabled)
+}
 
-	if msg.Push.Pub.Data.Type != "message" {
-		return bus.ChatMessage{}, false
-	}
-
-	payload := msg.Push.Pub.Data.Data
+func (payload *wsChatMessage) mapChat(vkEmotesEnabled bool) (bus.ChatMessage, bool) {
 	content := buildMessageContent(payload.Data, vkEmotesEnabled)
 	text := strings.TrimSpace(content.message)
 	if text == "" {

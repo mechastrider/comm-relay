@@ -41,6 +41,21 @@ func TestFetchWebSocketToken_WhenAppConfigScriptHasTypePlain_ExpectToken(t *test
 	require.Equal(t, token, got)
 }
 
+func TestParseProtocolError_WhenErrorEnvelope_ExpectWSRejected(t *testing.T) {
+	t.Parallel()
+
+	err := parseProtocolError([]byte(`{"id":1,"error":{"code":109,"message":"token=private"}}`))
+	require.ErrorIs(t, err, errWSRejected)
+	require.Contains(t, err.Error(), "109")
+	require.NotContains(t, err.Error(), "private")
+}
+
+func TestParseProtocolError_WhenReplyEnvelope_ExpectNil(t *testing.T) {
+	t.Parallel()
+
+	require.NoError(t, parseProtocolError([]byte(`{"id":1,"connect":{"client":"x"}}`)))
+}
+
 func TestFetchWebSocketToken_WhenAppConfigMissing_ExpectErrNoWebSocketToken(t *testing.T) {
 	t.Parallel()
 

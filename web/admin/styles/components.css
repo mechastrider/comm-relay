@@ -329,6 +329,7 @@ input[type="range"] {
 }
 
 /* Focus */
+.connection-notes summary:focus-visible,
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -394,4 +395,39 @@ textarea:focus-visible {
 :is(.live-toolbar-actions, .audience-toolbar__actions) .has-tooltip:hover > .ui-tooltip,
 :is(.live-toolbar-actions, .audience-toolbar__actions) .has-tooltip:focus-visible > .ui-tooltip {
   transform: translateY(0);
+}
+
+.connection-notes {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--border);
+  padding-top: var(--primitive-space-3);
+}
+
+.connection-notes summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+  padding-block: var(--primitive-space-1);
+}
+
+.connection-notes summary svg {
+  vertical-align: middle;
+  margin-inline: var(--primitive-space-1) var(--primitive-space-2);
+  color: var(--muted);
+}
+
+.connection-notes ul {
+  max-width: 72ch;
+  margin: var(--primitive-space-2) 0;
+  padding-inline-start: var(--primitive-space-8);
+}
+
+.connection-notes li + li {
+  margin-top: var(--primitive-space-1);
+}
+
+.connection-notes a {
+  color: var(--text);
+  text-underline-offset: 0.2em;
 }
