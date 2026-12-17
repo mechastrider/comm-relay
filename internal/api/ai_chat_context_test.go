@@ -76,3 +76,23 @@ func TestChatAIInteraction_WhenTwitchPrependsThreadAuthor_ExpectCharacterAddress
 	require.Equal(t, "jake", target)
 	require.Equal(t, "I saw it too", text)
 }
+
+func TestExternalChatUsesVisiblePlatforms(t *testing.T) {
+	db := testViewerStore(t)
+	h := NewMessageHistory(0)
+	h.SetViewerStore(db)
+	now := time.Now().UTC()
+	require.NoError(t, db.StartSession(now.Add(-time.Minute)))
+	session, err := db.CurrentSessionID()
+	require.NoError(t, err)
+	for _, p := range []string{"twitch", "youtube", "vk"} {
+		h.record(bus.ChatMessage{Platform: p, ID: p, UserID: p, Message: "Hello", Hidden: p == "vk", Timestamp: now.Add(-time.Second)})
+	}
+	settings := config.AIChatContext{RecentMessages: 5, RecentWindowSeconds: 60}
+	at := time.Now().UTC()
+	h.record(bus.ChatMessage{Platform: "twitch", ID: "backfill", UserID: "other", Message: "Late", Timestamp: now.Add(-time.Second)})
+	recent := h.CharacterChatContext(t.Context(), "external", at.Format(time.RFC3339Nano), session, settings).Recent
+	require.Len(t, recent, 2)
+	require.Equal(t, "twitch", recent[0].Platform)
+	require.Equal(t, "youtube", recent[1].Platform)
+}

@@ -22,7 +22,17 @@ func (h *MessageHistory) CharacterChatContext(ctx context.Context, platform, mes
 		return aimessage.ChatContext{}
 	}
 	source, preceding, found := h.chatBefore(platform, messageID)
-	if !found || source.Room == "" {
+	external := platform == "external"
+	if external {
+		at, err := time.Parse(time.RFC3339Nano, messageID)
+		if err != nil {
+			return aimessage.ChatContext{}
+		}
+		source = bus.ChatMessage{Timestamp: at}
+		h.mu.RLock()
+		preceding = slices.Clone(h.messages)
+		h.mu.RUnlock()
+	} else if !found || source.Room == "" {
 		clog.Debug(ctx, "chat context source unavailable", "platform", platform, "message_id", messageID)
 		return aimessage.ChatContext{}
 	}
@@ -36,7 +46,7 @@ func (h *MessageHistory) CharacterChatContext(ctx context.Context, platform, mes
 	}
 
 	eligible := func(msg bus.ChatMessage) bool {
-		if msg.ID == "" || msg.ID == source.ID || msg.Platform != source.Platform || msg.Room != source.Room ||
+		if (external && msg.HistoryArrival.After(source.Timestamp)) || msg.ID == "" || msg.ID == source.ID || (!external && (msg.Platform != source.Platform || msg.Room != source.Room)) ||
 			msg.UserID == "" || msg.Hidden || msg.IsAIMessage || msg.ServiceMessage ||
 			msg.Timestamp.Before(streamStart) || msg.Timestamp.After(source.Timestamp) {
 			return false
@@ -78,7 +88,10 @@ func (h *MessageHistory) CharacterChatContext(ctx context.Context, platform, mes
 			continue
 		}
 		line := chatContextLine(msg)
-		if size := chatContextSize(line); size <= remaining {
+		if external {
+			line.Platform = msg.Platform
+		}
+		if size := chatContextSize(line) + len(line.Platform); size <= remaining {
 			recent = append(recent, line)
 			remaining -= size
 		}

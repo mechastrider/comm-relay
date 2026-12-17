@@ -14,6 +14,27 @@ async function credential(slot: string, endpoint: string, action: string, value 
   return response.json() as Promise<Status>;
 }
 
+export function SavedCredential({id, busy, replaceRef, onReplace}: {
+  id: string;
+  busy: boolean;
+  replaceRef: React.Ref<HTMLButtonElement>;
+  onReplace: () => void;
+}) {
+  const { t } = useLocale();
+  const replaceLabel = t("ai.credentialReplace");
+  return <>
+    <span id={id + "-status"} role="status" className="credential-saved"><span aria-hidden="true">✓</span> {t("ai.credentialSaved")}</span>
+    <IconButton ref={replaceRef} type="button" className="has-tooltip" aria-label={replaceLabel}
+      aria-describedby={id + "-status"} disabled={busy} onClick={onReplace}>
+      <svg className="icon-btn__icon" viewBox="0 0 24 24" aria-hidden="true"
+        fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m15 6 3 3M5 19l4-1L19 8a2.1 2.1 0 0 0-3-3L6 15z" />
+      </svg>
+      <span className="ui-tooltip" aria-hidden="true">{replaceLabel}</span>
+    </IconButton>
+  </>;
+}
+
 export function CredentialField({ kind, endpoint = "", connection = false, label, replacementLabel = "ai.credentialNewKey" }: {
   kind: string;
   endpoint?: string;
@@ -90,7 +111,6 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
       <span className="ui-tooltip" aria-hidden="true">{deleteLabel}</span>
     </IconButton>
   );
-  const replaceLabel = t("ai.credentialReplace");
   return <Field role={desktop ? "group" : undefined} aria-labelledby={desktop ? id + "-label" : undefined}>
     {(desktop || label || !connection) && (
       <div className="ai-actions credential-heading">
@@ -98,15 +118,7 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
           ? <label id={id + "-label"} htmlFor={id}>{editing ? t(replacementLabel) : fieldLabel}</label>
           : <span id={id + "-label"} className="form__label">{fieldLabel}</span>}
         {showSummary && <>
-          <span id={id + "-status"} role="status" className="credential-saved"><span aria-hidden="true">✓</span> {t("ai.credentialSaved")}</span>
-          <IconButton ref={replaceRef} type="button" className="has-tooltip" aria-label={replaceLabel}
-            aria-describedby={id + "-status"} disabled={busy} onClick={() => changeEditing(true)}>
-            <svg className="icon-btn__icon" viewBox="0 0 24 24" aria-hidden="true"
-              fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m15 6 3 3M5 19l4-1L19 8a2.1 2.1 0 0 0-3-3L6 15z" />
-            </svg>
-            <span className="ui-tooltip" aria-hidden="true">{replaceLabel}</span>
-          </IconButton>
+          <SavedCredential id={id} busy={busy} replaceRef={replaceRef} onReplace={() => changeEditing(true)} />
           {deleteButton}
         </>}
         {!connection && (

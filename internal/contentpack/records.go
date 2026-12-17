@@ -354,7 +354,11 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 			if i < 0 {
 				ai.Characters = append(ai.Characters, x.AICharacter)
 			} else {
-				ai.Characters[i] = x.AICharacter
+				next := x.AICharacter
+				if next.External == nil {
+					next.External = ai.Characters[i].External
+				}
+				ai.Characters[i] = next
 			}
 			ai.Commands = slices.DeleteFunc(ai.Commands, func(b config.AICommand) bool { return b.CharacterID == x.ID })
 			ai.Commands = append(ai.Commands, x.Bindings...)

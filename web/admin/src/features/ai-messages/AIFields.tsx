@@ -1,3 +1,4 @@
+import { ExternalDialogue } from "./ExternalDialogue";
 import {FieldHelp} from "../../components/FieldHelp";
 import { SuggestionInput } from "../../components/SuggestionInput";
 import { CredentialField } from "../../components/CredentialField";
@@ -326,6 +327,7 @@ export function AIFields({
           </Button>
         </AISection>
       )}
+      {surface === "speech" && <ExternalDialogue value={value} change={change}/>}
       {surface === "speech" && (
         <AISection title={t("ai.chatContext.title")}>
           <p className="field-hint">{t("ai.chatContext.hint")}</p>

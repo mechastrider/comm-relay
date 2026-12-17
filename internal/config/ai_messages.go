@@ -51,15 +51,16 @@ type AIImage struct {
 
 // AICharacter binds a selectable persona to a voice and image catalog.
 type AICharacter struct {
-	ChatName        string    `json:"chat_name,omitempty"`
-	UseWhen         string    `json:"use_when,omitempty"`
-	SpeechDisabled  bool      `json:"speech_disabled,omitempty"`
-	ID              string    `json:"id"`
-	Label           string    `json:"label"`
-	Description     string    `json:"description"`
-	VoiceID         string    `json:"voice_id"`
-	DefaultDelivery string    `json:"default_delivery"`
-	Images          []AIImage `json:"images"`
+	External        *ExternalCharacter `json:"external,omitempty"`
+	ChatName        string             `json:"chat_name,omitempty"`
+	UseWhen         string             `json:"use_when,omitempty"`
+	SpeechDisabled  bool               `json:"speech_disabled,omitempty"`
+	ID              string             `json:"id"`
+	Label           string             `json:"label"`
+	Description     string             `json:"description"`
+	VoiceID         string             `json:"voice_id"`
+	DefaultDelivery string             `json:"default_delivery"`
+	Images          []AIImage          `json:"images"`
 }
 
 // AILimits bounds paid work and on-stream duration.
@@ -112,6 +113,7 @@ func ValidReaction(kind string) bool {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
+	External     ExternalDialogue      `json:"external"`
 	Dictionaries []Dictionary          `json:"dictionaries,omitempty"`
 	Articles     []DictionaryArticle   `json:"articles,omitempty"`
 	KeywordRules []KeywordRule         `json:"keyword_rules,omitzero"`
@@ -132,6 +134,7 @@ type AIMessages struct {
 // DefaultAIMessages returns conservative experiment defaults.
 func DefaultAIMessages() AIMessages {
 	return AIMessages{
+		External:    ExternalDialogue{Name: "Стример", Cooldown: 3, Hourly: 60},
 		LLM:         AIProvider{Preset: "openai", BaseURL: "https://api.openai.com/v1", OutputMode: "json_schema", TimeoutSeconds: 15},
 		TTS:         AIProvider{Preset: "elevenlabs", BaseURL: "https://api.elevenlabs.io/v1", Model: "eleven_v4", OutputFormat: "mp3_44100_128", TimeoutSeconds: 30},
 		Limits:      AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, BannerHoldSeconds: 4, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, KeywordAirPauseSeconds: 30, KeywordRequestsPerHour: 20, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
@@ -163,6 +166,7 @@ func (c Config) AIEnabled() bool {
 
 func (c *Config) validateAI(fields FieldErrors) {
 	a := c.AIMessages
+	a.validateExternal(fields)
 	a.validateDictionaries(fields)
 	// Zero-value configs used by legacy callers do not configure the experiment.
 	if !c.AIEnabled() && len(a.Commands) == 0 && a.LLM.BaseURL == "" && a.TTS.BaseURL == "" {
@@ -338,6 +342,10 @@ func (a AIMessages) Clone() AIMessages {
 	a.Commands = append([]AICommand(nil), a.Commands...)
 	a.Characters = append([]AICharacter{}, a.Characters...)
 	for i := range a.Characters {
+		if v := a.Characters[i].External; v != nil {
+			copyValue := *v
+			a.Characters[i].External = &copyValue
+		}
 		a.Characters[i].Images = append([]AIImage{}, a.Characters[i].Images...)
 	}
 	return a
