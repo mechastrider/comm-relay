@@ -1,6 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useId, useLayoutEffect } from "react";
 import { useLocale } from "../../app/locale";
 import { post } from "../../services/api";
+import { SavedCredential } from "../../components/CredentialField";
+import { Field } from "../../components/Field";
+import { copyText } from "../../services/clipboard";
 import { Dialog } from "../../components/Dialog";
 import { Button } from "../../components/Button";
 import { AIField, AISection } from "./AIFields";
@@ -10,7 +13,7 @@ type Status = {
   state: string;
   last_request: string;
   failure: string;
-  token?: string;
+  key_saved?: boolean;
 };
 const path = "/api/ai-messages/external-control";
 
@@ -23,21 +26,36 @@ export function ExternalDialogue({
 }) {
   const { t } = useLocale();
   const [status, setStatus] = useState<Status>();
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const replace = useRef<HTMLButtonElement>(null);
+  const focusAfterHide = useRef(false);
+  const [saved, setSaved] = useState(false);
+  const [copyResult, setCopyResult] = useState<boolean>();
   const [secret, setSecret] = useState("");
   const [error, setError] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  useLayoutEffect(() => {
+    if (secret) input.current?.focus();
+    else if (focusAfterHide.current) {
+      focusAfterHide.current = false;
+      replace.current?.focus();
+    }
+  }, [secret]);
   useEffect(() => {
     let active = true;
-    const refresh = () =>
-      void post<Status>(path, {})
+    const refresh = (inspect = false) =>
+      void post<Status>(path, { inspect })
         .then((s) => {
-          if (active) setStatus(s);
+          if (!active) return;
+          setStatus(s);
+          if (s.key_saved) setSaved(true);
         })
         .catch(() => {
           if (active) setStatus(undefined);
         });
-    refresh();
+    refresh(true);
     const timer = setInterval(refresh, 15000);
     return () => {
       active = false;
@@ -60,7 +78,9 @@ export function ExternalDialogue({
     setBusy(true);
     setError(false);
     try {
-      const result = await post<Status>(path, { rotate: true });
+      const result = await post<{ token: string }>(path, { rotate: true });
+      setSaved(true);
+      setCopyResult(undefined);
       setSecret(result.token ?? "");
     } catch {
       setError(true);
@@ -82,9 +102,77 @@ export function ExternalDialogue({
       <AIField label={t("external.address")}>
         <input type="text" readOnly value={window.location.origin} />
       </AIField>
-      <Button type="button" disabled={busy} onClick={() => setConfirm(true)}>
-        {t("external.rotate")}
-      </Button>
+      <Field role="group" aria-labelledby={id + "-label"}>
+        <div className="ai-actions credential-heading">
+          <span className="form__label" id={id + "-label"}>
+            {t("ai.credentialKey")}
+          </span>
+          {secret ? null : saved ? (
+            <SavedCredential
+              id={id}
+              busy={busy}
+              replaceRef={replace}
+              onReplace={() => setConfirm(true)}
+            />
+          ) : (
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirm(true)}
+            >
+              {t("external.rotate")}
+            </Button>
+          )}
+        </div>
+        {secret && (
+          <>
+            <input
+              type="text"
+              readOnly
+              ref={input}
+              value={secret}
+              autoComplete="off"
+              aria-label={t("ai.credentialNewKey")}
+              aria-describedby={id + "-hint"}
+              onFocus={(event) => event.target.select()}
+            />
+            <p className="field-hint" id={id + "-hint"}>
+              {t("external.token")}
+            </p>
+            <div className="ai-actions">
+              <Button
+                type="button"
+                onClick={async () => {
+                  const field = input.current;
+                  const ok = await copyText(secret, field);
+                  if (field?.isConnected) setCopyResult(ok);
+                }}
+              >
+                {t("external.copy")}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  focusAfterHide.current = true;
+                  setSecret("");
+                }}
+              >
+                {t("external.hide")}
+              </Button>
+              {copyResult === true && (
+                <span role="status" className="credential-saved">
+                  {t("obs.copyCopied")}
+                </span>
+              )}
+              {copyResult === false && (
+                <span role="alert" className="field-error">
+                  {t("external.manual")}
+                </span>
+              )}
+            </div>
+          </>
+        )}
+      </Field>
       <Dialog
         id="external-rotate"
         open={confirm}
@@ -107,16 +195,6 @@ export function ExternalDialogue({
       >
         <p>{t("external.confirm")}</p>
       </Dialog>
-      {secret && (
-        <AIField label={t("external.token")}>
-          <input
-            type="text"
-            readOnly
-            value={secret}
-            onFocus={(ev) => ev.target.select()}
-          />
-        </AIField>
-      )}
       {error && (
         <p role="alert" className="field-error">
           {t("external.credentialError")}

@@ -1,6 +1,11 @@
 ## ADDED Requirements
 ### Requirement: Local dialogue API
 CommRelay SHALL restrict status, catalogue and address to enabled loopback clients with the current bearer credential, and keep the credential private.
+#### Scenario: Copy and dismiss a generated key
+- **WHEN** an operator generates a key in Speech settings
+- **THEN** they can copy it with feedback or select it manually after a clipboard failure
+- **AND** hiding it removes the value from the form and focuses the shared replacement action without revoking access
+- **AND** reopening settings shows saved status without returning the secret
 #### Scenario: Lost response
 - **WHEN** a client repeats an accepted address within seven days
 - **THEN** it receives the original job ID without another paid call, or conflict if the target or text changed

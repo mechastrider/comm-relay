@@ -51,8 +51,9 @@ func (h *externalHandler) control(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Rotate bool  `json:"rotate"`
-		Paused *bool `json:"paused"`
+		Inspect bool  `json:"inspect"`
+		Rotate  bool  `json:"rotate"`
+		Paused  *bool `json:"paused"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
 	decoder.DisallowUnknownFields()
@@ -75,6 +76,11 @@ func (h *externalHandler) control(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out["token"] = key
+	} else if in.Inspect {
+		if vault := h.opts.Store.Credentials; vault != nil {
+			key, err := vault.Get(externalSlot)
+			out["key_saved"] = err == nil && key != ""
+		}
 	}
 	out["state"] = h.opts.AIMessages.ExternalState(in.Paused)
 	h.mu.Lock()
