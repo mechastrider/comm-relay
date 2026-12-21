@@ -59,7 +59,9 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 			if j.Dialogue == nil {
 				j.Dialogue = s.dialogueLocked(j, c.AIMessages)
 			}
-			if j.Streamer {
+			if j.Dialogue.InScene {
+				j.Dialogue.Chat = ChatContext{}
+			} else if j.Streamer {
 				if s.chatContext != nil && c.AIMessages.External.RecentChat {
 					j.Dialogue.Chat = s.chatContext(ctx, "external", j.CreatedAt.UTC().Format(time.RFC3339Nano), j.SessionID, c.AIMessages.ChatContext)
 				}
@@ -73,7 +75,11 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 		clog.Errorf(ctx, "save AI stage: %w", err)
 		return Job{}, c.AIMessages, false
 	}
-	return cloneJob(j), c.AIMessages, true
+	out := cloneJob(j)
+	if out.Dialogue != nil && out.Dialogue.InScene {
+		out.Dialogue.Scene = s.show.contextFor(out.TargetID)
+	}
+	return out, c.AIMessages, true
 }
 func logRejection(ctx context.Context, j *Job, cause string) {
 	clog.Info(ctx, "AI message rejected", slog.String("job_id", j.ID), slog.String("message_id", j.MessageID), slog.String("stage", j.State), slog.String("cause", cause))
@@ -357,6 +363,7 @@ func (s *Service) process(ctx context.Context, id string) {
 		clog.Errorf(ctx, "record AI dispatch: %w", err)
 		return
 	}
+	s.show.remember(current)
 	if job.Kind == "keyword_reaction" {
 		s.keywordLastDispatch = s.now()
 	}
@@ -427,7 +434,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 	}
 	switch action {
 	case "approve", "retry":
-		if action == "retry" && !s.canRetry(j) {
+		if s.show.exclusive() || action == "retry" && !s.canRetry(j) {
 			return Job{}, ErrConflict
 		}
 		if action == "approve" && (j.State != "review_pending" || j.Prepared == nil) {

@@ -222,6 +222,16 @@ func assets(v any) []assetRef {
 		return []assetRef{{&x.ImageAsset, overlayassets.KindAlertImage}, {&x.SoundFile, overlayassets.KindAlertSound}}
 	case *greeting:
 		return []assetRef{{&x.ImageAsset, overlayassets.KindAlertImage}, {&x.SoundFile, overlayassets.KindAlertSound}}
+	case *config.Episode:
+		var refs []assetRef
+		for _, sc := range x.Scenes {
+			for i := range sc.Cues {
+				if sc.Cues[i].Audio != "" {
+					refs = append(refs, assetRef{&sc.Cues[i].Audio, overlayassets.KindSceneSound})
+				}
+			}
+		}
+		return refs
 	case *character:
 		r := make([]assetRef, 0, len(x.Images))
 		for i := range x.Images {
@@ -236,7 +246,7 @@ func mediaData(path string, kind overlayassets.AssetKind) ([]byte, string, error
 	if kind == overlayassets.KindAchievementIcon {
 		limit = overlayassets.MaxPanelBytes
 	}
-	if kind == overlayassets.KindAlertSound {
+	if kind == overlayassets.KindAlertSound || kind == overlayassets.KindSceneSound {
 		limit = overlayassets.MaxAlertSoundBytes
 	}
 	data, err := readLimited(path, limit)

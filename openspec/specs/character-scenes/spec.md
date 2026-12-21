@@ -1,0 +1,49 @@
+# character-scenes Specification
+
+## Purpose
+Perform scripted conversations and continue them through direct addresses.
+
+## Requirements
+
+### Requirement: Prepare an episode
+Operators SHALL order episodes, scenes and cues, assign present characters including silent witnesses, set private knowledge, world context and streamer and viewer roles. Viewers default to in-world participants.
+#### Scenario: Prepare a revised performance
+- **WHEN** an operator edits one line, emotion or voice
+- **THEN** they can regenerate stale or missing local recordings or replace one take, retain unchanged recordings, audition and rehearse without live effects
+- **AND** ready playback requires no provider
+### Requirement: Conduct a performance
+The messages dock SHALL expose selection, readiness, current and next cues, progress, private prompts, pause, resume, advance, replay, open without playback, partial discussion and close with feedback and recoverable errors.
+#### Scenario: Wait for the streamer
+- **WHEN** playback reaches an action or streamer cue after a timed pause
+- **THEN** it waits for confirmation and only confirmed streamer content enters the transcript
+- **AND** ending early for discussion retains completed lines while closing clears state
+### Requirement: Exclusive presentation
+Prepared lines SHALL use existing banners and monitored sound respecting monitor settings, cancellation and timing. Ordinary chat remains visible throughout holds.
+#### Scenario: Receive an award during a pause
+- **WHEN** a reward occurs during playback or waiting
+- **THEN** progression continues, presentation waits by default and resumes after playback
+- **AND** background speech, reactions, greetings and addresses cannot interrupt and transient noise is skipped
+### Requirement: Shared discussion
+Only direct questions to present characters SHALL use episode and scene context, roles, that character's private notes, performed transcript and bounded attributed exchanges across viewers and streamer.
+#### Scenario: Another witness answers
+- **WHEN** a viewer asks a silent participant about a previous streamer exchange
+- **THEN** the witness receives that exchange without other private notes or ordinary chat
+- **AND** the operator can disable viewer questions
+#### Scenario: Leave the scene
+- **WHEN** closing, starting a new stream or restarting
+- **THEN** active context is cleared and scene exchanges stay out of subsequent ordinary and scene memory
+
+### Requirement: Consistent operator control
+The local server SHALL expose the library and readiness through GET /api/scenes and live state through GET /api/scenes/status. POST /api/scenes/save and POST /api/scenes/generate SHALL require the current library revision. POST /api/scenes/control SHALL check the live revision before applying an action.
+#### Scenario: Another dock advances first
+- **WHEN** a dock submits a control for a previous cue
+- **THEN** the server refuses the stale action without advancing again
+- **AND** the dock can refresh and retry with the current cue
+#### Scenario: Resume or stop a performance
+- **WHEN** an operator resumes after pausing
+- **THEN** the interrupted cue restarts from the beginning
+- **AND** a persisted speech stop cancels the performance and prevents another start until speech resumes
+#### Scenario: Protect private context
+- **WHEN** a scene participant replies with detailed provider capture enabled
+- **THEN** the server keeps call metrics without saving the scene request trace
+- **AND** public presentation frames omit private notes and unperformed cues

@@ -20,6 +20,7 @@ const destinations = [
   "audience",
   "awards",
   "interactive",
+  "scenes",
   "studio",
   "settings",
   "about",
@@ -80,6 +81,11 @@ const icons = {
     >
       <path d="M3 4h18v12H9l-6 5z" />
       <path d="M7 9h10" />
+    </svg>
+  ),
+  scenes: (
+    <svg className="shell-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M3 9h18v12H3zM3 9 2 5l18-3 1 4zM7 4l4 4m3-5 4 4M10 12l5 3-5 3z" />
     </svg>
   ),
   studio: (

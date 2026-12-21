@@ -113,6 +113,8 @@ func ValidReaction(kind string) bool {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
+	Episodes     []Episode             `json:"episodes,omitempty"`
+	ScenePolicy  ScenePolicy           `json:"scene_policy,omitzero"`
 	External     ExternalDialogue      `json:"external"`
 	Dictionaries []Dictionary          `json:"dictionaries,omitempty"`
 	Articles     []DictionaryArticle   `json:"articles,omitempty"`
@@ -168,6 +170,9 @@ func (c *Config) validateAI(fields FieldErrors) {
 	a := c.AIMessages
 	a.validateExternal(fields)
 	a.validateDictionaries(fields)
+	if !a.ValidEpisodes() {
+		fields["ai_messages.episodes"] = "Invalid scene, cue or cast reference"
+	}
 	// Zero-value configs used by legacy callers do not configure the experiment.
 	if !c.AIEnabled() && len(a.Commands) == 0 && a.LLM.BaseURL == "" && a.TTS.BaseURL == "" {
 		return
@@ -331,6 +336,16 @@ func ValidAIDelivery(s string) bool {
 
 // Clone returns a settings snapshot with independent slice storage.
 func (a AIMessages) Clone() AIMessages {
+	a.Episodes = slices.Clone(a.Episodes)
+	for i := range a.Episodes {
+		e := &a.Episodes[i]
+		e.Scenes = slices.Clone(e.Scenes)
+		for j := range e.Scenes {
+			sc := &e.Scenes[j]
+			sc.Cast = maps.Clone(sc.Cast)
+			sc.Cues = slices.Clone(sc.Cues)
+		}
+	}
 	a.Dictionaries = append([]Dictionary(nil), a.Dictionaries...)
 	a.Articles = append([]DictionaryArticle(nil), a.Articles...)
 	for i := range a.Articles {

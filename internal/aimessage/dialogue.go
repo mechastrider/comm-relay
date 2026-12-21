@@ -28,16 +28,18 @@ type ChatContext struct {
 
 // Dialogue records context selected for one addressed reply.
 type Dialogue struct {
-	Streamer        bool        `json:"streamer,omitempty"`
-	StreamerRole    string      `json:"streamer_role,omitempty"`
-	Relationship    string      `json:"relationship,omitempty"`
-	References      []Reference `json:"references,omitempty"`
-	History         []Exchange  `json:"history"`
-	Role            string      `json:"role"`
-	Stream          string      `json:"stream"`
-	EstimatedTokens int         `json:"estimated_tokens"`
-	Omitted         int         `json:"omitted"`
-	Chat            ChatContext `json:"chat,omitzero"`
+	InScene         bool           `json:"in_scene,omitempty"`
+	Scene           map[string]any `json:"-"`
+	Streamer        bool           `json:"streamer,omitempty"`
+	StreamerRole    string         `json:"streamer_role,omitempty"`
+	Relationship    string         `json:"relationship,omitempty"`
+	References      []Reference    `json:"references,omitempty"`
+	History         []Exchange     `json:"history"`
+	Role            string         `json:"role"`
+	Stream          string         `json:"stream"`
+	EstimatedTokens int            `json:"estimated_tokens"`
+	Omitted         int            `json:"omitted"`
+	Chat            ChatContext    `json:"chat,omitzero"`
 }
 
 func (s *Service) dialogueLocked(job *Job, c config.AIMessages) *Dialogue {
@@ -53,9 +55,14 @@ func (s *Service) dialogueLocked(job *Job, c config.AIMessages) *Dialogue {
 			break
 		}
 	}
+	if _, ok := s.show.scene.Cast[job.TargetID]; ok && s.show.Phase == "discussion" {
+		d.InScene = true
+		d.References = selectReferences(job.OriginalText, c, nil)
+		return d
+	}
 	var prior []*Job
 	for _, j := range s.jobs {
-		if j.Kind == "character_reply" && job.SessionID != "" && j.SessionID == job.SessionID && j.TargetID == job.TargetID && j.Streamer == job.Streamer && j.ViewerID == job.ViewerID && j.State == "dispatched" && j.Prepared != nil {
+		if (j.Dialogue == nil || !j.Dialogue.InScene) && j.Kind == "character_reply" && job.SessionID != "" && j.SessionID == job.SessionID && j.TargetID == job.TargetID && j.Streamer == job.Streamer && j.ViewerID == job.ViewerID && j.State == "dispatched" && j.Prepared != nil {
 			prior = append(prior, j)
 		}
 	}

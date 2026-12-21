@@ -1,0 +1,21 @@
+# QA Plan
+## Platform Matrix
+Linux headless and Chromium, Windows Wails and OBS where available.
+## Behavior and UI Scenarios
+Prepare two speakers and a silent witness. Change a take, rehearse, run offline, wait, pause, skip, end early, discuss and replay. Check narrow dock and keyboard controls. Compare monitored and OBS audio with alerts during a hold.
+## Filesystem / IPC / Permission / Lifecycle Scenarios
+Missing file, stale control, new stream and restart. Check no private notes on public wire.
+## Persistence Migration / Corruption / Recovery
+Round trip v2 and verify old records and conflict handling.
+## Install / Upgrade / Downgrade / Packaged-App Smoke
+Build embedded server and open admin, dock and overlay.
+## Automated Commands / Manual Setup / Fixtures
+Go tests with race, lint, npm checks, focused browser tests and strict OpenSpec validation.
+## Evidence and Explicit Skips
+Record unavailable native surfaces in PR.
+
+### Implementation evidence
+- Linux headless Go suite passed. Focused race tests covered scene actions, timers, shared model requests, trace isolation, stop, portable media and the alert gate.
+- Chromium exercised editor save, local rehearsal, a 390 px dock, automatic discussion, close, restart and offline WAV playback through the embedded server. Both the alert source and admin monitor reported one playing event and stopped on pause. Compared the editor to Dictionaries at desktop and narrow widths.
+- Frontend type checks, lint, surface and unit tests, production build and Go lint v2.16.0 passed.
+- Native OBS, Windows Wails, physical audio output, paid TTS and live model calls were unavailable or intentionally excluded. Test these separately before release. A real OBS check should include long effects active before the first cue and operator stop during playback.

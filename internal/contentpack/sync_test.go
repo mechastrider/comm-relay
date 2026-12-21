@@ -2,6 +2,7 @@ package contentpack
 
 import (
 	"context"
+	"encoding/binary"
 	"image"
 	"image/png"
 	"os"
@@ -608,4 +609,49 @@ func TestResponseAchievementResolvesImageAgainstEffectiveCharacter(t *testing.T)
 	require.Equal(t, a.ReactionFilter, got.Revision.ReactionFilter)
 	require.True(t, got.Secret)
 	require.Equal(t, 3, got.Revision.Target)
+}
+
+func TestEpisodePackRoundTrip(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	src, dst := testProfile(t), testProfile(t)
+	require.NoError(t, os.MkdirAll(src.Paths.AssetsDir, 0700))
+	f, err := os.Create(filepath.Join(src.Paths.AssetsDir, "pilot.png"))
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(f, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	require.NoError(t, f.Close())
+	audio := make([]byte, 44+8000*2)
+	copy(audio, "RIFF")
+	binary.LittleEndian.PutUint32(audio[4:], uint32(len(audio)-8))
+	copy(audio[8:], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(audio[16:], 16)
+	binary.LittleEndian.PutUint16(audio[20:], 1)
+	binary.LittleEndian.PutUint16(audio[22:], 1)
+	binary.LittleEndian.PutUint32(audio[24:], 8000)
+	binary.LittleEndian.PutUint32(audio[28:], 16000)
+	binary.LittleEndian.PutUint16(audio[32:], 2)
+	binary.LittleEndian.PutUint16(audio[34:], 16)
+	copy(audio[36:], "data")
+	binary.LittleEndian.PutUint32(audio[40:], uint32(len(audio)-44))
+
+	require.NoError(t, os.WriteFile(filepath.Join(src.Paths.AssetsDir, "take.wav"), audio, 0600))
+	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
+		c.AIMessages.Characters = []config.AICharacter{{ID: "pilot", Label: "Pilot", VoiceID: "test", DefaultDelivery: "dry", Images: []config.AIImage{{ID: "dry", Asset: "pilot.png"}}}}
+		c.AIMessages.Episodes = []config.Episode{{ID: "first", Title: "First", Scenes: []config.Scene{{ID: "intro", Title: "Intro", Cast: map[string]string{"pilot": "secret"}, Cues: []config.Cue{{ID: "hello", Kind: "line", Text: "Hello", Character: "pilot", Image: "dry", Audio: "take.wav", Take: "signature"}}}}}}
+		return nil
+	}))
+	o := Options{Action: "export", Dir: filepath.Join(t.TempDir(), "pack"), Sections: []string{"episodes"}}
+	result := transfer(t, src, o)
+	require.False(t, result.HasSkips(), "%+v", result.Rows)
+	o.Action = "import"
+	require.False(t, transfer(t, dst, o).HasSkips())
+	episodes := dst.Config.Snapshot().AIMessages.Episodes
+	require.Len(t, episodes, 1)
+	q := episodes[0].Scenes[0].Cues[0]
+	require.Equal(t, "hello", q.ID)
+	data, err := os.ReadFile(filepath.Join(dst.Paths.AssetsDir, q.Audio))
+	require.NoError(t, err)
+	require.Equal(t, audio, data)
+	o.Action = "export"
+	require.False(t, transfer(t, dst, o).HasSkips())
+	require.Equal(t, "same", actions(transfer(t, dst, o))["episodes/first"])
 }

@@ -188,3 +188,10 @@ The commands section SHALL transfer authored phrase groups, enabled state, typo 
 #### Scenario: Import an older effect record
 - **WHEN** an existing effect is updated from a pack omitting its phrase rule
 - **THEN** its local phrase configuration is preserved
+
+### Requirement: Portable episodes
+Shared v2 transfer SHALL support episodes with ordered scenes, stable cue IDs, character dependencies and referenced audio from Settings and CLI.
+#### Scenario: Restore a briefing
+- **WHEN** a prepared episode travels through Git to a fresh profile
+- **THEN** export preserves IDs, references and audio without runtime history or credentials
+- **AND** older packs without episodes leave existing episodes intact and divergent edits use conflict review

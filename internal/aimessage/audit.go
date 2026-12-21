@@ -62,6 +62,9 @@ func (s *Service) recordCall(ctx context.Context, id, stage string, p config.AIP
 			clog.Errorf(ctx, "save final AI call metric: %w", saveErr)
 		}
 	}
+	if j.Dialogue != nil && j.Dialogue.InScene {
+		return
+	}
 	if c != nil && c.generation == s.captureGeneration && len(c.body) > 0 {
 		payload, e := json.Marshal(map[string]any{"stage": stage, "template_version": 1, "http_status": c.meta.Status, "request_id": c.meta.RequestID, "request": c.body, "result": result, "outcome": outcome})
 		if e == nil {

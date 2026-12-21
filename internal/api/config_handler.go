@@ -199,6 +199,8 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		if incoming.YouTube.OAuth.TokenType == prev.YouTube.OAuth.TokenType {
 			incoming.YouTube.OAuth.TokenType = current.YouTube.OAuth.TokenType
 		}
+		incoming.AIMessages.Episodes = current.AIMessages.Episodes
+		incoming.AIMessages.ScenePolicy = current.AIMessages.ScenePolicy
 		*current = incoming
 		return nil
 	}); err != nil {

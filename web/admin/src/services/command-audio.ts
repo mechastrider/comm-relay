@@ -1,3 +1,4 @@
+import { silenceScheduled } from "../../../shared/scheduled-audio.js";
 import { createAlertScheduler } from "../../../alert/alert-scheduler.js";
 import { progressionAlertFromFrame } from "../../../alert/alert-frame.js";
 import { safeStoredSoundAssetFilename } from "../../../alert/alert-render.js";
@@ -134,6 +135,14 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     },
     receive(frame: WireEvent) {
       if (!enabled) return;
+      if (frame.type === "scene_hold" || frame.type === "scene_end") {
+        generation++;
+        clearTimeout(timer);
+        queue.reset();
+        silenceScheduled(context);
+        stopMedia();
+        return;
+      }
       if (frame.type === "screen_effect") return playEffect(frame);
       if (frame.type === "level_voice") {
         const visible = queue.attachLevelVoice(frame);

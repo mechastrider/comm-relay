@@ -121,6 +121,12 @@ func detectExtForKind(kind AssetKind, data []byte) (string, error) {
 			return "", err
 		}
 		return detectStaticImageExt(data)
+	case KindSceneSound:
+		seconds, err := AudioDurationSeconds(data)
+		if err != nil || seconds <= 0 || seconds > 600 {
+			return "", ErrUnsupportedType
+		}
+		return detectAudioExt(data)
 	case KindAlertSound:
 		if err := ValidateAlertSoundDuration(data); err != nil {
 			return "", err
@@ -256,7 +262,7 @@ func looksLikeText(data []byte) bool {
 
 // AlertAssetExtension validates portable media using the same rules as catalog uploads.
 func AlertAssetExtension(kind AssetKind, data []byte) (string, error) {
-	if kind != KindAchievementIcon && kind != KindAlertImage && kind != KindAlertSound {
+	if kind != KindAchievementIcon && kind != KindAlertImage && kind != KindAlertSound && kind != KindSceneSound {
 		return "", ErrInvalidKind
 	}
 	return detectExtForKind(kind, data)
