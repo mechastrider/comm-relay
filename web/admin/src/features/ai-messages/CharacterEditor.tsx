@@ -23,6 +23,7 @@ export function CharacterEditor({
 }) {
   const { t } = useLocale();
   const patch = (next: Partial<AICharacter>) => change({ ...ch, ...next });
+  const ext = ch.external ?? {enabled:false,voice_names:"",relationship:""};
   return (
     <>
       {section === "basics" && (
@@ -36,6 +37,11 @@ export function CharacterEditor({
               />
             </AIField>
             {children}
+          </FormSection>
+          <FormSection title={t("external.title")}>
+            <label className="checkbox"><input type="checkbox" checked={ext.enabled} onChange={ev=>patch({external:{...ext,enabled:ev.target.checked}})}/><span>{t("external.allow")}</span></label>
+            <AIField label={t("external.names")}><input type="text" required={ext.enabled} maxLength={500} value={ext.voice_names} onChange={ev=>patch({external:{...ext,voice_names:ev.target.value}})}/></AIField>
+            <AIField label={t("external.relationship")}><textarea rows={2} maxLength={2000} value={ext.relationship} onChange={ev=>patch({external:{...ext,relationship:ev.target.value}})}/></AIField>
           </FormSection>
         </>
       )}

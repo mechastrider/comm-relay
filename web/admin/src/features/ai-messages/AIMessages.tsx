@@ -220,6 +220,7 @@ export function AIMessages({
                     stream_context: edit("stream_context"),
                     limits: edit("limits"),
                     chat_context: edit("chat_context"),
+                    external: edit("external"),
                     denylist: edit("denylist").map((x) => x.trim()).filter(Boolean),
                   };
           return {...latest,ai_messages:{...fresh,...changes}};
@@ -339,7 +340,7 @@ export function AIMessages({
                           : "interactive.speech",
                   )}{" "}
                 · {job.character_name && job.character_name + " · "}
-                {job.name} · {t("ai.state." + job.state)}
+                {job.streamer && "🎙 "}{job.name} · {t("ai.state." + job.state)}
               </Button>
               <p>{job.prepared?.display_text ?? job.original_text}</p>
               <small>

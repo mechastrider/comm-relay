@@ -74,6 +74,7 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
+	Streamer        bool                   `json:"streamer,omitempty"`
 	Candidates      []KeywordCandidate     `json:"keyword_candidates,omitempty"`
 	Keyword         *config.KeywordRule    `json:"keyword,omitempty"`
 	ViewerContext   *store.GreetingContext `json:"viewer_context,omitempty"`

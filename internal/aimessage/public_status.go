@@ -46,14 +46,18 @@ func publicStatus(j *Job) PublicStatus {
 	return PublicStatus{Reaction: j.Reaction, Type: "ai_message_status", Platform: j.Platform, MessageID: j.MessageID, Name: j.Name, Kind: j.Kind, State: j.State, Revision: j.Revision, DisplayText: text, CharacterName: j.CharacterName}
 }
 
-func (s *Service) emitStatus(j *Job) { s.emit(publicStatus(j)) }
+func (s *Service) emitStatus(j *Job) {
+	if !j.Streamer {
+		s.emit(publicStatus(j))
+	}
+}
 
 // MessageStatus projects the same data for restored history and live updates.
 func (s *Service) MessageStatus(platform, id string) *PublicStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, j := range s.jobs {
-		if j.Platform == platform && j.MessageID == id {
+		if !j.Streamer && j.Platform == platform && j.MessageID == id {
 			v := publicStatus(j)
 			return &v
 		}

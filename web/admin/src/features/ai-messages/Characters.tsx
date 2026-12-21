@@ -136,7 +136,7 @@ export function Characters() {
         if (first.includes("images")) show("images");
         else if (/voice|delivery|speech_disabled/.test(first)) show("voice");
         else if (/description|use_when/.test(first)) show("personality");
-        else if (/label|command|chat_name/.test(first)) show("basics");
+        else if (/label|command|chat_name|external/.test(first)) show("basics");
       }
       const messages =
         cause instanceof ApiError ? Object.values(cause.fields) : [];

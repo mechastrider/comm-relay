@@ -276,7 +276,7 @@ export function createAlertSplash(documentRef, alert, options = {}) {
       const question = documentRef.createElement("div");
       question.className = "alert-ai-question";
       appendTextElement(documentRef, question, "p", "alert-ai-label", "↳ " + model.name);
-      appendTextElement(documentRef, question, "blockquote", "alert-ai-quote", model.viewerText);
+      if (model.viewerText) appendTextElement(documentRef, question, "blockquote", "alert-ai-quote", model.viewerText);
       content.append(question);
       appendTextElement(documentRef, content, "p", "alert-ai-label", model.characterName);
     } else {

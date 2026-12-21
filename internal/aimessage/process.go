@@ -59,7 +59,11 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 			if j.Dialogue == nil {
 				j.Dialogue = s.dialogueLocked(j, c.AIMessages)
 			}
-			if s.chatContext != nil {
+			if j.Streamer {
+				if s.chatContext != nil && c.AIMessages.External.RecentChat {
+					j.Dialogue.Chat = s.chatContext(ctx, "external", j.CreatedAt.UTC().Format(time.RFC3339Nano), j.SessionID, c.AIMessages.ChatContext)
+				}
+			} else if s.chatContext != nil {
 				j.Dialogue.Chat = s.chatContext(ctx, j.Platform, j.MessageID, j.SessionID, c.AIMessages.ChatContext)
 			}
 		}
@@ -361,7 +365,9 @@ func (s *Service) process(ctx context.Context, id string) {
 		return
 	}
 	display := current.Prepared.DisplayText
-	if job.Kind == "character_reply" {
+	if job.Streamer && c.External.HideQuestion {
+		current.PublicText = ""
+	} else if job.Kind == "character_reply" {
 		for _, ch := range c.Characters {
 			if ch.ID == job.TargetID {
 				display = current.OriginalText + "\n" + ch.Label + ": " + display
@@ -460,7 +466,11 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		if err := s.saveLocked(ctx, j); err != nil {
 			return Job{}, err
 		}
-		s.queue = append(s.queue, id)
+		if j.Streamer {
+			s.enqueueStreamer(id)
+		} else {
+			s.queue = append(s.queue, id)
+		}
 	case "reject":
 		if j.State != "review_pending" {
 			return Job{}, ErrConflict
