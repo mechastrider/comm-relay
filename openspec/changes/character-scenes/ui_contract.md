@@ -5,7 +5,7 @@ Scenes in admin navigation, live controls in messages dock.
 No native shortcuts.
 ## View / Flow: Prepare and run
 ### Layout and Components
-Use Speech settings as sibling, labeled native inputs, ordered cards and wrapping actions.
+Follow Dictionaries in the Pult workspace. Use a searchable episode tree and a resizable detail pane with shared actions. At narrow widths, show the list or detail with Back. Separate script, participants and context into tabs. Show compact ordered cues and one cue editor. Keep the dock prompt and progress above wrapping live controls.
 ### Data / Forms / Actions
 Edit episode roles, cast and cues. Save before generating. Rehearse locally. Dock selects a scene and exposes current and next cue, waiting instructions, progress and discussion controls.
 ### States and Recovery

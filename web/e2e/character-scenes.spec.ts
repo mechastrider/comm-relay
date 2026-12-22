@@ -8,13 +8,28 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Add episode").click();
+  const pane = page.locator("#workspace-scenes");
+  await page.getByLabel("Title", { exact: true }).fill("");
+  await button("Save changes").click();
+  await expect(pane.getByRole("alert")).toBeInViewport();
   await page.getByLabel("Title", { exact: true }).fill("Arrival");
+  await button("Save changes").click();
   await button("Add scene").click();
   await page.getByLabel("Title", { exact: true }).fill("Orders");
+  await page.getByRole("tab", { name: "Script", exact: true }).click();
   await button("+ Streamer line").click();
   await page.getByLabel("Dock prompt").fill("Read the map");
   await page.getByLabel("Content for discussion").fill("I checked the map");
   await button("+ Pause").click();
+  await expect(pane.locator(".scene-cues .pult-leaf")).toHaveCount(2);
+  await expect(pane.locator(".scene-cue-editor")).toHaveCount(1);
+  await pane.locator(".scene-branch .pult-leaf").click();
+  await page.locator("#discard-changes-cancel").click();
+  await expect(page.getByLabel("Duration in ms")).toHaveValue("1500");
+  const divider = pane.getByRole("separator");
+  await divider.press("ArrowRight");
+  await expect(divider).toBeFocused();
+  await divider.press("Enter");
   await button("Save changes").click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("editor.png") });
@@ -26,6 +41,17 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   ).toBe("");
   await button("Stop").click();
   await page.setViewportSize({ width: 390, height: 760 });
+  await pane.locator(".pult-back").click();
+  await pane.locator(".scene-child").click();
+  await expect(pane.locator(".scene-cue-editor")).toBeVisible();
+  expect(
+    await pane
+      .locator(".pult-detail > .console-tabs")
+      .evaluate((el) => el.clientHeight),
+  ).toBeLessThan(60);
+  expect(
+    await pane.locator(".scene-fields").evaluate((el) => el.clientHeight),
+  ).toBeGreaterThan(140);
   await button("Rehearse").scrollIntoViewIfNeeded();
   await expect(button("Rehearse")).toBeInViewport();
   await page.screenshot({ path: info.outputPath("narrow.png") });
@@ -49,7 +75,7 @@ import { silentWave } from "./silent-wave";
 test("offline recording reaches the alert source and app monitor once", async ({
   page,
   runtime,
-}) => {
+}, info) => {
   const api = runtime.url + "/api";
   async function upload(
     kind: string,
@@ -90,6 +116,7 @@ test("offline recording reaches the alert source and app monitor once", async ({
     },
   ];
   config.ai_messages.paused = false;
+  config.admin.time_locale = "ru-RU";
   config.admin.command_sound_enabled = true;
   const saved = await page.request.post(api + "/config/update", {
     data: config,
@@ -134,6 +161,10 @@ test("offline recording reaches the alert source and app monitor once", async ({
   const stored = await page.request.post(api + "/scenes/save", { data: lib });
   expect(stored.ok(), await stored.text()).toBeTruthy();
   await runtime.restart();
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.evaluate(() =>
+    localStorage.setItem("commRelay.uiLocale", "ru-RU"),
+  );
   const overlay = await page.context().newPage();
   for (const surface of [page, overlay]) {
     await surface.addInitScript(() => {
@@ -161,6 +192,15 @@ test("offline recording reaches the alert source and app monitor once", async ({
   await expect(
     page.getByText("Flight", { exact: true }).first(),
   ).toBeAttached();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await page.locator(".scene-child").click();
+  await expect(page.getByLabel("Персонаж", { exact: true })).toHaveValue(
+    "pilot",
+  );
+  await expect(page.locator(".scene-cue-editor textarea")).toHaveValue(
+    "Check engines",
+  );
+  await page.screenshot({ path: info.outputPath("recording.png") });
   const control = async (action: string) => {
     const { revision } = await (
       await page.request.get(api + "/scenes/status")

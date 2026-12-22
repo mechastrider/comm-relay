@@ -7,6 +7,11 @@ Perform scripted conversations and continue them through direct addresses.
 
 ### Requirement: Prepare an episode
 Operators SHALL order episodes, scenes and cues, assign present characters including silent witnesses, set private knowledge, world context and streamer and viewer roles. Viewers default to in-world participants.
+#### Scenario: Edit one scene at a time
+- **WHEN** an operator selects a scene in the episode tree
+- **THEN** the editor offers script, participants and context tabs and shows one selected cue editor
+- **AND** narrow layouts provide a way back to the list
+- **AND** leaving a dirty record offers save, discard or stay
 #### Scenario: Prepare a revised performance
 - **WHEN** an operator edits one line, emotion or voice
 - **THEN** they can regenerate stale or missing local recordings or replace one take, retain unchanged recordings, audition and rehearse without live effects

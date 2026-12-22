@@ -1,0 +1,165 @@
+.scene-search {
+  padding: var(--pult-gap);
+}
+.scene-branch {
+  display: grid;
+  grid-template-columns: var(--control-min-height) minmax(0, 1fr);
+}
+.scene-branch .pult-group {
+  justify-content: center;
+  padding: 0;
+}
+.scene-branch .pult-leaf {
+  justify-content: space-between;
+  font-weight: bold;
+  padding-left: var(--pult-gap);
+}
+.scene-child,
+.scene-branch .pult-leaf,
+.scene-cues .pult-leaf {
+  gap: var(--pult-gap);
+  min-width: 0;
+}
+.scene-child {
+  padding-left: var(--control-min-height);
+}
+.scene-child small,
+.scene-branch small,
+.scene-cues small {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.scene-child span,
+.scene-branch span,
+.scene-cues :is(span, strong),
+#workspace-scenes .pult-title > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#workspace-scenes .pult-title {
+  gap: var(--pult-gap);
+}
+#workspace-scenes .pult-title .btn-physical {
+  flex: none;
+}
+.scene-fields,
+.scene-cue-editor,
+.scene-person {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pult-gap);
+}
+.scene-fields > * {
+  flex: none;
+}
+.scene-fields textarea {
+  resize: vertical;
+}
+.scene-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pult-gap);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.scene-row > .form__field {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.scene-row > strong {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.scene-cues {
+  position: relative;
+  max-height: clamp(110px, 22vh, 230px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  background: var(--surface-dark);
+}
+.scene-cues .pult-leaf {
+  display: grid;
+  grid-template-columns: 3ch minmax(5rem, 27%) minmax(0, 1fr) 1rem;
+}
+.scene-cues .pult-leaf span {
+  color: var(--color-text-secondary);
+}
+.scene-cue-editor {
+  border-top: 1px solid var(--border);
+  padding-top: var(--pult-pad);
+}
+.scene-cue-editor textarea {
+  min-height: 4.5rem;
+}
+.scene-rehearsal,
+.scene-current {
+  overflow: auto;
+  max-height: 30vh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text-accent);
+  background: var(--color-bg-sunken);
+  padding: var(--pult-pad);
+}
+.scene-rehearsal {
+  flex: none;
+}
+.scene-dock {
+  height: 100dvh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitive-space-2);
+  padding: var(--primitive-space-2);
+  overflow-wrap: anywhere;
+  font-size: var(--pult-label);
+}
+.scene-dock > * {
+  flex: none;
+  min-width: 0;
+}
+.scene-dock :is(p, h3) {
+  margin: 0;
+}
+.scene-dock progress,
+.scene-dock select {
+  width: 100%;
+  accent-color: var(--amber);
+}
+.scene-dock .scene-row {
+  gap: var(--primitive-space-2);
+}
+.scene-dock .btn-physical {
+  width: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.scene-dock .scene-row .btn-physical {
+  flex: 1 1 auto;
+}
+.scene-dock .pult-title .btn-physical {
+  flex: none;
+}
+.scene-dock .scene-current {
+  padding: var(--primitive-space-2);
+}
+
+#workspace-scenes .pult-detail > .console-tabs {
+  flex: none;
+  margin: var(--pult-gap) var(--pult-pad) 0;
+}
+.scene-dock progress {
+  flex: 1;
+  min-width: 0;
+}
+.scene-dock .scene-row strong {
+  margin-right: 0;
+}
+.scene-dock .btn-physical {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--pult-label);
+}

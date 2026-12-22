@@ -53,3 +53,54 @@ export const message = (e: unknown, t: Translate) =>
     : t("scenes.failed") + (e instanceof ApiError ? " " + e.message : "");
 export const ready = (sc: Scene, l: Library) =>
   sc.cues.every((q) => q.kind !== "line" || l.ready?.[q.id]);
+
+// A scene owns its cues. Editing an episode never replaces its child records.
+export type Draft =
+  | { kind: "settings"; value: Library["policy"] }
+  | { kind: "episode"; value: Episode; position: number; remove?: boolean }
+  | {
+      kind: "scene";
+      parent: string;
+      value: Scene;
+      position: number;
+      remove?: boolean;
+    };
+
+function place<T extends { id: string }>(
+  list: T[],
+  record: T,
+  position: number,
+  remove = false,
+) {
+  const result = list.filter((item) => item.id !== record.id);
+  if (!remove) result.splice(position, 0, record);
+  return result;
+}
+
+export function project(library: Library, draft?: Draft): Library {
+  if (!draft) return library;
+  if (draft.kind === "settings") return { ...library, policy: draft.value };
+  if (draft.kind === "episode") {
+    const previous = library.episodes.find((e) => e.id === draft.value.id);
+    return {
+      ...library,
+      episodes: place(
+        library.episodes,
+        { ...draft.value, scenes: previous?.scenes ?? [] },
+        draft.position,
+        draft.remove,
+      ),
+    };
+  }
+  return {
+    ...library,
+    episodes: library.episodes.map((e) =>
+      e.id === draft.parent
+        ? {
+            ...e,
+            scenes: place(e.scenes, draft.value, draft.position, draft.remove),
+          }
+        : e,
+    ),
+  };
+}

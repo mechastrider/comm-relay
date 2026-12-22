@@ -91,7 +91,9 @@ export function SceneDock() {
   ) {
     return (
       <Button
-        variant={primary ? "primary" : "secondary"}
+        variant={
+          primary ? "primary" : action === "close" ? "danger" : "secondary"
+        }
         disabled={!live || busy || disabled}
         onClick={() => void send(action)}
       >
@@ -100,8 +102,8 @@ export function SceneDock() {
     );
   }
   return (
-    <main className="scene-dock form">
-      <div className="scene-row">
+    <main className="scene-dock">
+      <div className="pult-title">
         <strong>{live?.phase ? tr(live.phase) : t("nav.scenes")}</strong>
         <Button
           disabled={busy}
@@ -136,13 +138,15 @@ export function SceneDock() {
               {tr("cue")} · {sc.cues.length} ·{" "}
               {tr(ready(sc, library) ? "ready" : "missing")}
             </strong>
-            {button(
-              "play",
-              "play",
-              true,
-              !ready(sc, library) || !sc.cues.length,
-            )}
-            {button("open")}
+            <div className="scene-row">
+              {button(
+                "play",
+                "play",
+                true,
+                !ready(sc, library) || !sc.cues.length,
+              )}
+              {button("open")}
+            </div>
           </>
         ) : (
           <p>{tr("noScene")}</p>
@@ -153,23 +157,28 @@ export function SceneDock() {
           <div>{live.cast?.join(" · ")}</div>
           {live.phase === "discussion" ? (
             <>
-              <label>
+              <label className="checkbox">
                 <input
                   type="checkbox"
                   checked={live.viewers}
                   disabled={busy}
                   onChange={() => void send("viewers")}
                 />{" "}
-                {tr("viewers")}
+                <span>{tr("viewers")}</span>
               </label>
-              {button("play", "repeat")}
+              <div className="scene-row">
+                {button("play", "repeat")}
+                {button("close")}
+              </div>
             </>
           ) : (
             <>
-              <progress max={live.count} value={live.index + 1} />
-              <strong>
-                {live.index + 1} / {live.count}
-              </strong>
+              <div className="scene-row">
+                <progress max={live.count} value={live.index + 1} />
+                <strong>
+                  {live.index + 1} / {live.count}
+                </strong>
+              </div>
               <p className="scene-current" aria-live="polite">
                 {tr(live.kind)} · {live.current}
               </p>
@@ -178,16 +187,20 @@ export function SceneDock() {
                   {tr("next")} · {tr(live.next_kind)} · {live.next}
                 </p>
               )}
-              {live.phase === "waiting"
-                ? button("continue", "continue", true)
-                : live.phase === "playing"
-                  ? button("pause")
-                  : button("resume", "resume", true)}
-              {button("skip")}
-              {button("discuss")}
+              <div className="scene-row">
+                {live.phase === "waiting"
+                  ? button("continue", "continue", true)
+                  : live.phase === "playing"
+                    ? button("pause")
+                    : button("resume", "resume", true)}
+                {button("skip")}
+              </div>
+              <div className="scene-row">
+                {button("discuss")}
+                {button("close")}
+              </div>
             </>
           )}
-          {button("close")}
         </>
       )}
     </main>
