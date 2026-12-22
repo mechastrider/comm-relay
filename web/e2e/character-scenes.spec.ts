@@ -35,12 +35,22 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("editor.png") });
   await button("Rehearse").click();
-  await expect(page.getByText("Read the map", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".scene-rehearsal").getByText("Read the map", { exact: true }),
+  ).toBeVisible();
   expect(
     (await (await page.request.get(runtime.url + "/api/scenes/status")).json())
       .id,
   ).toBe("");
   await button("Stop").click();
+  await button("Rehearse").click();
+  await button("Continue").click();
+  const bar = pane.locator(".scene-rehearsal");
+  await bar.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(bar).toContainText("Paused");
+  await button("Continue").click();
+  await expect(pane.getByText("Rehearsal complete")).toBeVisible();
+  await expect(button("Rehearse")).toBeEnabled();
   await page.setViewportSize({ width: 390, height: 760 });
   await pane.locator(".pult-back").click();
   await pane.locator(".scene-child").click();
@@ -66,7 +76,9 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   await page.screenshot({ path: info.outputPath("dock.png") });
   await action("Continue").click();
   await expect(dock.getByText("Discussion", { exact: true })).toBeVisible();
+  await expect(dock.getByText("Script complete")).toBeVisible();
   await action("Close scene").click();
+  await expect(dock.getByText("Scene closed")).toBeVisible();
   await expect(action("Play")).toBeVisible();
 });
 
@@ -271,4 +283,141 @@ test("long emotion descriptions stay inside the scene editor @browser", async ({
     await emotion.scrollIntoViewIfNeeded();
     await expect(emotion).toBeInViewport({ ratio: 0.99 });
   }
+});
+
+test("listen without locking, switch takes, rehearse and recover from audio errors", async ({
+  page,
+  runtime,
+}, info) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
+  const library = await (await page.request.get(api + "/scenes")).json();
+  const scene = library.episodes[0].scenes[0];
+  const line = scene.cues[0];
+  scene.cues.push({ ...line, id: "second" });
+  library.ready.second = true;
+  await page.route("**/api/scenes", (route) =>
+    route.fulfill({ json: library }),
+  );
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.includes("/overlay/assets/")) {
+        Object.assign(window, { currentTake: this });
+        this.playbackRate = 2;
+      }
+      return play.call(this);
+    };
+  });
+  await page.goto(runtime.url + "/?listen#/scenes");
+  await page.locator(".scene-child").click();
+  const editor = page.locator(".scene-cue-editor");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const rows = page.locator(".scene-cues .pult-leaf");
+  const listen = button("Прослушать");
+  const rehearse = button("Репетиция");
+  await listen.click();
+  await expect(editor.locator("textarea")).toBeEditable();
+  await expect(page.locator(".scene-rehearsal")).toHaveCount(0);
+  await expect(button("Остановить · 1")).toBeVisible();
+  await expect(listen).toBeVisible();
+  await expect(page.getByText("Сцена закрыта")).toHaveCount(0);
+  await rows.last().click();
+  await button("Прослушать · 1").click();
+  await expect(rows.last()).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".scene-fields")).toBeEnabled();
+  const player = () =>
+    page.evaluateHandle(
+      () =>
+        (window as unknown as { currentTake: HTMLAudioElement }).currentTake,
+    );
+  const first = await player();
+  await button("Прослушать · 2").click();
+  expect(await first.evaluate((el) => el.paused)).toBe(true);
+  await page.screenshot({ path: info.outputPath("listening.png") });
+  const second = await player();
+  await rows.first().click();
+  expect(await second.evaluate((el) => el.paused)).toBe(true);
+  await expect(listen).toBeEnabled();
+  await rehearse.click();
+  const bar = page.locator(".scene-rehearsal");
+  await bar.getByRole("button", { name: "Пауза" }).click();
+  const paused = await player();
+  expect(await paused.evaluate((el) => el.paused)).toBe(true);
+  await bar.getByRole("button", { name: "Продолжить" }).click();
+  await expect(rows.last()).toHaveAttribute("aria-current", "true");
+  await expect(page.getByText("Репетиция завершена")).toBeVisible();
+  await expect(editor.locator("textarea")).toBeEditable();
+  await page.evaluate(() => {
+    HTMLMediaElement.prototype.play = () =>
+      Promise.reject(new Error("offline"));
+  });
+  await listen.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Не удалось воспроизвести",
+  );
+  await expect(listen).toBeEnabled();
+  await rehearse.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Не удалось воспроизвести",
+  );
+  await expect(bar).toHaveCount(0);
+  await expect(listen).toBeEnabled();
+  expect(
+    (await (await page.request.get(api + "/scenes/status")).json()).id,
+  ).toBe("");
+});
+
+test("autoplay is opt-in and only follows a single generation command", async ({
+  page,
+  runtime,
+}) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
+  const library = await (await page.request.get(api + "/scenes")).json();
+  const missing = structuredClone(library);
+  delete missing.episodes[0].scenes[0].cues[0].audio;
+  missing.ready = {};
+  await page.route("**/api/scenes", (route) =>
+    route.fulfill({ json: missing }),
+  );
+  await page.route("**/api/scenes/generate", (route) =>
+    route.fulfill({ json: library }),
+  );
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.includes("/overlay/assets/"))
+        document.body.dataset.autoplay = "yes";
+      return play.call(this);
+    };
+  });
+  await page.goto(runtime.url + "/?auto#/scenes");
+  await page.locator(".scene-child").click();
+  const auto = page.getByRole("checkbox", { name: /Прослушивать после/ });
+  const generate = page.getByRole("button", { name: "Озвучить", exact: true });
+  await expect(auto).not.toBeChecked();
+  await generate.click();
+  await expect(
+    page.getByRole("button", { name: "Перезаписать" }),
+  ).toBeEnabled();
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-autoplay",
+    "yes",
+  );
+  await auto.check();
+  await page.reload();
+  await page.locator(".scene-child").click();
+  await expect(auto).toBeChecked();
+  await page.getByRole("button", { name: /Озвучить недостающие · 1/ }).click();
+  const replace = page.getByRole("button", { name: "Перезаписать" });
+  await expect(replace).toBeEnabled();
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-autoplay",
+    "yes",
+  );
+  await replace.click();
+  await expect(page.locator("body")).toHaveAttribute("data-autoplay", "yes");
+  await expect(page.locator(".scene-cue-editor textarea")).toBeEditable();
 });

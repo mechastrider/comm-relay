@@ -7,7 +7,7 @@ No native shortcuts.
 ### Layout and Components
 Follow Dictionaries in the Pult workspace. Use a searchable episode tree and a resizable detail pane with shared actions. At narrow widths, show the list or detail with Back. Separate script, participants and context into tabs. Show compact ordered cues and one cue editor. Keep the dock prompt and progress above wrapping live controls.
 ### Data / Forms / Actions
-Edit episode roles, cast and cues. Save before generating. Rehearse locally. Dock selects a scene and exposes current and next cue, waiting instructions, progress and discussion controls.
+Edit episode roles, cast and cues. Save before generating. Listen from a cue row or the editor without locking the form. Show the stop action on the playing take. Remember the opt-in single-generation autoplay preference in local UI storage. Rehearse locally with current cue tracking and pause, continue and stop controls. Automatically release the editor on completion or error. Dock selects a scene and exposes current and next cue, waiting instructions, progress and discussion controls.
 ### States and Recovery
 Show missing recordings, save errors and refused actions inline. Refresh live state after conflicts.
 ## Accessibility / Keyboard / Focus

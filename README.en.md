@@ -258,7 +258,7 @@ Do not publish `config.pre-migration.json` if it contains an OAuth client secret
 
 Create voiced characters in **Interactive**, then create and save an episode in **Scenes**. Click **Add scene**. In **Participants**, select everyone present, including silent witnesses. Add lines, timed pauses and checkpoints. A streamer cue has a private prompt and a separate statement that enters the story when confirmed.
 
-Save and choose **Generate missing takes**. Generation and retakes can incur TTS costs. Rehearse locally before opening **Scenes** in the OBS messages dock at `/dock/messages`. Use the usual alert source at `/overlay/alert`. Playback uses local recordings. Resume restarts the current cue. Skipped and interrupted lines stay out of discussion. Opening without playback assumes the full script.
+Save and choose **Generate missing takes**. Generation and retakes can incur TTS costs. Use ▶ on a cue to listen while editing. **Listen after generating a single line** is optional and never applies to a batch. Local rehearsal resumes from the paused position. Rehearse locally before opening **Scenes** in the OBS messages dock at `/dock/messages`. Use the usual alert source at `/overlay/alert`. Playback uses local recordings. Resume restarts the current cue. Skipped and interrupted lines stay out of discussion. Opening without playback assumes the full script.
 
 Direct questions share recent discussion across participants until close, a new stream or restart. The `episodes` pack section includes recordings and private author notes. Review them before sharing. [Episode format](docs/character-scenes.md).
 

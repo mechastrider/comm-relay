@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocale } from "../../app/locale";
+import { readPreference, writePreference, useLocale } from "../../app/locale";
 import { useViewState } from "../../app/navigation";
 import { useRuntime } from "../../app/runtime";
 import { useReportSaveStatus } from "../../app/save-status";
@@ -20,10 +20,11 @@ import {
   type Scene,
   type Episode,
 } from "./model";
-import { Rehearsal } from "./Rehearsal";
+import { LocalPlayback, type Playback } from "./Rehearsal";
 import { SceneTree } from "./SceneTree";
 import { ScriptEditor } from "./ScriptEditor";
 
+const autoKey = "commRelay.scenes.listenAfterGeneration";
 const tabs = ["episodes", "settings"] as const;
 const sections = ["script", "participants", "contextTab"] as const;
 
@@ -41,7 +42,38 @@ export function Scenes() {
   const [busy, working] = useState(false);
   const [error, fail] = useState("");
   const [status, report] = useState("");
-  const [preview, rehearse] = useState<Cue[]>();
+  const [preview, play] = useState<Playback>();
+  const [auto, setAuto] = useState(
+    () => readPreference(autoKey, "false") === "true",
+  );
+  const [playbackNotice, notice] = useState<"finished" | "audioError">();
+  useEffect(() => {
+    if (playbackNotice !== "finished") return;
+    const timer = window.setTimeout(() => notice(undefined), 3500);
+    return () => clearTimeout(timer);
+  }, [playbackNotice]);
+  function stop() {
+    play(undefined);
+    notice(undefined);
+  }
+  function listen(item: Cue) {
+    notice(undefined);
+    play(
+      preview?.mode === "listen" && preview.cue.id === item.id
+        ? undefined
+        : { mode: "listen", cue: item },
+    );
+  }
+  function advance() {
+    if (preview?.mode === "rehearse") {
+      if (preview.index + 1 < preview.cues.length) {
+        play({ ...preview, index: preview.index + 1 });
+        return;
+      }
+      notice("finished");
+    }
+    play(undefined);
+  }
   const [reload, refresh] = useState(0);
   useEffect(() => {
     let active = true;
@@ -64,20 +96,25 @@ export function Scenes() {
   );
   const sc = ep?.scenes.find((s) => s.id === id);
   const actors = cast.filter((ch) => sc && Object.hasOwn(sc.cast, ch.id));
-  const locked = busy || !!preview;
+  const rehearsal = preview?.mode === "rehearse" ? preview : undefined;
+  const locked = busy || !!rehearsal;
   const removed = draft && draft.kind !== "settings" && draft.remove;
   const editing = tab === "settings" || !!ep || !!removed;
   function reset() {
+    stop();
     setDraft(undefined);
     fail("");
     report("");
   }
   function edit(next: Draft) {
+    if (next.kind !== "settings" && next.remove) stop();
+    notice(undefined);
     setDraft(next);
     fail("");
     report("");
   }
   function open(next: string) {
+    stop();
     choose(next);
     show("script");
     setCue("");
@@ -145,6 +182,7 @@ export function Scenes() {
       });
   }
   async function save() {
+    stop();
     if (!saved || !draft) return false;
     if (!removed && tab === "episodes") {
       if (!(sc ?? ep)?.title.trim()) {
@@ -193,8 +231,10 @@ export function Scenes() {
       working(false);
     }
   }
-  async function generate(cues: Cue[]) {
+  async function generate(request: Cue | Cue[]) {
     if (!saved || draft) return;
+    stop();
+    const cues = Array.isArray(request) ? request : [request];
     working(true);
     fail("");
     let l = saved;
@@ -210,6 +250,13 @@ export function Scenes() {
         receive(l);
       }
       report(tr("saved"));
+      if (auto && !Array.isArray(request)) {
+        const take = l.episodes
+          .find((e) => e.id === ep?.id)
+          ?.scenes.find((s) => s.id === sc?.id)
+          ?.cues.find((c) => c.id === request.id);
+        if (take?.audio) play({ mode: "listen", cue: take });
+      }
     } catch (e) {
       report("");
       fail(message(e, t));
@@ -247,7 +294,11 @@ export function Scenes() {
   );
   const footer = (
     <footer className="pult-actions">
-      {error ? (
+      {playbackNotice === "audioError" ? (
+        <span className="field-error" role="alert">
+          {tr("audioError")}
+        </span>
+      ) : error ? (
         <span className="field-error" role="alert" tabIndex={-1}>
           {error}
         </span>
@@ -257,7 +308,9 @@ export function Scenes() {
             ? draft.kind === "episode" && !removed
               ? tr("saveEpisode")
               : t("pult.unsaved")
-            : status}
+            : playbackNotice === "finished"
+              ? tr("finished")
+              : status}
         </span>
       )}
       {error && (
@@ -336,6 +389,7 @@ export function Scenes() {
             onSelect={(next) => {
               if (!locked)
                 guard.request(() => {
+                  stop();
                   select(next);
                   fail("");
                   report("");
@@ -416,7 +470,12 @@ export function Scenes() {
                     <Tabs
                       items={sections.map((id) => ({ id, label: tr(id) }))}
                       selected={section}
-                      onSelect={show}
+                      onSelect={(next) => {
+                        if (!locked && section !== next) {
+                          stop();
+                          show(next);
+                        }
+                      }}
                       label={tr("scene")}
                       idPrefix="scene-detail"
                       className="audience-tabs console-tabs"
@@ -516,18 +575,53 @@ export function Scenes() {
                         update={changeScene}
                         dirty={!!draft}
                         library={saved}
-                        rehearse={rehearse}
+                        rehearse={() => {
+                          notice(undefined);
+                          report("");
+                          play({ mode: "rehearse", cues: sc.cues, index: 0 });
+                        }}
+                        playing={
+                          preview?.mode === "listen"
+                            ? preview.cue.id
+                            : undefined
+                        }
+                        current={rehearsal?.cues[rehearsal.index].id}
+                        listen={listen}
+                        auto={auto}
+                        setAuto={(value) => {
+                          setAuto(value);
+                          writePreference(autoKey, String(value));
+                        }}
                         generate={generate}
                         selected={cue}
-                        select={setCue}
-                        chooseCast={() => show("participants")}
+                        select={(value) => {
+                          stop();
+                          setCue(value);
+                        }}
+                        chooseCast={() => {
+                          stop();
+                          show("participants");
+                        }}
                       />
                     )}
                   </fieldset>
                 </>
               )}
               {preview && (
-                <Rehearsal cues={preview} close={() => rehearse(undefined)} />
+                <LocalPlayback
+                  key={
+                    preview.mode === "listen"
+                      ? "listen-" + preview.cue.id
+                      : preview.index
+                  }
+                  playback={preview}
+                  advance={advance}
+                  stop={stop}
+                  failed={() => {
+                    play(undefined);
+                    notice("audioError");
+                  }}
+                />
               )}
               {(editing || error || status) && footer}
             </SplitPane>

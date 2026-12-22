@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useLocale } from "../../app/locale";
-import { Button } from "../../components/Button";
+import { Button, IconButton } from "../../components/Button";
 import { AIField } from "../ai-messages/AIFields";
 import type { AICharacter } from "../ai-messages/types";
 import type { Cue, Scene, Library } from "./model";
@@ -11,8 +11,13 @@ type Props = {
   update: (patch: Partial<Scene>) => void;
   dirty: boolean;
   library: Library;
-  rehearse: (cues: Cue[]) => void;
-  generate: (cues: Cue[]) => Promise<void>;
+  rehearse: () => void;
+  playing?: string;
+  current?: string;
+  listen: (cue: Cue) => void;
+  auto: boolean;
+  setAuto: (value: boolean) => void;
+  generate: (cues: Cue | Cue[]) => Promise<void>;
   chooseCast: () => void;
   selected: string;
   select: (id: string) => void;
@@ -25,6 +30,11 @@ export function ScriptEditor({
   dirty,
   library,
   rehearse,
+  playing,
+  current,
+  listen,
+  auto,
+  setAuto,
   generate,
   chooseCast,
   selected,
@@ -39,12 +49,13 @@ export function ScriptEditor({
     streamer: "streamer",
     wait: "waiting",
   } as const;
-  const q = cues.find((item) => item.id === selected) ?? cues[0];
+  const q = cues.find((item) => item.id === (current ?? selected)) ?? cues[0];
   const i = cues.indexOf(q);
   const actor = actors.find((a) => a.id === q?.character);
   const missing = cues.filter(
     (item) => item.kind === "line" && !library.ready?.[item.id],
   );
+  const active = q?.id;
   const list = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const added = useRef(false);
@@ -57,7 +68,8 @@ export function ScriptEditor({
       added.current = false;
       editor.current?.querySelector<HTMLElement>("textarea,input")?.focus();
     }
-  }, [q?.id, i]);
+    if (current) list.current?.scrollIntoView({ block: "nearest" });
+  }, [active, i, current]);
   function add(kind: Cue["kind"]) {
     const item: Cue = { id: crypto.randomUUID(), kind };
     if (kind === "pause") item.millis = 1500;
@@ -139,25 +151,35 @@ export function ScriptEditor({
                 item.kind === "pause"
                   ? item.millis + " ms"
                   : item.hint || item.text || "…";
+              const listening = playing === item.id;
+              const action = tr(listening ? "stop" : "audition");
+              const ready = !!library.ready?.[item.id];
               return (
-                <button
-                  type="button"
-                  className="pult-leaf"
-                  aria-current={q === item || undefined}
-                  key={item.id}
-                  onClick={() => select(item.id)}
-                >
-                  <small>{n + 1}</small>
-                  <strong title={label}>{label}</strong>
-                  <span title={summary}>{summary}</span>
-                  {item.kind === "line" && !dirty && (
-                    <small
-                      title={tr(library.ready?.[item.id] ? "ready" : "missing")}
+                <div className="scene-cue" key={item.id}>
+                  <button
+                    type="button"
+                    className="pult-leaf"
+                    aria-current={active === item.id || undefined}
+                    onClick={() => select(item.id)}
+                  >
+                    <small>{n + 1}</small>
+                    <strong title={label}>{label}</strong>
+                    <span title={summary}>{summary}</span>
+                  </button>
+                  {item.kind === "line" && item.audio ? (
+                    <IconButton
+                      type="button"
+                      className={listening ? "scene-listening" : ""}
+                      aria-label={action + " · " + (n + 1)}
+                      title={action + (!ready ? " · " + tr("stale") : "")}
+                      onClick={() => listen(item)}
                     >
-                      {library.ready?.[item.id] ? "✓" : "○"}
-                    </small>
-                  )}
-                </button>
+                      {listening ? "■" : "▶"}
+                    </IconButton>
+                  ) : item.kind === "line" ? (
+                    <small title={tr("missing")}>○</small>
+                  ) : null}
+                </div>
               );
             })}
           </div>
@@ -165,7 +187,7 @@ export function ScriptEditor({
             <Button
               variant="primary"
               disabled={dirty || !!missing.length}
-              onClick={() => rehearse(cues)}
+              onClick={rehearse}
             >
               {tr("rehearse")}
             </Button>
@@ -255,15 +277,26 @@ export function ScriptEditor({
                               : "missing",
                         )}
                   </span>
-                  <Button disabled={dirty} onClick={() => void generate([q])}>
+                  <Button disabled={dirty} onClick={() => void generate(q)}>
                     {tr(q.audio ? "replace" : "generate")}
                   </Button>
                   {q.audio && (
-                    <Button onClick={() => rehearse([q])}>
-                      {tr("audition")}
+                    <Button onClick={() => listen(q)}>
+                      <span aria-hidden="true">
+                        {playing === q.id ? "■" : "▶"}
+                      </span>
+                      {tr(playing === q.id ? "stop" : "audition")}
                     </Button>
                   )}
                 </div>
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={auto}
+                    onChange={(e) => setAuto(e.target.checked)}
+                  />
+                  <span>{tr("autoListen")}</span>
+                </label>
               </>
             ) : q.kind === "pause" ? (
               <AIField label={tr("ms")}>

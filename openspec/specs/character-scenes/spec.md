@@ -16,12 +16,24 @@ Operators SHALL order episodes, scenes and cues, assign present characters inclu
 - **WHEN** an operator edits one line, emotion or voice
 - **THEN** they can regenerate stale or missing local recordings or replace one take, retain unchanged recordings, audition and rehearse without live effects
 - **AND** ready playback requires no provider
+#### Scenario: Listen to one recording
+- **WHEN** an operator listens from a cue row or the selected cue editor
+- **THEN** the editor stays usable, the playing take can be stopped, and choosing another cue or playing another take stops the previous sound
+- **AND** completion or failure resets the controls without closing a live scene or requiring dismissal
+- **AND** a local preference, off by default, can audition a new take after individual generation but never after a batch, even a batch of one
+#### Scenario: Rehearse locally
+- **WHEN** an operator rehearses a saved script
+- **THEN** the cue list follows the current step, pause preserves playback position and remaining delays, and manual checkpoints wait for confirmation
+- **AND** stop, completion and playback failure release the editor automatically with distinct completion and error feedback
 ### Requirement: Conduct a performance
 The messages dock SHALL expose selection, readiness, current and next cues, progress, private prompts, pause, resume, advance, replay, open without playback, partial discussion and close with feedback and recoverable errors.
 #### Scenario: Wait for the streamer
 - **WHEN** playback reaches an action or streamer cue after a timed pause
 - **THEN** it waits for confirmation and only confirmed streamer content enters the transcript
 - **AND** ending early for discussion retains completed lines while closing clears state
+#### Scenario: Finish playback in the dock
+- **WHEN** playback reaches the end of the script
+- **THEN** the dock indicates script completion with discussion still open and reserves scene closure feedback for the close action
 ### Requirement: Exclusive presentation
 Prepared lines SHALL use existing banners and monitored sound respecting monitor settings, cancellation and timing. Ordinary chat remains visible throughout holds.
 #### Scenario: Receive an award during a pause

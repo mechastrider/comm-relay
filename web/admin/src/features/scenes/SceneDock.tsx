@@ -120,7 +120,7 @@ export function SceneDock() {
           {error}
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && !live?.id && <p role="status">{notice}</p>}
       {!live?.id ? (
         sc && library ? (
           <>
@@ -157,6 +157,9 @@ export function SceneDock() {
           <div>{live.cast?.join(" · ")}</div>
           {live.phase === "discussion" ? (
             <>
+              {live.kind && live.index >= live.count && (
+                <p role="status">{tr("completed")}</p>
+              )}
               <label className="checkbox">
                 <input
                   type="checkbox"
