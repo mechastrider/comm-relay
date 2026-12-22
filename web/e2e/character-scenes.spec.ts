@@ -44,6 +44,17 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
     (await (await page.request.get(runtime.url + "/api/scenes/status")).json())
       .id,
   ).toBe("");
+  const previous = button("Previous step");
+  const next = button("Next step");
+  await expect(previous).toBeDisabled();
+  await next.hover();
+  await expect(next.getByRole("tooltip")).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: info.outputPath("transport.png") });
+  await next.click();
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(previous).toBeDisabled();
+  await expect(pane.locator(".scene-rehearsal")).toContainText("Read the map");
   await button("Stop").click();
   await button("Rehearse").click();
   await button("Continue").click();
@@ -68,6 +79,21 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   await button("Rehearse").scrollIntoViewIfNeeded();
   await expect(button("Rehearse")).toBeInViewport();
   await page.screenshot({ path: info.outputPath("narrow.png") });
+  await button("Rehearse").click();
+  await button("Continue").focus();
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+  await expect(next.getByRole("tooltip")).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: info.outputPath("transport-mobile.png") });
+  await page.keyboard.press("Enter");
+  await expect(next).toBeFocused();
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await button("Stop").hover();
+  await expect(button("Stop").getByRole("tooltip")).toBeInViewport({
+    ratio: 0.99,
+  });
+  await button("Stop").click();
   await page.goto(runtime.url + "/dock/messages");
   await page.locator("#open-scenes").click();
   const dock = page.frameLocator("#scenes-frame");
@@ -345,9 +371,23 @@ test("listen without locking, switch takes, rehearse and recover from audio erro
   await rehearse.click();
   const bar = page.locator(".scene-rehearsal");
   await bar.getByRole("button", { name: "Пауза" }).click();
+  const previous = bar.getByRole("button", { name: "Предыдущий шаг" });
+  const next = bar.getByRole("button", { name: "Следующий шаг" });
   const paused = await player();
   expect(await paused.evaluate((el) => el.paused)).toBe(true);
+  await next.click();
+  await expect(rows.last()).toHaveAttribute("aria-current", "true");
+  await expect(bar).toContainText("На паузе");
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(rows.first()).toHaveAttribute("aria-current", "true");
+  await expect(bar).toContainText("На паузе");
   await bar.getByRole("button", { name: "Продолжить" }).click();
+  const restarted = await player();
+  await next.click();
+  expect(await restarted.evaluate((el) => el.paused)).toBe(true);
+  await previous.click();
+  await expect(rows.first()).toHaveAttribute("aria-current", "true");
   await expect(rows.last()).toHaveAttribute("aria-current", "true");
   await expect(page.getByText("Репетиция завершена")).toBeVisible();
   await expect(editor.locator("textarea")).toBeEditable();

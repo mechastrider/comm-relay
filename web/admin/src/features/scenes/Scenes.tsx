@@ -609,11 +609,10 @@ export function Scenes() {
               )}
               {preview && (
                 <LocalPlayback
-                  key={
-                    preview.mode === "listen"
-                      ? "listen-" + preview.cue.id
-                      : preview.index
-                  }
+                  key={preview.mode}
+                  seek={(index) => {
+                    if (rehearsal) play({ ...rehearsal, index });
+                  }}
                   playback={preview}
                   advance={advance}
                   stop={stop}

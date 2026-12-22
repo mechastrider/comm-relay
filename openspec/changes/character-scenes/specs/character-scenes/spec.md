@@ -21,6 +21,11 @@ Operators SHALL order episodes, scenes and cues, assign present characters inclu
 - **WHEN** an operator rehearses a saved script
 - **THEN** the cue list follows the current step, pause preserves playback position and remaining delays, and manual checkpoints wait for confirmation
 - **AND** stop, completion and playback failure release the editor automatically with distinct completion and error feedback
+#### Scenario: Seek during local rehearsal
+- **WHEN** an operator selects the previous or next step
+- **THEN** the current audio or delay is cancelled and the adjacent step starts from its beginning, preserving pause until the operator continues
+- **AND** manual checkpoints wait for confirmation or another seek
+- **AND** unavailable directions are disabled at the boundaries and the controls expose localized names and hover and keyboard focus tooltips
 ### Requirement: Conduct a performance
 The messages dock SHALL expose selection, readiness, current and next cues, progress, private prompts, pause, resume, advance, replay, open without playback, partial discussion and close with feedback and recoverable errors.
 #### Scenario: Wait for the streamer

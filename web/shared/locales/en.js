@@ -713,6 +713,8 @@ export default {
   "scenes.rehearse": "Rehearse",
   "scenes.audition": "Listen",
   "scenes.stop": "Stop",
+  "scenes.previousStep": "Previous step",
+  "scenes.nextStep": "Next step",
   "scenes.continue": "Continue",
   "scenes.empty": "Create an episode, then add scenes and lines.",
   "scenes.pendingRemoval": "Removal takes effect when you save changes.",

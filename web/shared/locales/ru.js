@@ -713,6 +713,8 @@ export default {
   "scenes.rehearse": "Репетиция",
   "scenes.audition": "Прослушать",
   "scenes.stop": "Остановить",
+  "scenes.previousStep": "Предыдущий шаг",
+  "scenes.nextStep": "Следующий шаг",
   "scenes.continue": "Продолжить",
   "scenes.empty": "Создайте эпизод, затем добавьте сцены и реплики.",
   "scenes.pendingRemoval": "Удаление вступит в силу после сохранения изменений.",

@@ -117,9 +117,11 @@
 .scene-cue-editor textarea {
   min-height: 4.5rem;
 }
-.scene-rehearsal,
 .scene-current {
   overflow: auto;
+}
+.scene-rehearsal,
+.scene-current {
   max-height: 30vh;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -132,6 +134,41 @@
   flex-direction: column;
   gap: var(--pult-gap);
   flex: none;
+}
+.scene-transport {
+  display: flex;
+  gap: var(--primitive-space-1);
+  margin-inline-start: auto;
+}
+.scene-transport .icon-btn:not([aria-disabled="true"]) {
+  color: var(--text);
+}
+.scene-transport .icon-btn:hover:not([aria-disabled="true"]) {
+  color: var(--amber);
+}
+.scene-transport .icon-btn[aria-disabled="true"] {
+  cursor: not-allowed;
+  color: var(--subtle);
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: none;
+}
+.scene-transport [aria-disabled="true"] svg {
+  opacity: 0.45;
+}
+.scene-transport .ui-tooltip {
+  top: auto;
+  bottom: calc(100% + var(--pult-gap));
+}
+.scene-transport .has-tooltip:last-child > .ui-tooltip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+@container (max-width: 480px) {
+  .scene-rehearsal strong span {
+    display: none;
+  }
 }
 .scene-rehearsal [role="status"] {
   overflow: auto;
