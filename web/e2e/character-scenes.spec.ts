@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
 test("prepare a scene and conduct it in the narrow messages dock", async ({
@@ -72,11 +73,7 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
 import { createHash } from "node:crypto";
 import { silentWave } from "./silent-wave";
 
-test("offline recording reaches the alert source and app monitor once", async ({
-  page,
-  runtime,
-}, info) => {
-  const api = runtime.url + "/api";
+async function prepareRecording(page: Page, api: string) {
   async function upload(
     kind: string,
     name: string,
@@ -112,7 +109,16 @@ test("offline recording reaches the alert source and app monitor once", async ({
       label: "Pilot",
       voice_id: "voice",
       default_delivery: "neutral",
-      images: [{ id: "portrait", asset, description: "Default portrait" }],
+      images: [
+        {
+          id: "portrait",
+          asset,
+          description:
+            "Проверяют связь, просят совета или зовут на помощь. Пилот отвечает командиру, сохраняя спокойствие. "
+              .repeat(2)
+              .trim(),
+        },
+      ],
     },
   ];
   config.ai_messages.paused = false;
@@ -160,6 +166,14 @@ test("offline recording reaches the alert source and app monitor once", async ({
   ];
   const stored = await page.request.post(api + "/scenes/save", { data: lib });
   expect(stored.ok(), await stored.text()).toBeTruthy();
+}
+
+test("offline recording reaches the alert source and app monitor once", async ({
+  page,
+  runtime,
+}, info) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
   await runtime.restart();
   await page.setViewportSize({ width: 1100, height: 760 });
   await page.evaluate(() =>
@@ -229,4 +243,32 @@ test("offline recording reaches the alert source and app monitor once", async ({
       .toBe(true);
   await control("close");
   await overlay.close();
+});
+
+test("long emotion descriptions stay inside the scene editor @browser", async ({
+  page,
+  runtime,
+}) => {
+  await prepareRecording(page, runtime.url + "/api");
+  await page.goto(runtime.url + "/?layout#/scenes");
+  await page.locator(".scene-child").click();
+  const editor = page.locator(".scene-fields");
+  const emotion = page.locator(".scene-cue-editor select").last();
+  for (const [width, height] of [
+    [1800, 1100],
+    [1100, 760],
+    [800, 600],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await emotion.focus();
+    await expect(emotion).toBeFocused();
+    await expect
+      .poll(() => editor.evaluate((el) => el.scrollWidth - el.clientWidth), {
+        message: "No horizontal scrolling at " + width,
+      })
+      .toBeLessThanOrEqual(0);
+    await emotion.scrollIntoViewIfNeeded();
+    await expect(emotion).toBeInViewport({ ratio: 0.99 });
+  }
 });

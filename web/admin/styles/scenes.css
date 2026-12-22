@@ -68,6 +68,10 @@
   flex: 1 1 11rem;
   min-width: 0;
 }
+/* WebKitGTK includes the full native option text in ancestor scroll widths. */
+.scene-cue-editor .scene-row > .form__field {
+  overflow: clip;
+}
 .scene-row > strong {
   margin-right: auto;
   overflow-wrap: anywhere;
