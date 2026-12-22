@@ -580,3 +580,29 @@ body {
   .leaderboard-toolbar__topline .stream-clock { padding-inline: 3px; font-size: 12px; }
   .leaderboard-toolbar__topline .stream-clock:not([data-level="off"]) .stream-clock-icon { display: none; }
 }
+
+#open-queue.queue-pending {
+  border-color: #e6b94f;
+  background: #503914;
+  color: #ffe4a0;
+}
+#open-queue.queue-pending #queue-count {
+  background: #ffcb54;
+  color: #251b09;
+  border-radius: 3px;
+  min-width: 1.4em;
+  font-weight: bold;
+  line-height: 1.4;
+}
+#queue-hint {
+  margin: 0;
+  color: #ffcb54;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #open-queue.queue-arrival {
+    animation: queue-arrival 1s ease-in-out 3;
+  }
+  @keyframes queue-arrival {
+    50% { background-color: #ffcb54; color: #251b09; }
+  }
+}

@@ -19,3 +19,4 @@
 - [x] 4.1 Persist script-only participant IDs in portable scenes and filter live addresses.
 - [x] 4.2 Keep bounded episode memory across transitions and rewind script steps while paused.
 - [x] 4.3 Compact the dock, support manual next scene and remove empty question headers.
+- [x] 4.4 Signal pending reviews in the messages dock without leaving the active scene.

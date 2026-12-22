@@ -30,7 +30,53 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
 
   const tabs = Array.from(document.querySelectorAll(".dock-tab"));
   const queueFrame = document.getElementById("queue-frame");
+  const queueTab = document.getElementById("open-queue");
+  const queueHint = document.getElementById("queue-hint");
+  const queueCount = document.getElementById("queue-count");
+  let pendingIDs = new Set();
+  let streamerPending = false;
+  let hintTimer;
+
+  function clearQueueSignal() {
+    window.clearTimeout(hintTimer);
+    queueHint.hidden = true;
+    queueTab.classList.remove("queue-arrival");
+  }
+
+  function describeQueue() {
+    const title = t("live.tabReview");
+    const detail = streamerPending ? " · " + t("dock.streamerReview") : "";
+    queueTab.title = title + detail;
+    queueTab.setAttribute("aria-label", title + (pendingIDs.size ? " · " + queueCount.textContent : "") + detail);
+  }
+
+  function renderQueue(items) {
+    const arrivals = items.filter(item => !pendingIDs.has(item.id));
+    pendingIDs = new Set(items.map(item => item.id));
+    streamerPending = items.some(item => item.streamer);
+    queueCount.textContent = String(items.length);
+    queueTab.classList.toggle("queue-pending", items.length > 0);
+    describeQueue();
+    if (!streamerPending) queueHint.hidden = true;
+    if (!items.length || !queueFrame.hidden) {
+      clearQueueSignal();
+      return;
+    }
+    if (!arrivals.length) return;
+    // Restart even when a second job arrives during the first pulse.
+    queueTab.classList.remove("queue-arrival");
+    void queueTab.offsetWidth;
+    queueTab.classList.add("queue-arrival");
+    if (arrivals.some(item => item.streamer)) {
+      window.clearTimeout(hintTimer);
+      queueHint.textContent = t("dock.streamerReview");
+      queueHint.hidden = false;
+      hintTimer = window.setTimeout(() => { queueHint.hidden = true; }, 4000);
+    }
+  }
+
   function showTab(next) {
+    if (next === queueTab) clearQueueSignal();
     for (const tab of tabs) {
       const active = tab === next;
       tab.setAttribute("aria-selected", String(active));
@@ -118,16 +164,18 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     void updateExternal(false);
     window.clearTimeout(countTimer);
     const generation = ++countGeneration;
-    const count = document.getElementById("queue-count");
     try {
       const response = await fetch("/api/ai-messages?state=review_pending&limit=100", {cache:"no-store"});
       if (!response.ok) throw new Error("queue unavailable");
       const page = await response.json();
-      if (generation === countGeneration) count.textContent = String(page.items.length);
+      if (generation === countGeneration) renderQueue(page.items ?? []);
     } catch {
-      if (generation === countGeneration) count.textContent = "—";
+      if (generation === countGeneration) {
+        queueCount.textContent = "—";
+        describeQueue();
+      }
     } finally {
-      if (generation === countGeneration) countTimer = window.setTimeout(refreshQueueCount, 3000);
+      if (generation === countGeneration) countTimer = window.setTimeout(refreshQueueCount, external && !external.hidden ? 1500 : 3000);
     }
   }
   void refreshQueueCount();
@@ -203,6 +251,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     setLocale(next);
     timerPanel.tick();
     applyDomTranslations(document);
+    describeQueue();
     visibilityFilter.querySelector("optgroup").label = t("chat.visibilityFilter");
     if (emptyState) {
       emptyState.textContent = t("dock.waiting");
@@ -911,6 +960,9 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
           mergeMessages([wireToMessage(wire)]);
         } else if (wire && wire.type === "ai_message_status" && typeof wire.state === "string") {
           const key = messageKey({platform: wire.message_platform, id: wire.message_id});
+          if (wire.state === "review_pending" || aiStates.get(key)?.state === "review_pending") {
+            void refreshQueueCount();
+          }
           if (wire.state !== "review_pending") decisions.delete(key);
           aiStates.set(key, wire);
           if (aiStates.size > 100) aiStates.delete(aiStates.keys().next().value);

@@ -357,6 +357,7 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   await page.goto(runtime.url+"/dock/messages");
   await expect(page.locator("#queue-count")).toHaveText("1");
   await page.locator("#open-queue").click();
+  await expect(page.locator("#open-queue")).not.toHaveClass(/queue-arrival/);
   const frame=page.frameLocator("#queue-frame");
   await frame.getByRole("button",{name:/Viewer/}).click();
   const detail=frame.locator("#ai-review");
@@ -641,4 +642,50 @@ test("provider setup opens application Settings and Back restores Interactive", 
   await expect(page).toHaveURL(/#\/settings\/providers$/);
   await page.goBack();
   await expect(link).toBeVisible();
+});
+
+test("OBS queue signals new streamer reviews without interrupting scenes", async ({page, runtime}, info) => {
+  await page.setViewportSize({width:340,height:345});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  let items: {id:string,streamer:boolean}[] = [];
+  let offline = false;
+  await page.route("**/api/ai-messages?state=review_pending&limit=100", route =>
+    offline ? route.fulfill({status:503}) : route.fulfill({json:{items}}));
+  await page.goto(runtime.url + "/dock/messages");
+  const count = page.locator("#queue-count");
+  const queue = page.locator("#open-queue");
+  const hint = page.locator("#queue-hint");
+  await expect(count).toHaveText("0");
+  const scenes = page.locator("#open-scenes");
+  await scenes.click();
+  await queue.evaluate(el => el.addEventListener("animationstart", () => {
+    el.dataset.starts = String(Number(el.dataset.starts || 0) + 1);
+  }));
+  items = [{id:"voice",streamer:true}];
+  await expect(count).toHaveText("1");
+  await expect(hint).toBeVisible();
+  await expect(queue).toHaveAttribute("data-starts","1");
+  await expect(scenes).toBeFocused();
+  await expect(queue).toBeInViewport({ratio:0.99});
+  await page.screenshot({path:info.outputPath("voice-review.png")});
+  await expect(hint).toBeHidden();
+  await expect(queue).toHaveClass(/queue-pending/);
+  await expect(queue).toHaveAttribute("data-starts","1");
+  offline = true;
+  await expect(count).toHaveText("—");
+  offline = false;
+  await expect(count).toHaveText("1");
+  await expect(hint).toBeHidden();
+  items = [{id:"viewer",streamer:false}];
+  await expect(queue).toHaveAttribute("data-starts","2");
+  await expect(hint).toBeHidden();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  items = [{id:"another",streamer:true}];
+  await expect(hint).toBeVisible();
+  await expect(queue).toHaveCSS("animation-name","none");
+  await expect(scenes).toHaveAttribute("aria-selected","true");
+  items = [];
+  await expect(count).toHaveText("0");
+  await expect(queue).not.toHaveClass(/queue-pending/);
+  await expect(hint).toBeHidden();
 });
