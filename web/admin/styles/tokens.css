@@ -64,6 +64,7 @@
   --pult-hint: 12px;
   --pult-pad: 10px;
   --pult-gap: 8px;
+  --scroll-action-inset: var(--primitive-space-2);
   --pult-bar: linear-gradient(180deg,var(--surface-raised),var(--surface));
   --pult-active: color-mix(in srgb,var(--amber) 12%,var(--surface));
   --control-min-height: 38px;
@@ -81,6 +82,11 @@
   --sidebar-icon-size: 20px;
 
   font-family: var(--mono);
+}
+
+/* Leave a 4px gap next to an overlay track up to 16px wide. */
+:root[data-overlay-scrollbars] {
+  --scroll-action-inset: var(--primitive-space-8);
 }
 
 *,

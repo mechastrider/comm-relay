@@ -32,7 +32,14 @@ test("history navigates within filtered entries and restores its split and list 
   const start = Number(await split.getAttribute("aria-valuenow"));
   await split.press("ArrowRight");
   await expect(split).toHaveAttribute("aria-valuenow", String(start + 16));
-  await list.locator("select").first().selectOption("speech");
+  const filter = list.locator("select").first();
+  await filter.hover();
+  const inset = await list.evaluate((el) => {
+    const right = el.getBoundingClientRect().right;
+    return right - el.querySelector("select")!.getBoundingClientRect().right;
+  });
+  expect(inset).toBeGreaterThanOrEqual(16);
+  await filter.selectOption("speech");
   await list.getByRole("button", { name: /User 8 / }).click();
   await page.getByRole("button", { name: "Next entry" }).click();
   const active = list.locator('button[aria-pressed="true"]');
@@ -187,6 +194,8 @@ for (const locale of ["ru-RU", "en-GB"]) {
       await page.locator("#open-chat").press("ArrowRight");
       await expect(page.locator("#contracts-frame")).toBeVisible();
       await page.locator("#open-contracts").press("ArrowRight");
+      await expect(page.locator("#scenes-frame")).toBeVisible();
+      await page.locator("#open-scenes").press("ArrowRight");
       await expect(page.locator("#queue-frame")).toBeVisible();
       await page.locator("#open-queue").press("Home");
       await expect(panel).toBeVisible();

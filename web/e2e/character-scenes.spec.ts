@@ -1,5 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 test("prepare a scene and conduct it in the narrow messages dock", async ({
   page,
@@ -420,4 +422,97 @@ test("autoplay is opt-in and only follows a single generation command", async ({
   await replace.click();
   await expect(page.locator("body")).toHaveAttribute("data-autoplay", "yes");
   await expect(page.locator(".scene-cue-editor textarea")).toBeEditable();
+});
+
+test("hover and keyboard focus leave the scrollbar clear of actions @browser", async ({
+  page,
+  runtime,
+}, info) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
+  const library = await (await page.request.get(api + "/scenes")).json();
+  const episode = library.episodes[0];
+  const scene = episode.scenes[0];
+  const line = scene.cues[0];
+  scene.cues = Array.from({ length: 24 }, (_, i) => ({
+    ...line,
+    id: "cue" + i,
+    text: "Командиры, у нас входящее сообщение по закрытому каналу. " + i,
+  }));
+  library.ready = Object.fromEntries(
+    scene.cues.map((cue: { id: string }) => [cue.id, true]),
+  );
+  for (let i = 1; i < 20; i++)
+    episode.scenes.push({
+      ...scene,
+      id: "scene" + i,
+      title: "Checklist " + i,
+      cues: [],
+    });
+  await page.route("**/api/scenes", (r) => r.fulfill({ json: library }));
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.goto(runtime.url + "/?scroll#/scenes");
+  const tree = page.locator("#workspace-scenes .pult-list");
+  const list = page.locator(".scene-cues");
+  const buttons = list.locator(".icon-btn");
+  const check = async (container: Locator, button: Locator) => {
+    await expect
+      .poll(() => container.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(0);
+    await button.scrollIntoViewIfNeeded();
+    const before = await button.boundingBox();
+    await button.hover();
+    const edge = await container.evaluate((el) => ({
+      right: el.getBoundingClientRect().left + el.clientLeft + el.clientWidth,
+      gutter:
+        Math.round(el.getBoundingClientRect().width) -
+        el.clientLeft * 2 -
+        el.clientWidth,
+    }));
+    const box = await button.boundingBox();
+    expect(box!.x).toBeCloseTo(before!.x, 0);
+    const gap = edge.right - box!.x - box!.width;
+    expect(gap).toBeGreaterThanOrEqual(edge.gutter ? 4 : 20);
+    if (container === list && edge.gutter) expect(gap).toBeLessThanOrEqual(6);
+    expect(
+      await container.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  };
+  await check(tree, tree.locator(".audience-catalog-list__header button"));
+  await tree.locator(".scene-child").first().click();
+  for (const width of [1100, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 760 });
+    await check(list, buttons.first());
+    const box = await buttons.first().boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(width === 390 ? 44 : 38);
+    await page.screenshot({
+      path: info.outputPath("scroll-" + width + ".png"),
+    });
+    await buttons.last().focus();
+    await expect(buttons.last()).toBeFocused();
+    await check(list, buttons.last());
+    expect((await buttons.last().boundingBox())!.x).toBeCloseTo(box!.x, 0);
+    await buttons.last().press("Enter");
+    await expect(buttons.last()).toHaveAccessibleName(/Остановить/);
+    await buttons.last().press("Enter");
+  }
+
+  // Emulate an overlay host in CI by removing layout-consuming tracks before boot.
+  await page.route("**/*.css", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body:
+        (await response.text()) + "\n* { scrollbar-width: none !important; }",
+    });
+  });
+  await page.goto(runtime.url + "/?overlay-scroll#/scenes");
+  await check(tree, tree.locator(".audience-catalog-list__header button"));
+  await tree.locator(".scene-child").first().click();
+  await check(list, buttons.first());
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-overlay-scrollbars",
+    "",
+  );
+  await page.screenshot({ path: info.outputPath("scroll-overlay.png") });
 });

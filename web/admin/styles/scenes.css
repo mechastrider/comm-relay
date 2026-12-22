@@ -1,5 +1,6 @@
 .scene-search {
   padding: var(--pult-gap);
+  padding-inline-end: max(var(--pult-gap), var(--scroll-action-inset));
 }
 .scene-branch {
   display: grid;
@@ -78,6 +79,9 @@
 }
 .scene-cues {
   position: relative;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding-inline-end: var(--scroll-action-inset);
   max-height: clamp(110px, 22vh, 230px);
   overflow: auto;
   border: 1px solid var(--border);
@@ -139,6 +143,9 @@
   flex-direction: column;
   gap: var(--primitive-space-2);
   padding: var(--primitive-space-2);
+  padding-inline-end: var(--scroll-action-inset);
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
   overflow-wrap: anywhere;
   font-size: var(--pult-label);
 }

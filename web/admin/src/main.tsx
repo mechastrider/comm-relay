@@ -196,6 +196,18 @@ router.subscribe(() => {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Admin root is missing");
+// A stable gutter only consumes layout space with classic scrollbars.
+// Measure the host WebView before rendering so hovering never moves an action.
+const probe = document.createElement("div");
+probe.style.cssText =
+  "position:fixed;visibility:hidden;width:64px;height:64px;overflow:scroll;scrollbar-width:thin";
+document.body.append(probe);
+document.documentElement.toggleAttribute(
+  "data-overlay-scrollbars",
+  probe.clientWidth === probe.offsetWidth,
+);
+probe.remove();
+
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>
