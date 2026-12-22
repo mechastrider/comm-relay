@@ -16,6 +16,7 @@ export type Scene = {
   title: string;
   description?: string;
   context?: string;
+  script_only?: string[];
   cast: Record<string, string>;
   cues: Cue[];
 };

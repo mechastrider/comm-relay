@@ -266,6 +266,7 @@ test("offline recording reaches the alert source and app monitor once", async ({
   };
   await control("play");
   await expect(overlay.locator("body")).toContainText("Check engines");
+  await expect(overlay.locator(".alert-ai-question")).toHaveCount(0);
   for (const surface of [page, overlay])
     await expect(surface.locator("body")).toHaveAttribute("data-played", "1");
   await control("pause");
@@ -555,4 +556,66 @@ test("hover and keyboard focus leave the scrollbar clear of actions @browser", a
     "",
   );
   await page.screenshot({ path: info.outputPath("scroll-overlay.png") });
+});
+
+test("script-only participants and explicit next scene in a short dock", async ({
+  page,
+  runtime,
+}, info) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
+  await page.evaluate(() =>
+    localStorage.setItem("commRelay.uiLocale", "ru-RU"),
+  );
+  await page.goto(runtime.url + "/?cast#/scenes");
+  await page.locator(".scene-child").click();
+  await page.getByRole("tab", { name: "Участники" }).click();
+  await page.getByLabel(/Только сценарные реплики/).check();
+  await page.screenshot({ path: info.outputPath("participant.png") });
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  const read = async () => (await page.request.get(api + "/scenes")).json();
+  await expect
+    .poll(async () => (await read()).episodes[0].scenes[0].script_only)
+    .toEqual(["pilot"]);
+  const lib = await read();
+  lib.episodes[0].scenes.push({
+    id: "after",
+    title: "Departure",
+    description: "Await orders",
+    cast: { pilot: "" },
+    cues: [{ id: "prompt", kind: "wait", hint: "Go" }],
+  });
+  expect(
+    (await page.request.post(api + "/scenes/save", { data: lib })).ok(),
+  ).toBeTruthy();
+  await page.setViewportSize({ width: 340, height: 345 });
+  await page.goto(runtime.url + "/dock/messages");
+  await page.locator("#open-scenes").click();
+  const dock = page.frameLocator("#scenes-frame");
+  const button = (name: string) =>
+    dock.getByRole("button", { name, exact: true });
+  await button("Запустить").click();
+  await button("Пауза").click();
+  await button("Продолжить с начала шага").focus();
+  await expect(
+    button("Продолжить с начала шага").getByRole("tooltip"),
+  ).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: info.outputPath("paused.png") });
+  await button("Завершить и обсудить").click();
+  await expect(dock.getByText("Pilot")).toHaveCount(0);
+  await expect(dock.getByText("Await orders")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("discussion.png") });
+  await dock
+    .getByRole("button", { name: /Следующая сцена.*Departure/ })
+    .click();
+  await expect(dock.locator(".scene-current")).toContainText("Go");
+  await button("Продолжить").click();
+  await expect(dock.getByText("Конец эпизода")).toBeVisible();
+  await expect(dock.getByText("Pilot")).toBeVisible();
+  await button("Сбросить историю эпизода").click();
+  await dock
+    .locator(".scene-row")
+    .getByRole("button", { name: "Сбросить историю эпизода" })
+    .click();
+  await expect(dock.getByText("История эпизода очищена")).toBeVisible();
 });

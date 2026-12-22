@@ -73,6 +73,16 @@ func TestExternalHTTP(t *testing.T) {
 	require.Equal(t, status["characters_revision"], cast["revision"])
 	require.Equal(t, true, status["ready"])
 	body := `{"request_id":"one","character_id":"mason","text":"Hello"}`
+	lib := ai.SceneLibrary()
+	lib.Episodes = []config.Episode{{ID: "episode", Title: "Test", Scenes: []config.Scene{{ID: "tape", Title: "Tape", Cast: map[string]string{"mason": ""}, ScriptOnly: []string{"mason"}}}}}
+	require.NoError(t, ai.SaveScenes(lib))
+	require.NoError(t, ai.ControlScene(t.Context(), "open", "tape", 0))
+	recorded := call("external/characters", "", 200)
+	require.Empty(t, recorded["characters"])
+	require.NotEqual(t, cast["revision"], recorded["revision"])
+	require.Equal(t, "character_unavailable", call("external/address", body, 409)["code"])
+	require.NoError(t, ai.ControlScene(t.Context(), "close", "", ai.SceneStatus().Revision))
+	require.Equal(t, cast, call("external/characters", "", 200))
 	call("external/address", body+"{}", 400)
 	job := call("external/address", body, 202)
 	require.Equal(t, job, call("external/address", body, 202))

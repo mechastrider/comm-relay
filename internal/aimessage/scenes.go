@@ -29,16 +29,24 @@ type SceneStatus struct {
 
 type performance struct {
 	SceneStatus
-	episode   config.Episode
-	scene     config.Scene
-	takes     map[string]take
-	names     map[string]string
-	timer     *time.Timer
+	episode config.Episode
+	scene   config.Scene
+	takes   map[string]take
+	names   map[string]string
+	timer   *time.Timer
+	episodeMemory
+}
+
+type episodeMemory struct {
+	sequence  uint64
 	performed []sceneTurn
 	history   []sceneTurn
 }
 
 type sceneTurn struct {
+	Order  uint64 `json:"order"`
+	Scene  string `json:"scene_id"`
+	step   int
 	Author string `json:"author"`
 	Target string `json:"target,omitempty"`
 	Text   string `json:"text"`
@@ -46,6 +54,13 @@ type sceneTurn struct {
 }
 
 func (p *performance) exclusive() bool { return p.ID != "" && p.Phase != "discussion" }
+
+// ScriptOnly returns the recorded speakers excluded from the live catalogue.
+func (s *Service) ScriptOnly() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.show.scene.ScriptOnly)
+}
 
 // SceneStatus reports the latest private dock state.
 func (s *Service) SceneStatus() SceneStatus {
@@ -69,10 +84,12 @@ func (s *Service) prepareScene(id string, play bool) (performance, error) {
 			for _, ch := range c.Characters {
 				if _, ok := sc.Cast[ch.ID]; ok {
 					p.names[ch.ID] = ch.Label
-					p.Cast = append(p.Cast, ch.Label)
+					if !slices.Contains(sc.ScriptOnly, ch.ID) {
+						p.Cast = append(p.Cast, ch.Label)
+					}
 				}
 			}
-			if len(p.Cast) != len(sc.Cast) {
+			if len(p.names) != len(sc.Cast) {
 				return performance{}, ErrInvalid
 			}
 			if play {
@@ -107,13 +124,18 @@ func (p *performance) describe(i int) string {
 	}
 }
 
+func (p *performance) nextOrder() uint64 {
+	p.sequence++
+	return p.sequence
+}
+
 func (p *performance) complete() {
 	q := p.scene.Cues[p.Index]
 	if q.Kind == "line" {
-		p.performed = append(p.performed, sceneTurn{Author: p.names[q.Character], Text: q.Text})
+		p.performed = append(p.performed, sceneTurn{Order: p.nextOrder(), Scene: p.ID, step: p.Index, Author: p.names[q.Character], Text: q.Text})
 	}
 	if q.Kind == "streamer" && q.Text != "" {
-		p.performed = append(p.performed, sceneTurn{Author: "Streamer", Text: q.Text})
+		p.performed = append(p.performed, sceneTurn{Order: p.nextOrder(), Scene: p.ID, step: p.Index, Author: "Streamer", Text: q.Text})
 	}
 	p.Index++
 }
@@ -133,6 +155,7 @@ func (s *Service) endShow(discuss bool) {
 		s.emit(map[string]any{"type": "scene_end"})
 	}
 	if !discuss {
+		s.storeEpisode()
 		*p = performance{SceneStatus: SceneStatus{Revision: p.Revision}}
 		return
 	}
@@ -142,7 +165,9 @@ func (s *Service) endShow(discuss bool) {
 }
 
 // runCue starts a whole line on resume, never a partial audio fragment.
-func (s *Service) runCue() {
+func (s *Service) runCue() { s.seekCue(false) }
+
+func (s *Service) seekCue(paused bool) {
 	p := &s.show
 	s.stopCue()
 	if p.Index >= p.Count {
@@ -157,6 +182,10 @@ func (s *Service) runCue() {
 	}
 	p.Current = p.describe(p.Index)
 	p.Next = p.describe(p.Index + 1)
+	if paused {
+		p.Phase = "paused"
+		return
+	}
 	q := p.scene.Cues[p.Index]
 	if q.Kind == "streamer" || q.Kind == "wait" {
 		p.Phase = "waiting"
@@ -203,6 +232,13 @@ func (s *Service) ControlScene(ctx context.Context, action, id string, revision 
 			return ErrUnavailable
 		}
 		s.cancelLocked(ctx, "scene_started")
+		s.storeEpisode()
+		next.episodeMemory = s.episodes[next.episode.ID]
+		delete(s.episodes, next.episode.ID)
+		next.performed = slices.DeleteFunc(next.performed, func(turn sceneTurn) bool { return turn.Scene == next.ID })
+		if p.episode.ID == next.episode.ID {
+			next.Viewers = p.Viewers
+		}
 		next.Revision = p.Revision + 1
 		*p = next
 		if action == "open" {
@@ -222,9 +258,18 @@ func (s *Service) ControlScene(ctx context.Context, action, id string, revision 
 	case action == "continue" && p.Phase == "waiting":
 		p.complete()
 		s.runCue()
+	case action == "previous" && p.exclusive() && p.Index > 0:
+		p.Index--
+		p.performed = slices.DeleteFunc(p.performed, func(turn sceneTurn) bool { return turn.Scene == p.ID && turn.step >= p.Index })
+		s.seekCue(p.Phase == "paused")
 	case action == "skip" && p.exclusive():
 		p.Index++
-		s.runCue()
+		s.seekCue(p.Phase == "paused")
+	case action == "reset" && p.Phase == "discussion":
+		s.cancelLocked(ctx, "episode_reset")
+		delete(s.episodes, p.episode.ID)
+		p.episodeMemory = episodeMemory{}
+		p.Revision++
 	case action == "discuss" && p.exclusive():
 		s.endShow(true)
 	case action == "close" && p.ID != "":
@@ -245,21 +290,36 @@ func (p *performance) contextFor(id string) map[string]any {
 	if viewers == "" {
 		viewers = "Participants in the fictional world"
 	}
-	return map[string]any{"episode": p.episode.Context, "scene": p.scene.Context, "streamer_role": p.episode.Streamer, "viewer_role": viewers, "private_knowledge": p.scene.Cast[id], "cast": p.Cast, "script": slices.Clone(p.performed), "discussion": slices.Clone(p.history)}
+	return map[string]any{"episode": p.episode.Context, "scene": p.scene.Context, "streamer_role": p.episode.Streamer, "viewer_role": viewers, "private_knowledge": p.scene.Cast[id], "cast": p.Cast, "script": slices.Clone(recentTurns(p.performed, 500, 64000)), "discussion": slices.Clone(p.history)}
 }
 
 func (p *performance) remember(j *Job) {
 	if j.Dialogue == nil || !j.Dialogue.InScene || j.Prepared == nil || p.Phase != "discussion" {
 		return
 	}
-	p.history = append(p.history, sceneTurn{Author: j.Name, Target: p.names[j.TargetID], Text: j.OriginalText, Answer: j.Prepared.DisplayText})
-	size := 0
-	for i := len(p.history) - 1; i >= 0; i-- {
-		turn := p.history[i]
-		size += len(turn.Text) + len(turn.Answer) + len(turn.Author) + len(turn.Target)
-		if size > 12000 || len(p.history)-i > 16 {
-			p.history = p.history[i+1:]
-			break
+	p.history = append(p.history, sceneTurn{Order: p.nextOrder(), Scene: p.ID, Author: j.Name, Target: p.names[j.TargetID], Text: j.OriginalText, Answer: j.Prepared.DisplayText})
+	p.history = recentTurns(p.history, 48, 48000)
+}
+
+// Store only public turns. Private notes and timers belong to the active scene.
+func (s *Service) storeEpisode() {
+	p := &s.show
+	if p.ID == "" {
+		return
+	}
+	if s.episodes == nil {
+		s.episodes = make(map[string]episodeMemory)
+	}
+	s.episodes[p.episode.ID] = episodeMemory{sequence: p.sequence, performed: slices.Clone(recentTurns(p.performed, 500, 64000)), history: slices.Clone(p.history)}
+}
+
+func recentTurns(turns []sceneTurn, limit, budget int) []sceneTurn {
+	for i := len(turns) - 1; i >= 0; i-- {
+		t := turns[i]
+		budget -= len(t.Text) + len(t.Answer) + len(t.Author) + len(t.Target)
+		if budget < 0 || len(turns)-i > limit {
+			return turns[i+1:]
 		}
 	}
+	return turns
 }

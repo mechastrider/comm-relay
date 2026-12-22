@@ -15,3 +15,7 @@
 - [x] R.1 Review integrated changes and address findings.
 ## Gate: distribution-readiness
 - [x] D.1 Verify embedded build and upgrade defaults.
+## Slice: Episode continuity
+- [x] 4.1 Persist script-only participant IDs in portable scenes and filter live addresses.
+- [x] 4.2 Keep bounded episode memory across transitions and rewind script steps while paused.
+- [x] 4.3 Compact the dock, support manual next scene and remove empty question headers.

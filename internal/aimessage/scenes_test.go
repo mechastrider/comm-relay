@@ -146,3 +146,74 @@ func TestSceneConfigurationStopWhileWaiting(t *testing.T) {
 	s.Sync(ctx)
 	require.Empty(t, s.SceneStatus().ID)
 }
+
+func TestEpisodeContinuity(t *testing.T) {
+	s, _ := sceneFixture(t)
+	ctx := t.Context()
+	l := s.SceneLibrary()
+	l.Episodes[0].Scenes = append(l.Episodes[0].Scenes, config.Scene{ID: "after", Title: "After", Cast: map[string]string{"jake": "new note"}, Cues: []config.Cue{{ID: "end", Kind: "wait"}}})
+	l.Episodes = append(l.Episodes, config.Episode{ID: "other", Title: "Other", Scenes: []config.Scene{{ID: "outside", Title: "Outside"}}})
+	require.NoError(t, s.SaveScenes(l))
+	act := func(action, id string) {
+		t.Helper()
+		require.NoError(t, s.ControlScene(ctx, action, id, s.SceneStatus().Revision))
+	}
+	act("open", "sc")
+	s.show.remember(&Job{Dialogue: &Dialogue{InScene: true}, Name: "Pilot", TargetID: "jake", OriginalText: "Plan?", Prepared: &Prepared{DisplayText: "Evacuate"}})
+	act("open", "after")
+	facts := fmt.Sprint(s.show.contextFor("jake"))
+	require.Contains(t, facts, "Evacuate")
+	require.Contains(t, facts, "Welcome")
+	require.NotContains(t, facts, "secret")
+	require.ErrorIs(t, s.ControlScene(ctx, "play", "sc", s.SceneStatus().Revision), ErrInvalid)
+	require.Equal(t, "after", s.SceneStatus().ID)
+	act("close", "")
+	act("open", "outside")
+	require.Empty(t, s.show.history)
+	require.Empty(t, s.show.performed)
+	act("open", "sc")
+	require.Len(t, s.show.performed, 2)
+	require.Len(t, s.show.history, 1)
+	act("reset", "")
+	require.Empty(t, s.show.history)
+	require.Empty(t, s.show.performed)
+	act("open", "sc")
+	s.CancelAll(ctx, "new_stream")
+	act("open", "after")
+	require.Empty(t, s.show.performed)
+}
+
+func TestSeekWhilePaused(t *testing.T) {
+	s, frames := sceneFixture(t)
+	ctx := t.Context()
+	mockProvider(t, s, "allow")
+	require.NoError(t, s.GenerateTake(ctx, "reply", s.SceneLibrary().Revision))
+	for _, action := range []string{"play", "continue", "pause", "previous", "skip"} {
+		require.NoError(t, s.ControlScene(ctx, action, "sc", s.SceneStatus().Revision))
+	}
+	require.Empty(t, s.show.performed)
+	require.Equal(t, "paused", s.SceneStatus().Phase)
+	require.Nil(t, s.show.timer)
+	played := 0
+	for _, frame := range *frames {
+		if frame["type"] == "alert" {
+			played++
+		}
+	}
+	require.Equal(t, 1, played)
+}
+
+func TestScriptOnlyCast(t *testing.T) {
+	s, _ := sceneFixture(t)
+	ctx := t.Context()
+	l := s.SceneLibrary()
+	l.Episodes[0].Scenes[0].ScriptOnly = []string{"absent"}
+	require.Error(t, s.SaveScenes(l))
+	l.Episodes[0].Scenes[0].ScriptOnly = []string{"jake"}
+	require.NoError(t, s.SaveScenes(l))
+	require.NoError(t, s.ControlScene(ctx, "open", "sc", 0))
+	require.Empty(t, s.SceneStatus().Cast)
+	require.Equal(t, "Welcome", s.show.performed[1].Text)
+	_, err := s.AdmitInteraction(ctx, "twitch", "a", "b", "test", "hello", "jake")
+	require.ErrorIs(t, err, ErrUnavailable)
+}

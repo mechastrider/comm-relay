@@ -26,6 +26,7 @@ import (
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
 	show                performance
+	episodes            map[string]episodeMemory
 	externalPaused      bool
 	replyProgression    func(context.Context, store.ReplyProgression)
 	captureGeneration   uint64
@@ -585,6 +586,7 @@ func (s *Service) CancelAll(ctx context.Context, reason string) {
 	s.cancelLocked(ctx, reason)
 	if reason == "shutdown" || reason == "new_stream" {
 		s.endShow(false)
+		s.episodes = nil
 	}
 }
 

@@ -24,6 +24,7 @@ type Scene struct {
 	Title       string            `json:"title"`
 	Description string            `json:"description,omitempty"`
 	Context     string            `json:"context,omitempty"`
+	ScriptOnly  []string          `json:"script_only,omitempty"`
 	Cast        map[string]string `json:"cast"`
 	Cues        []Cue             `json:"cues"`
 }
@@ -66,6 +67,11 @@ func (a AIMessages) ValidEpisodes() bool {
 		for _, sc := range e.Scenes {
 			if !unique(sc.ID) || strings.TrimSpace(sc.Title) == "" || len(sc.Title) > 512 || len(sc.Cues) > 500 {
 				return false
+			}
+			for i, id := range sc.ScriptOnly {
+				if _, ok := sc.Cast[id]; !ok || slices.Contains(sc.ScriptOnly[:i], id) {
+					return false
+				}
 			}
 			for id := range sc.Cast {
 				if !slices.ContainsFunc(a.Characters, func(ch AICharacter) bool { return ch.ID == id }) {

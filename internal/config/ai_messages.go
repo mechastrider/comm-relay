@@ -343,6 +343,7 @@ func (a AIMessages) Clone() AIMessages {
 		for j := range e.Scenes {
 			sc := &e.Scenes[j]
 			sc.Cast = maps.Clone(sc.Cast)
+			sc.ScriptOnly = slices.Clone(sc.ScriptOnly)
 			sc.Cues = slices.Clone(sc.Cues)
 		}
 	}

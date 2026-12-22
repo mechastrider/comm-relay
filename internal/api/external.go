@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,10 +90,10 @@ func (h *externalHandler) control(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-func externalCatalogue(c config.AIMessages) ([]externalPersona, string) {
+func externalCatalogue(c config.AIMessages, scriptOnly []string) ([]externalPersona, string) {
 	cast := []externalPersona{}
 	for _, ch := range c.Characters {
-		if ch.External != nil && ch.External.Enabled {
+		if ch.External != nil && ch.External.Enabled && !slices.Contains(scriptOnly, ch.ID) {
 			cast = append(cast, externalPersona{ch.ID, ch.Label, ch.External.Names(), []string{"dialogue"}})
 		}
 	}
@@ -141,7 +142,7 @@ func (h *externalHandler) client(w http.ResponseWriter, r *http.Request) {
 		h.address(w, r, reject)
 		return
 	}
-	cast, revision := externalCatalogue(a)
+	cast, revision := externalCatalogue(a, h.opts.AIMessages.ScriptOnly())
 	if r.URL.Path == "/api/external/characters" {
 		writeJSON(w, 200, map[string]any{"revision": revision, "characters": cast})
 		return

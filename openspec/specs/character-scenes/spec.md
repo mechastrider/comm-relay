@@ -35,7 +35,7 @@ The messages dock SHALL expose selection, readiness, current and next cues, prog
 #### Scenario: Wait for the streamer
 - **WHEN** playback reaches an action or streamer cue after a timed pause
 - **THEN** it waits for confirmation and only confirmed streamer content enters the transcript
-- **AND** ending early for discussion retains completed lines while closing clears state
+- **AND** ending early for discussion retains completed lines while closing deactivates context
 #### Scenario: Finish playback in the dock
 - **WHEN** playback reaches the end of the script
 - **THEN** the dock indicates script completion with discussion still open and reserves scene closure feedback for the close action
@@ -53,7 +53,7 @@ Only direct questions to present characters SHALL use episode and scene context,
 - **AND** the operator can disable viewer questions
 #### Scenario: Leave the scene
 - **WHEN** closing, starting a new stream or restarting
-- **THEN** active context is cleared and scene exchanges stay out of subsequent ordinary and scene memory
+- **THEN** active context is cleared and scene exchanges stay out of ordinary chat
 
 ### Requirement: Consistent operator control
 The local server SHALL expose the library and readiness through GET /api/scenes and live state through GET /api/scenes/status. POST /api/scenes/save and POST /api/scenes/generate SHALL require the current library revision. POST /api/scenes/control SHALL check the live revision before applying an action.
@@ -69,3 +69,23 @@ The local server SHALL expose the library and readiness through GET /api/scenes 
 - **WHEN** a scene participant replies with detailed provider capture enabled
 - **THEN** the server keeps call metrics without saving the scene request trace
 - **AND** public presentation frames omit private notes and unperformed cues
+
+### Requirement: Episode continuity and compact controls
+The dock SHALL keep playback actions in one sticky icon row with accessible labels and tooltips, and present an explicit next scene action in discussion.
+#### Scenario: Advance within an episode
+- **WHEN** a scene ends or the operator enters discussion early
+- **THEN** the operator can inspect the next title and private description and start it in one action
+- **AND** missing audio or failed preflight preserves discussion and the last scene never starts another episode
+#### Scenario: Seek
+- **WHEN** moving between steps
+- **THEN** pause is preserved and rewinding removes script entries from the destination onward without removing discussion
+#### Scenario: Resume episode memory
+- **WHEN** another scene of the same episode starts during this stream
+- **THEN** previous performed lines and attributed discussions are available under separate budgets, without prior private notes
+- **AND** closing deactivates context, manual reset clears the episode and new stream or restart clears all episodes
+#### Scenario: Recorded participants
+- **WHEN** a cast member is script-only
+- **THEN** their lines play and enter history but they cannot answer direct requests in this scene and are omitted from the dock discussion roster and external voice catalogue
+#### Scenario: Single speaker
+- **WHEN** presenting a script line or a reply without a visible question
+- **THEN** show the speaker once with the spoken text and preserve attribution for visible questions

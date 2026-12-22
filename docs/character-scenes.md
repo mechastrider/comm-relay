@@ -31,6 +31,8 @@ In an existing v2 pack, create `episodes/arrival.json`. Use the saved character 
 }
 ```
 
+For a recording, add `"script_only": ["pilot"]` alongside the scene's `cast`. Each ID must occur once in the list and belong to that cast. The speaker plays scripted lines and cannot answer live questions during this scene. Omit the list to let all participants respond. Use the scene's `description` for private instructions shown before launch. The pack carries these fields, while episode discussion stays in memory for the current stream.
+
 Keep IDs stable and unique across the library. Use letters, digits, underscores or hyphens, at most 96 characters. Scene and cue array order controls playback. Episode order starts at zero. Pauses take 1 to 3,600,000 milliseconds. Each scene accepts up to 500 cues. Keep lines within the profile's speech limits.
 
 Preview with `comm-relay-server pack import DIRECTORY --section episodes --dry-run` while the application is closed. Review dependencies and conflicts. Remove the dry-run flag to apply. Generate missing takes in Scenes and export the episodes section again to include the resulting media. Preserve exported `audio` and `take` fields for unchanged lines. Leave these fields out for new lines.

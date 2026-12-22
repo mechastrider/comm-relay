@@ -233,3 +233,51 @@
   letter-spacing: normal;
   font-size: var(--pult-label);
 }
+
+.scene-dock .scene-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--primitive-space-1);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 2;
+}
+.scene-controls strong {
+  min-width: 0;
+}
+.scene-controls .icon-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+.scene-controls .scene-transport .btn-danger:not([aria-disabled="true"]) {
+  margin-left: var(--primitive-space-1);
+  color: var(--danger);
+}
+.scene-controls .scene-transport .has-tooltip {
+  position: static;
+}
+.scene-controls .scene-transport .has-tooltip > .ui-tooltip {
+  inset: calc(100% + var(--primitive-space-1)) 0 auto auto;
+  transform: none;
+  max-width: 100%;
+  white-space: normal;
+}
+.scene-dock progress {
+  flex: none;
+  height: var(--primitive-space-2);
+}
+.scene-dock .btn-physical {
+  padding: var(--primitive-space-1) var(--primitive-space-2);
+  min-height: 30px;
+}
+.scene-dock .scene-next,
+.scene-dock details {
+  color: var(--subtle);
+}
+.scene-dock summary {
+  cursor: pointer;
+}

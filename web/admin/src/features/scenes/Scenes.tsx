@@ -541,12 +541,39 @@ export function Scenes() {
                                     const next = { ...sc.cast };
                                     if (included) delete next[ch.id];
                                     else next[ch.id] = "";
-                                    changeScene({ cast: next });
+                                    changeScene({
+                                      cast: next,
+                                      script_only: sc.script_only?.filter(
+                                        (id) => id !== ch.id,
+                                      ),
+                                    });
                                   }}
                                 />
                                 <span>{ch.label}</span>
                               </label>
                               {included && (
+                                <label className="checkbox">
+                                  <input
+                                    type="checkbox"
+                                    checked={
+                                      sc.script_only?.includes(ch.id) ?? false
+                                    }
+                                    onChange={(e) =>
+                                      changeScene({
+                                        script_only: e.target.checked
+                                          ? [...(sc.script_only ?? []), ch.id]
+                                          : sc.script_only?.filter(
+                                              (id) => id !== ch.id,
+                                            ),
+                                      })
+                                    }
+                                  />
+                                  <span>
+                                    {tr("scriptOnly")} · {ch.label}
+                                  </span>
+                                </label>
+                              )}
+                              {included && !sc.script_only?.includes(ch.id) && (
                                 <AIField
                                   label={tr("knowledge") + " · " + ch.label}
                                 >
