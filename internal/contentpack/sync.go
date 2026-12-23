@@ -164,8 +164,8 @@ func orderedKeys(wanted map[key]bool) []key {
 // Run previews or applies one pack, updating the common ancestor only after a successful transfer.
 func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 	var result Result
-	if o.ReplaceExisting && (o.Action != "import" || o.DurationsOnly) {
-		return result, errors.Errorf("replace_existing requires a full-record import")
+	if o.ReplaceExisting && (o.DurationsOnly || (o.Action != "import" && o.Action != "export")) {
+		return result, errors.Errorf("replace_existing requires a full-record import or export")
 	}
 	for _, id := range o.KeepProfile {
 		if o.Action != "import" || o.DurationsOnly || slices.Contains(o.Resolve, id) {
@@ -318,6 +318,7 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		p = &copyProfile
 		mediaDir = filepath.Join(scratch, "media")
 	}
+	preserveDependencies := (!export && !p.Fresh) || (export && o.ReplaceExisting)
 	blocked := map[key]bool{}
 	dirty := false
 	var imported []key
@@ -337,10 +338,11 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		action, reason := decide(srcHash, dstHash, sourceBase, destBase, bootstrapImport)
 		var validationErrors config.FieldErrors
 		// Included dependencies use the existing definition unless explicitly replaced.
-		if !export && !p.Fresh && !o.selects(k, src) && src != nil && dst != nil && action != "same" {
+		selected := o.selects(k, src)
+		if preserveDependencies && !selected && src != nil && dst != nil && action != "same" {
 			action, reason = "keep", "using existing dependency by ID"
 		}
-		replace := o.ReplaceExisting && src != nil && o.selects(k, src)
+		replace := o.ReplaceExisting && src != nil && selected
 		selectable := !export && !o.DurationsOnly && !replace && src != nil && (action == "conflict" || action == "keep")
 		// Remember only the reviewed pair. Export still uses its actual sync ancestor.
 		pair := dstHash + "/" + srcHash

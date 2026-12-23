@@ -79,7 +79,7 @@ export function ContentPacks() {
     try {
       const result = await post<Report>("/api/packs/" + action, {
         directory: directory.trim(), sections: selected, ids: selected.length === 1 ? ids.split(",").map(x => x.trim()).filter(Boolean) : [],
-        replace_existing: action === "import" && replaceExisting,
+        replace_existing: replaceExisting,
         resolve, keep_profile: keep, snapshot: report?.snapshot, dry_run: preview, expected: preview ? "" : report?.token,
       });
       setReport(result); setApplied(!preview);
@@ -131,7 +131,7 @@ export function ContentPacks() {
             {t("packs." + (choice === "incoming" && r.profile === undefined ? "restore" : choice))}
           </label>)}
         </fieldset>}
-        {action === "export" && !applied && <Button disabled={busy} onClick={() => void transfer(true, [...resolved, key])}>
+        {action === "export" && !applied && r.action === "conflict" && <Button disabled={busy} onClick={() => void transfer(true, [...resolved, key])}>
           {t("packs.resolve")}</Button>}
       </>}
     </li>;
@@ -151,7 +151,7 @@ export function ContentPacks() {
         {report && !applied && <Button disabled={busy} onClick={reset}>{t("packs.back")}</Button>}
         {!report && <Button variant="primary" type="submit" form="pack-options" disabled={busy || !directory.trim() || !selected.length}>{t("packs.preview")}</Button>}
         {report && !applied && <Button variant="primary" disabled={busy} onClick={() => void transfer(false)}>
-          {t(replaceExisting ? "packs.applyReplacement" : "packs.apply", { count: changes + accepted })}
+          {t(replaceExisting ? (action === "export" ? "packs.applyExportReplacement" : "packs.applyReplacement") : "packs.apply", { count: changes + accepted })}
         </Button>}
       </>}>
       {!report && <form id="pack-options" className="form" aria-busy={busy} onSubmit={e => {
@@ -168,14 +168,14 @@ export function ContentPacks() {
         }} /><span>{t("packs." + s)}</span></label>)}</FormSection>
       {selected.length === 1 && <Field><label htmlFor="pack-ids">{t("packs.ids")}</label>
         <input type="text" id="pack-ids" value={ids} disabled={busy} onChange={e => { reset(); setIDs(e.target.value); }} /></Field>}
-      {action === "import" && <Field>
+      <Field>
         <label className="checkbox">
           <input type="checkbox" checked={replaceExisting} disabled={busy} aria-describedby="pack-replacement-hint"
             onChange={e => { reset(); setReplaceExisting(e.target.checked); }} />
-          <span>{t("packs.replaceExisting")}</span>
+          <span>{t(action === "export" ? "packs.exportReplacement" : "packs.replaceExisting")}</span>
         </label>
-        <p id="pack-replacement-hint" className="field-hint">{t("packs.replaceExistingHint")}</p>
-      </Field>}
+        <p id="pack-replacement-hint" className="field-hint">{t(action === "export" ? "packs.exportReplacementHint" : "packs.replaceExistingHint")}</p>
+      </Field>
       </form>}
       {error && <p className="field-error" role="alert">{error}</p>}
       {report && <>
