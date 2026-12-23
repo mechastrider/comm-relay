@@ -8,6 +8,7 @@ on:
 jobs:
   macos-placement:
     name: macOS window placement
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
