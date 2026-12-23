@@ -279,6 +279,8 @@ Edits on both sides produce a per-record conflict. Unrelated records continue. R
 
 To take the pack version for all selected records, enable **Import with replacement** before previewing or pass `--replace-existing` to the import command. Profile-only records are kept. `pack validate` checks the pack in a temporary profile and reports fields that need correction.
 
+To overwrite pack edits with profile versions, enable **Export with replacement** before previewing or run `comm-relay-desktop pack export ./packs/my-stream --data-dir ./profile --replace-existing`. Add `--dry-run` to preview. Selected records deleted from the pack are restored. Pack-only records and existing dependencies outside the selection are preserved.
+
 ## Updating
 
 **Before launching the new version**, close CommRelay and copy the entire user-data directory, including `config.json`, `comm-relay.db`, any companion database files, and `overlay-assets`. The database holds viewers, XP, catalogs, and history; the assets folder holds images, audio, and portraits.

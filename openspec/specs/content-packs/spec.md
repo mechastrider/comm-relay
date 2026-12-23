@@ -105,6 +105,20 @@ Settings and the CLI SHALL allow the operator to take the pack version of select
 - **THEN** the pack version is applied for that record when it passes validation
 - **AND** profile-only records and dependencies outside the selection are preserved
 
+### Requirement: Export selected records with replacement
+
+Settings and the CLI SHALL allow the profile version to replace selected v2 pack records. Replacement SHALL retain validation, dependency and stale preview checks.
+
+#### Scenario: Review profile versions
+- **WHEN** an operator enables replacement before previewing an export
+- **THEN** Settings offers comparison of both versions for changed records and requires confirmation with the same mode and snapshot
+- **AND** opening another export starts with replacement disabled
+
+#### Scenario: Apply a scoped export
+- **WHEN** the operator confirms replacement or exports with `--replace-existing`
+- **THEN** valid selected profile records overwrite pack edits and restore pack deletions
+- **AND** pack-only records, unrelated files and existing implicit dependencies are preserved unless a dependency is explicitly resolved
+
 ### Requirement: Explain standalone pack validation failures
 
 The CLI SHALL report validation fields and reasons for rejected v2 records when validating a pack without a destination profile.

@@ -243,6 +243,64 @@ func TestImplicitAwardUsesExistingDefinition(t *testing.T) {
 	require.Equal(t, "update", actions(transfer(t, p, o))["awards/on_point"])
 }
 
+func TestExportWithReplacementPreservesUnselectedAndPackOnlyRecords(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	o := Options{Action: "export", Dir: dir, Sections: []string{"awards"}}
+	require.False(t, transfer(t, p, o).HasSkips())
+	read := func(id string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(dir, "awards", id+".json"))
+		require.NoError(t, err)
+		return data
+	}
+	original := read("clutch")
+	restored := read("joke")
+	packOnly := read("meme")
+	require.NoError(t, p.DB.DeleteAward("meme"))
+	require.NoError(t, os.Remove(filepath.Join(dir, "awards", "joke.json")))
+	editAward(t, dir, "clutch", "Git version")
+	editAward(t, dir, "advice", "Outside selection")
+	other := read("advice")
+	edited := read("clutch")
+	o.IDs = []string{"clutch", "joke", "meme"}
+	o.DryRun = true
+	normal := transfer(t, p, o)
+	require.Equal(t, "keep", actions(normal)["awards/clutch"])
+	o.ReplaceExisting, o.DryRun, o.Expected = true, false, normal.Token
+	_, err := Run(t.Context(), p, o)
+	require.ErrorContains(t, err, "changed since preview")
+	o.DryRun, o.Expected = true, ""
+	preview := transfer(t, p, o)
+	require.Equal(t, map[string]string{"awards/clutch": "update", "awards/joke": "create", "awards/meme": "keep"}, actions(preview))
+	require.Equal(t, edited, read("clutch"))
+	require.NoFileExists(t, filepath.Join(dir, "awards", "joke.json"))
+	o.DryRun, o.Expected = false, preview.Token
+	require.Equal(t, actions(preview), actions(transfer(t, p, o)))
+	require.Equal(t, original, read("clutch"))
+	require.Equal(t, restored, read("joke"))
+	require.Equal(t, other, read("advice"))
+	require.Equal(t, packOnly, read("meme"))
+	o.Expected, o.ReplaceExisting = "", false
+	require.Equal(t, "same", actions(transfer(t, p, o))["awards/clutch"])
+}
+
+func TestExportWithReplacementPreservesImplicitDependency(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	o := Options{Action: "export", Dir: filepath.Join(t.TempDir(), "pack"), Sections: []string{"achievements"}, IDs: []string{"achievement_on_point"}, ReplaceExisting: true}
+	require.Equal(t, "create", actions(transfer(t, p, o))["awards/on_point"])
+	local, err := p.DB.GetAward("on_point")
+	require.NoError(t, err)
+	local.Name = "Local change"
+	_, err = p.DB.UpdateAward(store.UpdateAwardInput(*local))
+	require.NoError(t, err)
+	require.Equal(t, "keep", actions(transfer(t, p, o))["awards/on_point"])
+	o.Resolve = []string{"awards/on_point"}
+	require.Equal(t, "update", actions(transfer(t, p, o))["awards/on_point"])
+}
+
 func TestImport_WhenReplacingSelectedAwards_ExpectLocalOnlyAndUnselectedAwardsPreserved(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	p := testProfile(t)
