@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { RecordingPanel } from "./RecordingPanel";
+import { useRecordings } from "./recordings";
+import { useEffect, useState, useRef, useEffectEvent } from "react";
 import { readPreference, writePreference, useLocale } from "../../app/locale";
 import { useViewState } from "../../app/navigation";
 import { useRuntime } from "../../app/runtime";
@@ -52,11 +54,15 @@ export function Scenes() {
     const timer = window.setTimeout(() => notice(undefined), 3500);
     return () => clearTimeout(timer);
   }, [playbackNotice]);
+  const recordings = useRecordings();
+  const autoplay = useRef<{ cue: string; job?: string } | undefined>(undefined);
   function stop() {
+    autoplay.current = undefined;
     play(undefined);
     notice(undefined);
   }
   function listen(item: Cue) {
+    autoplay.current = undefined;
     notice(undefined);
     play(
       preview?.mode === "listen" && preview.cue.id === item.id
@@ -65,6 +71,7 @@ export function Scenes() {
     );
   }
   function rehearse(cues: Cue[], index: number) {
+    autoplay.current = undefined;
     setCue(cues[index].id);
     play({ mode: "rehearse", cues, index });
   }
@@ -217,13 +224,16 @@ export function Scenes() {
     working(true);
     try {
       const latest = await loadLibrary();
-      if (latest.revision !== saved.revision) {
+      if (latest.edit_revision !== saved.edit_revision) {
         fail(tr("conflict"));
         return false;
       }
       receive(
         normalize(
-          await post<Library>("/api/scenes/save", project(latest, draft)),
+          await post<Library>("/api/scenes/save", {
+            ...project(latest, draft),
+            merge_revision: saved.edit_revision,
+          }),
         ),
       );
       if (removed) choose("");
@@ -238,38 +248,64 @@ export function Scenes() {
     }
   }
   async function generate(request: Cue | Cue[]) {
-    if (!saved || draft) return;
+    if (!saved || !sc || draft) return;
     stop();
-    const cues = Array.isArray(request) ? request : [request];
-    working(true);
     fail("");
-    let l = saved;
-    try {
-      for (const [i, q] of cues.entries()) {
-        report(tr("working") + " " + (i + 1) + " / " + cues.length);
-        l = normalize(
-          await post<Library>("/api/scenes/generate", {
-            id: q.id,
-            revision: l.revision,
-          }),
-        );
-        receive(l);
-      }
-      report(tr("saved"));
-      if (auto && !Array.isArray(request)) {
-        const take = l.episodes
-          .find((e) => e.id === ep?.id)
-          ?.scenes.find((s) => s.id === sc?.id)
-          ?.cues.find((c) => c.id === request.id);
-        if (take?.audio) play({ mode: "listen", cue: take });
-      }
-    } catch (e) {
-      report("");
-      fail(message(e, t));
-    } finally {
-      working(false);
+    report("");
+    const single = Array.isArray(request) ? undefined : request;
+    const pending = single && auto ? { cue: single.id } : undefined;
+    autoplay.current = pending;
+    const result = await recordings.command(
+      single ? "single" : "missing",
+      single?.id ?? sc.id,
+      saved.edit_revision,
+    );
+    if (pending && autoplay.current === pending) {
+      const job = result?.items?.find((item) => item.cue === pending.cue);
+      autoplay.current = job ? { cue: pending.cue, job: job.id } : undefined;
     }
   }
+  const done = recordings.completed.map((item) => item.id).join(",");
+  const applyTakes = useEffectEvent((next: Library) => {
+    if (!saved || saved.edit_revision !== next.edit_revision) return;
+    receive(next);
+    const pending = autoplay.current;
+    if (
+      !pending?.job ||
+      !recordings.completed.some((item) => item.id === pending.job)
+    )
+      return;
+    autoplay.current = undefined;
+    const selected = sc?.cues.find((q) => q.id === cue) ?? sc?.cues[0];
+    if (
+      !auto ||
+      draft ||
+      preview ||
+      selected?.id !== pending.cue ||
+      !next.ready?.[pending.cue]
+    )
+      return;
+    const take = next.episodes
+      .flatMap((e) => e.scenes)
+      .find((s) => s.id === sc?.id)
+      ?.cues.find((q) => q.id === pending.cue);
+    if (take?.audio) play({ mode: "listen", cue: take });
+  });
+  useEffect(() => {
+    if (!done) return;
+    let active = true;
+    void loadLibrary().then(
+      (next) => {
+        if (active) applyTakes(next);
+      },
+      (e) => {
+        if (active) fail(message(e, t));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [done, t]);
   useReportSaveStatus(!!draft, busy);
   const guard = useDraftGuard(!!draft, busy, { save, reset });
   const position = sc ? ep!.scenes.indexOf(sc) : ep ? episodes.indexOf(ep) : -1;
@@ -658,6 +694,7 @@ export function Scenes() {
             </SplitPane>
           )}
         </div>
+        <RecordingPanel library={saved} />
       </div>
       {guard.dialog}
     </section>

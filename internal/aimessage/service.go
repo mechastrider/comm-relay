@@ -26,6 +26,7 @@ import (
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
 	show                performance
+	recordings          RecordingQueue
 	episodes            map[string]episodeMemory
 	externalPaused      bool
 	replyProgression    func(context.Context, store.ReplyProgression)
@@ -108,6 +109,7 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 			}
 		}
 	}
+	s.restoreRecordings()
 	s.revision = configRevision(cfg.Snapshot())
 	if s.paused == "" {
 		if err := s.ValidateConfig(cfg.Snapshot()); err != nil {
@@ -563,7 +565,8 @@ func (s *Service) syncLocked(ctx context.Context) {
 	}
 }
 func (s *Service) cancelLocked(ctx context.Context, reason string) {
-	if s.cancel != nil {
+	// Scene transitions silence live output. Offline recording has no output.
+	if s.cancel != nil && (s.active != "recording" || !strings.HasPrefix(reason, "scene_")) {
 		s.cancel()
 	}
 	s.queue = nil
@@ -641,6 +644,7 @@ func (s *Service) Run(ctx context.Context) error {
 					}()
 				}
 			}
+			s.startRecordingLocked(ctx)
 			s.mu.Unlock()
 		}
 	}

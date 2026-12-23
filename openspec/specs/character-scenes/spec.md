@@ -96,3 +96,19 @@ The dock SHALL keep playback actions in one sticky icon row with accessible labe
 #### Scenario: Single speaker
 - **WHEN** presenting a script line or a reply without a visible question
 - **THEN** show the speaker once with the spoken text and preserve attribution for visible questions
+
+### Requirement: Background scene recording
+The server SHALL serialize paid single-line and scene-only missing-take requests with live speech. Live work has priority between recordings. Browser navigation SHALL NOT interrupt recording. Queue state is local to the profile and excluded from packs and public clients.
+#### Scenario: Prepare several scenes
+- **WHEN** an operator queues missing lines from a scene or explicitly records one line
+- **THEN** the admin shows progress, per-line states and pause, resume, cancel, retry and dismiss actions, with a shortcut from other workspaces
+- **AND** an identical pending cue is not charged twice, changed or deleted lines are skipped, unrelated edits and completed takes survive concurrent saves
+- **AND** only an opted-in single request may autoplay while its cue remains selected
+#### Scenario: Recover without implicit charges
+- **WHEN** recording fails or the app restarts
+- **THEN** individual errors allow later items to run, provider outages, quota and authorization errors pause dispatch and failures require explicit retry
+- **AND** remaining work resumes only on operator request after restart, interrupted requests never automatically repeat
+- **AND** pause or cancellation allows the active request to finish and retains completed audio
+#### Scenario: Live operator isolation
+- **WHEN** the OBS messages dock conducts a scene
+- **THEN** recording stays private and silent, the live operator retains existing controls and no additional recording decision is needed in OBS

@@ -21,3 +21,8 @@
 - [x] 4.3 Compact the dock, support manual next scene and remove empty question headers.
 - [x] 4.4 Signal pending reviews in the messages dock without leaving the active scene.
 - [x] 4.5 Let rehearsal yield to editing and navigation, retain the current cue and support direct row seeking and Escape.
+## Slice: Background recordings
+- [x] 5.1 Queue single takes and scene batches in the existing worker with live priority and explicit recovery.
+- [x] 5.2 Keep completed media when saving unrelated edits and invalidate stale work.
+- [x] 5.3 Expose queue controls, per-line state and the shell shortcut. Keep autoplay local to a selected single request.
+- [x] 5.4 Verify concurrent edits, failures, navigation, cancellation and server restart.

@@ -301,3 +301,65 @@
 .scene-dock summary {
   cursor: pointer;
 }
+
+.scene-recordings {
+  flex: none;
+  padding: var(--pult-gap) var(--pult-pad);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: var(--pult-label);
+  overflow-wrap: anywhere;
+}
+.scene-recordings progress {
+  flex: 1;
+  min-width: 2rem;
+  height: var(--primitive-space-2);
+  accent-color: var(--amber);
+}
+.scene-recordings .scene-transport .icon-btn {
+  height: 30px;
+  width: 30px;
+}
+.scene-recordings .scene-transport .has-tooltip > .ui-tooltip {
+  left: auto;
+  right: 0;
+  transform: none;
+  white-space: normal;
+  width: max-content;
+  max-width: min(14rem, 55vw);
+}
+.scene-recording-current {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--subtle);
+}
+.scene-recording-list {
+  overflow: auto;
+  max-height: 18vh;
+  scrollbar-gutter: stable;
+  margin: var(--pult-gap) 0 0;
+}
+.scene-cues .scene-recording-marker {
+  color: var(--amber);
+}
+.scene-cues .scene-recording-marker.failed {
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-recording-marker.running {
+    animation: scene-playback-pulse 1.6s ease-in-out infinite;
+  }
+}
+.recording-shortcut {
+  font: inherit;
+  color: var(--amber);
+  background: transparent;
+  cursor: pointer;
+  border: 0;
+}
+.scene-recording-marker svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}

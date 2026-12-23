@@ -1,3 +1,4 @@
+import { useRecordings, pending } from "./recordings";
 import { useLayoutEffect, useRef } from "react";
 import { useLocale } from "../../app/locale";
 import { Button, IconButton } from "../../components/Button";
@@ -45,6 +46,12 @@ export function ScriptEditor({
   const { t } = useLocale();
   const tr = (key: string) => t("scenes." + key);
   const { cues } = scene;
+  const recordings = useRecordings();
+  const jobs = new Map(recordings.items.map((item) => [item.cue, item]));
+  const inQueue = (id: string) => {
+    const job = jobs.get(id);
+    return !!job && pending(job);
+  };
   const addLabels = {
     line: "lineShort",
     pause: "pause",
@@ -55,7 +62,8 @@ export function ScriptEditor({
   const i = cues.indexOf(q);
   const actor = actors.find((a) => a.id === q?.character);
   const missing = cues.filter(
-    (item) => item.kind === "line" && !library.ready?.[item.id],
+    (item) =>
+      item.kind === "line" && !library.ready?.[item.id] && !inQueue(item.id),
   );
   const active = q?.id;
   const rehearsing = !!seek;
@@ -157,6 +165,15 @@ export function ScriptEditor({
               const listening = playing === item.id;
               const action = tr(listening ? "stop" : "audition");
               const ready = !!library.ready?.[item.id];
+              const job = jobs.get(item.id);
+              const indicator =
+                job && (job.state === "queued" || job.state === "running")
+                  ? job.state
+                  : job?.state === "failed"
+                    ? "failed"
+                    : item.audio && !ready
+                      ? "stale"
+                      : undefined;
               return (
                 <div className="scene-cue" key={item.id}>
                   <button
@@ -169,15 +186,59 @@ export function ScriptEditor({
                     <strong title={label}>{label}</strong>
                     <span title={summary}>{summary}</span>
                   </button>
-                  {item.kind === "line" && item.audio ? (
+                  {indicator && !item.audio ? (
+                    <small
+                      className={"scene-recording-marker " + indicator}
+                      role="img"
+                      aria-label={tr("queue." + indicator)}
+                      title={tr("queue." + indicator)}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <path
+                          d={
+                            {
+                              queued: "M12 3a9 9 0 1 0 .1 0M12 6v6l4 2",
+                              running: "M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4",
+                              failed: "M12 3L2 21h20zM12 9v6m0 2v2",
+                              stale: "M4 12a8 8 0 1 1 3 6M4 4v8h8",
+                            }[indicator]
+                          }
+                        />
+                      </svg>
+                    </small>
+                  ) : item.kind === "line" && item.audio ? (
                     <IconButton
                       type="button"
-                      className={listening ? "scene-listening" : ""}
+                      className={
+                        listening
+                          ? "scene-listening"
+                          : indicator
+                            ? "scene-recording-marker " + indicator
+                            : ""
+                      }
                       aria-label={action + " · " + (n + 1)}
-                      title={action + (!ready ? " · " + tr("stale") : "")}
+                      title={
+                        action +
+                        (indicator ? " · " + tr("queue." + indicator) : "")
+                      }
                       onClick={() => listen(item)}
                     >
-                      {listening ? "■" : "▶"}
+                      {listening
+                        ? "■"
+                        : indicator
+                          ? {
+                              queued: "◷",
+                              running: "◉",
+                              failed: "⚠",
+                              stale: "↻",
+                            }[indicator]
+                          : "▶"}
                     </IconButton>
                   ) : item.kind === "line" ? (
                     <small title={tr("missing")}>○</small>
@@ -189,14 +250,20 @@ export function ScriptEditor({
           <div className="scene-row">
             <Button
               variant="primary"
-              disabled={dirty || rehearsing || !!missing.length}
+              disabled={
+                dirty ||
+                rehearsing ||
+                cues.some(
+                  (item) => item.kind === "line" && !library.ready?.[item.id],
+                )
+              }
               onClick={rehearse}
             >
               {tr("rehearse")}
             </Button>
             {cues.some((item) => item.kind === "line") && (
               <Button
-                disabled={dirty || !missing.length}
+                disabled={dirty || recordings.blocked || !missing.length}
                 onClick={() => void generate(missing)}
               >
                 {tr("batch")} · {missing.length}
@@ -287,7 +354,10 @@ export function ScriptEditor({
                               : "missing",
                         )}
                   </span>
-                  <Button disabled={dirty} onClick={() => void generate(q)}>
+                  <Button
+                    disabled={dirty || recordings.blocked || inQueue(q.id)}
+                    onClick={() => void generate(q)}
+                  >
                     {tr(q.audio ? "replace" : "generate")}
                   </Button>
                   {q.audio && (

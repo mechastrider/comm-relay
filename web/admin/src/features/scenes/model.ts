@@ -31,6 +31,7 @@ export type Episode = {
 };
 export type Library = {
   revision: string;
+  edit_revision: string;
   episodes: Episode[];
   policy: { drop_awards: boolean; drop_progress: boolean };
   ready?: Record<string, boolean>;
@@ -93,13 +94,26 @@ export function project(library: Library, draft?: Draft): Library {
       ),
     };
   }
+  const previous = library.episodes
+    .find((e) => e.id === draft.parent)
+    ?.scenes.find((s) => s.id === draft.value.id);
+  const takes = new Map(previous?.cues.map((q) => [q.id, q]));
+  const scene = {
+    ...draft.value,
+    cues: draft.value.cues.map((q) => {
+      const current = takes.get(q.id);
+      return current && q.kind === "line"
+        ? { ...q, audio: current.audio, take: current.take }
+        : q;
+    }),
+  };
   return {
     ...library,
     episodes: library.episodes.map((e) =>
       e.id === draft.parent
         ? {
             ...e,
-            scenes: place(e.scenes, draft.value, draft.position, draft.remove),
+            scenes: place(e.scenes, scene, draft.position, draft.remove),
           }
         : e,
     ),

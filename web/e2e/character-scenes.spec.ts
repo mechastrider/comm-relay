@@ -422,12 +422,26 @@ test("autoplay is opt-in and only follows a single generation command", async ({
   const missing = structuredClone(library);
   delete missing.episodes[0].scenes[0].cues[0].audio;
   missing.ready = {};
+  let completed = 0;
+  let ready = false;
   await page.route("**/api/scenes", (route) =>
-    route.fulfill({ json: missing }),
+    route.fulfill({ json: ready ? library : missing }),
   );
-  await page.route("**/api/scenes/generate", (route) =>
-    route.fulfill({ json: library }),
-  );
+  await page.route("**/api/scenes/recordings", (route) => {
+    if (route.request().method() === "POST") {
+      completed++;
+      ready = true;
+    }
+    return route.fulfill({
+      json: {
+        version: String(completed),
+        paused: false,
+        items: completed
+          ? [{ id: String(completed), cue: "line", state: "done" }]
+          : [],
+      },
+    });
+  });
   await page.addInitScript(() => {
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
@@ -450,6 +464,8 @@ test("autoplay is opt-in and only follows a single generation command", async ({
     "yes",
   );
   await auto.check();
+  ready = false;
+  completed = 0;
   await page.reload();
   await page.locator(".scene-child").click();
   await expect(auto).toBeChecked();
@@ -710,4 +726,139 @@ test("rehearsal follows row selection and yields to editing and navigation", asy
   await expect.poll(takePaused).toBe(false);
   await page.locator('[data-workspace-nav="interactive"]:visible').click();
   await expect.poll(takePaused).toBe(true);
+});
+
+test("background recording keeps drafts editable and follows navigation", async ({
+  page,
+  runtime,
+}, info) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
+  const lib = await (await page.request.get(api + "/scenes")).json();
+  const scene = lib.episodes[0].scenes[0];
+  scene.cues.push(
+    {
+      id: "next",
+      kind: "line",
+      text: "Next",
+      image: "portrait",
+      character: "pilot",
+    },
+    {
+      id: "last",
+      kind: "line",
+      text: "Last",
+      image: "portrait",
+      character: "pilot",
+    },
+  );
+  lib.episodes[0].scenes.push({
+    id: "after",
+    title: "After",
+    cast: {},
+    cues: [{ id: "wait", kind: "wait" }],
+  });
+  const saved = await page.request.post(api + "/scenes/save", { data: lib });
+  expect(saved.ok()).toBeTruthy();
+  const queue = {
+    version: "0",
+    paused: false,
+    items: [] as { id: string; cue: string; state: string }[],
+  };
+  await page.route("**/api/scenes/recordings", (route) => {
+    if (route.request().method() === "POST") {
+      const cmd = route.request().postDataJSON();
+      if (cmd.action === "missing") {
+        expect(cmd.id).toBe("flight");
+        queue.items = [
+          { id: "one", cue: "next", state: "running" },
+          { id: "two", cue: "last", state: "queued" },
+        ];
+      } else if (cmd.action === "cancel") {
+        queue.items[1].state = "canceled";
+      } else queue.paused = cmd.action === "pause";
+      queue.version = String(Number(queue.version) + 1);
+    }
+    return route.fulfill({ json: queue });
+  });
+  await page.goto(runtime.url + "/?queue#/scenes");
+  const tree = page.locator(".scene-child");
+  await tree.first().click();
+  await page.getByRole("button", { name: /Озвучить недостающие · 2/ }).click();
+  const panel = page.locator(".scene-recordings");
+  await expect(panel).toContainText("Checklist");
+  await expect(page.locator(".scene-fields")).toBeEnabled();
+  await page.getByRole("button", { name: "Прослушать · 1" }).click();
+  await panel.getByRole("button", { name: "Показать очередь" }).click();
+  await expect(panel.locator("li")).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath("queue.png") });
+  await panel.getByRole("button", { name: /Приостановить после/ }).click();
+  await expect(panel).toContainText("Озвучка на паузе");
+  await tree.last().click();
+  await expect(panel).toBeVisible();
+  await page.locator('[data-workspace-nav="interactive"]:visible').click();
+  await page.locator(".recording-shortcut").click();
+  await panel.getByRole("button", { name: "Продолжить очередь" }).click();
+  await tree.first().click();
+  await page.locator(".scene-cue-editor textarea").fill("Updated");
+  await page.setViewportSize({ width: 390, height: 720 });
+  await expect(panel).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("queue-mobile.png") });
+  await panel.getByRole("button", { name: /Отменить оставшиеся/ }).click();
+  await expect(page.locator(".scene-cue-editor textarea")).toHaveValue(
+    "Updated",
+  );
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(
+    page.getByText("Сохранено", { exact: true }).first(),
+  ).toBeVisible();
+});
+
+test("server restores queued scene recordings paused without spending", async ({
+  page,
+  runtime,
+}) => {
+  const api = runtime.url + "/api/scenes";
+  await prepareRecording(page, runtime.url + "/api");
+  const lib = await (await page.request.get(api)).json();
+  const scene = lib.episodes[0].scenes[0];
+  scene.cues.push({
+    id: "next",
+    kind: "line",
+    text: "Next",
+    image: "portrait",
+    character: "pilot",
+  });
+  lib.episodes[0].scenes.push({
+    id: "hold",
+    title: "Waiting",
+    cast: {},
+    cues: [{ id: "wait", kind: "wait" }],
+  });
+  const saved = await page.request.post(api + "/save", { data: lib });
+  expect(saved.ok()).toBeTruthy();
+  const play = await page.request.post(api + "/control", {
+    data: { action: "play", id: "hold", revision: 0 },
+  });
+  expect(play.ok()).toBeTruthy();
+  await page.goto(runtime.url + "/?persist#/scenes");
+  await page.locator(".scene-child").first().click();
+  await page.getByRole("button", { name: /Озвучить недостающие · 1/ }).click();
+  await expect(page.locator(".scene-recordings")).toContainText("В очереди");
+  await page.goto("about:blank");
+  await runtime.restart();
+  const queue = async () =>
+    (await page.request.get(api + "/recordings")).json();
+  expect(await queue()).toMatchObject({
+    paused: true,
+    reason: "restart",
+    items: [{ cue: "next", state: "queued" }],
+  });
+  await page.goto(runtime.url + "/?restored#/scenes");
+  await expect(page.locator(".scene-recordings")).toContainText(
+    "После перезапуска",
+  );
+  await page.getByRole("button", { name: /Отменить оставшиеся/ }).click();
+  await expect(page.locator(".scene-recordings")).toContainText("Отменено");
+  expect((await queue()).items[0].state).toBe("canceled");
 });

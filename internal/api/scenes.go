@@ -40,6 +40,29 @@ func (h aiMessagesHandler) registerScenes(mux *http.ServeMux) {
 		}
 		writeJSON(w, 200, h.service.SceneLibrary())
 	})
+	mux.HandleFunc("GET /api/scenes/recordings", func(w http.ResponseWriter, r *http.Request) {
+		if !h.available(w) {
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, 200, h.service.Recordings())
+	})
+	mux.HandleFunc("POST /api/scenes/recordings", func(w http.ResponseWriter, r *http.Request) {
+		if !h.available(w) {
+			return
+		}
+		var cmd aimessage.RecordingCommand
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&cmd) != nil {
+			writeError(w, 400, "Invalid recording action")
+			return
+		}
+		result, err := h.service.ControlRecordings(r.Context(), cmd)
+		if err != nil {
+			aiError(w, r, err)
+			return
+		}
+		writeJSON(w, 200, result)
+	})
 	mux.HandleFunc("POST /api/scenes/generate", func(w http.ResponseWriter, r *http.Request) {
 		if !h.available(w) {
 			return

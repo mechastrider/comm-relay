@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
 	"github.com/mechastrider/comm-relay/internal/config"
@@ -18,10 +19,12 @@ import (
 
 // SceneLibrary carries an optimistic revision and current recording availability.
 type SceneLibrary struct {
-	Episodes []config.Episode   `json:"episodes"`
-	Policy   config.ScenePolicy `json:"policy"`
-	Revision string             `json:"revision"`
-	Ready    map[string]bool    `json:"ready,omitempty"`
+	EditRevision  string             `json:"edit_revision,omitempty"`
+	MergeRevision string             `json:"merge_revision,omitempty"`
+	Episodes      []config.Episode   `json:"episodes"`
+	Policy        config.ScenePolicy `json:"policy"`
+	Revision      string             `json:"revision"`
+	Ready         map[string]bool    `json:"ready,omitempty"`
 }
 
 func fingerprint(v any) string {
@@ -33,6 +36,17 @@ func fingerprint(v any) string {
 func library(c config.AIMessages) SceneLibrary {
 	l := SceneLibrary{Episodes: c.Episodes, Policy: c.ScenePolicy}
 	l.Revision = fingerprint(l)
+	authored := l
+	authored.Revision = ""
+	authored.Episodes = (config.AIMessages{Episodes: c.Episodes}).Clone().Episodes
+	for _, e := range authored.Episodes {
+		for _, sc := range e.Scenes {
+			for i := range sc.Cues {
+				sc.Cues[i].Audio, sc.Cues[i].Take = "", ""
+			}
+		}
+	}
+	l.EditRevision = fingerprint(authored)
 	slices.SortStableFunc(l.Episodes, func(a, b config.Episode) int {
 		if a.Order < b.Order {
 			return -1
@@ -65,8 +79,30 @@ func (s *Service) SceneLibrary() SceneLibrary {
 
 // SaveScenes commits a validated draft if the library is still current.
 func (s *Service) SaveScenes(l SceneLibrary) error {
-	return s.cfg.Mutate(func(c *config.Config) error {
-		if library(c.AIMessages).Revision != l.Revision {
+	err := s.cfg.Mutate(func(c *config.Config) error {
+		current := library(c.AIMessages)
+		if l.MergeRevision != "" && current.EditRevision == l.MergeRevision {
+			// Preserve completed takes even if a draft was opened before generation.
+			media := map[string]config.Cue{}
+			for _, e := range current.Episodes {
+				for _, sc := range e.Scenes {
+					for _, q := range sc.Cues {
+						if q.Kind == "line" {
+							media[q.ID] = q
+						}
+					}
+				}
+			}
+			for _, e := range l.Episodes {
+				for _, sc := range e.Scenes {
+					for i, q := range sc.Cues {
+						if old, ok := media[q.ID]; ok && q.Kind == "line" {
+							sc.Cues[i].Audio, sc.Cues[i].Take = old.Audio, old.Take
+						}
+					}
+				}
+			}
+		} else if current.Revision != l.Revision {
 			return ErrConflict
 		}
 		for i := range l.Episodes {
@@ -79,6 +115,10 @@ func (s *Service) SaveScenes(l SceneLibrary) error {
 		}
 		return nil
 	})
+	if err == nil {
+		s.invalidateRecordings()
+	}
+	return err
 }
 
 type take struct {
@@ -143,6 +183,12 @@ func (s *Service) GenerateTake(ctx context.Context, id, revision string) error {
 		return err
 	}
 	defer release()
+	return s.recordTake(ctx, c, *q, t, func(next config.Config) bool {
+		return library(next.AIMessages).Revision == revision && configRevision(next) == configRevision(cfg)
+	})
+}
+
+func (s *Service) recordTake(ctx context.Context, c config.AIMessages, q config.Cue, t take, valid func(config.Config) bool) error {
 	audio, err := s.speech.Synthesize(ctx, c, Prepared{Segments: []Segment{{Text: q.Text, Delivery: t.delivery}}}, t.presentation.VoiceID)
 	if err != nil {
 		return err
@@ -155,17 +201,24 @@ func (s *Service) GenerateTake(ctx context.Context, id, revision string) error {
 	if err != nil {
 		return errors.Errorf("save scene recording: %w", err)
 	}
-	return s.cfg.Mutate(func(next *config.Config) error {
-		if ctx.Err() != nil || library(next.AIMessages).Revision != revision || configRevision(*next) != configRevision(cfg) {
+	err = s.cfg.Mutate(func(next *config.Config) error {
+		if ctx.Err() != nil || !valid(*next) {
 			return ErrConflict
 		}
-		line := findLine(next.AIMessages, id)
+		line := findLine(next.AIMessages, q.ID)
 		if line == nil {
 			return ErrConflict
 		}
 		line.Audio, line.Take = name, t.signature
 		return nil
 	})
+	if err != nil {
+		// Only this attempt owns the new random asset. Leave the prior take intact.
+		if cleanupErr := overlayassets.Delete(s.dir, name); cleanupErr != nil {
+			clog.Errorf(ctx, "remove uncommitted scene audio: %w", cleanupErr)
+		}
+	}
+	return err
 }
 
 func (s *Service) loadTake(c config.AIMessages, q config.Cue) (take, error) {

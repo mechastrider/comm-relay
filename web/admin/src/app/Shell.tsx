@@ -1,3 +1,4 @@
+import { useRecordingQueue } from "../features/scenes/recordings";
 import { StreamTimer } from "../components/StreamTimer";
 import { Button } from "../components/Button";
 import { Wordmark } from "../components/Wordmark";
@@ -138,6 +139,7 @@ export function Shell() {
   const { t } = useLocale();
   const { config, diagnostics, diagnosticsStale, connection } = useRuntime();
   const saveStatus = useSaveStatus();
+  const recordings = useRecordingQueue();
   const { pathname, key } = useLocation();
   const action = useNavigationType();
   const [drawer, setDrawer] = useState(false);
@@ -433,7 +435,7 @@ export function Shell() {
             >
               {t("nav." + workspace)}
             </div>
-            <Outlet />
+            <Outlet context={recordings} />
           </main>
         </div>
         <Modal
@@ -519,6 +521,21 @@ export function Shell() {
             </strong>
           </span>
           <span className="status-bar__spacer" />
+          {workspace !== "scenes" && recordings.items.length > 0 && (
+            <button
+              type="button"
+              className="recording-shortcut"
+              onClick={() => navigate("/scenes")}
+            >
+              {t(
+                recordings.queue?.paused
+                  ? "scenes.queue.paused"
+                  : "scenes.queue.name",
+              )}{" "}
+              · {recordings.completed.length}/{recordings.items.length}
+              {recordings.failures.length ? " ⚠" : ""}
+            </button>
+          )}
           <span>
             {t("shell.state")}{" "}
             <strong
