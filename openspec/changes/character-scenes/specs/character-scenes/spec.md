@@ -108,3 +108,10 @@ The server SHALL serialize paid single-line and scene-only missing-take requests
 #### Scenario: Live operator isolation
 - **WHEN** the OBS messages dock conducts a scene
 - **THEN** recording stays private and silent, the live operator retains existing controls and no additional recording decision is needed in OBS
+
+### Requirement: External dialogue during scene playback
+Authenticated status SHALL expose only scene title, phase, one-based step and count for an open scene. Exclusive playback SHALL report scene_busy with ready false and reject new otherwise valid calls with HTTP 409 scene_busy.
+#### Scenario: Recover from a blocked call
+- **WHEN** a scene is playing, paused or waiting
+- **THEN** the messages dock indicates its phase without opening the scene panel and briefly highlights new external scene refusals without audio or focus changes
+- **AND** discussion restores normal admission checks without replaying refused calls

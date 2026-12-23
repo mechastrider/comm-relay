@@ -23,3 +23,5 @@ Record unavailable native surfaces in PR.
 - Chromium verified approval attention at 340 × 345, including a streamer request while Scenes retains focus, replacement at equal count, recovery without repeated animation, reduced motion and clearing after a decision.
 - Chromium verified direct row seeking during playback and pause, Escape, retaining the current step on stop, editing on first focus and stopping audio on scene or workspace navigation. Inspected rehearsal status and controls at 390 and 1280 px.
 - Chromium exercised scene-only submission to the real server while live playback held the worker, then restarted the process and verified paused restoration and cancellation. Simulated queue progress covered narrow and wide layouts, controls, navigation, draft editing and single-only autoplay. Go tests use synthetic WAV data and stubbed provider responses for paid requests.
+
+In OBS leave chat selected, play, pause and wait. Verify a new external scene refusal pulses three times and shows a hint. Check reduced motion, discussion recovery, and idle cleanup.

@@ -1886,6 +1886,7 @@ export default {
   "reward.alreadyGranted": "Эта награда уже выдана на этом сообщении.",
   "reward.grantSucceeded": "Награда «{award}» выдана: +{points} очк.",
 
+  "dock.sceneRejected": "Вызов отклонён. Откройте «Сцены» и перейдите к обсуждению.",
   "dock.streamerReview": "Ответ на вашу реплику ждёт подтверждения",
   "dock.waiting": "Ожидание сообщений чата",
   "dock.delete": "Удалить",

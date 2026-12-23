@@ -25,10 +25,11 @@ const externalSlot = "external-dialogue"
 var requestID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
 
 type externalHandler struct {
-	opts    Options
-	mu      sync.Mutex
-	last    string
-	failure string
+	opts            Options
+	mu              sync.Mutex
+	last            string
+	failure         string
+	sceneRejections uint64
 }
 type externalPersona struct {
 	ID           string   `json:"id"`
@@ -83,8 +84,9 @@ func (h *externalHandler) control(w http.ResponseWriter, r *http.Request) {
 			out["key_saved"] = err == nil && key != ""
 		}
 	}
-	out["state"] = h.opts.AIMessages.ExternalState(in.Paused)
+	out["state"], out["scene"], _ = h.opts.AIMessages.ExternalState(in.Paused)
 	h.mu.Lock()
+	out["scene_rejections"] = h.sceneRejections
 	out["last_request"], out["failure"] = h.last, h.failure
 	h.mu.Unlock()
 	writeJSON(w, 200, out)
@@ -107,6 +109,9 @@ func (h *externalHandler) client(w http.ResponseWriter, r *http.Request) {
 	reject := func(status int, code string, wait int) {
 		h.mu.Lock()
 		h.failure = code
+		if code == "scene_busy" {
+			h.sceneRejections++
+		}
 		h.mu.Unlock()
 		observability.Default.RecordAIMessage("external_rejected")
 		body := map[string]any{"status": "rejected", "code": code}
@@ -142,16 +147,16 @@ func (h *externalHandler) client(w http.ResponseWriter, r *http.Request) {
 		h.address(w, r, reject)
 		return
 	}
-	cast, revision := externalCatalogue(a, h.opts.AIMessages.ScriptOnly())
+	state, scene, recorded := h.opts.AIMessages.ExternalState(nil)
+	cast, revision := externalCatalogue(a, recorded)
 	if r.URL.Path == "/api/external/characters" {
 		writeJSON(w, 200, map[string]any{"revision": revision, "characters": cast})
 		return
 	}
-	state := h.opts.AIMessages.ExternalState(nil)
 	if state == "external_paused" {
 		state = "paused"
 	}
-	writeJSON(w, 200, map[string]any{"api_version": 1, "application": "comm-relay", "capabilities": []string{"character_dialogue"}, "ready": state == "ready", "state": state, "characters_revision": revision, "limits": map[string]int{"input_max_chars": a.Limits.InputMaxChars, "cooldown_seconds": e.Cooldown, "requests_per_hour": e.Hourly}})
+	writeJSON(w, 200, map[string]any{"api_version": 1, "application": "comm-relay", "capabilities": []string{"character_dialogue"}, "ready": state == "ready", "state": state, "scene": scene, "characters_revision": revision, "limits": map[string]int{"input_max_chars": a.Limits.InputMaxChars, "cooldown_seconds": e.Cooldown, "requests_per_hour": e.Hourly}})
 }
 func (h *externalHandler) address(w http.ResponseWriter, r *http.Request, reject func(int, string, int)) {
 	var in struct {
@@ -178,7 +183,7 @@ func (h *externalHandler) address(w http.ResponseWriter, r *http.Request, reject
 			status = 429
 		case "character_not_configured":
 			code = "character_unavailable"
-		case "request_conflict", "character_unavailable", "paused":
+		case "request_conflict", "character_unavailable", "paused", "scene_busy":
 		default:
 			status = 503
 			code = "provider_unavailable"

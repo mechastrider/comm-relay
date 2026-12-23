@@ -26,3 +26,5 @@
 - [x] 5.2 Keep completed media when saving unrelated edits and invalidate stale work.
 - [x] 5.3 Expose queue controls, per-line state and the shell shortcut. Keep autoplay local to a selected single request.
 - [x] 5.4 Verify concurrent edits, failures, navigation, cancellation and server restart.
+
+- [x] 5.5 Distinguish external scene occupancy and signal rejected calls in the OBS messages dock.

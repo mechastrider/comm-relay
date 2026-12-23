@@ -55,13 +55,6 @@ type sceneTurn struct {
 
 func (p *performance) exclusive() bool { return p.ID != "" && p.Phase != "discussion" }
 
-// ScriptOnly returns the recorded speakers excluded from the live catalogue.
-func (s *Service) ScriptOnly() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return slices.Clone(s.show.scene.ScriptOnly)
-}
-
 // SceneStatus reports the latest private dock state.
 func (s *Service) SceneStatus() SceneStatus {
 	s.mu.Lock()

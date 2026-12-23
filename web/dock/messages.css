@@ -606,3 +606,21 @@ body {
     50% { background-color: #ffcb54; color: #251b09; }
   }
 }
+
+#open-scenes[data-phase="playing"] { color: #a6e2b3; border-color: #589367; }
+#open-scenes[data-phase="discussion"]:not([aria-selected="true"]) { color: #abc8e2; }
+#open-scenes:is([data-phase="paused"], [data-phase="waiting"], .scene-rejected) {
+  color: #ffe4a0;
+  background: #503914;
+  border-color: #e6b94f;
+}
+#scene-hint { margin: 0; color: #ffcb54; }
+@media (prefers-reduced-motion: no-preference) {
+  #open-scenes[data-phase="waiting"]:not(.scene-rejected) {
+    animation: scene-waiting 2.8s ease-in-out infinite;
+  }
+  #open-scenes.scene-rejected { animation: queue-arrival 1s ease-in-out 3; }
+  @keyframes scene-waiting {
+    50% { background-color: #705222; }
+  }
+}

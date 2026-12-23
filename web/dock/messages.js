@@ -135,6 +135,47 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     } catch { showStopFeedback("ai.error.operation", true); }
     finally { stop.disabled = false; }
   });
+  const sceneTab = document.getElementById("open-scenes");
+  const sceneHint = document.getElementById("scene-hint");
+  let sceneRejections;
+  let sceneTimer;
+  let activeScene;
+
+  function describeScene() {
+    const scene = activeScene;
+    const label = [t("nav.scenes")];
+    if (scene) {
+      label.push(scene.title, t("scenes." + scene.phase));
+      if (scene.phase !== "discussion") label.push(scene.step + "/" + scene.count);
+    }
+    sceneTab.title = label.join(" · ");
+    sceneTab.setAttribute("aria-label", sceneTab.title);
+  }
+
+  function clearSceneSignal() {
+    window.clearTimeout(sceneTimer);
+    sceneHint.hidden = true;
+    sceneTab.classList.remove("scene-rejected");
+  }
+
+  function renderScene({scene, scene_rejections: count}) {
+    const rejected = sceneRejections !== undefined && count > sceneRejections;
+    sceneRejections = count;
+    activeScene = scene;
+    sceneTab.dataset.phase = scene?.phase || "";
+    describeScene();
+    if (!scene || scene.phase === "discussion") {
+      clearSceneSignal();
+    } else if (rejected) {
+      clearSceneSignal();
+      sceneHint.textContent = t("dock.sceneRejected");
+      sceneHint.hidden = false;
+      void sceneTab.offsetWidth;
+      sceneTab.classList.add("scene-rejected");
+      sceneTimer = window.setTimeout(clearSceneSignal, 4500);
+    }
+  }
+
   const external = document.getElementById("external-pause");
   let paused = false;
   let externalBusy = false;
@@ -149,6 +190,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
       });
       if (!response.ok) throw new Error();
       const state = await response.json();
+      renderScene(state);
       paused = state.state === "external_paused";
       external.hidden = !state.enabled;
       external.textContent = t(paused ? "external.resume" : "external.pause");
@@ -251,6 +293,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     setLocale(next);
     timerPanel.tick();
     applyDomTranslations(document);
+    describeScene();
     describeQueue();
     visibilityFilter.querySelector("optgroup").label = t("chat.visibilityFilter");
     if (emptyState) {

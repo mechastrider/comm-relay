@@ -862,3 +862,26 @@ test("server restores queued scene recordings paused without spending", async ({
   await expect(page.locator(".scene-recordings")).toContainText("Отменено");
   expect((await queue()).items[0].state).toBe("canceled");
 });
+
+test("scene occupancy and refusal are visible without leaving dock chat", async ({ page, runtime }) => {
+  let phase = "waiting";
+  let rejections = 1;
+  await page.route("**/api/ai-messages/external-control", route => route.fulfill({
+    json: { enabled: true, scene_rejections: rejections,
+      scene: phase ? { phase, title: "Arrival", step: 2, count: 4 } : null },
+  }));
+  await page.goto(runtime.url + "/dock/messages");
+  const scenes = page.locator("#open-scenes");
+  const hint = page.locator("#scene-hint");
+  await expect(scenes).toHaveAttribute("title", /Arrival.*2\/4/);
+  await expect(hint).toBeHidden();
+  rejections++;
+  await expect(hint).toBeVisible();
+  await expect(scenes).toHaveClass(/scene-rejected/);
+  await expect(page.locator("#open-chat")).toHaveAttribute("aria-selected", "true");
+  phase = "discussion";
+  await expect(scenes).toHaveAttribute("data-phase", phase);
+  await expect(hint).toBeHidden();
+  phase = "";
+  await expect(scenes).toHaveAttribute("title", "Scenes");
+});

@@ -53,13 +53,30 @@ func (s *Service) enqueueStreamer(id string) {
 	s.queue = slices.Insert(s.queue, i, id)
 }
 
-// ExternalState changes only new admissions. It never interrupts playback.
-func (s *Service) ExternalState(pause *bool) string {
+// ExternalScene excludes private lines, hints, cast and prompt content.
+type ExternalScene struct {
+	Title string `json:"title"`
+	Phase string `json:"phase"`
+	Step  int    `json:"step"`
+	Count int    `json:"count"`
+}
+
+// ExternalState snapshots admission and catalogue restrictions under the scene lock.
+func (s *Service) ExternalState(pause *bool) (string, *ExternalScene, []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if pause != nil {
 		s.externalPaused = *pause
 	}
+	var scene *ExternalScene
+	p := &s.show
+	if p.ID != "" {
+		scene = &ExternalScene{Title: p.Title, Phase: p.Phase, Step: min(p.Index+1, p.Count), Count: p.Count}
+	}
+	return s.externalStateLocked(), scene, slices.Clone(p.scene.ScriptOnly)
+}
+
+func (s *Service) externalStateLocked() string {
 	c := s.cfg.Snapshot()
 	if !c.AIMessages.External.Enabled {
 		return "disabled"
@@ -69,6 +86,9 @@ func (s *Service) ExternalState(pause *bool) string {
 	}
 	if c.AIMessages.Paused {
 		return "paused"
+	}
+	if s.show.exclusive() {
+		return "scene_busy"
 	}
 	if s.paused != "" {
 		return "not_configured"

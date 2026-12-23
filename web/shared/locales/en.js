@@ -1886,6 +1886,7 @@ export default {
   "reward.alreadyGranted": "That award was already granted on this message.",
   "reward.grantSucceeded": "{award} granted: +{points} points.",
 
+  "dock.sceneRejected": "Call rejected. Open Scenes and enter discussion.",
   "dock.streamerReview": "The reply to your request needs approval",
   "dock.waiting": "Waiting for chat messages",
   "dock.delete": "Delete",

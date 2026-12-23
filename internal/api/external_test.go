@@ -75,6 +75,9 @@ func TestExternalHTTP(t *testing.T) {
 	body := `{"request_id":"one","character_id":"mason","text":"Hello"}`
 	lib := ai.SceneLibrary()
 	lib.Episodes = []config.Episode{{ID: "episode", Title: "Test", Scenes: []config.Scene{{ID: "tape", Title: "Tape", Cast: map[string]string{"mason": ""}, ScriptOnly: []string{"mason"}}}}}
+	lib.Episodes[0].Scenes = append(lib.Episodes[0].Scenes, config.Scene{ID: "live", Title: "Live", Cast: map[string]string{"mason": "secret"}, Cues: []config.Cue{
+		{ID: "hold", Kind: "wait"}, {ID: "delay", Kind: "pause", Millis: 60000},
+	}})
 	require.NoError(t, ai.SaveScenes(lib))
 	require.NoError(t, ai.ControlScene(t.Context(), "open", "tape", 0))
 	recorded := call("external/characters", "", 200)
@@ -83,6 +86,29 @@ func TestExternalHTTP(t *testing.T) {
 	require.Equal(t, "character_unavailable", call("external/address", body, 409)["code"])
 	require.NoError(t, ai.ControlScene(t.Context(), "close", "", ai.SceneStatus().Revision))
 	require.Equal(t, cast, call("external/characters", "", 200))
+	require.NoError(t, ai.ControlScene(t.Context(), "play", "live", ai.SceneStatus().Revision))
+	busy := call("external/status", "", 200)
+	require.Equal(t, false, busy["ready"])
+	require.Equal(t, "scene_busy", busy["state"])
+	require.Equal(t, map[string]any{"phase": "waiting", "title": "Test / Live", "step": float64(1), "count": float64(2)}, busy["scene"])
+	require.Equal(t, "scene_busy", call("external/address", body, 409)["code"])
+	dock := call("ai-messages/external-control", "{}", 200)
+	require.Equal(t, busy["scene"], dock["scene"])
+	require.Equal(t, float64(1), dock["scene_rejections"])
+	require.NoError(t, ai.ControlScene(t.Context(), "continue", "", ai.SceneStatus().Revision))
+	for _, phase := range []string{"playing", "paused"} {
+		if phase == "paused" {
+			require.NoError(t, ai.ControlScene(t.Context(), "pause", "", ai.SceneStatus().Revision))
+		}
+		status = call("external/status", "", 200)
+		require.Equal(t, "scene_busy", status["state"])
+		require.Equal(t, false, status["ready"])
+		require.Equal(t, map[string]any{"phase": phase, "title": "Test / Live", "step": float64(2), "count": float64(2)}, status["scene"])
+		require.Equal(t, "scene_busy", call("external/address", body, 409)["code"])
+	}
+	require.Equal(t, float64(3), call("ai-messages/external-control", "{}", 200)["scene_rejections"])
+	require.NoError(t, ai.ControlScene(t.Context(), "discuss", "", ai.SceneStatus().Revision))
+	require.Equal(t, true, call("external/status", "", 200)["ready"])
 	call("external/address", body+"{}", 400)
 	job := call("external/address", body, 202)
 	require.Equal(t, job, call("external/address", body, 202))
