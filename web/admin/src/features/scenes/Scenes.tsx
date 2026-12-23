@@ -64,10 +64,17 @@ export function Scenes() {
         : { mode: "listen", cue: item },
     );
   }
+  function rehearse(cues: Cue[], index: number) {
+    setCue(cues[index].id);
+    play({ mode: "rehearse", cues, index });
+  }
+  function seek(index: number) {
+    if (rehearsal) rehearse(rehearsal.cues, index);
+  }
   function advance() {
     if (preview?.mode === "rehearse") {
       if (preview.index + 1 < preview.cues.length) {
-        play({ ...preview, index: preview.index + 1 });
+        seek(preview.index + 1);
         return;
       }
       notice("finished");
@@ -97,7 +104,6 @@ export function Scenes() {
   const sc = ep?.scenes.find((s) => s.id === id);
   const actors = cast.filter((ch) => sc && Object.hasOwn(sc.cast, ch.id));
   const rehearsal = preview?.mode === "rehearse" ? preview : undefined;
-  const locked = busy || !!rehearsal;
   const removed = draft && draft.kind !== "settings" && draft.remove;
   const editing = tab === "settings" || !!ep || !!removed;
   function reset() {
@@ -107,7 +113,7 @@ export function Scenes() {
     report("");
   }
   function edit(next: Draft) {
-    if (next.kind !== "settings" && next.remove) stop();
+    if (rehearsal || (next.kind !== "settings" && next.remove)) stop();
     notice(undefined);
     setDraft(next);
     fail("");
@@ -315,7 +321,7 @@ export function Scenes() {
       )}
       {error && (
         <Button
-          disabled={locked}
+          disabled={busy}
           onClick={() =>
             guard.request(() => {
               reset();
@@ -328,11 +334,11 @@ export function Scenes() {
       )}
       {editing && (
         <>
-          <Button disabled={locked || !draft} onClick={guard.cancel}>
+          <Button disabled={busy || !draft} onClick={guard.cancel}>
             {t("dict.cancel")}
           </Button>
           <Button
-            disabled={locked || !draft}
+            disabled={busy || !draft}
             variant="primary"
             onClick={() => void save()}
           >
@@ -345,7 +351,7 @@ export function Scenes() {
   const list = (
     <SceneTree
       episodes={episodes}
-      disabled={locked || !saved}
+      disabled={busy || !saved}
       current={id}
       onSelect={(next) => {
         if (next !== id) guard.request(() => open(next));
@@ -387,7 +393,7 @@ export function Scenes() {
             items={tabs.map((id) => ({ id, label: tr(id) }))}
             selected={tab}
             onSelect={(next) => {
-              if (!locked)
+              if (!busy)
                 guard.request(() => {
                   stop();
                   select(next);
@@ -440,7 +446,7 @@ export function Scenes() {
               name="scenes"
               detail={editing}
               onBack={() => {
-                if (!locked) guard.request(() => open(""));
+                if (!busy) guard.request(() => open(""));
               }}
               list={list}
             >
@@ -459,7 +465,7 @@ export function Scenes() {
                     {!sc && (
                       <Button
                         variant="primary"
-                        disabled={locked || !!draft}
+                        disabled={busy || !!draft}
                         onClick={() => newScene(ep)}
                       >
                         {tr("newScene")}
@@ -471,7 +477,7 @@ export function Scenes() {
                       items={sections.map((id) => ({ id, label: tr(id) }))}
                       selected={section}
                       onSelect={(next) => {
-                        if (!locked && section !== next) {
+                        if (!busy && section !== next) {
                           stop();
                           show(next);
                         }
@@ -483,7 +489,7 @@ export function Scenes() {
                   )}
                   <fieldset
                     key={record.id + section}
-                    disabled={locked || !runtime.config}
+                    disabled={busy || !runtime.config}
                     className="ai-fields pult-scroll scene-fields"
                     role={sc ? "tabpanel" : undefined}
                     id={sc ? "scene-detail-" + section + "-panel" : undefined}
@@ -605,14 +611,15 @@ export function Scenes() {
                         rehearse={() => {
                           notice(undefined);
                           report("");
-                          play({ mode: "rehearse", cues: sc.cues, index: 0 });
+                          rehearse(sc.cues, 0);
                         }}
                         playing={
                           preview?.mode === "listen"
                             ? preview.cue.id
                             : undefined
                         }
-                        current={rehearsal?.cues[rehearsal.index].id}
+                        seek={rehearsal ? seek : undefined}
+                        stopRehearsal={rehearsal ? stop : undefined}
                         listen={listen}
                         auto={auto}
                         setAuto={(value) => {
@@ -637,9 +644,7 @@ export function Scenes() {
               {preview && (
                 <LocalPlayback
                   key={preview.mode}
-                  seek={(index) => {
-                    if (rehearsal) play({ ...rehearsal, index });
-                  }}
+                  seek={seek}
                   playback={preview}
                   advance={advance}
                   stop={stop}

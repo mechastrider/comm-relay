@@ -80,6 +80,21 @@ export function LocalPlayback({
 }: Props) {
   const { t } = useLocale();
   const [paused, pause] = useState(false);
+  const escape = useEffectEvent(stop);
+  useEffect(() => {
+    if (playback.mode !== "rehearse") return;
+    function handleKey(event: KeyboardEvent) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !event.isComposing
+      ) {
+        escape();
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [playback.mode]);
   if (playback.mode === "listen")
     return (
       <CuePlayer
@@ -95,6 +110,13 @@ export function LocalPlayback({
   const cue = cues[index];
   const waiting = cue.kind === "streamer" || cue.kind === "wait";
 
+  const state = paused
+    ? "paused"
+    : cue.kind === "streamer"
+      ? "awaitStreamer"
+      : waiting
+        ? "wait"
+        : "rehearsing";
   function control(
     action: keyof typeof icons,
     run: () => void,
@@ -133,9 +155,12 @@ export function LocalPlayback({
         failed={failed}
       />
       <div className="scene-row">
-        <strong>
-          {index + 1} / {cues.length}
-          <span> · {t(paused ? "scenes.paused" : "scenes.local")}</span>
+        <strong
+          className="scene-playback-state"
+          data-playing={!paused && !waiting}
+          aria-live="polite"
+        >
+          {t("scenes." + state)} · {index + 1}/{cues.length}
         </strong>
         <div
           className="scene-transport"
@@ -157,7 +182,11 @@ export function LocalPlayback({
           {control("stop", stop)}
         </div>
       </div>
-      <div role="status">{cue.hint || cue.text || t("scenes." + cue.kind)}</div>
+      <div role="status">
+        {cue.hint ||
+          cue.text ||
+          (cue.kind === "pause" ? t("scenes.pause") : "")}
+      </div>
     </div>
   );
 }

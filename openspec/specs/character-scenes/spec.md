@@ -25,6 +25,13 @@ Operators SHALL order episodes, scenes and cues, assign present characters inclu
 - **WHEN** an operator rehearses a saved script
 - **THEN** the cue list follows the current step, pause preserves playback position and remaining delays, and manual checkpoints wait for confirmation
 - **AND** stop, completion and playback failure release the editor automatically with distinct completion and error feedback
+#### Scenario: Navigate and edit during rehearsal
+- **WHEN** an operator selects a cue row during local rehearsal
+- **THEN** playback seeks to that step while preserving pause and the editor follows the step
+- **WHEN** the operator presses Escape, stops or focuses an editable cue field
+- **THEN** local playback ends with the current cue selected and the field accepts the first edit
+- **AND** choosing another scene, episode, tab or workspace stops playback and navigates immediately
+- **AND** a bordered rehearsal bar distinguishes playback, pause and manual waits without requiring motion
 #### Scenario: Seek during local rehearsal
 - **WHEN** an operator selects the previous or next step
 - **THEN** the current audio or delay is cancelled and the adjacent step starts from its beginning, preserving pause until the operator continues

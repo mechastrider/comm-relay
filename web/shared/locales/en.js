@@ -759,6 +759,8 @@ export default {
   "scenes.finished": "Rehearsal complete",
   "scenes.audioError": "Playback failed. Check the audio file.",
   "scenes.completed": "Script complete",
+  "scenes.rehearsing": "Rehearsal",
+  "scenes.awaitStreamer": "Waiting for your line",
   "scenes.local": "Local rehearsal only",
   "scenes.check": "Save before generating or rehearsing.",
   "scenes.invalid": "Check titles, line text and participants.",

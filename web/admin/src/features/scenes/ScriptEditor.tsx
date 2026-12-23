@@ -13,7 +13,8 @@ type Props = {
   library: Library;
   rehearse: () => void;
   playing?: string;
-  current?: string;
+  seek?: (index: number) => void;
+  stopRehearsal?: () => void;
   listen: (cue: Cue) => void;
   auto: boolean;
   setAuto: (value: boolean) => void;
@@ -31,7 +32,8 @@ export function ScriptEditor({
   library,
   rehearse,
   playing,
-  current,
+  seek,
+  stopRehearsal,
   listen,
   auto,
   setAuto,
@@ -49,13 +51,14 @@ export function ScriptEditor({
     streamer: "streamer",
     wait: "waiting",
   } as const;
-  const q = cues.find((item) => item.id === (current ?? selected)) ?? cues[0];
+  const q = cues.find((item) => item.id === selected) ?? cues[0];
   const i = cues.indexOf(q);
   const actor = actors.find((a) => a.id === q?.character);
   const missing = cues.filter(
     (item) => item.kind === "line" && !library.ready?.[item.id],
   );
   const active = q?.id;
+  const rehearsing = !!seek;
   const list = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const added = useRef(false);
@@ -68,8 +71,8 @@ export function ScriptEditor({
       added.current = false;
       editor.current?.querySelector<HTMLElement>("textarea,input")?.focus();
     }
-    if (current) list.current?.scrollIntoView({ block: "nearest" });
-  }, [active, i, current]);
+    if (rehearsing) list.current?.scrollIntoView({ block: "nearest" });
+  }, [active, i, rehearsing]);
   function add(kind: Cue["kind"]) {
     const item: Cue = { id: crypto.randomUUID(), kind };
     if (kind === "pause") item.millis = 1500;
@@ -160,7 +163,7 @@ export function ScriptEditor({
                     type="button"
                     className="pult-leaf"
                     aria-current={active === item.id || undefined}
-                    onClick={() => select(item.id)}
+                    onClick={() => (seek ? seek(n) : select(item.id))}
                   >
                     <small>{n + 1}</small>
                     <strong title={label}>{label}</strong>
@@ -186,7 +189,7 @@ export function ScriptEditor({
           <div className="scene-row">
             <Button
               variant="primary"
-              disabled={dirty || !!missing.length}
+              disabled={dirty || rehearsing || !!missing.length}
               onClick={rehearse}
             >
               {tr("rehearse")}
@@ -200,7 +203,14 @@ export function ScriptEditor({
               </Button>
             )}
           </div>
-          <div ref={editor} className="scene-cue-editor">
+          <div
+            ref={editor}
+            className="scene-cue-editor"
+            onFocus={(event) => {
+              if (event.target.matches("input, textarea, select"))
+                stopRehearsal?.();
+            }}
+          >
             <div className="scene-row">
               <strong>
                 {i + 1} · {tr(q.kind)}

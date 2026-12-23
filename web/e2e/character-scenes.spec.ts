@@ -619,3 +619,95 @@ test("script-only participants and explicit next scene in a short dock", async (
     .click();
   await expect(dock.getByText("История эпизода очищена")).toBeVisible();
 });
+
+test("rehearsal follows row selection and yields to editing and navigation", async ({
+  page,
+  runtime,
+}, info) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
+  const library = await (await page.request.get(api + "/scenes")).json();
+  const episode = library.episodes[0];
+  const scene = episode.scenes[0];
+  scene.cues.push(
+    { id: "delay", kind: "pause", millis: 60000 },
+    { id: "manual", kind: "streamer", hint: "Your turn" },
+  );
+  episode.scenes.push({
+    id: "next",
+    title: "After",
+    cast: {},
+    cues: [{ id: "stop", kind: "wait", hint: "Landing" }],
+  });
+  await page.route("**/api/scenes", (route) =>
+    route.fulfill({ json: library }),
+  );
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.includes("/overlay/assets/")) {
+        Object.assign(window, { lastTake: this });
+        this.playbackRate = 0.25;
+      }
+      return play.call(this);
+    };
+  });
+  await page.goto(runtime.url + "/?selection#/scenes");
+  const children = page.locator(".scene-child");
+  await children.first().click();
+  const start = page.getByRole("button", { name: "Репетиция", exact: true });
+  const bar = page.locator(".scene-rehearsal");
+  const rows = page.locator(".scene-cues .pult-leaf");
+  const takePaused = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { lastTake: HTMLAudioElement }).lastTake?.paused,
+    );
+  await start.click();
+  await expect.poll(takePaused).toBe(false);
+  await rows.nth(1).click();
+  await expect.poll(takePaused).toBe(true);
+  await expect(bar).toContainText("Репетиция · 2/3");
+  await bar.getByRole("button", { name: "Пауза" }).click();
+  await rows.first().click();
+  await expect(bar).toContainText("На паузе · 1/3");
+  expect(await takePaused()).toBe(true);
+  await rows.last().click();
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(rows.last()).toHaveAttribute("aria-current", "true");
+  await start.click();
+  await rows.last().click();
+  await expect(bar).toContainText("Ожидание вашей реплики");
+  await page.screenshot({ path: info.outputPath("waiting.png") });
+  await bar.getByRole("button", { name: "Остановить" }).click();
+  await expect(rows.last()).toHaveAttribute("aria-current", "true");
+  await start.click();
+  await rows.nth(1).click();
+  const field = page.locator(".scene-cue-editor input[type=number]");
+  await field.click();
+  await expect(bar).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await field.fill("2500");
+  await expect(field).toHaveValue("2500");
+  await page.getByRole("button", { name: "Отменить правки" }).click();
+  await page.locator("#discard-changes-confirm").click();
+  await start.click();
+  await expect.poll(takePaused).toBe(false);
+  await children.last().click();
+  await expect(bar).toHaveCount(0);
+  await expect.poll(takePaused).toBe(true);
+  await expect(rows.first()).toContainText("Landing");
+  await start.click();
+  await page.getByRole("tab", { name: "Контекст" }).click();
+  await expect(bar).toHaveCount(0);
+  await page.getByRole("tab", { name: "Сценарий" }).click();
+  await start.click();
+  await page.locator(".scene-branch .pult-leaf").click();
+  await expect(bar).toHaveCount(0);
+  await children.first().click();
+  await start.click();
+  await expect.poll(takePaused).toBe(false);
+  await page.locator('[data-workspace-nav="interactive"]:visible').click();
+  await expect.poll(takePaused).toBe(true);
+});

@@ -20,3 +20,4 @@
 - [x] 4.2 Keep bounded episode memory across transitions and rewind script steps while paused.
 - [x] 4.3 Compact the dock, support manual next scene and remove empty question headers.
 - [x] 4.4 Signal pending reviews in the messages dock without leaving the active scene.
+- [x] 4.5 Let rehearsal yield to editing and navigation, retain the current cue and support direct row seeking and Escape.
