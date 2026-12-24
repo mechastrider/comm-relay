@@ -19,7 +19,7 @@ For viewer speech through !say the system SHALL correct spelling and punctuation
 - **THEN** the job fails without synthesis or publication rather than substituting an unrelated asset
 
 ### Requirement: Three-way moderation checks original and prepared content
-The system SHALL reject profanity and insults of real people in original or prepared text. Game-character banter without profanity SHALL be permitted. The moderation result SHALL be allow, reject or review, with a reason. Review SHALL represent model-reported semantic uncertainty, not an uncalibrated confidence threshold. Reject SHALL dominate review, which SHALL dominate allow. Technical errors MUST fail closed and MUST NOT be treated as approval.
+The system SHALL reject profanity and insults of real people in original or prepared text. Game-character banter without profanity SHALL be permitted. The moderation result SHALL be allow, reject or review, with a concise reason for rejection or review. Review SHALL represent model-reported semantic uncertainty, not an uncalibrated confidence threshold. Reject SHALL dominate review, which SHALL dominate allow. Technical errors MUST fail closed and MUST NOT be treated as approval.
 
 #### Scenario: Forbidden original
 - **WHEN** a viewer includes profanity that could be removed by rewriting
@@ -30,7 +30,7 @@ The system SHALL reject profanity and insults of real people in original or prep
 - **THEN** the exact prepared result enters operator review without synthesis and without blocking other jobs
 
 #### Scenario: Unsafe prepared output
-- **WHEN** final verification detects forbidden content or changed meaning
+- **WHEN** preparation or optional verification detects forbidden content or changed meaning
 - **THEN** no synthesis or publication occurs; forbidden content is rejected and meaning uncertainty requires review
 
 ### Requirement: Review approves an immutable result once
@@ -45,7 +45,12 @@ Operators SHALL see original/display/spoken text, character, image and reason be
 - **THEN** the item becomes expired and later approval cannot synthesize it
 
 ### Requirement: Bounded asynchronous admission and processing
-All viewers with a stable identity SHALL be eligible independently of level. Defaults SHALL be 300 input characters, 600 display/spoken characters, 30 seconds audio, 60-second viewer cooldown, 10-second global interval, one active job, three waiting jobs, ten review items, 90-second delivery lifetime and five-minute review lifetime. Character counts SHALL use Unicode scalar values; speech tags SHALL not count as spoken characters. Each LLM call SHALL default to a 15-second timeout and TTS to 30 seconds. Admission SHALL enforce capacity and cooldown atomically before spending. Overlength input/audio MUST be rejected, never silently truncated. Accepted requests consume cooldown even if later rejected; failed admission does not.
+All viewers with a stable identity SHALL be eligible regardless of level. Admission SHALL atomically enforce capacity and cooldowns before spending. Only admitted requests consume cooldown, including later rejections. Counts SHALL use Unicode scalar values excluding speech tags. Oversized input and audio MUST be rejected without truncation.
+
+#### Scenario: Default processing limits
+- **WHEN** an operator has not customized limits
+- **THEN** defaults are 300 input and 600 display/spoken characters, 30 seconds audio, 60 seconds viewer cooldown, 10 seconds global interval, one active job, three waiting jobs and ten reviews
+- **AND** delivery expires after 90 seconds, review after five minutes, each LLM call times out after 15 seconds and TTS after 30 seconds
 
 #### Scenario: Concurrent flood
 - **WHEN** multiple viewers submit while the queue is full or the global interval has not elapsed
@@ -56,7 +61,7 @@ All viewers with a stable identity SHALL be eligible independently of level. Def
 - **THEN** it cannot cause another paid job or banner
 
 ### Requirement: Replaceable providers and validated output
-The system SHALL support an OpenAI-compatible Chat Completions profile with configurable base URL, model, credential reference, output mode and timeout, and a separate ElevenLabs TTS profile with model and per-character voices. Structured responses MUST be locally validated even in schema mode. Unsupported schema mode MUST produce an actionable error, not silent downgrade. Speech directions SHALL be separate from display text and translated into supported provider syntax, with explicit neutral fallback for unsupported directions.
+The OpenAI-compatible Chat Completions profile SHALL support base URL, model, credential reference, output mode and timeout, and optional tier and reasoning settings. ElevenLabs SHALL use a separate model and per-character voices. Local validation MUST cover all modes. Unsupported schema MUST yield an actionable error without downgrade. Speech directions SHALL stay outside display text and use provider syntax with explicit neutral fallback.
 
 #### Scenario: Speech model selection
 - **WHEN** initializing a new TTS profile
@@ -94,7 +99,7 @@ The system MUST NOT automatically retry paid calls or fall back to another provi
 - **THEN** the result is discarded and pending/current AI playback is canceled
 
 ### Requirement: Operator status and private diagnostics
-The operator SHALL have settings, review and recent-job views in browser and desktop admin, with accessible loading, empty, paused, failure and expiry states. Status SHALL distinguish dispatched from confirmed playback. The system SHALL retain local audit records for seven days, bounded to 1,000 records, with explicit clear history. Provider costs missing from responses SHALL remain unknown. General logs MUST exclude raw text and credentials; stage metrics SHALL use bounded labels. No external platform reply SHALL be sent.
+Browser and desktop admin SHALL offer settings, review and recent jobs with accessible loading, empty, paused, failure and expiry states. Status SHALL distinguish dispatched from confirmed playback. The system SHALL retain local audit records for seven days, bounded to 1,000 records, with explicit clear history. Missing costs SHALL remain unknown. General logs MUST exclude raw text and credentials; stage metrics SHALL use bounded labels. No external platform reply SHALL be sent.
 
 #### Scenario: Inline review during a stream
 - **WHEN** a message in the main operator feed or OBS messages dock awaits review
@@ -126,7 +131,7 @@ An enabled exact character command SHALL generate one moderated answer from its 
 - **AND** both input and output pass moderation before speech synthesis
 
 ### Requirement: Character reply previews are isolated and bounded
-Saved-character previews SHALL independently verify and synthesize an allowed reply or phrase, even with chat participation disabled. They SHALL enforce live text, denylist and audio limits, share the provider slot and respect backoff. Previews MUST NOT enqueue production jobs, broadcast, persist audio or consume cooldowns. Selecting an emotion SHALL constrain the catalog and resolve its voice locally.
+Saved-character previews SHALL apply the same configured moderation as live messages and synthesize an allowed reply or phrase, even with chat participation disabled. They SHALL enforce live text, denylist and audio limits, share the provider slot and respect backoff. Previews MUST NOT enqueue production jobs, broadcast, persist audio or consume cooldowns. Selecting an emotion SHALL constrain the catalog and resolve its voice locally.
 
 #### Scenario: Rehearse a reply in Studio
 - **WHEN** the operator selects the character reply sample in the Studio alert preview
@@ -206,7 +211,7 @@ The system SHALL select up to the configured count and UTF-8 byte budget of prio
 
 #### Scenario: Viewer follows up through an alias
 - **WHEN** a viewer addresses the same character through another trigger during the stream
-- **THEN** preparation and independent verification use the same selected exchanges
+- **THEN** preparation and any enabled independent verification use the same selected exchanges
 - **AND** the job records the selection
 
 #### Scenario: Session changes or history is cleared
@@ -219,12 +224,12 @@ The system SHALL offer independent controls for exact Twitch quotes and recent c
 
 #### Scenario: A Twitch viewer replies to a retained message
 - **WHEN** exact quoting is enabled and Twitch identifies an eligible message still available locally
-- **THEN** preparation and independent verification include that quote
+- **THEN** preparation and any enabled independent verification include that quote
 - **AND** the recent chat excerpt is omitted
 
 #### Scenario: The exact quote is unavailable or disabled
 - **WHEN** recent chat is enabled and the character request has no eligible exact quote
-- **THEN** preparation and independent verification include up to the configured number of eligible recent messages in chronological order within the saved lookback and separate byte budget
+- **THEN** preparation and any enabled independent verification include up to the configured number of eligible recent messages in chronological order within the saved lookback and separate byte budget
 
 #### Scenario: Inspect context in the OBS Messages dock
 - **WHEN** the operator opens the context for an addressed reply in the existing OBS Messages dock
@@ -295,7 +300,7 @@ The system SHALL keep the display name intact, normalize the speech candidate, o
 
 ### Requirement: Shared character dictionaries
 
-Operators SHALL be able to edit shared dictionaries, their enabled state and articles with aliases. Addressed replies SHALL use bounded local lexical retrieval from enabled dictionaries, tolerating typos in long names. Preparation and verification SHALL share a reference snapshot visible in private job details and the messages dock.
+Operators SHALL be able to edit shared dictionaries, their enabled state and articles with aliases. Addressed replies SHALL use bounded local lexical retrieval from enabled dictionaries, tolerating typos in long names. Preparation and optional verification SHALL share a reference snapshot visible in private job details and the messages dock.
 
 #### Scenario: Shared character dictionaries
 - **WHEN** a viewer asks a follow-up about a previous subject with dialogue memory enabled
@@ -320,8 +325,29 @@ Admin history SHALL identify the selected job by time, final status and availabl
 - **THEN** available message content and metrics remain readable and recorded failure information is prominent
 
 ### Requirement: Conversational stance for character commands
-The system SHALL instruct the character to respond briefly in character as the viewer's direct conversation partner during preparation and verification, including character reply previews.
+The system SHALL instruct the character to respond briefly in character as the viewer's direct conversation partner during preparation and any enabled verification, including character reply previews.
 
 #### Scenario: Command contains a keyword
 - **WHEN** a viewer addresses a character by command with a question containing a configured keyword
 - **THEN** the character is instructed to answer the viewer directly even if the topic also matches a keyword rule
+
+### Requirement: Global generation speed and optional verification
+Chat Completions SHALL omit unset service tier and reasoning effort. The profile SHALL default secondary verification off for both existing and new installations. These settings SHALL stay outside content packs.
+
+#### Scenario: Single pass
+- **WHEN** secondary verification is off
+- **THEN** preparation checks the original and both outputs together before local validation and any synthesis, for all addressed, viewer, automatic and preview requests
+
+#### Scenario: Independent classification
+- **WHEN** verification is enabled and preparation returns allow or review
+- **THEN** direct OpenAI uses a GPT-6 Luna Decisions choice and falls back once to full verification on a recoverable error, while other providers use full verification directly
+- **AND** no check lowers the severity of the initial decision, and rejected, skipped and approved jobs do not trigger another check
+
+#### Scenario: Provider limits
+- **WHEN** Decisions reports exhausted quota, an invalid key or rate limiting
+- **THEN** the system respects provider pause or backoff, requests review and skips the full request
+
+#### Scenario: Operator recovery
+- **WHEN** full verification fails on an otherwise live request
+- **THEN** the OBS messages dock offers the exact prepared result with a reason for manual review and existing approval, rejection and error recovery controls
+- **AND** preview returns review without synthesis, and history distinguishes attempts and their timings

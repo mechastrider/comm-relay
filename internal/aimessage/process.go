@@ -238,22 +238,14 @@ func (s *Service) process(ctx context.Context, id string) {
 			s.finish(ctx, id, "rejected", "")
 			return
 		}
-		if job.Kind != "keyword_reaction" {
+		if c.SecondaryCheck {
 			if _, _, ok = s.stage(ctx, id, "verifying"); !ok {
 				return
 			}
 			started = s.now()
-			callCtx, capture = s.callContext(ctx)
-			verdict, usage, err := s.llm.Verify(callCtx, c, request, p)
-			s.recordCall(ctx, id, "verify", c.LLM, started, usage, verdict, capture, err)
+			usage, err = s.verifyCandidate(ctx, id, job.ConfigRevision, c, request, &p)
 			if err != nil {
-				s.fail(ctx, id, err)
 				return
-			}
-			if verdict.Decision == "reject" || verdict.Decision == "review" && p.InputDecision == "allow" {
-				p.InputDecision = verdict.Decision
-				p.ReasonCode = verdict.ReasonCode
-				p.Reason = verdict.Reason
 			}
 			if !s.updateResult(ctx, id, p, usage, "verify", started) {
 				return

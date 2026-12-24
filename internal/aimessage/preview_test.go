@@ -17,7 +17,7 @@ func TestPreview_IsolatedDecisions(t *testing.T) {
 	for _, tc := range []struct {
 		decision string
 		calls    int
-	}{{"allow", 3}, {"review", 2}, {"reject", 1}} {
+	}{{"allow", 2}, {"review", 1}, {"reject", 1}} {
 		t.Run(tc.decision, func(t *testing.T) {
 			s, cfg, frames := fixture(t)
 			c := cfg.Snapshot()
@@ -121,7 +121,7 @@ func TestPreview_CancelDuringProviderWork(t *testing.T) {
 func TestPreview_InvalidTargetAndFinalModerationNeverSynthesize(t *testing.T) {
 	for _, mode := range []string{"wrong_target", "reject", "review"} {
 		t.Run(mode, func(t *testing.T) {
-			s, _, frames := fixture(t)
+			s, _, frames := fullCheckFixture(t)
 			calls := 0
 			s.provider.Client = &http.Client{Transport: transportFunc(func(_ *http.Request) (*http.Response, error) {
 				calls++

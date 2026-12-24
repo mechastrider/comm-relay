@@ -2,6 +2,8 @@ export interface AIProvider {
   preset: string;
   base_url: string;
   model: string;
+  service_tier?: string;
+  reasoning_effort?: string;
   output_mode: string;
   output_format: string;
   timeout_seconds: number;
@@ -39,6 +41,7 @@ export interface AIChatContextSettings {
 }
 export interface DictionaryArticle { id:string; dictionary_id:string; title:string; aliases:string[]; text:string }
 export interface AISettings {
+  secondary_check?: boolean;
   external?: {enabled:boolean;name:string;role:string;recent_chat:boolean;hide_question:boolean;cooldown_seconds:number;requests_per_hour:number};
  dictionaries?:{ id:string; name:string; enabled:boolean }[];
  articles?:DictionaryArticle[];
@@ -70,6 +73,7 @@ export interface AIJob {
   state: string;
   name: string;
   original_text: string;
+  reason_code?: string;
   reason?: string;
   error_code?: string;
   retryable?: boolean;

@@ -157,7 +157,7 @@ func TestPipeline_Allowed_ProducesOneValidatedAlert(t *testing.T) {
 	s.process(context.Background(), j.ID)
 	page := s.List(context.Background(), "", "", 50)
 	require.Equal(t, "dispatched", page.Items[0].State)
-	require.Equal(t, 3, *calls)
+	require.Equal(t, 2, *calls)
 	require.Len(t, *frames, 1)
 	require.Equal(t, "ai_message", (*frames)[0]["source"])
 	require.Equal(t, float64(6000), (*frames)[0]["duration_ms"])
@@ -165,7 +165,7 @@ func TestPipeline_Allowed_ProducesOneValidatedAlert(t *testing.T) {
 	require.Equal(t, "У нас 2 млн C-Bills.", page.Items[0].Prepared.DisplayText)
 	_, err = s.Admit(context.Background(), "twitch", "one", "viewer", "Viewer", "same")
 	require.ErrorIs(t, err, ErrConflict)
-	require.Equal(t, 3, *calls)
+	require.Equal(t, 2, *calls)
 }
 func TestReview_ConcurrentApproval_SynthesizesOnceWithoutRewriting(t *testing.T) {
 	s, _, _ := fixture(t)
@@ -176,7 +176,7 @@ func TestReview_ConcurrentApproval_SynthesizesOnceWithoutRewriting(t *testing.T)
 	s.process(context.Background(), j.ID)
 	pending := s.List(context.Background(), "", "", 10).Items[0]
 	require.Equal(t, "review_pending", pending.State)
-	require.Equal(t, 2, *calls)
+	require.Equal(t, 1, *calls)
 	var wg sync.WaitGroup
 	results := make(chan error, 2)
 	for range 2 {
@@ -194,7 +194,7 @@ func TestReview_ConcurrentApproval_SynthesizesOnceWithoutRewriting(t *testing.T)
 	}
 	require.Equal(t, 1, success)
 	s.process(context.Background(), j.ID)
-	require.Equal(t, 3, *calls)
+	require.Equal(t, 2, *calls)
 	require.Equal(t, pending.Prepared, s.List(context.Background(), "", "", 10).Items[0].Prepared)
 }
 func TestRejectedInput_NeverSynthesizes(t *testing.T) {
@@ -216,9 +216,6 @@ func TestDisableDuringSynthesis_DiscardsLateResponse(t *testing.T) {
 		calls++
 		if calls == 1 {
 			return response(completion(t, prepared("allow"))), nil
-		}
-		if calls == 2 {
-			return response(completion(t, Verdict{Decision: "allow"})), nil
 		}
 		close(entered)
 		<-release
@@ -250,7 +247,7 @@ func TestAdmission_BoundsAndExpiredReview(t *testing.T) {
 	s.now = func() time.Time { return pending.ReviewExpiresAt.Add(time.Second) }
 	_, err = s.Action(context.Background(), j.ID, pending.Revision, "approve")
 	require.ErrorIs(t, err, ErrConflict)
-	require.Equal(t, 2, *calls)
+	require.Equal(t, 1, *calls)
 }
 func TestProviderFailure_NoRetryAndPause(t *testing.T) {
 	s, _, frames := fixture(t)
@@ -311,7 +308,7 @@ func TestOutputDenylist_StopsBeforeSpeech(t *testing.T) {
 	j, err := s.Admit(context.Background(), "twitch", "one", "viewer", "Viewer", "Test")
 	require.NoError(t, err)
 	s.process(context.Background(), j.ID)
-	require.Equal(t, 2, *calls)
+	require.Equal(t, 1, *calls)
 	require.Equal(t, "rejected", s.List(context.Background(), "", "", 10).Items[0].State)
 	for _, frame := range *frames {
 		require.NotEqual(t, "alert", frame["type"])
@@ -342,7 +339,7 @@ func TestStartup_CorruptAIRecordPausesOnlyExperiment(t *testing.T) {
 }
 
 func TestFinalVerdict_RejectDominatesReview(t *testing.T) {
-	s, _, frames := fixture(t)
+	s, _, frames := fullCheckFixture(t)
 	calls := 0
 	s.provider.Client = &http.Client{Transport: transportFunc(func(_ *http.Request) (*http.Response, error) {
 		calls++
@@ -527,7 +524,7 @@ func TestProviderPause_UpdatedKeyWorksButPreviewRequiresResume(t *testing.T) {
 	require.NoError(t, s.Resume(ctx))
 	_, err = s.Preview(ctx, "jake", "Hello")
 	require.NoError(t, err)
-	require.Equal(t, 3, *calls)
+	require.Equal(t, 2, *calls)
 }
 
 func TestExplicitProviderTest_AcceptsConnectionAcknowledgement(t *testing.T) {
@@ -594,22 +591,19 @@ func TestFailedJob_DiagnosticsAndRevisionGuardedRetry(t *testing.T) {
 	j, err := s.Admit(ctx, "twitch", "one", "viewer", "Viewer", "private viewer text")
 	require.NoError(t, err)
 	s.queue = nil
-	calls := 0
 	s.provider.Client = &http.Client{Transport: transportFunc(func(*http.Request) (*http.Response, error) {
-		calls++
-		if calls == 1 {
-			return response(completion(t, prepared("allow"))), nil
-		}
-		r := response(completion(t, map[string]string{"decision": "private invalid decision", "reason": "private reason", "reason_code": "unknown"}))
+		invalid := prepared("private invalid decision")
+		invalid.Reason = "private reason"
+		r := response(completion(t, invalid))
 		r.Header.Set("X-Request-ID", "req-42")
 		return r, nil
 	})}
 	s.process(ctx, j.ID)
 	failed := s.List(ctx, "failed", "", 10).Items[0]
 	require.True(t, failed.Retryable)
-	require.Equal(t, "verifying", failed.Failure.Stage)
+	require.Equal(t, "preparing", failed.Failure.Stage)
 	require.Equal(t, "schema_mismatch", failed.ErrorCode)
-	require.Equal(t, "decision", failed.Failure.Field)
+	require.Equal(t, "input_decision", failed.Failure.Field)
 	require.Equal(t, "invalid_enum", failed.Failure.Rule)
 	var entry map[string]any
 	require.NoError(t, json.Unmarshal(logs.Bytes(), &entry))
@@ -671,7 +665,7 @@ func TestCharacterReplyUsesConfiguredTargetAndSpeaksOnlyTheAnswer(t *testing.T) 
 	job, err := s.AdmitInteraction(ctx, "twitch", "m1", "twitch:viewer", "Viewer", text, id)
 	require.NoError(t, err)
 	s.process(ctx, job.ID)
-	require.Equal(t, 3, *calls)
+	require.Equal(t, 2, *calls)
 	require.Len(t, *frames, 1)
 	require.Contains(t, (*frames)[0]["text"], "угроза слева!\nJake:")
 	require.Equal(t, "character_reply", (*frames)[0]["kind"])
@@ -713,7 +707,7 @@ func TestExternalDialogue(t *testing.T) {
 	_, err = s.AdmitExternal(ctx, "two", "jake", "new")
 	require.Equal(t, "cooldown", AdmissionReason(err))
 	s.process(ctx, j.ID)
-	require.Equal(t, 3, *calls)
+	require.Equal(t, 2, *calls)
 	require.Equal(t, "dispatched", s.jobs[j.ID].State)
 	require.Equal(t, "Friend", s.jobs[j.ID].Dialogue.Relationship)
 	require.Empty(t, s.dialogueLocked(&viewer, cs.Snapshot().AIMessages).History)
@@ -752,4 +746,17 @@ func TestConcurrentExternalReplay(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ids[0], j.ID)
 	require.Empty(t, restarted.queue)
+}
+
+func fullCheckFixture(t *testing.T) (*Service, *config.Store, *[]map[string]any) {
+	t.Helper()
+	s, cs, frames := fixture(t)
+	require.NoError(t, cs.Mutate(func(c *config.Config) error {
+		c.AIMessages.SecondaryCheck = true
+		c.AIMessages.LLM.Preset = "custom"
+		return nil
+	}))
+	s.Sync(t.Context())
+	*frames = nil
+	return s, cs, frames
 }
