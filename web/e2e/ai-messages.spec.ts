@@ -724,3 +724,68 @@ test("OBS queue signals new streamer reviews without interrupting scenes", async
   await expect(queue).not.toHaveClass(/queue-pending/);
   await expect(hint).toBeHidden();
 });
+
+test("Decisions settings and isolated paid test use the saved OpenAI profile", async ({ page, runtime }, info) => {
+  let calls = 0;
+  await page.route("**/api/ai-messages/test", async route => {
+    expect(route.request().postDataJSON()).toEqual({ profile: "decisions" });
+    calls++;
+    if (calls === 1) {
+      await route.fulfill({ status: 502, json: { error: "AI provider: decisions_forbidden" } });
+    } else {
+      await route.fulfill({ json: { profile: "decisions", elapsed_ms: 72 } });
+    }
+  });
+  await page.goto(runtime.url + "/#/settings/providers");
+  const section = page.getByRole("region", { name: "OpenAI Decisions" });
+  const model = section.getByLabel("Decisions model", { exact: true });
+  const fallback = section.getByRole("checkbox", { name: "Fall back to the main model" });
+  const testButton = section.getByRole("button", { name: "Test Decisions" });
+  const save = async () => {
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(testButton).toBeEnabled();
+    await page.reload();
+  };
+  await expect(model).toHaveValue("gpt-6-luna");
+  await expect(fallback).toBeChecked();
+  await expect(section).toContainText("Secondary review is off");
+  await model.fill("sample-decisions");
+  await fallback.uncheck();
+  await expect(testButton).toBeDisabled();
+  await save();
+  await expect(model).toHaveValue("sample-decisions");
+  await expect(fallback).not.toBeChecked();
+  for (const width of [1200, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await section.evaluate(el => el.scrollIntoView({ block: "center" }));
+    await expect(testButton).toBeInViewport();
+    expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({path: info.outputPath("decisions-" + width + ".png")});
+    const help = section.getByRole("button", { name: "Explain this setting" }).first();
+    await testButton.focus();
+    await help.focus();
+    await expect(help).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(help).toHaveAttribute("aria-expanded", "false");
+  }
+  await testButton.click();
+  const dialog = page.getByRole("dialog", { name: "Test Decisions" });
+  await expect(dialog).toContainText("sample-decisions");
+  expect(calls).toBe(0);
+  const confirm = dialog.getByRole("button", { name: "Run paid test" });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText("Decisions access denied");
+  await confirm.click();
+  await expect(dialog).toContainText("72 ms");
+  expect(calls).toBe(2);
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  await model.fill("");
+  await model.press("ArrowDown");
+  await model.press("Enter");
+  await fallback.check();
+  await save();
+  await expect(model).toHaveValue("gpt-6-luna");
+  await expect(fallback).toBeChecked();
+  await page.getByLabel("Provider", { exact: true }).selectOption("custom");
+  await expect(section).toHaveCount(0);
+});

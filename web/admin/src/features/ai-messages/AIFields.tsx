@@ -16,6 +16,7 @@ import { Button } from "../../components/Button";
 import { Field, FormSection } from "../../components/Field";
 import {
   presets,
+  defaultDecisionsModel,
   type AIChatContextSettings,
   type AISettings,
 } from "./types";
@@ -115,6 +116,7 @@ export function AIFields({
   value,
   savedProviders,
   profileKind,
+  testDecisions,
   change,
   surface,
   errors,
@@ -123,10 +125,15 @@ export function AIFields({
   change: (next: AISettings) => void;
   surface: string;
   errors: Record<string, string>;
+  testDecisions?: () => void;
   profileKind?: "llm" | "tts";
   savedProviders?: Pick<AISettings, "llm" | "tts">;
 }) {
   const { t } = useLocale();
+  const directOpenAI = value.llm.preset === "openai" &&
+    value.llm.base_url.replace(/\/+$/, "") === presets.openai.url;
+  const updateLLM = (patch: Partial<AISettings["llm"]>) =>
+    change({ ...value, llm: { ...value.llm, ...patch } });
   const chatContext = value.chat_context ?? chatContextDefaults;
   return (
     <>
@@ -239,6 +246,36 @@ export function AIFields({
             </AISection>
           );
         })}
+      {surface === "providers" && profileKind !== "tts" && directOpenAI && (
+        <AISection title="OpenAI Decisions">
+          <p className="field-hint">{t(value.secondary_check ? "ai.decisionsOn" : "ai.decisionsOff")}</p>
+          <AIField label={t("ai.decisionsModel")} help={t("ai.decisionsModelHelp")}
+            error={errors["ai_messages.llm.decisions_model"]}>
+            <SuggestionInput
+              suggestions={[defaultDecisionsModel]}
+              value={value.llm.decisions_model ?? defaultDecisionsModel}
+              placeholder={defaultDecisionsModel}
+              maxLength={200}
+              spellCheck={false}
+              autoComplete="off"
+              onValue={(model) => updateLLM({ decisions_model: model })}
+            />
+          </AIField>
+          <div className="field-help-heading">
+            <label className="checkbox">
+              <input type="checkbox" checked={!value.llm.disable_decisions_fallback}
+                onChange={(e) => updateLLM({ disable_decisions_fallback: !e.target.checked })} />
+              <span>{t("ai.decisionsFallback")}</span>
+            </label>
+            <FieldHelp label={t("ai.decisionsFallback")} text={t("ai.decisionsFallbackHelp")} />
+          </div>
+          <div>
+            <Button type="button" disabled={!testDecisions} onClick={testDecisions}>
+              {t("ai.decisionsTest")}
+            </Button>
+          </div>
+        </AISection>
+      )}
       {surface === "speech" && (
         <AISection title={t("ai.policy")}>
           <p className="field-hint">{t("ai.policyHint")}</p>
@@ -353,7 +390,8 @@ export function AIFields({
             </label>
             <FieldHelp label={t("ai.secondaryLabel")} text={t("ai.secondaryHelp")} />
           </div>
-          <p className="field-hint">{t("ai.secondaryHint")}</p>
+          <p className="field-hint">{t(!directOpenAI ? "ai.secondaryOther" :
+            value.llm.disable_decisions_fallback ? "ai.secondaryManual" : "ai.secondaryHint")}</p>
         </AISection>
       )}
       {surface === "speech" && <ExternalDialogue value={value} change={change}/>}

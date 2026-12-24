@@ -587,6 +587,18 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 	started := s.now()
 	result := map[string]any{"profile": profile}
 	switch profile {
+	case "decisions":
+		if !supportsDecisions(c.LLM) {
+			return nil, ErrInvalid
+		}
+		const sample = "Hello."
+		_, usage, err := s.provider.decide(ctx, config.AIMessages{LLM: c.LLM}, Utterance{Kind: "speech", Text: sample}, Prepared{DisplayText: sample, Segments: []Segment{{Text: sample}}})
+		if err != nil {
+			s.fail(ctx, "", err)
+			return nil, err
+		}
+		result["usage"] = usage
+		result["model"] = decisionsModel(c.LLM)
 	case "llm":
 		usage, err := s.llm.TestConnection(ctx, c.LLM)
 		if err != nil {

@@ -36,6 +36,7 @@ const hints: Record<string, string[]> = {
     "ai.model",
     "ai.provider",
     "ai.serviceTier", "ai.reasoning", "Fast",
+    "ai.decisionsModel", "ai.decisionsFallback", "ai.decisionsTest",
     "ai.outputMode",
     "ai.timeout",
     "ai.base_url",

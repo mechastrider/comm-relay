@@ -1,4 +1,8 @@
+export const defaultDecisionsModel = "gpt-6-luna";
+
 export interface AIProvider {
+  decisions_model?: string;
+  disable_decisions_fallback?: boolean;
   preset: string;
   base_url: string;
   model: string;

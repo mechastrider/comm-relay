@@ -23,6 +23,7 @@ func TestVerificationPaths(t *testing.T) {
 		{"veto", "review", "reject", "", "rejected", "prepare decisions"},
 		{"rejected", "reject", "allow", "", "rejected", "prepare"},
 		{"invalid choice", "allow", "unexpected", "allow", "dispatched", "prepare decisions verify_fallback synthesize"},
+		{"no fallback", "allow", "no_fallback", "", "review_pending", "prepare decisions"},
 		{"both failed", "allow", "refusal", "invalid", "review_pending", "prepare decisions verify_fallback"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -31,6 +32,8 @@ func TestVerificationPaths(t *testing.T) {
 			if enabled {
 				require.NoError(t, cs.Mutate(func(c *config.Config) error {
 					c.AIMessages.SecondaryCheck = true
+					c.AIMessages.LLM.DecisionsModel = "custom-decisions"
+					c.AIMessages.LLM.DisableDecisionsFallback = tc.choice == "no_fallback"
 					c.AIMessages.LLM.ServiceTier = "fast"
 					c.AIMessages.LLM.ReasoningEffort = "low"
 					return nil
@@ -55,7 +58,7 @@ func TestVerificationPaths(t *testing.T) {
 					return response([]byte(data)), nil
 				}
 				if r.URL.Path == "/v1/decisions" {
-					require.Equal(t, decisionModel, body["model"])
+					require.Equal(t, "custom-decisions", body["model"])
 					require.Len(t, body["questions"], 1)
 					require.Contains(t, body["input"], "Original")
 					require.Contains(t, body["input"], prepared(tc.primary).SpokenText())
@@ -84,7 +87,7 @@ func TestVerificationPaths(t *testing.T) {
 			for _, call := range job.Calls {
 				stages = append(stages, call.Stage)
 				if call.Stage == "decisions" {
-					require.Equal(t, decisionModel, call.Model)
+					require.Equal(t, "custom-decisions", call.Model)
 				}
 			}
 			require.Equal(t, strings.Fields(tc.stages), stages)
@@ -93,7 +96,7 @@ func TestVerificationPaths(t *testing.T) {
 			if tc.choice == "rate_limit" {
 				require.True(t, s.backoff.After(s.now()))
 			}
-			if tc.fallback == "invalid" || tc.choice == "rate_limit" {
+			if tc.fallback == "invalid" || tc.choice == "rate_limit" || tc.choice == "no_fallback" {
 				require.Equal(t, "verification_unavailable", job.ReasonCode)
 			}
 		})
@@ -135,6 +138,63 @@ func TestPreviewVerificationFailure(t *testing.T) {
 			require.Empty(t, result.Audio)
 			require.Empty(t, s.jobs)
 			require.Empty(t, *frames)
+		})
+	}
+}
+
+func TestDecisionsConnection(t *testing.T) {
+	for _, tc := range []struct {
+		name, model, expected string
+		status                int
+	}{
+		{"default", "", "gpt-6-luna", 200},
+		{"override", " other-model ", "other-model", 200},
+		{"no fallback", "unavailable", "unavailable", 403},
+		{"custom endpoint", "", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, cs, frames := fixture(t)
+			require.NoError(t, cs.Mutate(func(c *config.Config) error {
+				c.AIMessages.StreamContext = "private stream"
+				c.AIMessages.LLM.DecisionsModel = tc.model
+				if tc.status == 0 {
+					c.AIMessages.LLM.BaseURL = "https://other.invalid/v1"
+				}
+				return nil
+			}))
+			s.Sync(t.Context())
+			*frames = nil
+			calls := 0
+			s.provider.Client = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+				calls++
+				require.Equal(t, "https://api.openai.com/v1/decisions", r.URL.String())
+				require.Equal(t, "Bearer test-key", r.Header.Get("Authorization"))
+				var body map[string]any
+				require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+				require.Equal(t, tc.expected, body["model"])
+				require.JSONEq(t, `{"original":"Hello.","display_text":"Hello.","spoken_text":"Hello.","stream_context":""}`, body["input"].(string))
+				res := response([]byte(`{"answers":[{"name":"moderation","type":"choice","choice":"allow"}]}`))
+				res.StatusCode = tc.status
+				return res, nil
+			})}
+			result, err := s.Test(t.Context(), "decisions")
+			switch tc.status {
+			case 0:
+				require.ErrorIs(t, err, ErrInvalid)
+				require.Zero(t, calls)
+			case 403:
+				require.Error(t, err)
+				require.Equal(t, 1, calls)
+				require.Empty(t, s.paused)
+			default:
+				require.NoError(t, err)
+				require.Equal(t, 1, calls)
+				require.Equal(t, tc.expected, result["model"])
+				require.Contains(t, result, "elapsed_ms")
+			}
+			require.Empty(t, *frames)
+			require.Empty(t, s.jobs)
+			require.Empty(t, s.active)
 		})
 	}
 }

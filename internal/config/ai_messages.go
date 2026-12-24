@@ -21,11 +21,13 @@ func (Features) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
 
 // AIProvider describes a non-secret provider connection.
 type AIProvider struct {
-	ServiceTier     string `json:"service_tier,omitempty"`
-	ReasoningEffort string `json:"reasoning_effort,omitempty"`
-	Preset          string `json:"preset"`
-	BaseURL         string `json:"base_url"`
-	Model           string `json:"model"`
+	DecisionsModel           string `json:"decisions_model,omitempty"`
+	DisableDecisionsFallback bool   `json:"disable_decisions_fallback,omitempty"`
+	ServiceTier              string `json:"service_tier,omitempty"`
+	ReasoningEffort          string `json:"reasoning_effort,omitempty"`
+	Preset                   string `json:"preset"`
+	BaseURL                  string `json:"base_url"`
+	Model                    string `json:"model"`
 
 	OutputMode     string `json:"output_mode"`
 	OutputFormat   string `json:"output_format"`
@@ -196,6 +198,9 @@ func (c *Config) validateAI(fields FieldErrors) {
 		if utf8.RuneCountInString(p.Model) > 200 {
 			fields["ai_messages."+name+".model"] = "Choose a model (maximum 200 characters)."
 		}
+	}
+	if utf8.RuneCountInString(a.LLM.DecisionsModel) > 200 {
+		fields["ai_messages.llm.decisions_model"] = "Choose a model (maximum 200 characters)."
 	}
 	switch a.LLM.ServiceTier {
 	case "", "default", "fast":
