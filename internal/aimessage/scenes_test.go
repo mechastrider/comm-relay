@@ -100,7 +100,12 @@ func TestSceneProviderReceivesSharedHistoryOnlyWhileOpen(t *testing.T) {
 		require.NoError(t, err)
 		s.process(ctx, j.ID)
 		require.Equal(t, "dispatched", s.jobs[j.ID].State)
-		require.Len(t, inputs, 2)
+		// Check the context of every text request, including any optional verification.
+		calls := s.jobs[j.ID].Calls
+		require.NotEmpty(t, inputs)
+		require.Len(t, calls, len(inputs)+1)
+		require.Equal(t, "prepare", calls[0].Stage)
+		require.Equal(t, "synthesize", calls[len(inputs)].Stage)
 		detail, err := s.Detail(ctx, j.ID, true)
 		require.NoError(t, err)
 		if s.show.ID != "" {
