@@ -87,6 +87,24 @@ Use the shared section and checkbox treatment for a visible multi-select group. 
 
 A technical fieldset that disables a whole form uses a declared borderless class such as `.ai-fields`. Run admin ESLint to catch bare JSX fieldsets and inputs missing a type. For a conditional group, populate the prerequisite data and expand it before visual acceptance. Use a character with several long emotion descriptions, reach the last option with the keyboard, compare the computed border with the shared section treatment, and check that the dialog footer remains visible at 390px. Exercise light and dark system preferences with the palette the application actually ships.
 
+## Actions beside vertical scrollbars
+
+- Check the actual scroll container, including nested lists and sticky headers.
+  Use `scrollbar-gutter: stable` for classic tracks. Overlay scrollbars float
+  above content even with a stable gutter. Use `--scroll-action-inset` from
+  `web/admin/styles/tokens.css` on the action side with `padding-inline-end`.
+  Preserve larger existing padding with `max()`. Apply the inset once per
+  scroll container. Keep the full button target and visible keyboard focus.
+- Populate enough rows to overflow at desktop and narrow widths. Hover the
+  rightmost action, scroll to the last row, then focus and activate it by
+  keyboard. Check that the action stays in place and the list does not scroll
+  sideways. Compare the button edge with the scrollport, excluding borders
+  and classic gutter. Leave at least 4 CSS pixels clear of the track.
+- Exercise both classic and overlay modes. Headless Chromium hides scrollbars
+  by default. See the scene list test in `web/e2e/character-scenes.spec.ts`
+  for visible scrollbars and geometry checks. A zero-width gutter simulation
+  checks layout only. Verify native hover separately when available.
+
 ## Verify appearance as well as behavior
 
 Typecheck, lint, build and passing request tests do **not** prove visual consistency.

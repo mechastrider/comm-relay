@@ -59,7 +59,9 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 			if j.Dialogue == nil {
 				j.Dialogue = s.dialogueLocked(j, c.AIMessages)
 			}
-			if j.Streamer {
+			if j.Dialogue.InScene {
+				j.Dialogue.Chat = ChatContext{}
+			} else if j.Streamer {
 				if s.chatContext != nil && c.AIMessages.External.RecentChat {
 					j.Dialogue.Chat = s.chatContext(ctx, "external", j.CreatedAt.UTC().Format(time.RFC3339Nano), j.SessionID, c.AIMessages.ChatContext)
 				}
@@ -73,7 +75,11 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 		clog.Errorf(ctx, "save AI stage: %w", err)
 		return Job{}, c.AIMessages, false
 	}
-	return cloneJob(j), c.AIMessages, true
+	out := cloneJob(j)
+	if out.Dialogue != nil && out.Dialogue.InScene {
+		out.Dialogue.Scene = s.show.contextFor(out.TargetID)
+	}
+	return out, c.AIMessages, true
 }
 func logRejection(ctx context.Context, j *Job, cause string) {
 	clog.Info(ctx, "AI message rejected", slog.String("job_id", j.ID), slog.String("message_id", j.MessageID), slog.String("stage", j.State), slog.String("cause", cause))
@@ -349,6 +355,7 @@ func (s *Service) process(ctx context.Context, id string) {
 		clog.Errorf(ctx, "record AI dispatch: %w", err)
 		return
 	}
+	s.show.remember(current)
 	if job.Kind == "keyword_reaction" {
 		s.keywordLastDispatch = s.now()
 	}
@@ -419,7 +426,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 	}
 	switch action {
 	case "approve", "retry":
-		if action == "retry" && !s.canRetry(j) {
+		if s.show.exclusive() || action == "retry" && !s.canRetry(j) {
 			return Job{}, ErrConflict
 		}
 		if action == "approve" && (j.State != "review_pending" || j.Prepared == nil) {
@@ -580,6 +587,18 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 	started := s.now()
 	result := map[string]any{"profile": profile}
 	switch profile {
+	case "decisions":
+		if !supportsDecisions(c.LLM) {
+			return nil, ErrInvalid
+		}
+		const sample = "Hello."
+		_, usage, err := s.provider.decide(ctx, config.AIMessages{LLM: c.LLM}, Utterance{Kind: "speech", Text: sample}, Prepared{DisplayText: sample, Segments: []Segment{{Text: sample}}})
+		if err != nil {
+			s.fail(ctx, "", err)
+			return nil, err
+		}
+		result["usage"] = usage
+		result["model"] = decisionsModel(c.LLM)
 	case "llm":
 		usage, err := s.llm.TestConnection(ctx, c.LLM)
 		if err != nil {

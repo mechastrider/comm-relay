@@ -214,3 +214,15 @@ test("achievement artwork replaces the portrait and stays outside the text", () 
   assert.deepEqual(artwork.children.map(image => image.src), ["/overlay/assets/scout.svg", "/overlay/assets/pilot.png"]);
   assert.equal(byClass(byClass(splash, "alert-content"), "alert-avatar"), null);
 });
+
+test("script lines and hidden voice questions only identify the speaker once", () => {
+  const reply = {source:"ai_message", kind:"character_reply", name:"Pilot", character_name:"Pilot", response_text:"Ready"};
+  for (const fields of [{scene:true}, {name:"Commander", viewer_text:""}]) {
+    const splash = createAlertSplash(fakeDocument, {...reply,...fields}, {createEmblem:createAlertEmblem});
+    assert.equal(byClass(splash,"alert-ai-question"), null);
+    assert.equal(byClass(splash,"alert-ai-label").textContent,"Pilot");
+    assert.equal(byClass(splash,"alert-text").textContent,"Ready");
+  }
+  const visible = createAlertSplash(fakeDocument, {...reply,name:"Viewer",viewer_text:"Status?"}, {createEmblem:createAlertEmblem});
+  assert.equal(byClass(visible,"alert-ai-quote").textContent,"Status?");
+});

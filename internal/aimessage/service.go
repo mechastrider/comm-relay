@@ -25,6 +25,9 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
+	show                performance
+	recordings          RecordingQueue
+	episodes            map[string]episodeMemory
 	externalPaused      bool
 	replyProgression    func(context.Context, store.ReplyProgression)
 	captureGeneration   uint64
@@ -106,6 +109,7 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 			}
 		}
 	}
+	s.restoreRecordings()
 	s.revision = configRevision(cfg.Snapshot())
 	if s.paused == "" {
 		if err := s.ValidateConfig(cfg.Snapshot()); err != nil {
@@ -144,6 +148,8 @@ func (s *Service) migrateCharacterImages() error {
 }
 
 func configRevision(c config.Config) string {
+	c.AIMessages.Episodes = nil
+	c.AIMessages.ScenePolicy = config.ScenePolicy{}
 	data, _ := json.Marshal(c.AIMessages)
 	hash := sha256.Sum256(data)
 	return hex.EncodeToString(hash[:])
@@ -339,6 +345,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		if err != nil || previous != "" {
 			return Job{ID: previous, TargetID: target, State: "duplicate"}, err
 		}
+	}
+	if s.show.exclusive() || (s.show.Phase == "discussion" && !s.show.Viewers && kind == "character_reply" && !streamer) {
+		observability.Default.RecordAIMessage("scene_busy")
+		return Job{}, decline(ErrUnavailable, "scene_busy", 0)
 	}
 	var candidates []KeywordCandidate
 	if kind == "keyword_reaction" {
@@ -539,7 +549,11 @@ func (s *Service) keywordBlocked(limits config.AILimits, now time.Time) string {
 }
 
 func (s *Service) syncLocked(ctx context.Context) {
-	revision := configRevision(s.cfg.Snapshot())
+	cfg := s.cfg.Snapshot()
+	if cfg.AIMessages.Paused && s.show.exclusive() {
+		s.endShow(false)
+	}
+	revision := configRevision(cfg)
 	if revision == s.revision {
 		return
 	}
@@ -551,7 +565,8 @@ func (s *Service) syncLocked(ctx context.Context) {
 	}
 }
 func (s *Service) cancelLocked(ctx context.Context, reason string) {
-	if s.cancel != nil {
+	// Scene transitions silence live output. Offline recording has no output.
+	if s.cancel != nil && (s.active != "recording" || !strings.HasPrefix(reason, "scene_")) {
 		s.cancel()
 	}
 	s.queue = nil
@@ -572,6 +587,10 @@ func (s *Service) CancelAll(ctx context.Context, reason string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cancelLocked(ctx, reason)
+	if reason == "shutdown" || reason == "new_stream" {
+		s.endShow(false)
+		s.episodes = nil
+	}
 }
 
 // Sync applies config revision changes and invalidates stale jobs.
@@ -625,6 +644,7 @@ func (s *Service) Run(ctx context.Context) error {
 					}()
 				}
 			}
+			s.startRecordingLocked(ctx)
 			s.mu.Unlock()
 		}
 	}

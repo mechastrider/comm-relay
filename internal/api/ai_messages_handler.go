@@ -139,6 +139,7 @@ func (h aiMessagesHandler) action(action string) http.HandlerFunc {
 }
 func registerAIRoutes(mux *http.ServeMux, service *aimessage.Service) {
 	h := aiMessagesHandler{service: service}
+	h.registerScenes(mux)
 	mux.HandleFunc("GET /api/ai-messages", h.list)
 	mux.HandleFunc("GET /api/ai-messages/detail", func(w http.ResponseWriter, r *http.Request) {
 		if !h.available(w) {

@@ -253,3 +253,23 @@ test("snow, muted effects and malformed durations stay silent", () => {
   expect(contexts).toHaveLength(0);
   audio.dispose();
 });
+
+test("scene holds cancel scheduled fireworks and interrupt only the current clip", async () => {
+  const { trackSource } = await import("../../../shared/scheduled-audio.js");
+  const audio = createCommandAudio(vi.fn());
+  audio.setEnabled(true);
+  await audio.unlock();
+  const firework = {stop: vi.fn()};
+  trackSource(contexts[0], firework);
+  audio.receive({type:"scene_hold"});
+  expect(firework.stop).toHaveBeenCalledOnce();
+  const line = frame({source:"ai_message",scene:true,job_id:"cue",expires_at:new Date(Date.now()+5000).toISOString(),sound_file:"take.wav"});
+  audio.receive(line);
+  expect(players[0].volume).toBe(0.4);
+  audio.receive({type:"ai_message_cancel",all:true});
+  expect(players[0].pause).not.toHaveBeenCalled();
+  audio.receive({type:"scene_end"});
+  expect(players[0].pause).toHaveBeenCalledOnce();
+  expect(contexts[0].close).not.toHaveBeenCalled();
+  audio.dispose();
+});

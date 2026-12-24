@@ -21,11 +21,13 @@ func (Features) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
 
 // AIProvider describes a non-secret provider connection.
 type AIProvider struct {
-	ServiceTier     string `json:"service_tier,omitempty"`
-	ReasoningEffort string `json:"reasoning_effort,omitempty"`
-	Preset          string `json:"preset"`
-	BaseURL         string `json:"base_url"`
-	Model           string `json:"model"`
+	DecisionsModel           string `json:"decisions_model,omitempty"`
+	DisableDecisionsFallback bool   `json:"disable_decisions_fallback,omitempty"`
+	ServiceTier              string `json:"service_tier,omitempty"`
+	ReasoningEffort          string `json:"reasoning_effort,omitempty"`
+	Preset                   string `json:"preset"`
+	BaseURL                  string `json:"base_url"`
+	Model                    string `json:"model"`
 
 	OutputMode     string `json:"output_mode"`
 	OutputFormat   string `json:"output_format"`
@@ -115,6 +117,8 @@ func ValidReaction(kind string) bool {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
+	Episodes     []Episode             `json:"episodes,omitempty"`
+	ScenePolicy  ScenePolicy           `json:"scene_policy,omitzero"`
 	External     ExternalDialogue      `json:"external"`
 	Dictionaries []Dictionary          `json:"dictionaries,omitempty"`
 	Articles     []DictionaryArticle   `json:"articles,omitempty"`
@@ -172,6 +176,9 @@ func (c *Config) validateAI(fields FieldErrors) {
 	a := c.AIMessages
 	a.validateExternal(fields)
 	a.validateDictionaries(fields)
+	if !a.ValidEpisodes() {
+		fields["ai_messages.episodes"] = "Invalid scene, cue or cast reference"
+	}
 	// Zero-value configs used by legacy callers do not configure the experiment.
 	if !c.AIEnabled() && len(a.Commands) == 0 && a.LLM.BaseURL == "" && a.TTS.BaseURL == "" {
 		return
@@ -191,6 +198,9 @@ func (c *Config) validateAI(fields FieldErrors) {
 		if utf8.RuneCountInString(p.Model) > 200 {
 			fields["ai_messages."+name+".model"] = "Choose a model (maximum 200 characters)."
 		}
+	}
+	if utf8.RuneCountInString(a.LLM.DecisionsModel) > 200 {
+		fields["ai_messages.llm.decisions_model"] = "Choose a model (maximum 200 characters)."
 	}
 	switch a.LLM.ServiceTier {
 	case "", "default", "fast":
@@ -345,6 +355,17 @@ func ValidAIDelivery(s string) bool {
 
 // Clone returns a settings snapshot with independent slice storage.
 func (a AIMessages) Clone() AIMessages {
+	a.Episodes = slices.Clone(a.Episodes)
+	for i := range a.Episodes {
+		e := &a.Episodes[i]
+		e.Scenes = slices.Clone(e.Scenes)
+		for j := range e.Scenes {
+			sc := &e.Scenes[j]
+			sc.Cast = maps.Clone(sc.Cast)
+			sc.ScriptOnly = slices.Clone(sc.ScriptOnly)
+			sc.Cues = slices.Clone(sc.Cues)
+		}
+	}
 	a.Dictionaries = append([]Dictionary(nil), a.Dictionaries...)
 	a.Articles = append([]DictionaryArticle(nil), a.Articles...)
 	for i := range a.Articles {

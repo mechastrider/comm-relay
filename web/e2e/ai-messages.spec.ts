@@ -392,6 +392,7 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   await page.goto(runtime.url+"/dock/messages");
   await expect(page.locator("#queue-count")).toHaveText("1");
   await page.locator("#open-queue").click();
+  await expect(page.locator("#open-queue")).not.toHaveClass(/queue-arrival/);
   const frame=page.frameLocator("#queue-frame");
   await frame.getByRole("button",{name:/Viewer/}).click();
   const detail=frame.locator("#ai-review");
@@ -676,4 +677,115 @@ test("provider setup opens application Settings and Back restores Interactive", 
   await expect(page).toHaveURL(/#\/settings\/providers$/);
   await page.goBack();
   await expect(link).toBeVisible();
+});
+
+test("OBS queue signals new streamer reviews without interrupting scenes", async ({page, runtime}, info) => {
+  await page.setViewportSize({width:340,height:345});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  let items: {id:string,streamer:boolean}[] = [];
+  let offline = false;
+  await page.route("**/api/ai-messages?state=review_pending&limit=100", route =>
+    offline ? route.fulfill({status:503}) : route.fulfill({json:{items}}));
+  await page.goto(runtime.url + "/dock/messages");
+  const count = page.locator("#queue-count");
+  const queue = page.locator("#open-queue");
+  const hint = page.locator("#queue-hint");
+  await expect(count).toHaveText("0");
+  const scenes = page.locator("#open-scenes");
+  await scenes.click();
+  await queue.evaluate(el => el.addEventListener("animationstart", () => {
+    el.dataset.starts = String(Number(el.dataset.starts || 0) + 1);
+  }));
+  items = [{id:"voice",streamer:true}];
+  await expect(count).toHaveText("1");
+  await expect(hint).toBeVisible();
+  await expect(queue).toHaveAttribute("data-starts","1");
+  await expect(scenes).toBeFocused();
+  await expect(queue).toBeInViewport({ratio:0.99});
+  await page.screenshot({path:info.outputPath("voice-review.png")});
+  await expect(hint).toBeHidden();
+  await expect(queue).toHaveClass(/queue-pending/);
+  await expect(queue).toHaveAttribute("data-starts","1");
+  offline = true;
+  await expect(count).toHaveText("—");
+  offline = false;
+  await expect(count).toHaveText("1");
+  await expect(hint).toBeHidden();
+  items = [{id:"viewer",streamer:false}];
+  await expect(queue).toHaveAttribute("data-starts","2");
+  await expect(hint).toBeHidden();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  items = [{id:"another",streamer:true}];
+  await expect(hint).toBeVisible();
+  await expect(queue).toHaveCSS("animation-name","none");
+  await expect(scenes).toHaveAttribute("aria-selected","true");
+  items = [];
+  await expect(count).toHaveText("0");
+  await expect(queue).not.toHaveClass(/queue-pending/);
+  await expect(hint).toBeHidden();
+});
+
+test("Decisions settings and isolated paid test use the saved OpenAI profile", async ({ page, runtime }, info) => {
+  let calls = 0;
+  await page.route("**/api/ai-messages/test", async route => {
+    expect(route.request().postDataJSON()).toEqual({ profile: "decisions" });
+    calls++;
+    if (calls === 1) {
+      await route.fulfill({ status: 502, json: { error: "AI provider: decisions_forbidden" } });
+    } else {
+      await route.fulfill({ json: { profile: "decisions", elapsed_ms: 72 } });
+    }
+  });
+  await page.goto(runtime.url + "/#/settings/providers");
+  const section = page.getByRole("region", { name: "OpenAI Decisions" });
+  const model = section.getByLabel("Decisions model", { exact: true });
+  const fallback = section.getByRole("checkbox", { name: "Fall back to the main model" });
+  const testButton = section.getByRole("button", { name: "Test Decisions" });
+  const save = async () => {
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(testButton).toBeEnabled();
+    await page.reload();
+  };
+  await expect(model).toHaveValue("gpt-6-luna");
+  await expect(fallback).toBeChecked();
+  await expect(section).toContainText("Secondary review is off");
+  await model.fill("sample-decisions");
+  await fallback.uncheck();
+  await expect(testButton).toBeDisabled();
+  await save();
+  await expect(model).toHaveValue("sample-decisions");
+  await expect(fallback).not.toBeChecked();
+  for (const width of [1200, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await section.evaluate(el => el.scrollIntoView({ block: "center" }));
+    await expect(testButton).toBeInViewport();
+    expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({path: info.outputPath("decisions-" + width + ".png")});
+    const help = section.getByRole("button", { name: "Explain this setting" }).first();
+    await testButton.focus();
+    await help.focus();
+    await expect(help).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(help).toHaveAttribute("aria-expanded", "false");
+  }
+  await testButton.click();
+  const dialog = page.getByRole("dialog", { name: "Test Decisions" });
+  await expect(dialog).toContainText("sample-decisions");
+  expect(calls).toBe(0);
+  const confirm = dialog.getByRole("button", { name: "Run paid test" });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText("Decisions access denied");
+  await confirm.click();
+  await expect(dialog).toContainText("72 ms");
+  expect(calls).toBe(2);
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  await model.fill("");
+  await model.press("ArrowDown");
+  await model.press("Enter");
+  await fallback.check();
+  await save();
+  await expect(model).toHaveValue("gpt-6-luna");
+  await expect(fallback).toBeChecked();
+  await page.getByLabel("Provider", { exact: true }).selectOption("custom");
+  await expect(section).toHaveCount(0);
 });

@@ -153,7 +153,7 @@ export function createAlertScheduler(options = {}) {
     },
 
     cancelAI(frame) {
-      const matches = (item) => item?.alert.source === "ai_message" && (frame.all === true || (Array.isArray(frame.job_ids) && frame.job_ids.includes(item.alert.job_id)));
+      const matches = (item) => item?.alert.source === "ai_message" && !item.alert.scene && (frame.all === true || (Array.isArray(frame.job_ids) && frame.job_ids.includes(item.alert.job_id)));
       const cancelVoice = item => item?.alert.voice && (frame.all === true || frame.job_ids?.includes(item.alert.voice.job_id));
       const stopVoice = !!cancelVoice(visible);
       for (const item of [visible, ...awards]) {

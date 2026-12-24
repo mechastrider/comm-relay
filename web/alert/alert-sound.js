@@ -1,3 +1,4 @@
+import { trackSource } from "../shared/scheduled-audio.js";
 import { safeStoredSoundAssetFilename } from "./alert-render.js";
 
 const ALERT_SOUND_TYPES = new Set(["chime", "ping", "soft", "alert", "achievement"]);
@@ -20,6 +21,7 @@ function playTone(ctx, start, options) {
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(start);
+  trackSource(ctx, osc);
   osc.stop(start + duration + 0.02);
 }
 

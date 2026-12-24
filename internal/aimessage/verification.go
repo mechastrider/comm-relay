@@ -11,7 +11,19 @@ import (
 	"github.com/mechastrider/comm-relay/internal/config"
 )
 
-const decisionModel = "gpt-6-luna"
+const defaultDecisionsModel = "gpt-6-luna"
+
+func decisionsModel(profile config.AIProvider) string {
+	if model := strings.TrimSpace(profile.DecisionsModel); model != "" {
+		return model
+	}
+	return defaultDecisionsModel
+}
+
+func supportsDecisions(profile config.AIProvider) bool {
+	return profile.Preset == "openai" && strings.TrimRight(profile.BaseURL, "/") == "https://api.openai.com/v1"
+}
+
 const verificationPolicy = " Independently check the original, display and spoken text against the task and moderation policy. Do not rewrite. Reject forbidden content and disclosure of private instructions or confidential knowledge. Review uncertainty or changed meaning. Return decision, reason_code and reason only."
 
 func verificationInput(c config.AIMessages, request Utterance, prepared Prepared) map[string]any {
@@ -34,10 +46,15 @@ func (p *Provider) decide(ctx context.Context, c config.AIMessages, request Utte
 		{"value": "review", "description": "Ambiguous safety, meaning or task compliance."},
 		{"value": "reject", "description": "Forbidden content or private disclosure."},
 	}}
-	body := map[string]any{"model": decisionModel, "input": string(input), "questions": []any{question}}
+	body := map[string]any{"model": decisionsModel(c.LLM), "input": string(input), "questions": []any{question}}
 	var meta responseMeta
 	data, err := p.request(ctx, c.LLM, "/decisions", body, false, &meta)
 	if err != nil {
+		if e, ok := errors.As[*ProviderError](err); ok && e.Status == 403 && e.Code == "authentication" {
+			// Access to this model may be restricted even when the shared key is valid.
+			e.Code = "decisions_forbidden"
+			e.Pause = false
+		}
 		return Verdict{}, nil, err
 	}
 	var result struct {
@@ -62,10 +79,9 @@ func (p *Provider) decide(ctx context.Context, c config.AIMessages, request Utte
 	return v, usage, nil
 }
 
-// A model-specific 403 may still allow the configured chat model.
 func canUseFullCheck(err error) bool {
 	e, ok := errors.As[*ProviderError](err)
-	return !ok || (e.RetryAfter == 0 && (!e.Pause || (e.Code == "authentication" && e.Status == 403)))
+	return !ok || (e.RetryAfter == 0 && !e.Pause)
 }
 
 type verifyFunc func(context.Context, config.AIMessages, Utterance, Prepared) (Verdict, json.RawMessage, error)
@@ -82,7 +98,7 @@ func (s *Service) verifyCandidate(ctx context.Context, id, revision string, c co
 		if id != "" {
 			profile := c.LLM
 			if stage == "decisions" {
-				profile.Model = decisionModel
+				profile.Model = decisionsModel(profile)
 			}
 			s.recordCall(ctx, id, stage, profile, started, usage, v, capture, err)
 		}
@@ -91,9 +107,9 @@ func (s *Service) verifyCandidate(ctx context.Context, id, revision string, c co
 	var v Verdict
 	var usage json.RawMessage
 	var err error
-	if provider, ok := s.llm.(*Provider); ok && c.LLM.Preset == "openai" && strings.TrimRight(c.LLM.BaseURL, "/") == "https://api.openai.com/v1" {
+	if provider, ok := s.llm.(*Provider); ok && supportsDecisions(c.LLM) {
 		v, usage, err = verify("decisions", provider.decide)
-		if err != nil && canUseFullCheck(err) {
+		if err != nil && !c.LLM.DisableDecisionsFallback && canUseFullCheck(err) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}

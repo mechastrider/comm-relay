@@ -15,7 +15,7 @@ import (
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
-var sections = []string{"awards", "commands", "greetings", "characters", "host", "levels", "achievements", "dictionaries", "articles"}
+var sections = []string{"awards", "commands", "greetings", "characters", "host", "levels", "achievements", "dictionaries", "articles", "episodes"}
 
 type key struct{ Section, ID string }
 
@@ -108,6 +108,8 @@ type host struct {
 
 func blank(section string) any {
 	switch section {
+	case "episodes":
+		return new(config.Episode)
 	case "dictionaries":
 		return new(config.Dictionary)
 	case "articles":
@@ -131,6 +133,8 @@ func blank(section string) any {
 }
 func recordID(v any) string {
 	switch x := v.(type) {
+	case *config.Episode:
+		return x.ID
 	case *config.Dictionary:
 		return x.ID
 	case *config.DictionaryArticle:
@@ -154,6 +158,14 @@ func recordID(v any) string {
 }
 func dependencies(v any) []key {
 	switch x := v.(type) {
+	case *config.Episode:
+		var deps []key
+		for _, sc := range x.Scenes {
+			for _, id := range slices.Sorted(maps.Keys(sc.Cast)) {
+				deps = append(deps, key{"characters", id})
+			}
+		}
+		return deps
 	case *config.DictionaryArticle:
 		return []key{{"dictionaries", x.DictionaryID}}
 	case *host:
@@ -206,6 +218,9 @@ func dependencies(v any) []key {
 }
 func readProfile(db *store.Store, cfg config.Config) (records, error) {
 	rows := records{}
+	for _, e := range cfg.AIMessages.Episodes {
+		rows[key{"episodes", e.ID}] = &e
+	}
 	for _, d := range cfg.AIMessages.Dictionaries {
 		rows[key{"dictionaries", d.ID}] = &d
 	}
@@ -317,6 +332,13 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 	err := cfg.Mutate(func(c *config.Config) error {
 		ai = &c.AIMessages
 		switch x := v.(type) {
+		case *config.Episode:
+			i := slices.IndexFunc(ai.Episodes, func(e config.Episode) bool { return e.ID == x.ID })
+			if i < 0 {
+				ai.Episodes = append(ai.Episodes, *x)
+			} else {
+				ai.Episodes[i] = *x
+			}
 		case *config.Dictionary:
 			i := slices.IndexFunc(ai.Dictionaries, func(d config.Dictionary) bool { return d.ID == x.ID })
 			if i < 0 {

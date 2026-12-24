@@ -3,6 +3,7 @@ package aimessage
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"strings"
 	"time"
@@ -218,6 +219,9 @@ func (s *Service) readiness(c config.Config, target string) string {
 		return state
 	}
 	for _, ch := range c.AIMessages.Characters {
+		if s.show.Phase == "discussion" && slices.Contains(s.show.scene.ScriptOnly, ch.ID) {
+			continue
+		}
 		if (target != "" && ch.ID != target) || (target == "" && ch.SpeechDisabled) || ch.VoiceID == "" {
 			continue
 		}
