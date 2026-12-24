@@ -1,5 +1,5 @@
 import { useLocale } from "../../app/locale";
-import { describeFailure } from "./errors";
+import { describeFailure, describeReason } from "./errors";
 import type { AIJob } from "./types";
 
 export function HistorySummary({ job }: { job: AIJob }) {
@@ -22,7 +22,7 @@ export function HistorySummary({ job }: { job: AIJob }) {
       {job.error_code && <div role="alert" className="field-error">
         {describeFailure(job, t)} <small>{t("ai.jobId", { id: job.id })}</small>
       </div>}
-      {job.reason && <p>{job.reason}</p>}
+      {job.reason && <p>{describeReason(job, t)}</p>}
       <div className="ai-history__texts">
         <section>
           <h3>{t("ai.original")}</h3>

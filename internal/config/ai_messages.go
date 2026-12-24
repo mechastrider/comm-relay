@@ -21,9 +21,11 @@ func (Features) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
 
 // AIProvider describes a non-secret provider connection.
 type AIProvider struct {
-	Preset  string `json:"preset"`
-	BaseURL string `json:"base_url"`
-	Model   string `json:"model"`
+	ServiceTier     string `json:"service_tier,omitempty"`
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	Preset          string `json:"preset"`
+	BaseURL         string `json:"base_url"`
+	Model           string `json:"model"`
 
 	OutputMode     string `json:"output_mode"`
 	OutputFormat   string `json:"output_format"`
@@ -122,6 +124,8 @@ type AIMessages struct {
 	Paused       bool                  `json:"paused"`
 	Commands     []AICommand           `json:"commands,omitempty"`
 
+	SecondaryCheck bool `json:"secondary_check,omitempty"`
+
 	LLM           AIProvider    `json:"llm"`
 	TTS           AIProvider    `json:"tts"`
 	StreamContext string        `json:"stream_context"`
@@ -187,6 +191,16 @@ func (c *Config) validateAI(fields FieldErrors) {
 		if utf8.RuneCountInString(p.Model) > 200 {
 			fields["ai_messages."+name+".model"] = "Choose a model (maximum 200 characters)."
 		}
+	}
+	switch a.LLM.ServiceTier {
+	case "", "default", "fast":
+	default:
+		fields["ai_messages.llm.service_tier"] = "Choose a supported processing tier."
+	}
+	switch a.LLM.ReasoningEffort {
+	case "", "none", "low", "medium", "high", "xhigh", "max":
+	default:
+		fields["ai_messages.llm.reasoning_effort"] = "Choose a supported reasoning effort."
 	}
 	if a.LLM.OutputMode != "json_schema" && a.LLM.OutputMode != "json_object" {
 		fields["ai_messages.llm.output_mode"] = "Choose json_schema or json_object."

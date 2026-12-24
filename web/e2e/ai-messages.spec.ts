@@ -40,6 +40,40 @@ test("local admission refusals appear below the message on " + surface, async ({
 });
 }
 
+test("global AI speed and secondary review persist and reset independently", async ({ page, runtime }, info) => {
+  const save = async () => {
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Settings saved", { exact: true }).first()).toBeVisible();
+  };
+  const tier = page.getByLabel("Processing tier", { exact: true });
+  const effort = page.getByLabel("Reasoning effort", { exact: true });
+  const check = page.getByRole("checkbox", { name: "Check responses again before speech" });
+  for (const enabled of [true, false]) {
+    await page.goto(runtime.url + "/#/settings/providers");
+    await expect(tier).toHaveValue(enabled ? "" : "fast");
+    await expect(effort).toHaveValue(enabled ? "" : "low");
+    await tier.selectOption(enabled ? "fast" : "");
+    await effort.selectOption(enabled ? "low" : "");
+    await save();
+    await page.goto(runtime.url + "/#/interactive/speech");
+    await expect(check).toBeChecked({ checked: !enabled });
+    await check.setChecked(enabled);
+    await save();
+    await page.reload();
+    await expect(check).toBeChecked({ checked: enabled });
+    await check.scrollIntoViewIfNeeded();
+    if (enabled) {
+      await page.screenshot({path: info.outputPath("review.png")});
+      await page.setViewportSize({width: 860, height: 650});
+    }
+  }
+  await page.goto(runtime.url + "/#/settings/providers");
+  await expect(tier).toHaveValue("");
+  await expect(effort).toHaveValue("");
+  await effort.scrollIntoViewIfNeeded();
+  await page.screenshot({path: info.outputPath("speed.png")});
+});
+
 test("banner hold can be disabled and survives reload", async ({ page, runtime }) => {
   await page.goto(runtime.url + "/#/interactive/speech");
   const delay = page.getByLabel("Keep banner after speech, seconds");
@@ -257,6 +291,7 @@ for (const [path, action, keyword] of [["/", "approve", false], ["/dock/messages
     await page.routeWebSocket("**/ws", route => { socket = route; });
     const job = {
       ...(keyword ? {keyword:{name:"Возраст Джейка"}, kind:"keyword_reaction", character_name:"Джейк"} : {}),
+      reason_code: !live && !keyword ? "verification_unavailable" : "",
       platform: message.platform, message_id: message.id, id: "review-id", revision: 7,
       prepared: { display_text: "24", character_id: "mason", image_id: "repair", segments: [{ text: "Двадцать четыре.", delivery: "warm" }] }, reason: "Check context",
     };
@@ -280,7 +315,7 @@ for (const [path, action, keyword] of [["/", "approve", false], ["/dock/messages
       socket!.send(JSON.stringify({ type: "ai_message_status", message_platform: message.platform, message_id: message.id, state: "review_pending" }));
     }
     await expect(row).toContainText("Двадцать четыре.");
-    await expect(row).toContainText(job.reason);
+    await expect(row).toContainText(job.reason_code ? "Verification unavailable" : job.reason);
     if (keyword) {
       await row.locator("summary").filter({hasText:"Banner text"}).click();
       await expect(row.getByText(/Возраст Джейка/)).toBeVisible();

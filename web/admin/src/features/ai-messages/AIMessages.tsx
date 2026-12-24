@@ -8,6 +8,7 @@ import { HistorySummary } from "./HistorySummary";
 import { JobAudit } from "./JobAudit";
 import {
   describeFailure,
+  describeReason,
   describeProviderTestError,
   translateAIError,
 } from "./errors";
@@ -217,6 +218,7 @@ export function AIMessages({
                 ? { characters: edit("characters") }
                 : {
                     characters: edit("characters"),
+                    secondary_check: edit("secondary_check"),
                     stream_context: edit("stream_context"),
                     limits: edit("limits"),
                     chat_context: edit("chat_context"),
@@ -532,7 +534,7 @@ export function AIMessages({
               }
             />
           )}
-          <p>{current.reason}</p>
+          <p>{describeReason(current, t)}</p>
           <JobAudit
             key={current.id}
             id={current.id}

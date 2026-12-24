@@ -174,21 +174,13 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 		return result, err
 	}
 	p.applyEmotionDelivery(c.AIMessages)
-	if kind != "keyword_reaction" && p.InputDecision != "reject" && p.InputDecision != "skip" {
+	if c.AIMessages.SecondaryCheck && p.InputDecision != "reject" && p.InputDecision != "skip" {
 		if ctx.Err() != nil || revision != configRevision(s.cfg.Snapshot()) {
 			return PreviewResult{}, ErrConflict
 		}
 		stage = "verify"
-		verdict, _, verifyErr := s.llm.Verify(ctx, c.AIMessages, request, p)
-		if verifyErr != nil {
-			s.fail(ctx, "", verifyErr)
-			return result, verifyErr
-		}
-		if !validDecision(verdict.Decision) {
-			return result, ErrInvalid
-		}
-		if verdict.Decision == "reject" || verdict.Decision == "review" && p.InputDecision == "allow" {
-			p.InputDecision, p.ReasonCode, p.Reason = verdict.Decision, verdict.ReasonCode, verdict.Reason
+		if _, err = s.verifyCandidate(ctx, "", revision, c.AIMessages, request, &p); err != nil {
+			return PreviewResult{}, err
 		}
 	}
 	for _, word := range c.AIMessages.Denylist {
