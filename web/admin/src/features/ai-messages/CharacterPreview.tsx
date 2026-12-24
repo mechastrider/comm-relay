@@ -1,3 +1,4 @@
+import { describeReason } from "./errors";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useLocale } from "../../app/locale";
@@ -8,7 +9,7 @@ import { AIField } from "./AIFields";
 import type { AIJob, KeywordRule } from "./types";
 
 export type CharacterPreviewResult = {
-  prepared: NonNullable<AIJob["prepared"]> & { input_decision: string; reason: string; rule_id?:string };
+  prepared: NonNullable<AIJob["prepared"]> & { input_decision: string; reason: string; reason_code?: string; rule_id?:string };
   presentation: { image_asset: string; layout: string; image_fit: string; image_size_pct: number; sound_volume: number };
   duration_seconds: number;
   audio?: string;
@@ -85,7 +86,7 @@ export function CharacterPreview({ characterID, limit, images, onAllowed, greeti
       {result && <div className="character-preview-result" role="status">
         <p>{t("characters.decision." + result.prepared.input_decision)} {keyword?.find(rule => rule.id === result.prepared.rule_id)?.name}</p>
         {result.prepared.display_text && <blockquote>{result.prepared.display_text}</blockquote>}
-        {result.prepared.reason && <p>{result.prepared.reason}</p>}
+        {result.prepared.reason && <p>{describeReason(result.prepared, t)}</p>}
         {result.presentation.image_asset && <img className="ai-preview" alt={t("characters.selectedImage")} src={"/overlay/assets/" + encodeURIComponent(result.presentation.image_asset)} />}
         {audioURL && <audio controls src={audioURL} aria-label={t("characters.listen")} onError={() => setError("characters.playbackFailed")} />}
       </div>}

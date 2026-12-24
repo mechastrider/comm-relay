@@ -35,6 +35,7 @@ const hints: Record<string, string[]> = {
   llm: [
     "ai.model",
     "ai.provider",
+    "ai.serviceTier", "ai.reasoning", "Fast",
     "ai.outputMode",
     "ai.timeout",
     "ai.base_url",
@@ -93,6 +94,7 @@ const hints: Record<string, string[]> = {
     "rich.maxPerMessage",
   ],
   speech: [
+    "ai.secondary", "ai.secondaryLabel", "Decisions",
     "ai.policy",
     "ai.context",
     "ai.denylist",

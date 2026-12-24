@@ -52,7 +52,7 @@ func TestDialogueWindow(t *testing.T) {
 }
 
 func TestCharacterCallsUseAuditedConversation(t *testing.T) {
-	s, cfg, _ := fixture(t)
+	s, cfg, _ := fullCheckFixture(t)
 	ctx := t.Context()
 	send := func(s *Service, id string) Job {
 		t.Helper()

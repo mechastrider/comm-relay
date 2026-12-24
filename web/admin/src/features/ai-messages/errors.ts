@@ -61,3 +61,8 @@ export function describeProviderTestError(cause: unknown, t: Translate): string 
   );
   return details.length ? details.join(" ") : summary;
 }
+
+export function describeReason(result: Pick<AIJob, "reason" | "reason_code">, t: Translate) {
+  return ["decision_review", "decision_reject", "verification_unavailable"].includes(result.reason_code ?? "")
+    ? t("ai." + result.reason_code) : result.reason;
+}

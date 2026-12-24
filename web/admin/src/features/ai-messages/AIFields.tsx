@@ -210,15 +210,31 @@ export function AIFields({
                 />
               </AIField>
               {kind === "llm" && (
-                <AIField label={t("ai.outputMode")}>
-                  <select
-                    value={profile.output_mode}
-                    onChange={(e) => update({ output_mode: e.target.value })}
-                  >
-                    <option value="json_schema">JSON Schema</option>
-                    <option value="json_object">JSON object</option>
-                  </select>
-                </AIField>
+                <>
+                  <AIField label={t("ai.serviceTier")} help={t("ai.serviceTierHelp")} error={errors["ai_messages.llm.service_tier"]}>
+                    <select value={profile.service_tier ?? ""} onChange={(e) => update({ service_tier: e.target.value })}>
+                      <option value="">{t("ai.providerDefault")}</option>
+                      <option value="default">Standard</option>
+                      <option value="fast">Fast</option>
+                    </select>
+                  </AIField>
+                  <AIField label={t("ai.reasoning")} help={t("ai.reasoningHelp")} error={errors["ai_messages.llm.reasoning_effort"]}>
+                    <select value={profile.reasoning_effort ?? ""} onChange={(e) => update({ reasoning_effort: e.target.value })}>
+                      <option value="">{t("ai.providerDefault")}</option>
+                      {["none", "low", "medium", "high", "xhigh", "max"].map(level =>
+                        <option key={level} value={level}>{t("ai.effort." + level)}</option>)}
+                    </select>
+                  </AIField>
+                  <AIField label={t("ai.outputMode")}>
+                    <select
+                      value={profile.output_mode}
+                      onChange={(e) => update({ output_mode: e.target.value })}
+                    >
+                      <option value="json_schema">JSON Schema</option>
+                      <option value="json_object">JSON object</option>
+                    </select>
+                  </AIField>
+                </>
               )}
             </AISection>
           );
@@ -325,6 +341,19 @@ export function AIFields({
           >
             {t("ai.addBinding")}
           </Button>
+        </AISection>
+      )}
+      {surface === "speech" && (
+        <AISection title={t("ai.secondary")}>
+          <div className="field-help-heading">
+            <label className="checkbox">
+              <input type="checkbox" checked={value.secondary_check ?? false}
+                onChange={(e) => change({ ...value, secondary_check: e.target.checked })} />
+              <span>{t("ai.secondaryLabel")}</span>
+            </label>
+            <FieldHelp label={t("ai.secondaryLabel")} text={t("ai.secondaryHelp")} />
+          </div>
+          <p className="field-hint">{t("ai.secondaryHint")}</p>
         </AISection>
       )}
       {surface === "speech" && <ExternalDialogue value={value} change={change}/>}
