@@ -452,3 +452,95 @@ for (const width of [390, 1440]) {
     expect(traffic).toEqual([]);
   });
 }
+
+test("achievement collections retain secret prerequisites and edit the derived target", async ({
+  page,
+  runtime,
+}, info) => {
+  const response = await page.request.post(
+    runtime.url + "/api/progression/achievements/create",
+    {
+      data: {
+        id: "hidden_leaf",
+        name: "Hidden leaf",
+        secret: true,
+        enabled: true,
+        metric: "message_count",
+        target: 99,
+      },
+    },
+  );
+  expect(response.ok(), await response.text()).toBeTruthy();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, runtime.url);
+  await page.locator("#progression-achievement-tab").click();
+  await page.locator("#progression-achievement-new").click();
+  await page.locator("#progression-achievement-name").fill("Test collection");
+  const metric = page.locator("#progression-achievement-metric");
+  await metric.selectOption("achievement_all");
+  const subjects = page.locator("#progression-achievement-subjects");
+  await subjects.focus();
+  await expect(subjects).toBeFocused();
+  await subjects.selectOption(["achievement_on_point", "hidden_leaf"]);
+  await subjects.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("collection-desktop.png") });
+  await expect(page.locator("#progression-achievement-target")).toHaveValue(
+    "2",
+  );
+  await expect(
+    page.locator("#progression-achievement-repeatable"),
+  ).toBeDisabled();
+  await page.locator("#progression-submit-5").click();
+  const rule = page
+    .locator("#progression-achievement-list [role=option]")
+    .filter({ hasText: "Test collection", hasNotText: "Parent" });
+  await expect(rule).toContainText("Hidden leaf");
+  const collectionID = await page
+    .locator("#progression-achievement-id")
+    .inputValue();
+  const parent = await page.request.post(
+    runtime.url + "/api/progression/achievements/create",
+    {
+      data: {
+        id: "parent",
+        name: "Parent",
+        enabled: true,
+        metric: "achievement_all",
+        subject_ids: [collectionID],
+      },
+    },
+  );
+  expect(parent.ok(), await parent.text()).toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator("#progression-achievement-tab").click();
+  await rule.click();
+  await expect(metric).toHaveValue("achievement_all");
+  await expect(subjects).toHaveValues(["hidden_leaf", "achievement_on_point"]);
+  await expect(
+    subjects.getByRole("option", { name: /Test collection/ }),
+  ).toHaveCount(0);
+  await subjects.selectOption(["parent"]);
+  await page.locator("#progression-submit-5").click();
+  await page.locator("#discard-changes-confirm").click();
+  await expect(page.locator("#collection-error")).toBeVisible();
+  await subjects.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("collection-narrow.png") });
+  await subjects.selectOption(["hidden_leaf"]);
+  await page.locator("#progression-submit-5").click();
+  await page.locator("#discard-changes-confirm").click();
+  await expect(page.locator("#progression-status")).toContainText(/saved/i);
+  await page.reload();
+  await page.locator("#progression-achievement-tab").click();
+  await rule.click();
+  await expect(subjects).toHaveValues(["hidden_leaf"]);
+  await expect(page.locator("#progression-achievement-target")).toHaveValue(
+    "1",
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(runtime.url + "/#/audience");
+  await page.locator("#audience-viewers-table-body tr").first().getByRole("button").click();
+  const progress = page.locator(".audience-detail__progression");
+  await expect(progress).toContainText("Test collection · earned 0 of 1");
+  await expect(progress).not.toContainText("Hidden leaf");
+});

@@ -69,7 +69,7 @@ On first on-point catalog initialization of a database that does not already con
 - **THEN** a process restart MUST NOT recreate it
 
 ### Requirement: Achievement rules use bounded durable metrics
-Each achievement SHALL have a stable ID, localized name and description, flags for enabled, secret and announce, and a repeat mode. Its rule SHALL select one metric and a positive target. Metrics are all-time messages, XP, grants of one award, successful uses of one command, stream participation, contract wins, or dispatched replies counted across any character, for one selected ID, or once per member of a fixed list. Unlocks MUST NOT grant XP or recursively contribute to a metric.
+Each achievement SHALL have a stable ID, localized name and description, flags for enabled, secret and announce, and a repeat mode. Its rule SHALL select one metric and a positive target. Metrics cover all-time messages, XP, grants of one award, successful uses of one command, stream participation, contract wins, dispatched replies, filtered AI responses and collections. Unlocks MUST NOT grant XP. Only acyclic collections MAY count other unlocks.
 
 #### Scenario: Save an award or command rule
 - **WHEN** a new condition refers to an award or command
@@ -290,3 +290,28 @@ New progression settings SHALL use the achievement motif and preserve the existi
 #### Scenario: Several simultaneous achievements
 - **WHEN** a single award unlocks two announced achievements
 - **THEN** the queued progression card plays its selected sound once after the award card
+
+### Requirement: All selected achievements
+The operator SHALL be able to select and reopen a nonempty distinct set of achievement IDs, including secrets and collections, with metric `achievement_all`, `subject_ids`, target equal to set size (derived if omitted or zero), no single subject or response filter and repeatable false. The active graph including disabled definitions MUST remain acyclic and complete.
+
+#### Scenario: Count historical requirements
+- **WHEN** a viewer has earned a requirement multiple times across sessions or revisions and it is now disabled
+- **THEN** it counts once toward the displayed received count and total
+- **AND** disabled rules cannot earn new unlocks until enabled
+
+#### Scenario: Complete nested collections
+- **WHEN** one fact completes multiple levels
+- **THEN** each newly satisfied enabled collection unlocks once per revision in the same operation regardless of catalog order
+- **AND** eligible unlocks share the existing alert without adding XP
+
+#### Scenario: Reconcile history
+- **WHEN** startup, import, editing, merge or reconciliation reveals an already complete set
+- **THEN** missing unlocks are backfilled silently and history is retained
+
+#### Scenario: Preserve secrecy
+- **WHEN** a public collection depends on hidden achievements
+- **THEN** viewer responses and events expose no dependency list or hidden metadata through the collection
+
+#### Scenario: Prevent broken requirements
+- **WHEN** a save introduces a missing dependency or cycle or a referenced definition is deleted
+- **THEN** the change fails without modifying the graph

@@ -157,7 +157,7 @@ The commands section SHALL retain the built-in effect action, duration and optio
 - **THEN** the command keeps its ID, effect and duration without requiring media assets. Older packs with omitted density preserve an existing density on import
 
 ### Requirement: Portable fixed character reply list
-An achievement record with subject_ids SHALL preserve the fixed set and resolve each ID using character dependency selection and import validation.
+A `character_reply_count` achievement record with `subject_ids` SHALL preserve the fixed set and resolve each ID using character dependency selection and import validation.
 
 #### Scenario: Restore a selected cast
 - **WHEN** an operator exports and imports a fixed-list achievement into a fresh profile
@@ -216,3 +216,18 @@ Episode transfer SHALL retain optional take_inputs with the recording and its si
 - **WHEN** an episode is exported, imported into a fresh profile and exported again
 - **THEN** voice, delivery, character, text, portrait reference and recording survive
 - **AND** importing a cue without metadata does not synthesize or rewrite signatures
+
+### Requirement: Portable achievement collections
+V2 transfers SHALL resolve `achievement_all` subject_ids as achievement dependencies recursively and validate the resulting profile graph.
+
+#### Scenario: Forward references
+- **WHEN** a selected collection precedes its requirements
+- **THEN** validation, preview and transfer resolve them independently of file order and preserve IDs on export
+
+#### Scenario: External requirement
+- **WHEN** a requirement is absent from the pack
+- **THEN** validation lists it as external and import requires a matching destination or reports a conflict
+
+#### Scenario: Invalid chain
+- **WHEN** importing a chain would create a cycle including an existing profile record or leave an unresolved dependency
+- **THEN** preview and apply report the problem without committing a partial achievement chain

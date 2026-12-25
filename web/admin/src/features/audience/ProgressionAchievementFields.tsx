@@ -63,7 +63,10 @@ export function ProgressionAchievementFields({
   ];
   const isReply =
     values["progression-achievement-metric"] === "character_reply_count";
+  const collection =
+    values["progression-achievement-metric"] === "achievement_all";
   const fixedList =
+    collection ||
     values["progression-achievement-metric"] === "character_reply_list";
   const selected = values["progression-achievement-subjects"] as string[];
   const icon = String(values["progression-achievement-icon"] ?? "");
@@ -214,6 +217,7 @@ export function ProgressionAchievementFields({
           <option value="ai_response_count">
             {t("progression.aiResponses")}
           </option>
+          <option value="achievement_all">{t("progression.collection")}</option>
           <option value="character_reply_list">
             {t("progression.replyList")}
           </option>
@@ -286,17 +290,23 @@ export function ProgressionAchievementFields({
             }
           >
             {t(
-              fixedList
-                ? "progression.characters"
-                : isReply
-                  ? "progression.character"
-                  : "progression.subject",
+              collection
+                ? "progression.requirements"
+                : fixedList
+                  ? "progression.characters"
+                  : isReply
+                    ? "progression.character"
+                    : "progression.subject",
             )}
           </label>
           {fixedList ? (
             <select
               id="progression-achievement-subjects"
               multiple
+              aria-invalid={!!errors["progression-achievement-subjects"]}
+              aria-describedby={
+                collection ? "collection-help collection-error" : undefined
+              }
               required
               value={selected}
               onChange={(event) =>
@@ -373,13 +383,30 @@ export function ProgressionAchievementFields({
                   : "progression.subjectHint",
             )}
           </p>
+          {collection && (
+            <p
+              id="collection-error"
+              role="alert"
+              className="field-error"
+              hidden={!errors["progression-achievement-subjects"]}
+            >
+              {errors["progression-achievement-subjects"]}
+            </p>
+          )}
+          {collection && (
+            <p className="field-hint" id="collection-help">
+              {t("progression.collectionHelp")}
+            </p>
+          )}
           {subjectError && (
             <div role="alert" className="notice notice--error">
               <p>
                 {t(
-                  isReply || fixedList
-                    ? "progression.characterLoadFailed"
-                    : "progression.subjectLoadFailed",
+                  collection
+                    ? "progression.collectionLoadFailed"
+                    : isReply || fixedList
+                      ? "progression.characterLoadFailed"
+                      : "progression.subjectLoadFailed",
                 )}
               </p>
               <Button

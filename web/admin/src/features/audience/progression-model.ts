@@ -95,7 +95,11 @@ export function valuesFor(group: Group, source: object): Values {
       "progression-" + (group === "settings" ? "" : group + "-") + field;
     const value = record[key];
     if (key === "subject_ids") values[id] = Array.isArray(value) ? value : [];
-    else if (key === "metric" && Array.isArray(record.subject_ids))
+    else if (
+      key === "metric" &&
+      value === "character_reply_count" &&
+      Array.isArray(record.subject_ids)
+    )
       values[id] = "character_reply_list";
     else values[id] = typeof value === "boolean" ? value : String(value ?? "");
   }
@@ -125,8 +129,12 @@ export function payloadFor(
         delete payload[key];
     }
     payload.subject_label = payload.subject_id;
-    if (payload.metric === "character_reply_list") {
-      payload.metric = "character_reply_count";
+    if (
+      payload.metric === "character_reply_list" ||
+      payload.metric === "achievement_all"
+    ) {
+      if (payload.metric === "character_reply_list")
+        payload.metric = "character_reply_count";
       payload.target = Array.isArray(payload.subject_ids)
         ? payload.subject_ids.length
         : 0;
