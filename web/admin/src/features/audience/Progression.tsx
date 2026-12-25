@@ -282,10 +282,19 @@ export function Progression() {
       );
     });
   const report = (cause: unknown, group?: Group) => {
-    const message = cause instanceof Error ? cause.message : String(cause);
+    const message =
+      cause instanceof ApiError && cause.code === "achievement_cycle"
+        ? t("progression.cycle")
+        : cause instanceof ApiError && cause.code === "achievement_dependency"
+          ? t("progression.dependency") + " " + cause.message
+          : cause instanceof Error
+            ? cause.message
+            : String(cause);
     setError(message);
     if (cause instanceof ApiError && group) {
       const fields: Record<string, string> = {};
+      if (cause.code === "achievement_cycle")
+        fields["progression-achievement-subjects"] = message;
       for (const [field, key] of Object.entries(fieldMap[group]))
         if (cause.fields[key])
           fields[
@@ -571,6 +580,8 @@ export function Progression() {
       void statusResource.refresh();
     }
   };
+  const collection =
+    values["progression-achievement-metric"] === "achievement_all";
   const replyList =
     values["progression-achievement-metric"] === "character_reply_list";
   const replyMetric =
@@ -593,6 +604,14 @@ export function Progression() {
         rule?.name || revision.rule_id,
         "× " + revision.target,
       ]
+        .filter(Boolean)
+        .join(" · ");
+    }
+    if (revision.metric === "achievement_all") {
+      const names = revision.subject_ids?.map(
+        (id) => allAchievements.find((item) => item.id === id)?.name || id,
+      );
+      return [t("progression.collection"), names?.join(", ")]
         .filter(Boolean)
         .join(" · ");
     }
@@ -816,9 +835,10 @@ export function Progression() {
         achievementsEmpty={!filtered.length}
         condition={condition({
           metric: String(values["progression-achievement-metric"]),
-          subject_ids: replyList
-            ? (values["progression-achievement-subjects"] as string[])
-            : undefined,
+          subject_ids:
+            collection || replyList
+              ? (values["progression-achievement-subjects"] as string[])
+              : undefined,
           response_type: String(
             values["progression-achievement-response_type"] || "",
           ),
@@ -843,35 +863,54 @@ export function Progression() {
         }
         failed={failed}
         subjectOptions={
-          replyMetric
-            ? characters.map(({ id, label }) => ({ id, label }))
-            : ((String(values["progression-achievement-metric"]) ===
-              "award_count"
-                ? awards.data?.awards
-                : commands.data?.commands
-              )?.map((item) => ({
-                id: item.id,
-                label:
-                  (String(values["progression-achievement-metric"]) ===
-                  "award_count"
-                    ? item.name
-                    : `!${item.trigger || item.id}`) || item.id,
-              })) ?? [])
+          collection
+            ? allAchievements
+                .filter((item) => item.id !== achievement.id)
+                .map((item) => ({
+                  id: item.id,
+                  label: [
+                    item.name,
+                    item.id,
+                    item.secret && t("progression.filterSecret"),
+                    !item.enabled && t("progression.filterDisabled"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                }))
+            : replyMetric
+              ? characters.map(({ id, label }) => ({ id, label }))
+              : ((String(values["progression-achievement-metric"]) ===
+                "award_count"
+                  ? awards.data?.awards
+                  : commands.data?.commands
+                )?.map((item) => ({
+                  id: item.id,
+                  label:
+                    (String(values["progression-achievement-metric"]) ===
+                    "award_count"
+                      ? item.name
+                      : `!${item.trigger || item.id}`) || item.id,
+                })) ?? [])
         }
         subjectLoading={
-          replyMetric
-            ? !runtime.config && !runtime.configError
-            : awards.loading ||
-              commands.loading ||
-              (!awards.data && !awards.error) ||
-              (!commands.data && !commands.error)
+          collection
+            ? achievements.loading
+            : replyMetric
+              ? !runtime.config && !runtime.configError
+              : awards.loading ||
+                commands.loading ||
+                (!awards.data && !awards.error) ||
+                (!commands.data && !commands.error)
         }
         subjectError={
-          replyMetric
-            ? !!runtime.configError
-            : !!(awards.error || commands.error)
+          collection
+            ? !!achievements.error
+            : replyMetric
+              ? !!runtime.configError
+              : !!(awards.error || commands.error)
         }
         retrySubjects={() => {
+          if (collection) return void achievements.refresh();
           if (replyMetric) {
             void runtime.refreshConfig().catch(() => undefined);
             return;

@@ -135,19 +135,8 @@ func (s *Store) reconcileProgressionBatch(ctx context.Context, batchSize int, no
 		if ctx.Err() != nil {
 			return false, nil
 		}
-		for _, metric := range []ProgressionMetric{
-			ProgressionMetricMessageCount,
-			ProgressionMetricXP,
-			ProgressionMetricAwardCount,
-			ProgressionMetricCommandCount,
-			ProgressionMetricSessionCount,
-			ProgressionMetricCharacterReplyCount,
-			ProgressionMetricAIResponseCount,
-			ProgressionMetricContractWinCount,
-		} {
-			if _, err := s.evaluateProgressionLocked(tx, ProgressionEvaluationInput{ViewerID: viewerID, CauseMetric: metric, Backfilled: true, Now: now}); err != nil {
-				return false, errors.Errorf("evaluate progression reconciliation viewer: %w", err)
-			}
+		if err := s.backfillProgressionLocked(tx, viewerID, now); err != nil {
+			return false, err
 		}
 	}
 	if _, err := tx.Exec(`UPDATE progression_reconciliation SET last_viewer_id = ?, status = 'running', updated_at = ? WHERE id = 1`, viewerIDs[len(viewerIDs)-1], formatTime(now)); err != nil {

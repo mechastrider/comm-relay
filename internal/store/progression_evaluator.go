@@ -89,6 +89,11 @@ func (s *Store) EvaluateProgression(input ProgressionEvaluationInput) (Progressi
 	if err != nil {
 		return ProgressionEvaluationResult{}, err
 	}
+	if input.Backfilled {
+		if err := evaluateCollections(tx, input, sql.NullString{}, &result); err != nil {
+			return ProgressionEvaluationResult{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return ProgressionEvaluationResult{}, errors.Errorf("commit progression evaluation: %w", err)
 	}
@@ -215,6 +220,11 @@ func (s *Store) evaluateProgressionLocked(tx *sql.Tx, input ProgressionEvaluatio
 	if err := rows.Err(); err != nil {
 		return ProgressionEvaluationResult{}, errors.Errorf("iterate affected progression rules: %w", err)
 	}
+	if len(result.Unlocks) > 0 && !input.Backfilled {
+		if err := evaluateCollections(tx, input, unlockSessionID, &result); err != nil {
+			return ProgressionEvaluationResult{}, err
+		}
+	}
 	return result, nil
 }
 
@@ -236,4 +246,26 @@ func insertAchievementUnlock(q execQuerier, unlock AchievementUnlock, sessionID 
 		return false, errors.Errorf("count evaluated achievement unlock: %w", err)
 	}
 	return count != 0, nil
+}
+
+// Reconcile the graph once after all primary metrics, including merges that
+// combine existing unlocks without inserting any new primary unlock.
+func (s *Store) backfillProgressionLocked(tx *sql.Tx, viewerID string, now time.Time) error {
+	input := ProgressionEvaluationInput{ViewerID: viewerID, Backfilled: true, Now: now}
+	for _, metric := range []ProgressionMetric{
+		ProgressionMetricMessageCount,
+		ProgressionMetricXP,
+		ProgressionMetricAwardCount,
+		ProgressionMetricCommandCount,
+		ProgressionMetricSessionCount,
+		ProgressionMetricCharacterReplyCount,
+		ProgressionMetricAIResponseCount,
+		ProgressionMetricContractWinCount,
+	} {
+		input.CauseMetric = metric
+		if _, err := s.evaluateProgressionLocked(tx, input); err != nil {
+			return errors.Errorf("backfill viewer progression: %w", err)
+		}
+	}
+	return evaluateCollections(tx, input, sql.NullString{}, &ProgressionEvaluationResult{})
 }

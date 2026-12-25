@@ -184,6 +184,12 @@ func dependencies(v any) []key {
 		return deps
 	case *achievement:
 		switch x.Metric {
+		case store.ProgressionMetricAchievementAll:
+			var deps []key
+			for _, id := range x.SubjectIDs {
+				deps = append(deps, key{"achievements", id})
+			}
+			return deps
 		case store.ProgressionMetricAIResponseCount:
 			var deps []key
 			if x.CharacterID != "" {
@@ -425,8 +431,16 @@ func checkTriggers(ai config.AIMessages, c store.Command) error {
 func bytesOf(v any) []byte { b, _ := json.MarshalIndent(v, "", "  "); return append(b, '\n') }
 
 func persistAchievement(db *store.Store, ai config.AIMessages, x *achievement, exists bool) error {
-	if err := x.ValidateCatalog(ai); err != nil {
+	change, err := prepareAchievement(db, ai, x, exists)
+	if err != nil {
 		return err
+	}
+	return db.SaveAchievements([]store.AchievementChange{change})
+}
+
+func prepareAchievement(db *store.Store, ai config.AIMessages, x *achievement, exists bool) (store.AchievementChange, error) {
+	if err := x.ValidateCatalog(ai); err != nil {
+		return store.AchievementChange{}, err
 	}
 	input := store.CreateAchievementInput{ReactionFilter: x.ReactionFilter, IconAsset: x.IconAsset, ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectIDs: x.SubjectIDs, SubjectID: x.SubjectID, Target: x.Target}
 	if x.SubjectID != "" {
@@ -441,21 +455,16 @@ func persistAchievement(db *store.Store, ai config.AIMessages, x *achievement, e
 		case store.ProgressionMetricAwardCount:
 			a, err := db.GetAward(x.SubjectID)
 			if err != nil {
-				return err
+				return store.AchievementChange{}, err
 			}
 			input.SubjectLabel = a.Name
 		case store.ProgressionMetricCommandCount:
 			c, err := db.GetCommand(x.SubjectID)
 			if err != nil {
-				return err
+				return store.AchievementChange{}, err
 			}
 			input.SubjectLabel = c.Trigger
 		}
 	}
-	if exists {
-		_, err := db.UpdateAchievement(input)
-		return err
-	}
-	_, err := db.CreateAchievement(input)
-	return err
+	return store.AchievementChange{Input: input, Create: !exists}, nil
 }
