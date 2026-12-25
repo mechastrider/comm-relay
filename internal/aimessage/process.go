@@ -97,6 +97,8 @@ func (s *Service) finish(ctx context.Context, id, state, code string) {
 			cause := "moderation"
 			if code == "denylist" {
 				cause = code
+				j.ModerationStage = code
+				j.Decision, j.ReasonCode, j.Reason = "reject", code, "Matched the operator denylist."
 			}
 			logRejection(ctx, j, cause)
 		}

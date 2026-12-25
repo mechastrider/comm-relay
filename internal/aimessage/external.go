@@ -127,7 +127,7 @@ func (s *Service) OperatorFeedback() map[string]any {
 	hints := map[string]any{}
 	waiting := 0
 	for _, j := range s.jobs {
-		if j.Streamer && (j.State == "rejected" || j.State == "failed" || j.State == "canceled" || j.State == "review_pending") && (last == nil || j.UpdatedAt.After(last.UpdatedAt)) {
+		if j.Streamer && (last == nil || j.CreatedAt.After(last.CreatedAt) || (j.CreatedAt.Equal(last.CreatedAt) && j.ID > last.ID)) {
 			last = j
 		}
 		if !j.Streamer && !terminal(j.State) && rank(j) <= 4 {
@@ -143,7 +143,7 @@ func (s *Service) OperatorFeedback() map[string]any {
 		}
 	}
 	out := map[string]any{"hints": hints, "active": s.voice.holding, "waiting": waiting, "warning": s.waitWarningLocked()}
-	if last != nil {
+	if last != nil && (last.State == "rejected" || last.State == "failed" || last.State == "canceled" || last.State == "review_pending") {
 		out["notice"] = map[string]any{"id": last.ID, "revision": last.Revision, "state": last.State, "stage": last.ModerationStage, "reason": last.Reason, "code": last.ErrorCode, "character": last.CharacterName, "target": last.TargetID}
 	}
 	return out

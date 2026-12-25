@@ -193,12 +193,14 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 	}
 	for _, word := range c.AIMessages.Denylist {
 		if strings.Contains(unaccented(text+" "+p.DisplayText+" "+p.SpokenText()), unaccented(word)) {
+			stage = "denylist"
 			p.InputDecision, p.ReasonCode, p.Reason = "reject", "denylist", ""
+			break
 		}
 	}
 	result.Prepared = p
+	result.Stage = stage
 	if checkOnly {
-		result.Stage = stage
 		return result, nil
 	}
 	if p.InputDecision == "allow" {

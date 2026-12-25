@@ -132,3 +132,75 @@ func TestDialogueParallelAndNoLostViewerReply(t *testing.T) {
 	s.dispatchNextLocked(ctx)
 	require.Equal(t, "dispatched", s.jobs[viewer.ID].State)
 }
+
+func TestOperatorFeedbackTracksNewestAddressAndViewerWait(t *testing.T) {
+	s, _, _ := fixture(t)
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	s.jobs["old"] = &Job{ID: "old", Streamer: true, State: "failed", CreatedAt: now.Add(-time.Minute), UpdatedAt: now.Add(time.Second)}
+	require.Contains(t, s.OperatorFeedback(), "notice")
+	current := &Job{ID: "new", Streamer: true, CreatedAt: now}
+	s.jobs["new"] = current
+	for _, state := range []string{"queued", "preparing", "synthesizing", "dispatched"} {
+		current.State = state
+		require.NotContains(t, s.OperatorFeedback(), "notice", state)
+	}
+	current.State = "review_pending"
+	s.jobs["viewer"] = &Job{Kind: "character_reply", State: "queued", CreatedAt: now.Add(-31 * time.Second)}
+	s.jobs["trigger"] = &Job{State: "dispatched", Platform: "twitch", MessageID: "abc", CharacterName: "Jake", Keyword: &config.KeywordRule{ID: "r"}, Candidates: []KeywordCandidate{{RuleID: "r", Name: "Greeting", Ranges: [][2]int{{3, 6}}}}}
+	info := s.OperatorFeedback()
+	require.Equal(t, "new", info["notice"].(map[string]any)["id"])
+	require.Equal(t, 1, info["waiting"])
+	require.Equal(t, true, info["warning"])
+	require.Equal(t, map[string]any{"twitch\x00abc": map[string]any{"label": "Jake · Greeting", "ranges": [][2]int{{3, 6}}}}, info["hints"])
+}
+
+func TestGeneratedDenylistStageInHistoryAndPreview(t *testing.T) {
+	s, cfg, _ := fixture(t)
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error { c.AIMessages.Denylist = []string{"миллио́на"}; return nil }))
+	ctx := t.Context()
+	s.Sync(ctx)
+	mockProvider(t, s, "allow")
+	preview, err := s.PreviewMode(ctx, "jake", "Hello", "moderation", "")
+	require.NoError(t, err)
+	require.Equal(t, "denylist", preview.Stage)
+	require.Equal(t, "reject", preview.Prepared.InputDecision)
+	mockProvider(t, s, "allow")
+	j, err := s.Admit(ctx, "twitch", "a", "viewer", "Viewer", "Hello")
+	require.NoError(t, err)
+	s.process(ctx, j.ID)
+	saved := s.List(ctx, "", "", 10).Items[0]
+	require.Equal(t, "denylist", saved.ModerationStage)
+	require.Equal(t, "reject", saved.Decision)
+	require.Equal(t, "rejected", saved.State)
+}
+
+func TestPlaybackReconnectTimeoutAndEstimatedDuration(t *testing.T) {
+	s, _, _ := fixture(t)
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	j := &Job{ID: "a", Streamer: true, AudioDurationMS: 2000, State: "dispatched"}
+	s.jobs[j.ID] = j
+	s.Player("obs", "register", "")
+	s.Player("monitor", "register", "")
+	s.trackLocked(j)
+	s.Player("obs", "started", j.ID)
+	s.Player("obs", "off", "")
+	s.Player("obs", "register", "")
+	s.Player("obs", "ended", j.ID)
+	require.Equal(t, map[any]bool{"monitor": false}, s.voice.playing.awaiting)
+	now = s.voice.playing.ends
+	s.updateVoiceLocked()
+	require.Empty(t, s.voice.playing.id)
+	require.False(t, s.voice.holding)
+	s.Player("obs", "off", "")
+	s.Player("monitor", "off", "")
+	s.trackLocked(j)
+	now = now.Add(1999 * time.Millisecond)
+	s.updateVoiceLocked()
+	require.Equal(t, j.ID, s.voice.playing.id)
+	now = now.Add(time.Millisecond)
+	s.updateVoiceLocked()
+	require.Empty(t, s.voice.playing.id)
+	require.Equal(t, now.Add(3*time.Second), s.voice.until)
+}
