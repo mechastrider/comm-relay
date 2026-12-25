@@ -126,7 +126,7 @@ func (s *Service) addRecordings(q *RecordingQueue, req RecordingCommand) error {
 				}
 				found = true
 				t, err := s.sceneTake(c, line)
-				if err == nil && req.Action == "missing" && line.Take == t.signature && line.Audio != "" && overlayassets.FileExists(s.dir, line.Audio) {
+				if req.Action == "missing" && (err != nil || line.Take == t.signature && overlayassets.FileExists(s.dir, line.Audio)) {
 					continue
 				}
 				input := recordingInput(c, line, t)

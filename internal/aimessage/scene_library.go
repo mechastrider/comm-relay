@@ -19,12 +19,14 @@ import (
 
 // SceneLibrary carries an optimistic revision and current recording availability.
 type SceneLibrary struct {
-	EditRevision  string             `json:"edit_revision,omitempty"`
-	MergeRevision string             `json:"merge_revision,omitempty"`
-	Episodes      []config.Episode   `json:"episodes"`
-	Policy        config.ScenePolicy `json:"policy"`
-	Revision      string             `json:"revision"`
-	Ready         map[string]bool    `json:"ready,omitempty"`
+	EditRevision  string                 `json:"edit_revision,omitempty"`
+	MergeRevision string                 `json:"merge_revision,omitempty"`
+	Episodes      []config.Episode       `json:"episodes"`
+	Policy        config.ScenePolicy     `json:"policy"`
+	Revision      string                 `json:"revision"`
+	Sounds        map[string]SoundStatus `json:"sounds,omitempty"`
+	Portraits     map[string]string      `json:"portraits,omitempty"`
+	Ready         map[string]bool        `json:"ready,omitempty"`
 }
 
 func fingerprint(v any) string {
@@ -42,7 +44,7 @@ func library(c config.AIMessages) SceneLibrary {
 	for _, e := range authored.Episodes {
 		for _, sc := range e.Scenes {
 			for i := range sc.Cues {
-				sc.Cues[i].Audio, sc.Cues[i].Take = "", ""
+				sc.Cues[i].Audio, sc.Cues[i].Take, sc.Cues[i].Inputs = "", "", config.TakeInputs{}
 			}
 		}
 	}
@@ -64,12 +66,26 @@ func (s *Service) SceneLibrary() SceneLibrary {
 	c := s.cfg.Snapshot().AIMessages
 	l := library(c)
 	l.Ready = map[string]bool{}
+	l.Sounds = map[string]SoundStatus{}
+	l.Portraits = map[string]string{}
+	for _, ch := range c.Characters {
+		for _, im := range ch.Images {
+			if im.Asset == "" && im.CommandID != "" {
+				if p, err := s.resolve(ch, im); err == nil {
+					l.Portraits[im.CommandID] = p.ImageAsset
+				}
+			}
+		}
+	}
 	for _, e := range l.Episodes {
 		for _, sc := range e.Scenes {
 			for _, q := range sc.Cues {
 				if q.Kind == "line" {
 					t, err := s.sceneTake(c, q)
-					l.Ready[q.ID] = err == nil && t.signature == q.Take && q.Audio != "" && overlayassets.FileExists(s.dir, q.Audio)
+					sound := SoundStatus{Available: overlayassets.FileExists(s.dir, q.Audio), Expected: t.signature, Portrait: err == nil}
+					sound.Compatible = sound.Available && sound.Expected != "" && sound.Expected == q.Take
+					l.Sounds[q.ID] = sound
+					l.Ready[q.ID] = sound.Compatible && sound.Portrait
 				}
 			}
 		}
@@ -97,7 +113,7 @@ func (s *Service) SaveScenes(l SceneLibrary) error {
 				for _, sc := range e.Scenes {
 					for i, q := range sc.Cues {
 						if old, ok := media[q.ID]; ok && q.Kind == "line" {
-							sc.Cues[i].Audio, sc.Cues[i].Take = old.Audio, old.Take
+							sc.Cues[i].Audio, sc.Cues[i].Take, sc.Cues[i].Inputs = old.Audio, old.Take, old.Inputs
 						}
 					}
 				}
@@ -121,7 +137,16 @@ func (s *Service) SaveScenes(l SceneLibrary) error {
 	return err
 }
 
+// SoundStatus separates recording compatibility from visual readiness.
+type SoundStatus struct {
+	Available  bool   `json:"available"`
+	Compatible bool   `json:"compatible"`
+	Portrait   bool   `json:"portrait"`
+	Expected   string `json:"expected"`
+}
+
 type take struct {
+	inputs                    config.TakeInputs
 	presentation              Presentation
 	name, delivery, signature string
 	duration                  time.Duration
@@ -136,15 +161,14 @@ func (s *Service) sceneTake(c config.AIMessages, q config.Cue) (take, error) {
 			if im.ID != q.Image {
 				continue
 			}
-			p, err := s.resolve(ch, im)
-			if err != nil {
-				return take{}, err
-			}
 			delivery := im.Delivery
 			if delivery == "" {
 				delivery = ch.DefaultDelivery
 			}
-			return take{presentation: p, name: ch.Label, delivery: delivery, signature: fingerprint([]string{ch.ID, im.ID, q.Text, p.VoiceID, delivery})}, nil
+			voice := imageVoice(ch, im)
+			inputs := config.TakeInputs{Character: ch.ID, Text: q.Text, Voice: voice, Delivery: delivery, Image: im.ID}
+			p, err := s.resolve(ch, im)
+			return take{inputs: inputs, presentation: p, name: ch.Label, delivery: delivery, signature: fingerprint([]string{ch.ID, q.Text, voice, delivery})}, err
 		}
 	}
 	return take{}, ErrInvalid
@@ -209,7 +233,7 @@ func (s *Service) recordTake(ctx context.Context, c config.AIMessages, q config.
 		if line == nil {
 			return ErrConflict
 		}
-		line.Audio, line.Take = name, t.signature
+		line.Audio, line.Take, line.Inputs = name, t.signature, t.inputs
 		return nil
 	})
 	if err != nil {
@@ -226,19 +250,53 @@ func (s *Service) loadTake(c config.AIMessages, q config.Cue) (take, error) {
 	if err != nil || q.Take != t.signature || !config.ValidOverlayAssetName(q.Audio) {
 		return take{}, ErrInvalid
 	}
-	f, err := os.Open(filepath.Join(s.dir, q.Audio))
+	t.duration, err = s.takeDuration(q.Audio)
+	return t, err
+}
+
+func (s *Service) takeDuration(name string) (time.Duration, error) {
+	if !config.ValidOverlayAssetName(name) {
+		return 0, ErrInvalid
+	}
+	f, err := os.Open(filepath.Join(s.dir, name))
 	if err != nil {
-		return take{}, ErrInvalid
+		return 0, ErrInvalid
 	}
 	defer func() { _ = f.Close() }()
 	data, err := overlayassets.ReadLimited(f, overlayassets.MaxAlertSoundBytes)
 	if err != nil {
-		return take{}, ErrInvalid
+		return 0, ErrInvalid
 	}
 	seconds, err := overlayassets.AudioDurationSeconds(data)
 	if err != nil || seconds <= 0 || seconds > 600 {
-		return take{}, ErrInvalid
+		return 0, ErrInvalid
 	}
-	t.duration = time.Duration(seconds * float64(time.Second))
-	return t, nil
+	return time.Duration(seconds * float64(time.Second)), nil
+}
+
+// AcceptTake binds an auditioned recording to the current line without synthesis.
+func (s *Service) AcceptTake(id, revision, expected string) error {
+	err := s.cfg.Mutate(func(c *config.Config) error {
+		ai := c.AIMessages
+		if library(ai).Revision != revision {
+			return ErrConflict
+		}
+		line := findLine(ai, id)
+		if line == nil {
+			return ErrInvalid
+		}
+		t, _ := s.sceneTake(ai, *line)
+		if t.signature == "" || t.signature != expected || line.Take == expected {
+			return ErrConflict
+		}
+		if _, err := s.takeDuration(line.Audio); err != nil {
+			return err
+		}
+		line.Take, line.Inputs = t.signature, t.inputs
+		return nil
+	})
+	if err == nil {
+		s.invalidateRecordings()
+	}
+	return err
 }

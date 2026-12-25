@@ -29,17 +29,28 @@ type Scene struct {
 	Cues        []Cue             `json:"cues"`
 }
 
+// TakeInputs records the last generated or explicitly accepted sound settings.
+// Image is provenance only and does not participate in audio compatibility.
+type TakeInputs struct {
+	Character string `json:"character"`
+	Text      string `json:"text"`
+	Voice     string `json:"voice_id"`
+	Delivery  string `json:"delivery"`
+	Image     string `json:"image"`
+}
+
 // Cue describes one ordered line, pause or operator checkpoint.
 type Cue struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	Character string `json:"character,omitempty"`
-	Image     string `json:"image,omitempty"`
-	Text      string `json:"text,omitempty"`
-	Hint      string `json:"hint,omitempty"`
-	Millis    int    `json:"millis,omitempty"`
-	Audio     string `json:"audio,omitempty"`
-	Take      string `json:"take,omitempty"`
+	ID        string     `json:"id"`
+	Kind      string     `json:"kind"`
+	Character string     `json:"character,omitempty"`
+	Image     string     `json:"image,omitempty"`
+	Text      string     `json:"text,omitempty"`
+	Hint      string     `json:"hint,omitempty"`
+	Millis    int        `json:"millis,omitempty"`
+	Audio     string     `json:"audio,omitempty"`
+	Inputs    TakeInputs `json:"take_inputs,omitzero"`
+	Take      string     `json:"take,omitempty"`
 }
 
 // ScenePolicy controls which notifications wait for playback to finish.
@@ -82,7 +93,7 @@ func (a AIMessages) ValidEpisodes() bool {
 				if !unique(q.ID) || len(q.Text) > 8000 || len(q.Hint) > 8000 {
 					return false
 				}
-				if q.Kind != "line" && (q.Audio != "" || q.Take != "") {
+				if len(q.Inputs.Text) > 8000 || q.Kind != "line" && (q.Audio != "" || q.Take != "" || q.Inputs != (TakeInputs{})) {
 					return false
 				}
 				switch q.Kind {

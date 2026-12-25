@@ -254,11 +254,16 @@ func (s *Service) ValidateConfig(c config.Config) error {
 	}
 	return nil
 }
-func (s *Service) resolve(ch config.AICharacter, im config.AIImage) (Presentation, error) {
+func imageVoice(ch config.AICharacter, im config.AIImage) string {
 	voice := ch.VoiceID
 	if im.VoiceID != "" {
 		voice = im.VoiceID
 	}
+	return voice
+}
+
+func (s *Service) resolve(ch config.AICharacter, im config.AIImage) (Presentation, error) {
+	voice := imageVoice(ch, im)
 	if im.Asset != "" {
 		if !overlayassets.FileExists(s.dir, im.Asset) {
 			return Presentation{}, ErrInvalid

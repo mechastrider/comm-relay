@@ -694,7 +694,7 @@ func TestEpisodePackRoundTrip(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(src.Paths.AssetsDir, "take.wav"), audio, 0600))
 	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
 		c.AIMessages.Characters = []config.AICharacter{{ID: "pilot", Label: "Pilot", VoiceID: "test", DefaultDelivery: "dry", Images: []config.AIImage{{ID: "dry", Asset: "pilot.png"}}}}
-		c.AIMessages.Episodes = []config.Episode{{ID: "first", Title: "First", Scenes: []config.Scene{{ID: "intro", Title: "Intro", ScriptOnly: []string{"pilot"}, Cast: map[string]string{"pilot": "secret"}, Cues: []config.Cue{{ID: "hello", Kind: "line", Text: "Hello", Character: "pilot", Image: "dry", Audio: "take.wav", Take: "signature"}}}}}}
+		c.AIMessages.Episodes = []config.Episode{{ID: "first", Title: "First", Scenes: []config.Scene{{ID: "intro", Title: "Intro", ScriptOnly: []string{"pilot"}, Cast: map[string]string{"pilot": "secret"}, Cues: []config.Cue{{ID: "hello", Kind: "line", Text: "Hello", Character: "pilot", Image: "dry", Audio: "take.wav", Take: "signature", Inputs: config.TakeInputs{Character: "pilot", Text: "Hello", Voice: "test", Delivery: "dry", Image: "dry"}}}}}}}
 		return nil
 	}))
 	o := Options{Action: "export", Dir: filepath.Join(t.TempDir(), "pack"), Sections: []string{"episodes"}}
@@ -707,6 +707,8 @@ func TestEpisodePackRoundTrip(t *testing.T) {
 	require.Equal(t, []string{"pilot"}, episodes[0].Scenes[0].ScriptOnly)
 	q := episodes[0].Scenes[0].Cues[0]
 	require.Equal(t, "hello", q.ID)
+	require.Equal(t, src.Config.Snapshot().AIMessages.Episodes[0].Scenes[0].Cues[0].Inputs, q.Inputs)
+	require.Equal(t, "signature", q.Take)
 	data, err := os.ReadFile(filepath.Join(dst.Paths.AssetsDir, q.Audio))
 	require.NoError(t, err)
 	require.Equal(t, audio, data)
