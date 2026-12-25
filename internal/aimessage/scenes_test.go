@@ -98,7 +98,9 @@ func TestSceneProviderReceivesSharedHistoryOnlyWhileOpen(t *testing.T) {
 		})}
 		j, err := s.AdmitInteraction(ctx, "twitch", id, viewer, viewer, id, "jake")
 		require.NoError(t, err)
+		s.Player("obs", "register", "")
 		s.process(ctx, j.ID)
+		s.Player("obs", "ended", j.ID)
 		require.Equal(t, "dispatched", s.jobs[j.ID].State)
 		// Check the context of every text request, including any optional verification.
 		calls := s.jobs[j.ID].Calls

@@ -117,6 +117,8 @@ func ValidReaction(kind string) bool {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
+	Moderation   ModerationSettings    `json:"moderation,omitzero"`
+	Dialogue     DialogueSettings      `json:"dialogue,omitzero"`
 	Episodes     []Episode             `json:"episodes,omitempty"`
 	ScenePolicy  ScenePolicy           `json:"scene_policy,omitzero"`
 	External     ExternalDialogue      `json:"external"`
@@ -167,6 +169,28 @@ func ValidAIEndpoint(raw string) bool {
 	return u.Scheme == "http" && (u.Hostname() == "localhost" || (ip != nil && ip.IsLoopback()))
 }
 
+// ModerationSettings are local to the operator profile.
+type ModerationSettings struct {
+	Profile string `json:"profile"`
+	Custom  string `json:"custom_instructions"`
+}
+
+// Effective preserves the standard profile for older configurations.
+func (m ModerationSettings) Effective() string {
+	if m.Profile == "" {
+		return "standard"
+	}
+	return m.Profile
+}
+
+// DialogueSettings controls live priority. Zero durations inherit defaults.
+type DialogueSettings struct {
+	Disabled   bool `json:"disabled"`
+	NoFollowup bool `json:"no_followup"`
+	Window     int  `json:"window_seconds"`
+	Warn       int  `json:"warn_seconds"`
+}
+
 // AIEnabled reports whether any speech-producing interaction is enabled.
 func (c Config) AIEnabled() bool {
 	return !c.AIMessages.Paused
@@ -175,6 +199,12 @@ func (c Config) AIEnabled() bool {
 func (c *Config) validateAI(fields FieldErrors) {
 	a := c.AIMessages
 	a.validateExternal(fields)
+	if !slices.Contains([]string{"standard", "family", "adult_no_obscenity", "custom"}, a.Moderation.Effective()) || utf8.RuneCountInString(a.Moderation.Custom) > 2000 {
+		fields["ai_messages.moderation"] = "Invalid moderation profile or instructions"
+	}
+	if a.Dialogue.Window < 0 || a.Dialogue.Window > 30 || a.Dialogue.Warn < 0 || a.Dialogue.Warn > 300 {
+		fields["ai_messages.dialogue"] = "Invalid dialogue timing"
+	}
 	a.validateDictionaries(fields)
 	if !a.ValidEpisodes() {
 		fields["ai_messages.episodes"] = "Invalid scene, cue or cast reference"

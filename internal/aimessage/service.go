@@ -25,6 +25,7 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
+	voice               dialogueQueue
 	show                performance
 	recordings          RecordingQueue
 	episodes            map[string]episodeMemory
@@ -346,7 +347,15 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			return Job{ID: previous, TargetID: target, State: "duplicate"}, err
 		}
 	}
-	if s.show.exclusive() || (s.show.Phase == "discussion" && !s.show.Viewers && kind == "character_reply" && !streamer) {
+	if s.voice.pending != nil {
+		observability.Default.RecordAIMessage("scene_closing")
+		return Job{}, decline(ErrUnavailable, "scene_closing", 0)
+	}
+	if s.show.Phase == "discussion" && !s.show.Viewers && kind == "character_reply" && !streamer {
+		observability.Default.RecordAIMessage("scene_viewers_disabled")
+		return Job{}, decline(ErrUnavailable, "scene_viewers_disabled", 0)
+	}
+	if s.show.exclusive() {
 		observability.Default.RecordAIMessage("scene_busy")
 		return Job{}, decline(ErrUnavailable, "scene_busy", 0)
 	}
@@ -402,6 +411,9 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		return Job{}, decline(ErrUnavailable, "provider_backoff", wait)
 	}
 	if state := s.readiness(c, target); state != "ready" {
+		if !streamer && state == "character_not_configured" && target != "" {
+			state = "character_unavailable"
+		}
 		return Job{}, decline(ErrUnavailable, state, 0)
 	}
 	if viewerID == "" {
@@ -427,6 +439,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			return Job{}, decline(ErrConflict, "global_interval", wait)
 		}
 	}
+	s.queue = slices.DeleteFunc(s.queue, func(id string) bool { return s.jobs[id] == nil || s.jobs[id].State != "queued" })
 	waiting := len(s.queue)
 	// An opportunistic reaction must never consume the last explicit request slot.
 	if waiting > 0 {
@@ -434,7 +447,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			waiting--
 		}
 	}
-	if waiting >= c.AIMessages.Limits.QueueCapacity {
+	if !c.AIMessages.Dialogue.Disabled && s.hostWaiting() {
+		waiting--
+	}
+	if waiting >= c.AIMessages.Limits.QueueCapacity && (!streamer || c.AIMessages.Dialogue.Disabled || s.hostWaiting()) {
 		observability.Default.RecordAIMessage("queue_full")
 		return Job{}, decline(ErrConflict, "queue_full", 0)
 	}
@@ -442,7 +458,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if messageID == "" {
 		sourceKey = "ephemeral:" + uuid.NewString()
 	}
-	job := &Job{Streamer: streamer, Candidates: candidates, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
+	job := &Job{ModerationProfile: c.AIMessages.Moderation.Effective(), Streamer: streamer, Candidates: candidates, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
 	for _, ch := range c.AIMessages.Characters {
 		if ch.ID == target {
 			sessionID, err := s.db.CurrentSessionID()
@@ -480,9 +496,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		job.ViewerContext = context
 	}
 	for _, word := range c.AIMessages.Denylist {
-		if strings.Contains(strings.ToLower(text), strings.ToLower(word)) {
+		if strings.Contains(unaccented(text), unaccented(word)) {
 			job.State = "rejected"
 			job.Decision = "reject"
+			job.ModerationStage = "denylist"
 			job.ReasonCode = "denylist"
 			job.Reason = "Matched the operator denylist."
 			break
@@ -513,6 +530,9 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if job.State == "queued" {
 		if streamer {
 			s.enqueueStreamer(job.ID)
+		} else if !c.AIMessages.Dialogue.Disabled {
+			s.queue = append(s.queue, job.ID)
+			s.sortPendingLocked()
 		} else if len(candidates) == 0 && waiting < len(s.queue) {
 			s.queue = slices.Insert(s.queue, waiting, job.ID)
 		} else {
@@ -530,6 +550,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if job.State == "rejected" {
 		logRejection(ctx, job, "denylist")
 		observability.Default.RecordAIMessage("rejected")
+	}
+	if streamer {
+		s.voice.until = time.Time{}
+		s.updateVoiceLocked()
 	}
 	return cloneJob(job), nil
 }
@@ -569,6 +593,13 @@ func (s *Service) cancelLocked(ctx context.Context, reason string) {
 	if s.cancel != nil && (s.active != "recording" || !strings.HasPrefix(reason, "scene_")) {
 		s.cancel()
 	}
+	if s.voice.cancelHost != nil {
+		s.voice.cancelHost()
+	}
+	s.voice.pending = nil
+	s.voice.transitionFailed = false
+	s.voice.playing = playback{}
+	s.voice.until = time.Time{}
 	s.queue = nil
 	for _, job := range s.jobs {
 		if !terminal(job.State) {
@@ -580,6 +611,7 @@ func (s *Service) cancelLocked(ctx context.Context, reason string) {
 		}
 	}
 	s.emit(map[string]any{"type": "ai_message_cancel", "all": true})
+	s.updateVoiceLocked()
 }
 
 // CancelAll invalidates pending work and stops AI playback only.
@@ -606,7 +638,7 @@ func (s *Service) emit(body any) {
 	}
 }
 
-// Run schedules one worker while keeping maintenance and cancellation responsive.
+// Run schedules live generation and background recording while keeping maintenance and cancellation responsive.
 func (s *Service) Run(ctx context.Context) error {
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
@@ -623,29 +655,16 @@ func (s *Service) Run(ctx context.Context) error {
 		case <-ticker.C:
 			s.mu.Lock()
 			s.syncLocked(ctx)
+			s.updateVoiceLocked()
 			s.expireLocked(ctx)
-			if s.active == "" && s.paused == "" && !s.now().Before(s.backoff) && len(s.queue) > 0 {
-				id := s.queue[0]
-				s.queue = s.queue[1:]
-				job := s.jobs[id]
-				if job != nil && !terminal(job.State) {
-					workCtx, cancel := context.WithDeadline(ctx, job.ExpiresAt)
-					s.active = id
-					s.cancel = cancel
-					s.workers.Add(1)
-					go func() {
-						defer s.workers.Done()
-						defer cancel()
-						s.process(workCtx, id)
-						s.mu.Lock()
-						s.active = ""
-						s.cancel = nil
-						s.mu.Unlock()
-					}()
-				}
-			}
+			publish := s.dispatchNextLocked(ctx)
+			s.finishTransitionLocked(ctx)
+			s.scheduleLocked(ctx)
 			s.startRecordingLocked(ctx)
 			s.mu.Unlock()
+			if publish != nil {
+				publish()
+			}
 		}
 	}
 }
@@ -661,6 +680,9 @@ func (s *Service) expireLocked(ctx context.Context) {
 		}
 		if !now.Before(deadline) {
 			j.State = "expired"
+			if s.voice.hostID == j.ID && s.voice.cancelHost != nil {
+				s.voice.cancelHost()
+			}
 			if s.active == j.ID && s.cancel != nil {
 				s.cancel()
 			}

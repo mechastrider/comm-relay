@@ -139,6 +139,8 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 				incoming.AIMessages.Characters = submitted.AIMessages.Characters
 				mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
 			case "speech":
+				incoming.AIMessages.Moderation = submitted.AIMessages.Moderation
+				incoming.AIMessages.Dialogue = submitted.AIMessages.Dialogue
 				incoming.AIMessages.SecondaryCheck = submitted.AIMessages.SecondaryCheck
 				incoming.AIMessages.External = submitted.AIMessages.External
 				incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext

@@ -87,6 +87,7 @@ func (h aiMessagesHandler) registerScenes(mux *http.ServeMux) {
 		}
 		var req struct {
 			ID       string `json:"id"`
+			Mode     string `json:"mode"`
 			Action   string `json:"action"`
 			Revision uint64 `json:"revision"`
 		}
@@ -94,7 +95,7 @@ func (h aiMessagesHandler) registerScenes(mux *http.ServeMux) {
 			writeError(w, 400, "Invalid action")
 			return
 		}
-		if err := h.service.ControlScene(r.Context(), req.Action, req.ID, req.Revision); err != nil {
+		if err := h.service.Transition(r.Context(), req.Action, req.ID, req.Revision, req.Mode); err != nil {
 			aiError(w, r, err)
 			return
 		}

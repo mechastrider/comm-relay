@@ -19,6 +19,7 @@ import (
 
 // PreviewResult is private rehearsal output, never a production job or asset.
 type PreviewResult struct {
+	Stage           string       `json:"stage,omitempty"`
 	Prepared        Prepared     `json:"prepared"`
 	Presentation    Presentation `json:"presentation"`
 	Audio           []byte       `json:"audio,omitempty"`
@@ -95,6 +96,10 @@ func (s *Service) PreviewKeywords(ctx context.Context, text string, rules []conf
 
 func (s *Service) preview(ctx context.Context, characterID, image string, request Utterance) (result PreviewResult, failure error) {
 	kind, text := request.Kind, request.Text
+	checkOnly := kind == "moderation"
+	if checkOnly {
+		kind = "character_reply"
+	}
 	if kind == "" {
 		kind = "character_reply"
 	}
@@ -139,6 +144,9 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 		return result, err
 	}
 	for i, provider := range []config.AIProvider{c.AIMessages.LLM, c.AIMessages.TTS} {
+		if checkOnly && i == 1 {
+			continue
+		}
 		if s.provider.key(provider, i == 1) == "" {
 			return result, &ProviderError{Code: "missing_key"}
 		}
@@ -184,11 +192,15 @@ func (s *Service) preview(ctx context.Context, characterID, image string, reques
 		}
 	}
 	for _, word := range c.AIMessages.Denylist {
-		if strings.Contains(strings.ToLower(text+" "+p.DisplayText+" "+p.SpokenText()), strings.ToLower(word)) {
+		if strings.Contains(unaccented(text+" "+p.DisplayText+" "+p.SpokenText()), unaccented(word)) {
 			p.InputDecision, p.ReasonCode, p.Reason = "reject", "denylist", ""
 		}
 	}
 	result.Prepared = p
+	if checkOnly {
+		result.Stage = stage
+		return result, nil
+	}
 	if p.InputDecision == "allow" {
 		if ctx.Err() != nil || revision != configRevision(s.cfg.Snapshot()) {
 			return PreviewResult{}, ErrConflict
@@ -256,7 +268,7 @@ func (s *Service) reservePreview(ctx context.Context, revision string) (context.
 		s.mu.Unlock()
 		return ctx, nil, ErrConflict
 	}
-	if s.active != "" || len(s.queue) > 0 {
+	if s.voice.hostID != "" || s.active != "" || len(s.queue) > 0 {
 		s.mu.Unlock()
 		return ctx, nil, ErrConflict
 	}

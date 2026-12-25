@@ -84,6 +84,7 @@ func (h *externalHandler) control(w http.ResponseWriter, r *http.Request) {
 			out["key_saved"] = err == nil && key != ""
 		}
 	}
+	out["operator"] = h.opts.AIMessages.OperatorFeedback()
 	out["state"], out["scene"], _ = h.opts.AIMessages.ExternalState(in.Paused)
 	h.mu.Lock()
 	out["scene_rejections"] = h.sceneRejections
@@ -183,6 +184,8 @@ func (h *externalHandler) address(w http.ResponseWriter, r *http.Request, reject
 			status = 429
 		case "character_not_configured":
 			code = "character_unavailable"
+		case "scene_closing":
+			code = "scene_busy"
 		case "request_conflict", "character_unavailable", "paused", "scene_busy":
 		default:
 			status = 503

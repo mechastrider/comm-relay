@@ -22,6 +22,7 @@ const ClientSendBuffer = 64
 
 // Hub broadcasts chat events to connected WebSocket clients.
 type Hub struct {
+	player      func(any, string, string)
 	staging     bool
 	deferred    [][]byte
 	mu          sync.Mutex
