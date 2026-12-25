@@ -130,3 +130,24 @@ The system SHALL require a choice to drain or cancel outstanding work on close, 
 #### Scenario: Recovery and isolation
 - **WHEN** a stale dock closes a scene after a new question arrived
 - **THEN** the action conflicts without losing the question and the dock refreshes counts before retry
+
+### Requirement: Recording compatibility
+A take SHALL match on character, exact text, resolved voice and delivery. A portrait-only edit with equivalent speech settings SHALL preserve audio.
+#### Scenario: Compatible visual edit
+- **WHEN** a portrait changes during or after recording without changing effective speech inputs
+- **THEN** the take remains usable and missing-only generation skips it
+- **AND** unavailable artwork blocks live presentation while preserving local audition
+#### Scenario: Accept a previous recording
+- **WHEN** an operator finishes listening to an outdated take and confirms the displayed differences
+- **THEN** keep the file and bind it to the current inputs without synthesis
+- **AND** reject stale revisions, changed targets and invalid files without replacing the take
+
+### Requirement: Script portrait selection
+The editor SHALL preview spoken cue portraits and support enlargement and keyboard selection from a searchable gallery.
+#### Scenario: Select a new emotion
+- **WHEN** an author searches by description or ID
+- **THEN** show matching images, current selection, delivery and recording compatibility when known
+- **AND** selection updates the draft and row thumbnail without paid work or public playback
+#### Scenario: Missing artwork
+- **WHEN** a portrait cannot load
+- **THEN** show a placeholder and allow the author to select a replacement
