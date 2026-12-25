@@ -126,7 +126,7 @@ func (s *Service) addRecordings(q *RecordingQueue, req RecordingCommand) error {
 				}
 				found = true
 				t, err := s.sceneTake(c, line)
-				if err == nil && req.Action == "missing" && line.Take == t.signature && line.Audio != "" && overlayassets.FileExists(s.dir, line.Audio) {
+				if req.Action == "missing" && (err != nil || line.Take == t.signature && overlayassets.FileExists(s.dir, line.Audio)) {
 					continue
 				}
 				input := recordingInput(c, line, t)
@@ -209,7 +209,7 @@ func (s *Service) ControlRecordings(ctx context.Context, req RecordingCommand) (
 }
 
 func (s *Service) startRecordingLocked(ctx context.Context) {
-	if s.active != "" || len(s.queue) > 0 || s.show.exclusive() || s.recordings.Paused || ctx.Err() != nil {
+	if s.voice.hostID != "" || s.active != "" || len(s.queue) > 0 || s.show.exclusive() || s.recordings.Paused || ctx.Err() != nil {
 		return
 	}
 	i := slices.IndexFunc(s.recordings.Items, func(item RecordingItem) bool { return item.State == "queued" })

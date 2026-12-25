@@ -164,3 +164,22 @@ func TestRecordingQueueLineFailureDoesNotPauseNext(t *testing.T) {
 	require.Equal(t, 1, *calls)
 	require.True(t, s.SceneLibrary().Ready["second"])
 }
+
+func TestRecordingQueueKeepsCompatiblePortraitEdit(t *testing.T) {
+	s := recordingFixture(t)
+	require.NoError(t, s.cfg.Mutate(func(c *config.Config) error {
+		ch := &c.AIMessages.Characters[0]
+		ch.Images = append(ch.Images, config.AIImage{ID: "other", Asset: "asset_test.png"})
+		return nil
+	}))
+	commandRecording(t, s, "single", "reply")
+	draft := s.SceneLibrary()
+	draft.Episodes[0].Scenes[0].Cues[1].Image = "other"
+	var saveErr error
+	s.speech = recordingSpeech(func() { saveErr = s.SaveScenes(draft) })
+	dispatchRecording(t, s)
+	require.NoError(t, saveErr)
+	l := s.SceneLibrary()
+	require.True(t, l.Ready["reply"])
+	require.Equal(t, "other", l.Episodes[0].Scenes[0].Cues[1].Image)
+}

@@ -95,6 +95,9 @@ const hints: Record<string, string[]> = {
     "rich.maxPerMessage",
   ],
   speech: [
+    "mod.title", "mod.profile", "mod.family", "mod.standard",
+    "mod.adult_no_obscenity", "mod.custom", "mod.actor", "mod.phrase", "mod.test",
+    "dlg.title", "dlg.disabled", "dlg.no_followup", "dlg.window_seconds", "dlg.warn_seconds",
     "ai.secondary", "ai.secondaryLabel", "Decisions",
     "ai.policy",
     "ai.context",

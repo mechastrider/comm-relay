@@ -13,18 +13,23 @@ import (
 
 // SceneStatus is private operator state. Only the current public line is broadcast.
 type SceneStatus struct {
-	Revision uint64   `json:"revision"`
-	ID       string   `json:"id"`
-	Phase    string   `json:"phase"`
-	Index    int      `json:"index"`
-	Count    int      `json:"count"`
-	Title    string   `json:"title"`
-	Kind     string   `json:"kind"`
-	NextKind string   `json:"next_kind"`
-	Current  string   `json:"current"`
-	Next     string   `json:"next"`
-	Cast     []string `json:"cast"`
-	Viewers  bool     `json:"viewers"`
+	Outstanding      int      `json:"outstanding"`
+	Reviews          int      `json:"reviews"`
+	Playback         int      `json:"playback"`
+	Transition       string   `json:"transition,omitempty"`
+	TransitionFailed bool     `json:"transition_failed,omitempty"`
+	Revision         uint64   `json:"revision"`
+	ID               string   `json:"id"`
+	Phase            string   `json:"phase"`
+	Index            int      `json:"index"`
+	Count            int      `json:"count"`
+	Title            string   `json:"title"`
+	Kind             string   `json:"kind"`
+	NextKind         string   `json:"next_kind"`
+	Current          string   `json:"current"`
+	Next             string   `json:"next"`
+	Cast             []string `json:"cast"`
+	Viewers          bool     `json:"viewers"`
 }
 
 type performance struct {
@@ -59,7 +64,49 @@ func (p *performance) exclusive() bool { return p.ID != "" && p.Phase != "discus
 func (s *Service) SceneStatus() SceneStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.show.SceneStatus
+	return s.statusLocked()
+}
+
+type transition struct{ action, id string }
+
+func (s *Service) statusLocked() SceneStatus {
+	st := s.show.SceneStatus
+	st.TransitionFailed = s.voice.transitionFailed
+	if tr := s.voice.pending; tr != nil {
+		st.Phase = "draining"
+		st.Transition = tr.action
+	}
+	for _, j := range s.jobs {
+		if terminal(j.State) {
+			continue
+		}
+		st.Outstanding++
+		if j.State == "review_pending" {
+			st.Reviews++
+		}
+		if j.State == "ready" {
+			st.Playback++
+		}
+	}
+	if s.voice.playing.id != "" {
+		st.Outstanding++
+		st.Playback++
+	}
+	return st
+}
+
+func (s *Service) finishTransitionLocked(ctx context.Context) {
+	tr := s.voice.pending
+	if tr == nil || s.statusLocked().Outstanding != 0 {
+		return
+	}
+	s.voice.pending = nil
+	if err := s.applySceneLocked(ctx, tr.action, tr.id); err != nil {
+		s.voice.transitionFailed = true
+		s.show.Revision++
+		clog.Warn(ctx, "Scene transition failed", "action", tr.action)
+	}
+
 }
 
 func (s *Service) prepareScene(id string, play bool) (performance, error) {
@@ -205,6 +252,55 @@ func (s *Service) seekCue(paused bool) {
 
 // ControlScene conditionally applies one operator action to the current cue.
 func (s *Service) ControlScene(ctx context.Context, action, id string, revision uint64) error {
+	return s.Transition(ctx, action, id, revision, "")
+}
+
+// Transition checks outstanding work and the operator revision under the same lock.
+func (s *Service) Transition(ctx context.Context, action, id string, revision uint64, mode string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if revision != s.show.Revision {
+		return ErrConflict
+	}
+	if tr := s.voice.pending; tr != nil {
+		switch mode {
+		case "back":
+			s.voice.pending = nil
+			s.show.Revision++
+			return nil
+		case "cancel":
+			action, id = tr.action, tr.id
+			s.voice.pending = nil
+		default:
+			return ErrConflict
+		}
+	}
+	s.voice.transitionFailed = false
+	if slices.Contains([]string{"close", "reset", "play", "open"}, action) && s.statusLocked().Outstanding > 0 {
+		switch mode {
+		case "wait":
+			if s.show.exclusive() || (action == "close" && s.show.ID == "") || (action == "reset" && s.show.Phase != "discussion") {
+				return ErrConflict
+			}
+			if action == "play" || action == "open" {
+				if _, err := s.prepareScene(id, action == "play"); err != nil {
+					return err
+				}
+			}
+			s.voice.pending = &transition{action, id}
+			clog.Info(ctx, "Waiting for scene transition", "action", action, "outstanding", s.statusLocked().Outstanding)
+			s.show.Revision++
+			s.voice.until = time.Time{}
+			return nil
+		case "cancel":
+		default:
+			return ErrConflict
+		}
+	}
+	return s.applySceneLocked(ctx, action, id)
+}
+
+func (s *Service) applySceneLocked(ctx context.Context, action, id string) error {
 	var next performance
 	if action == "play" || action == "open" {
 		var err error
@@ -213,12 +309,7 @@ func (s *Service) ControlScene(ctx context.Context, action, id string, revision 
 			return err
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	p := &s.show
-	if revision != p.Revision {
-		return ErrConflict
-	}
 	switch {
 	case (action == "play" || action == "open") && !p.exclusive():
 		if action == "play" && s.cfg.Snapshot().AIMessages.Paused {

@@ -209,3 +209,10 @@ Shared v2 transfer SHALL support episodes with ordered scenes, optional script_o
 - **WHEN** a prepared episode travels through Git to a fresh profile
 - **THEN** export preserves IDs, references and audio without runtime history or credentials
 - **AND** older packs without episodes leave existing episodes intact and divergent edits use conflict review
+
+### Requirement: Portable take inputs
+Episode transfer SHALL retain optional take_inputs with the recording and its signature.
+#### Scenario: Transfer prepared audio
+- **WHEN** an episode is exported, imported into a fresh profile and exported again
+- **THEN** voice, delivery, character, text, portrait reference and recording survive
+- **AND** importing a cue without metadata does not synthesize or rewrite signatures

@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/store"
 )
 
 func sceneFixture(t *testing.T) (*Service, *[]map[string]any) {
@@ -98,7 +101,9 @@ func TestSceneProviderReceivesSharedHistoryOnlyWhileOpen(t *testing.T) {
 		})}
 		j, err := s.AdmitInteraction(ctx, "twitch", id, viewer, viewer, id, "jake")
 		require.NoError(t, err)
+		s.Player("obs", "register", "")
 		s.process(ctx, j.ID)
+		s.Player("obs", "ended", j.ID)
 		require.Equal(t, "dispatched", s.jobs[j.ID].State)
 		// Check the context of every text request, including any optional verification.
 		calls := s.jobs[j.ID].Calls
@@ -221,4 +226,55 @@ func TestScriptOnlyCast(t *testing.T) {
 	require.Equal(t, "Welcome", s.show.performed[1].Text)
 	_, err := s.AdmitInteraction(ctx, "twitch", "a", "b", "test", "hello", "jake")
 	require.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestSceneTakeCompatibilityAndAcceptance(t *testing.T) {
+	s, _ := sceneFixture(t)
+	cmd, err := s.db.CreateCommand(store.CreateCommandInput{Trigger: "other", Enabled: true, Action: "alert", SplashTemplate: "Other", ImageAsset: "asset_test.png", DurationMs: 5000, SoundVolume: 70})
+	require.NoError(t, err)
+	calls := mockProvider(t, s, "allow")
+	require.NoError(t, s.cfg.Mutate(func(c *config.Config) error {
+		ch := &c.AIMessages.Characters[0]
+		ch.Images = append(ch.Images, config.AIImage{ID: "other", CommandID: cmd.ID, Delivery: "neutral", VoiceID: ch.VoiceID}, config.AIImage{ID: "radio", Asset: "asset_test.png", VoiceID: "radio", Delivery: "urgent"})
+		return nil
+	}))
+	require.NoError(t, s.GenerateTake(t.Context(), "reply", s.SceneLibrary().Revision))
+	l := s.SceneLibrary()
+	line := &l.Episodes[0].Scenes[0].Cues[1]
+	original := *line
+	require.Equal(t, "asset_test.png", l.Portraits[cmd.ID])
+	require.Equal(t, fingerprint([]string{"jake", "Welcome", "test_voice", "neutral"}), line.Take)
+	line.Image = "other"
+	require.NoError(t, s.SaveScenes(l))
+	l = s.SceneLibrary()
+	require.True(t, l.Ready["reply"])
+	require.Equal(t, original.Inputs, l.Episodes[0].Scenes[0].Cues[1].Inputs)
+	var queue RecordingQueue
+	require.NoError(t, s.addRecordings(&queue, RecordingCommand{Action: "missing", ID: "sc", Revision: l.Revision}))
+	require.Empty(t, queue.Items)
+	l.Episodes[0].Scenes[0].Cues[1].Image = "radio"
+	require.NoError(t, s.SaveScenes(l))
+	stale := s.SceneLibrary()
+	require.False(t, stale.Ready["reply"])
+	require.ErrorIs(t, s.AcceptTake("reply", l.Revision, stale.Sounds["reply"].Expected), ErrConflict)
+	require.ErrorIs(t, s.AcceptTake("reply", stale.Revision, original.Take), ErrConflict)
+	require.NoError(t, s.AcceptTake("reply", stale.Revision, stale.Sounds["reply"].Expected))
+	after := s.SceneLibrary()
+	require.Equal(t, stale.EditRevision, after.EditRevision)
+	require.True(t, after.Ready["reply"])
+	accepted := after.Episodes[0].Scenes[0].Cues[1]
+	require.Equal(t, original.Audio, accepted.Audio)
+	require.Equal(t, "urgent", accepted.Inputs.Delivery)
+	require.Equal(t, "radio", accepted.Inputs.Voice)
+	require.Equal(t, 1, *calls)
+	require.NoError(t, os.Remove(filepath.Join(s.dir, "asset_test.png")))
+	broken := s.SceneLibrary()
+	require.True(t, broken.Sounds["reply"].Compatible)
+	require.False(t, broken.Ready["reply"])
+	require.False(t, broken.Sounds["reply"].Portrait)
+	require.NoError(t, os.WriteFile(filepath.Join(s.dir, accepted.Audio), []byte("invalid"), 0600))
+	broken.Episodes[0].Scenes[0].Cues[1].Text = "new"
+	require.NoError(t, s.SaveScenes(broken))
+	broken = s.SceneLibrary()
+	require.ErrorIs(t, s.AcceptTake("reply", broken.Revision, broken.Sounds["reply"].Expected), ErrInvalid)
 }

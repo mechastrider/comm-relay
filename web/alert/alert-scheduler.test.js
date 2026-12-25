@@ -306,3 +306,17 @@ test("level voice follows only its live or queued promotion and expires without 
   assert.equal(queue.attachLevelVoice(voice("c")),null);
   assert.equal(queue.snapshot().visible.voice,undefined);
 });
+
+test("dialogue preserves current speech and blocks new sounds until release",()=>{
+  const queue=createAlertScheduler({now:()=>10});
+  const reply=(id,priority)=>alert(id,"ai_message",{job_id:id,priority,expires_at:new Date(10000).toISOString()});
+  assert.equal(queue.enqueue(reply("first",3)).id,"first");
+  queue.dialogue(true);
+  queue.enqueue(alert("award","award",{sound_file:"sound.mp3"}));
+  queue.enqueue(reply("viewer",3));
+  assert.equal(queue.completeVisible(),null);
+  assert.equal(queue.enqueue(reply("host",2)).id,"host");
+  assert.equal(queue.completeVisible(),null);
+  assert.equal(queue.dialogue(false).id,"award");
+  assert.equal(queue.completeVisible().id,"viewer");
+});

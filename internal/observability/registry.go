@@ -295,7 +295,7 @@ func (r *Registry) RecordAIMessage(state string) {
 		return
 	}
 	switch state {
-	case "external_accepted", "external_duplicate", "external_rejected", "accepted", "invalid", "rate_limited", "queue_full", "queued", "preparing", "verifying", "review_pending", "synthesizing", "ready", "skipped", "keyword_busy", "keyword_limit", "keyword_air_pause", "keyword_budget", "keyword_no_match", "keyword_silence", "dispatched", "rejected", "expired", "canceled", "failed":
+	case "scene_closing", "scene_busy", "scene_viewers_disabled", "playback_ended", "playback_canceled", "playback_failed", "playback_off", "playback_estimated", "playback_timeout", "external_accepted", "external_duplicate", "external_rejected", "accepted", "invalid", "rate_limited", "queue_full", "queued", "preparing", "verifying", "review_pending", "synthesizing", "ready", "skipped", "keyword_busy", "keyword_limit", "keyword_air_pause", "keyword_budget", "keyword_no_match", "keyword_silence", "dispatched", "rejected", "expired", "canceled", "failed":
 	default:
 		state = "other"
 	}

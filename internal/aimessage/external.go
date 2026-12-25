@@ -47,7 +47,7 @@ func (s *Service) checkExternal(ctx context.Context, c config.Config, id, target
 
 func (s *Service) enqueueStreamer(id string) {
 	i := 0
-	for i < len(s.queue) && s.jobs[s.queue[i]].Streamer {
+	for i < len(s.queue) && s.jobs[s.queue[i]] != nil && s.jobs[s.queue[i]].Streamer {
 		i++
 	}
 	s.queue = slices.Insert(s.queue, i, id)
@@ -87,7 +87,7 @@ func (s *Service) externalStateLocked() string {
 	if c.AIMessages.Paused {
 		return "paused"
 	}
-	if s.show.exclusive() {
+	if s.show.exclusive() || s.voice.pending != nil {
 		return "scene_busy"
 	}
 	if s.paused != "" {
@@ -117,4 +117,34 @@ func AdmissionWaitMS(err error) int {
 		return a.waitSeconds * 1000
 	}
 	return 0
+}
+
+// OperatorFeedback is only available to local control requests.
+func (s *Service) OperatorFeedback() map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var last *Job
+	hints := map[string]any{}
+	waiting := 0
+	for _, j := range s.jobs {
+		if j.Streamer && (last == nil || j.CreatedAt.After(last.CreatedAt) || (j.CreatedAt.Equal(last.CreatedAt) && j.ID > last.ID)) {
+			last = j
+		}
+		if !j.Streamer && !terminal(j.State) && rank(j) <= 4 {
+			waiting++
+		}
+		if j.State != "dispatched" || j.Keyword == nil {
+			continue
+		}
+		for _, candidate := range j.Candidates {
+			if candidate.RuleID == j.Keyword.ID && len(candidate.Ranges) > 0 {
+				hints[j.Platform+"\x00"+j.MessageID] = map[string]any{"ranges": candidate.Ranges, "label": j.CharacterName + " · " + candidate.Name}
+			}
+		}
+	}
+	out := map[string]any{"hints": hints, "active": s.voice.holding, "waiting": waiting, "warning": s.waitWarningLocked()}
+	if last != nil && (last.State == "rejected" || last.State == "failed" || last.State == "canceled" || last.State == "review_pending") {
+		out["notice"] = map[string]any{"id": last.ID, "revision": last.Revision, "state": last.State, "stage": last.ModerationStage, "reason": last.Reason, "code": last.ErrorCode, "character": last.CharacterName, "target": last.TargetID}
+	}
+	return out
 }

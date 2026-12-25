@@ -164,6 +164,9 @@ func ExportCharacters(pack *Pack, paths ConfigPaths) (int, error) {
 
 	settings := cfg.AIMessages
 	settings.Paused = false
+	// Operator policy and live scheduling are local, outside the v1 schema.
+	settings.Moderation = config.ModerationSettings{}
+	settings.Dialogue = config.DialogueSettings{}
 	destination := filepath.Join(pack.Dir(), characterImages)
 	for i := range settings.Characters {
 		ch := &settings.Characters[i]

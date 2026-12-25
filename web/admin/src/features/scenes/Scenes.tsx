@@ -44,6 +44,7 @@ export function Scenes() {
   const [busy, working] = useState(false);
   const [error, fail] = useState("");
   const [status, report] = useState("");
+  const [heard, setHeard] = useState<string>();
   const [preview, play] = useState<Playback>();
   const [auto, setAuto] = useState(
     () => readPreference(autoKey, "false") === "true",
@@ -79,6 +80,7 @@ export function Scenes() {
     if (rehearsal) rehearse(rehearsal.cues, index);
   }
   function advance() {
+    if (preview?.mode === "listen") setHeard(preview.cue.audio);
     if (preview?.mode === "rehearse") {
       if (preview.index + 1 < preview.cues.length) {
         seek(preview.index + 1);
@@ -243,6 +245,30 @@ export function Scenes() {
     } catch (e) {
       fail(message(e, t));
       return false;
+    } finally {
+      working(false);
+    }
+  }
+  async function accept(cue: Cue) {
+    if (!saved || draft || busy || !cue.audio || heard !== cue.audio) return;
+    stop();
+    working(true);
+    fail("");
+    report("");
+    try {
+      receive(
+        normalize(
+          await post<Library>("/api/scenes/accept-take", {
+            id: cue.id,
+            revision: saved.revision,
+            expected: saved.sounds?.[cue.id]?.expected,
+          }),
+        ),
+      );
+      report(tr("saved"));
+    } catch (e) {
+      fail(message(e, t));
+      refresh((n) => n + 1);
     } finally {
       working(false);
     }
@@ -657,6 +683,8 @@ export function Scenes() {
                         seek={rehearsal ? seek : undefined}
                         stopRehearsal={rehearsal ? stop : undefined}
                         listen={listen}
+                        heard={heard}
+                        accept={accept}
                         auto={auto}
                         setAuto={(value) => {
                           setAuto(value);

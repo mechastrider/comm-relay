@@ -262,7 +262,7 @@ The alert root and its primary themed chrome MUST size from the complete Browser
 - **THEN** its content reflows without clipped borders, page scrollbars, or a fixed aspect-ratio assumption
 
 ### Requirement: Generated AI alerts have bounded independent expiry
-AI messages SHALL use `source: ai_message`, immutable `job_id`, prepared display text, resolved local image/audio, measured duration plus one second, and an absolute `expires_at`. They SHALL share the total pending capacity of twenty, run below protected alerts and in readiness order with low-priority alerts, and retain their own deadline rather than the ordinary ten-second command expiry. At capacity a new AI item MAY replace only the oldest pending AI item; otherwise it SHALL be dropped. Expiry SHALL be checked before playback; started playback SHALL finish normally unless explicitly canceled. Text MUST be rendered as text nodes, without speech tags. Existing OBS theme, transparency, volume, reduced-motion and safe media rules SHALL apply.
+AI messages SHALL use `source: ai_message`, immutable `job_id`, prepared display text, resolved local image/audio, measured duration plus configured banner hold, and an absolute `expires_at`. Legacy unranked AI alerts SHALL share the total pending capacity of twenty, run below protected alerts and in readiness order with low-priority alerts, and retain their own deadline rather than the ordinary ten-second command expiry. Ranked server-dispatched replies SHALL use dedicated pending playback so ordinary traffic cannot evict them. At capacity a new unranked AI item MAY replace only the oldest pending AI item; otherwise it SHALL be dropped. Expiry SHALL be checked before playback; started playback SHALL finish normally unless explicitly canceled. Text MUST be rendered as text nodes, without speech tags. Existing OBS theme, transparency, volume, reduced-motion and safe media rules SHALL apply.
 
 #### Scenario: Generated audio is longer than a usual command
 - **WHEN** validated audio lasts 24 seconds and reaches playback before its deadline
@@ -316,3 +316,14 @@ Studio SHALL present the selected achievement with its real name, icon and progr
 #### Scenario: Replay a catalog entry
 - **WHEN** the operator selects an achievement and replays the sample
 - **THEN** the preview renders the selected entry without publishing a live alert or recording an unlock
+
+### Requirement: Live player feedback
+Registered OBS and enabled monitor players SHALL report AI audio progress by job identifier. The visible banner and follow-up window SHALL use independent clocks. A dialogue hold SHALL defer new sounds without interrupting visible speech.
+
+#### Scenario: Voice ends before the banner
+- **WHEN** a three-second dialogue window and a four-second banner hold start together
+- **THEN** the window expires after three seconds and the banner remains for the fourth second
+
+#### Scenario: Recovery and isolation
+- **WHEN** a participating player disconnects or fails during a reply
+- **THEN** release that player from the wait without replay, leave other players running and bound missing confirmations by a timeout

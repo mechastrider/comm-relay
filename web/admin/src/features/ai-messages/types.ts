@@ -45,6 +45,8 @@ export interface AIChatContextSettings {
 }
 export interface DictionaryArticle { id:string; dictionary_id:string; title:string; aliases:string[]; text:string }
 export interface AISettings {
+ moderation?: {profile:string;custom_instructions:string};
+ dialogue?: {disabled:boolean;no_followup:boolean;window_seconds:number;warn_seconds:number};
   secondary_check?: boolean;
   external?: {enabled:boolean;name:string;role:string;recent_chat:boolean;hide_question:boolean;cooldown_seconds:number;requests_per_hour:number};
  dictionaries?:{ id:string; name:string; enabled:boolean }[];
@@ -63,6 +65,8 @@ export interface AISettings {
   characters: AICharacter[];
 }
 export interface AIJob {
+ moderation_profile?:string; moderation_stage?:string;
+ keyword_candidates?: {rule_id:string;name:string;words:string[];approximate:boolean}[];
   streamer?:boolean;
   platform?: string;
   message_id?: string;

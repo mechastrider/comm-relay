@@ -223,7 +223,7 @@ export function AIMessages({
                     stream_context: edit("stream_context"),
                     limits: edit("limits"),
                     chat_context: edit("chat_context"),
-                    external: edit("external"),
+                    external: edit("external"),moderation:edit("moderation"),dialogue:edit("dialogue"),
                     denylist: edit("denylist").map((x) => x.trim()).filter(Boolean),
                   };
           return {...latest,ai_messages:{...fresh,...changes}};
@@ -487,7 +487,7 @@ export function AIMessages({
       )}
       {current && historyDetail && (
         <div className="ai-history-detail">
-          <HistorySummary job={current} />
+          <HistorySummary job={current} dock={dock} />
           <JobAudit
             key={current.id}
             id={current.id}

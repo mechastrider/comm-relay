@@ -47,6 +47,8 @@
             </select>
           </label>
         </div>
+        <details id="voice-feedback" hidden><summary></summary><span role="status"></span></details>
+        <span id="dialogue-wait" hidden></span>
         <button type="button" class="btn-physical btn-small" id="external-pause" hidden></button>
         <div class="leaderboard-toolbar__control-row">
           <strong id="leaderboard-toolbar-title" data-i18n="dock.leaderboard">Leaderboard</strong>
@@ -106,6 +108,6 @@
       <iframe id="scenes-frame" class="dock-frame" role="tabpanel" aria-labelledby="open-scenes" data-route="dock-scenes" hidden></iframe>
       <iframe id="queue-frame" class="dock-frame" role="tabpanel" aria-labelledby="open-queue" data-route="dock-queue" hidden></iframe>
     </div>
-    <script type="module" src="/dock/messages/messages.js?v=34"></script>
+    <script type="module" src="/dock/messages/messages.js?v=35"></script>
   </body>
 </html>

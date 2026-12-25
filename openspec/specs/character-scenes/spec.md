@@ -119,3 +119,35 @@ Authenticated status SHALL expose only scene title, phase, one-based step and co
 - **WHEN** a scene is playing, paused or waiting
 - **THEN** the messages dock indicates its phase without opening the scene panel and briefly highlights new external scene refusals without audio or focus changes
 - **AND** discussion restores normal admission checks without replaying refused calls
+
+### Requirement: Scene lifecycle controls
+The system SHALL require a choice to drain or cancel outstanding work on close, replacement and reset. Distinguish viewer restrictions, closing and script occupancy.
+
+#### Scenario: Live stream
+- **WHEN** the operator chooses to wait with pending reviews
+- **THEN** the dock keeps review actions available, blocks new admissions and performs the transition after resolution and playback
+
+#### Scenario: Recovery and isolation
+- **WHEN** a stale dock closes a scene after a new question arrived
+- **THEN** the action conflicts without losing the question and the dock refreshes counts before retry
+
+### Requirement: Recording compatibility
+A take SHALL match on character, exact text, resolved voice and delivery. A portrait-only edit with equivalent speech settings SHALL preserve audio.
+#### Scenario: Compatible visual edit
+- **WHEN** a portrait changes during or after recording without changing effective speech inputs
+- **THEN** the take remains usable and missing-only generation skips it
+- **AND** unavailable artwork blocks live presentation while preserving local audition
+#### Scenario: Accept a previous recording
+- **WHEN** an operator finishes listening to an outdated take and confirms the displayed differences
+- **THEN** keep the file and bind it to the current inputs without synthesis
+- **AND** reject stale revisions, changed targets and invalid files without replacing the take
+
+### Requirement: Script portrait selection
+The editor SHALL preview spoken cue portraits and support enlargement and keyboard selection from a searchable gallery.
+#### Scenario: Select a new emotion
+- **WHEN** an author searches by description or ID
+- **THEN** show matching images, current selection, delivery and recording compatibility when known
+- **AND** selection updates the draft and row thumbnail without paid work or public playback
+#### Scenario: Missing artwork
+- **WHEN** a portrait cannot load
+- **THEN** show a placeholder and allow the author to select a replacement

@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/mechastrider/comm-relay/internal/store"
-
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -99,6 +97,8 @@ func (s *Service) finish(ctx context.Context, id, state, code string) {
 			cause := "moderation"
 			if code == "denylist" {
 				cause = code
+				j.ModerationStage = code
+				j.Decision, j.ReasonCode, j.Reason = "reject", code, "Matched the operator denylist."
 			}
 			logRejection(ctx, j, cause)
 		}
@@ -161,6 +161,7 @@ func (s *Service) updateResult(ctx context.Context, id string, p Prepared, usage
 			}
 		}
 	}
+	j.ModerationStage = stage
 	j.Prepared = &p
 	j.Decision = p.InputDecision
 	j.Reason = p.Reason
@@ -275,7 +276,7 @@ func (s *Service) process(ctx context.Context, id string) {
 		return
 	}
 	for _, word := range c.Denylist {
-		if strings.Contains(strings.ToLower(job.Prepared.DisplayText+" "+job.Prepared.SpokenText()), strings.ToLower(word)) {
+		if strings.Contains(unaccented(job.Prepared.DisplayText+" "+job.Prepared.SpokenText()), unaccented(word)) {
 			s.finish(ctx, id, "rejected", "denylist")
 			return
 		}
@@ -314,11 +315,11 @@ func (s *Service) process(ctx context.Context, id string) {
 		s.finish(ctx, id, "failed", "audio_storage")
 		return
 	}
-	var progression *store.ReplyProgression
-	// Publish outside the AI lock, after the character alert has been emitted.
+
+	var publish func()
 	defer func() {
-		if progression != nil && s.replyProgression != nil {
-			s.replyProgression(ctx, *progression)
+		if publish != nil {
+			publish()
 		}
 	}()
 	s.mu.Lock()
@@ -349,33 +350,50 @@ func (s *Service) process(ctx context.Context, id string) {
 		clog.Errorf(ctx, "save ready AI job: %w", err)
 		return
 	}
+	s.updateVoiceLocked()
+	publish = s.dispatchNextLocked(ctx)
+}
+
+func (s *Service) dispatchLocked(ctx context.Context, current *Job) (publish func()) {
+	c := s.cfg.Snapshot().AIMessages
+	id, filename, presentation := current.ID, current.AudioAsset, current.Presentation
+	current.StageTimings["playback_queue"] = s.now().Sub(current.UpdatedAt).Milliseconds()
 	current.State = "dispatched"
-	progression, err = s.persistJobLocked(ctx, current)
+	progression, err := s.persistJobLocked(ctx, current)
 	if err != nil {
 		clog.Errorf(ctx, "record AI dispatch: %w", err)
 		return
 	}
+	if progression != nil && s.replyProgression != nil {
+		publish = func() { s.replyProgression(ctx, *progression) }
+	}
 	s.show.remember(current)
-	if job.Kind == "keyword_reaction" {
+	if current.Kind == "keyword_reaction" {
 		s.keywordLastDispatch = s.now()
 	}
-	if job.Reaction == "level_up" {
-		s.emit(map[string]any{"type": "level_voice", "event_id": job.MessageID, "job_id": id, "duration_ms": current.AudioDurationMS, "sound_file": filename, "expires_at": job.ExpiresAt.UTC().Format(time.RFC3339Nano)})
+	if current.Reaction == "level_up" {
+		s.emit(map[string]any{"type": "level_voice", "event_id": current.MessageID, "job_id": id, "duration_ms": current.AudioDurationMS, "sound_file": filename, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano)})
 		return
 	}
+	s.trackLocked(current)
 	display := current.Prepared.DisplayText
-	if job.Streamer && c.External.HideQuestion {
+	if current.Streamer && c.External.HideQuestion {
 		current.PublicText = ""
-	} else if job.Kind == "character_reply" {
+	} else if current.Kind == "character_reply" {
 		for _, ch := range c.Characters {
-			if ch.ID == job.TargetID {
+			if ch.ID == current.TargetID {
 				display = current.OriginalText + "\n" + ch.Label + ": " + display
 				break
 			}
 		}
 	}
-	s.emit(map[string]any{"kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "viewer_text": current.PublicText, "character_name": current.CharacterName, "response_text": current.Prepared.DisplayText, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + c.Limits.BannerHoldSeconds*1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
+	priority := rank(current)
+	if c.Dialogue.Disabled {
+		priority = 0
+	}
+	s.emit(map[string]any{"priority": priority, "kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "viewer_text": current.PublicText, "character_name": current.CharacterName, "response_text": current.Prepared.DisplayText, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + c.Limits.BannerHoldSeconds*1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
 
+	return
 }
 func (s *Service) review(ctx context.Context, id string, c config.AIMessages) {
 	s.mu.Lock()
@@ -426,7 +444,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 	}
 	switch action {
 	case "approve", "retry":
-		if s.show.exclusive() || action == "retry" && !s.canRetry(j) {
+		if s.show.exclusive() || action == "retry" && (s.voice.pending != nil || !s.canRetry(j)) {
 			return Job{}, ErrConflict
 		}
 		if action == "approve" && (j.State != "review_pending" || j.Prepared == nil) {
@@ -436,7 +454,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		if !c.AIEnabled() || s.paused != "" || s.now().Before(s.backoff) {
 			return Job{}, ErrUnavailable
 		}
-		if len(s.queue) >= c.AIMessages.Limits.QueueCapacity {
+		if len(s.queue) >= c.AIMessages.Limits.QueueCapacity && (!j.Streamer || c.AIMessages.Dialogue.Disabled || s.hostWaiting()) {
 			return Job{}, ErrConflict
 		}
 		if err := s.ValidateConfig(c); err != nil {
@@ -449,6 +467,8 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 			}
 			j.Approved = true
 		} else {
+			j.ModerationProfile = c.AIMessages.Moderation.Effective()
+			j.ModerationStage = ""
 			j.Approved = false
 			j.PublicText = ""
 			j.Prepared = nil
@@ -467,8 +487,13 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		}
 		if j.Streamer {
 			s.enqueueStreamer(id)
+			s.voice.until = time.Time{}
+			s.updateVoiceLocked()
 		} else {
 			s.queue = append(s.queue, id)
+			if !c.AIMessages.Dialogue.Disabled {
+				s.sortPendingLocked()
+			}
 		}
 	case "reject":
 		if j.State != "review_pending" {
@@ -482,11 +507,17 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		}
 	case "cancel":
 		j.State = "canceled"
+		if id == s.voice.hostID && s.voice.cancelHost != nil {
+			s.voice.cancelHost()
+		}
 		if id == s.active && s.cancel != nil {
 			s.cancel()
 		}
 		if err := s.saveLocked(ctx, j); err != nil {
 			return Job{}, err
+		}
+		if s.voice.playing.id == id {
+			s.finishPlaybackLocked(false)
 		}
 		s.emit(map[string]any{"type": "ai_message_cancel", "job_ids": []string{id}})
 	default:
@@ -574,7 +605,7 @@ func (s *Service) providerPausedLocked() bool {
 // Test is explicitly paid and never produces a production alert.
 func (s *Service) Test(ctx context.Context, profile string) (map[string]any, error) {
 	s.mu.Lock()
-	if s.active != "" {
+	if s.voice.hostID != "" || s.active != "" {
 		s.mu.Unlock()
 		return nil, ErrConflict
 	}

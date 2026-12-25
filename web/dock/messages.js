@@ -179,6 +179,46 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   const external = document.getElementById("external-pause");
   let paused = false;
   let externalBusy = false;
+  let noticeKey, noticeTimer, operatorFeedback;
+  let reactionHints = {};
+  const voicePanel = document.getElementById("voice-feedback");
+  const dialogueWait = document.getElementById("dialogue-wait");
+
+  // Settings and operator feedback arrive independently during startup.
+  function describeOperator() {
+    if (!operatorFeedback) return;
+    const { warning, waiting, notice } = operatorFeedback;
+    dialogueWait.textContent = (warning ? "⚠ " : "") + t("dlg.title") + " · " + t("scenes.pendingReplies") + " " + waiting;
+    if (!notice) return;
+    voicePanel.querySelector("summary").textContent =
+      "🎙 " + (notice.character || notice.target) + " · " + t("ai.state." + notice.state);
+    const detail = [notice.stage ? t("mod." + notice.stage) : "", notice.reason || notice.code].filter(Boolean).join(" · ");
+    const status = voicePanel.querySelector("span");
+    if (status.textContent !== detail) status.textContent = detail;
+  }
+
+  function showOperator(info) {
+    if (!info) return;
+    operatorFeedback = info;
+    dialogueWait.hidden = !info.active || !info.waiting;
+    const item = info.notice;
+    voicePanel.hidden = !item;
+    const key = item ? item.id + ":" + item.revision : undefined;
+    if (key !== noticeKey) {
+      noticeKey = key;
+      clearTimeout(noticeTimer);
+      voicePanel.open = !!item;
+      if (item && item.state !== "review_pending") {
+        noticeTimer = setTimeout(() => { voicePanel.open = false; }, 5000);
+      }
+    }
+    describeOperator();
+    const hints=info.hints||{};
+    if(JSON.stringify(hints)!==JSON.stringify(reactionHints)){
+      reactionHints=hints;
+      renderMessages(false);
+    }
+  }
   async function updateExternal(toggle) {
     if (!external || externalBusy) return;
     externalBusy = true;
@@ -190,7 +230,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
       });
       if (!response.ok) throw new Error();
       const state = await response.json();
-      renderScene(state);
+      renderScene(state);showOperator(state.operator);
       paused = state.state === "external_paused";
       external.hidden = !state.enabled;
       external.textContent = t(paused ? "external.resume" : "external.pause");
@@ -295,6 +335,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     applyDomTranslations(document);
     describeScene();
     describeQueue();
+    describeOperator();
     visibilityFilter.querySelector("optgroup").label = t("chat.visibilityFilter");
     if (emptyState) {
       emptyState.textContent = t("dock.waiting");
@@ -699,13 +740,35 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     const text = document.createElement("p");
     text.className = "message-list__text";
     appendMessageContent(text, message);
+    const hint=reactionHints[messageKey(message)];
+    if(hint){
+      const walker=document.createTreeWalker(text,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+      const nodes=[];
+      let offset=0;
+      while(walker.nextNode()){
+        const node=walker.currentNode;
+        if(node.nodeType===Node.TEXT_NODE){nodes.push([node,offset]);offset+=node.length;}
+        else if(node.tagName==="IMG")offset+=node.alt.length;
+      }
+      for(const [node,start] of nodes){
+        for(const [a,b] of [...hint.ranges].sort((x,y)=>y[0]-x[0])){
+          const left=Math.max(0,a-start),right=Math.min(node.length,b-start);
+          if(left>=right)continue;
+          const part=node.splitText(left);
+          part.splitText(right-left);
+          const mark=document.createElement("u");
+          mark.title=hint.label;mark.tabIndex=0;mark.setAttribute("aria-label",part.data+" · "+hint.label);
+          part.replaceWith(mark);mark.append(part);
+        }
+      }
+    }
 
     meta.appendChild(user);
     meta.appendChild(platform);
     meta.appendChild(time);
     const key = messageKey(message);
     const aiStatus = aiStates.get(key) || message.ai_status;
-    const reported = aiStatus?.state || message.ai_state || "queued";
+    const reported = aiStatus?.cancellation_reason || aiStatus?.state || message.ai_state || "queued";
     const aiState = reported === "review_pending" ? decisions.get(key) || reported : reported;
     const actions = document.createElement("div");
     actions.className = "message-list__actions";
