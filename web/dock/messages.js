@@ -179,25 +179,40 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
   const external = document.getElementById("external-pause");
   let paused = false;
   let externalBusy = false;
-  let noticeKey,noticeTimer;
-  let reactionHints={};
-  function showOperator(info){
-    if(!info)return;
-    const pending=document.getElementById("dialogue-wait");
-    pending.hidden=!info.active||!info.waiting;
-    pending.textContent=(info.warning?"⚠ ":"")+t("dlg.title")+" · "+t("scenes.pendingReplies")+" "+info.waiting;
-    const item=info.notice;
-    const panel=document.getElementById("voice-feedback");
-    if(!item){panel.hidden=true;noticeKey=undefined;}
-    if(item&&noticeKey!==item.id+":"+item.revision){
-      noticeKey=item.id+":"+item.revision;
-      panel.hidden=false;
-      panel.querySelector("summary").textContent="🎙 "+(item.character||item.target)+" · "+t("ai.state."+item.state);
-      panel.querySelector("span").textContent=[item.stage?t("mod."+item.stage):"",item.reason||item.code].filter(Boolean).join(" · ");
-      panel.open=true;
+  let noticeKey, noticeTimer, operatorFeedback;
+  let reactionHints = {};
+  const voicePanel = document.getElementById("voice-feedback");
+  const dialogueWait = document.getElementById("dialogue-wait");
+
+  // Settings and operator feedback arrive independently during startup.
+  function describeOperator() {
+    if (!operatorFeedback) return;
+    const { warning, waiting, notice } = operatorFeedback;
+    dialogueWait.textContent = (warning ? "⚠ " : "") + t("dlg.title") + " · " + t("scenes.pendingReplies") + " " + waiting;
+    if (!notice) return;
+    voicePanel.querySelector("summary").textContent =
+      "🎙 " + (notice.character || notice.target) + " · " + t("ai.state." + notice.state);
+    const detail = [notice.stage ? t("mod." + notice.stage) : "", notice.reason || notice.code].filter(Boolean).join(" · ");
+    const status = voicePanel.querySelector("span");
+    if (status.textContent !== detail) status.textContent = detail;
+  }
+
+  function showOperator(info) {
+    if (!info) return;
+    operatorFeedback = info;
+    dialogueWait.hidden = !info.active || !info.waiting;
+    const item = info.notice;
+    voicePanel.hidden = !item;
+    const key = item ? item.id + ":" + item.revision : undefined;
+    if (key !== noticeKey) {
+      noticeKey = key;
       clearTimeout(noticeTimer);
-      if(item.state!=="review_pending")noticeTimer=setTimeout(()=>{panel.open=false;},5000);
+      voicePanel.open = !!item;
+      if (item && item.state !== "review_pending") {
+        noticeTimer = setTimeout(() => { voicePanel.open = false; }, 5000);
+      }
     }
+    describeOperator();
     const hints=info.hints||{};
     if(JSON.stringify(hints)!==JSON.stringify(reactionHints)){
       reactionHints=hints;
@@ -320,6 +335,7 @@ import { createCommandOutcomeLive } from "/shared/command-outcome-live.js?v=3";
     applyDomTranslations(document);
     describeScene();
     describeQueue();
+    describeOperator();
     visibilityFilter.querySelector("optgroup").label = t("chat.visibilityFilter");
     if (emptyState) {
       emptyState.textContent = t("dock.waiting");

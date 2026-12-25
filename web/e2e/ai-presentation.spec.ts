@@ -208,6 +208,13 @@ test("players reconnect during speech and release deferred sounds after timeout 
 });
 
 test("dock clears a previous voice notice and wait warning on the next poll", async ({ page, runtime }) => {
+  // Deliver the notice before the configured locale, as on a slow cold start.
+  let releaseSettings!: () => void;
+  const settingsReady = new Promise<void>((resolve) => { releaseSettings = resolve; });
+  await page.route("**/api/config", async (route) => {
+    await settingsReady;
+    await route.continue();
+  });
   let pending = true;
   await page.route("**/api/ai-messages/external-control", (route) =>
     route.fulfill({
@@ -224,9 +231,18 @@ test("dock clears a previous voice notice and wait warning on the next poll", as
       },
     }),
   );
-  await page.goto(runtime.url + "/dock/messages");
-  await expect(page.locator("#voice-feedback")).toContainText("Denylist");
-  await expect(page.locator("#dialogue-wait")).toContainText("⚠");
+  const notice = page.locator("#voice-feedback");
+  try {
+    await page.goto(runtime.url + "/dock/messages");
+    await expect(notice.locator("summary")).toContainText("Jake");
+    await notice.locator("summary").click();
+    await expect(notice).toHaveJSProperty("open", false);
+  } finally {
+    releaseSettings();
+  }
+  await expect(notice).toContainText("Denylist");
+  await expect(notice).toHaveJSProperty("open", false);
+  await expect(page.locator("#dialogue-wait")).toContainText("⚠ Voice dialogue");
   pending = false;
   await expect(page.locator("#voice-feedback")).toBeHidden();
   await expect(page.locator("#dialogue-wait")).toBeHidden();
