@@ -9,4 +9,8 @@ The system SHALL keep matched ranges and chosen rule in private history and high
 
 #### Scenario: Recovery and isolation
 - **WHEN** a historical record lacks offsets
-- **THEN** the operator sees available attribution without recomputing matches from edited rules
+- **THEN** show saved attribution without recomputing matches
+
+#### Scenario: History navigation
+- **WHEN** an operator follows a rule or source link
+- **THEN** the top-level admin responds to query changes and explains missing rules or messages outside the chat buffer

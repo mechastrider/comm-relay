@@ -9,4 +9,8 @@ The system SHALL reserve one parallel generation slot and one waiting place for 
 
 #### Scenario: Recovery and isolation
 - **WHEN** a participating player disconnects or fails during a reply
-- **THEN** release that player from the wait without replay, leave other players running and bound missing confirmations by a timeout
+- **THEN** release that player without replay, preserve other players and time out missing confirmations
+
+#### Scenario: Local operator preferences
+- **WHEN** the operator configures moderation and dialogue
+- **THEN** settings search indexes both sections and v1 character export excludes both settings objects

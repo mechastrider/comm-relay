@@ -6,7 +6,9 @@ The system SHALL apply family, standard (default), adult_no_obscenity or bounded
 #### Scenario: Live stream
 - **WHEN** a voice question fails moderation
 - **THEN** the dock reports its target and cause privately and keeps uncertain results actionable until resolved
+- **AND** only the newest address by creation time can show a notice, even if an older check finishes later
 
 #### Scenario: Recovery and isolation
 - **WHEN** the operator checks a phrase with a saved character
-- **THEN** the existing preview action accepts kind moderation, reports stage and verdict, and skips synthesis, history, broadcasts and cooldowns
+- **THEN** moderation preview reports verdict and stage without synthesis, history, broadcasts or cooldowns
+- **AND** denylist rejection takes precedence over model stages in preview and history

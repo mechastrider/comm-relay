@@ -372,10 +372,12 @@ The system SHALL apply family, standard (default), adult_no_obscenity or bounded
 #### Scenario: Live stream
 - **WHEN** a voice question fails moderation
 - **THEN** the dock reports its target and cause privately and keeps uncertain results actionable until resolved
+- **AND** only the newest address by creation time can show a notice, even if an older check finishes later
 
 #### Scenario: Recovery and isolation
 - **WHEN** the operator checks a phrase with a saved character
-- **THEN** the existing preview action accepts kind moderation, reports stage and verdict, and skips synthesis, history, broadcasts and cooldowns
+- **THEN** moderation preview reports verdict and stage without synthesis, history, broadcasts or cooldowns
+- **AND** denylist rejection takes precedence over model stages in preview and history
 
 ### Requirement: AI speech stress marks
 The system SHALL use ё and contextual U+0301 in synthesized Russian segments only. Compare stop words without stress marks.
@@ -397,7 +399,11 @@ The system SHALL reserve one parallel generation slot and one waiting place for 
 
 #### Scenario: Recovery and isolation
 - **WHEN** a participating player disconnects or fails during a reply
-- **THEN** release that player from the wait without replay, leave other players running and bound missing confirmations by a timeout
+- **THEN** release that player without replay, preserve other players and time out missing confirmations
+
+#### Scenario: Local operator preferences
+- **WHEN** the operator configures moderation and dialogue
+- **THEN** settings search indexes both sections and v1 character export excludes both settings objects
 
 ### Requirement: Scene admission feedback
 Viewer and operator rows SHALL distinguish script occupancy, questions disabled and discussion closing with localized terminal warnings.
@@ -415,4 +421,8 @@ The system SHALL keep matched ranges and chosen rule in private history and high
 
 #### Scenario: Recovery and isolation
 - **WHEN** a historical record lacks offsets
-- **THEN** the operator sees available attribution without recomputing matches from edited rules
+- **THEN** show saved attribution without recomputing matches
+
+#### Scenario: History navigation
+- **WHEN** an operator follows a rule or source link
+- **THEN** the top-level admin responds to query changes and explains missing rules or messages outside the chat buffer
