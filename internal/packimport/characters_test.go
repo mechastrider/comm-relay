@@ -1,6 +1,8 @@
 package packimport_test
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -53,6 +55,13 @@ func TestCharacterPack_WhenRestoredTwice_ExpectPortablePortraitAndBinding(t *tes
 	require.Equal(t, "fullscreen", image.Style.Layout)
 	require.Equal(t, 70, image.Style.SoundVolume)
 	require.FileExists(t, filepath.Join(paths.AssetsDir, image.Asset))
+	require.Zero(t, reloaded.AIMessages.Moderation)
+	require.Zero(t, reloaded.AIMessages.Dialogue)
+	_, err = packimport.ExportCharacters(pack, paths)
+	require.NoError(t, err)
+	assertPortableSettings(t, pack.Dir())
+	_, err = packimport.LoadPackDir(pack.Dir())
+	require.NoError(t, err)
 }
 
 func TestCharacterPack_WhenTriggerConflicts_ExpectNoCatalogChanges(t *testing.T) {
@@ -95,6 +104,8 @@ func exportTestCharacterPack(t *testing.T) *packimport.Pack {
 	})
 	require.NoError(t, err)
 	cfg := config.Default()
+	cfg.AIMessages.Moderation = config.ModerationSettings{Profile: "custom", Custom: "private operator instructions"}
+	cfg.AIMessages.Dialogue = config.DialogueSettings{Window: 7, Warn: 15}
 	cfg.AIMessages.LLM.Model = "test-model"
 	cfg.AIMessages.Characters = []config.AICharacter{{
 		ID: "jake", Label: "Jake", VoiceID: "voice-id", DefaultDelivery: "neutral",
@@ -105,9 +116,24 @@ func exportTestCharacterPack(t *testing.T) *packimport.Pack {
 	count, err := packimport.ExportCharacters(pack, paths)
 	require.NoError(t, err)
 	require.Equal(t, 1, count)
+	assertPortableSettings(t, packDir)
 	exported, err := packimport.LoadPackDir(packDir)
 	require.NoError(t, err)
 	return exported
+}
+
+func assertPortableSettings(t *testing.T, dir string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, "characters.json"))
+	require.NoError(t, err)
+	var manifest struct {
+		Settings map[string]json.RawMessage `json:"ai_messages"`
+	}
+	require.NoError(t, json.Unmarshal(data, &manifest))
+	require.Contains(t, manifest.Settings, "characters")
+	require.NotContains(t, manifest.Settings, "moderation")
+	require.NotContains(t, manifest.Settings, "dialogue")
+	require.NotContains(t, string(data), "private operator instructions")
 }
 
 func openPackTestStore(t *testing.T, path string) *store.Store {
