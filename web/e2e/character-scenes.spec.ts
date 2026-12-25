@@ -172,7 +172,6 @@ async function prepareRecording(page: Page, api: string) {
     .update(
       JSON.stringify([
         "pilot",
-        "portrait",
         "Check engines",
         "voice",
         "neutral",
@@ -198,6 +197,7 @@ async function prepareRecording(page: Page, api: string) {
               text: "Check engines",
               audio,
               take,
+              take_inputs: {character:"pilot",image:"portrait",text:"Check engines",voice_id:"voice",delivery:"neutral"},
             },
           ],
         },
@@ -294,7 +294,7 @@ test("long emotion descriptions stay inside the scene editor @browser", async ({
   await page.goto(runtime.url + "/?layout#/scenes");
   await page.locator(".scene-child").click();
   const editor = page.locator(".scene-fields");
-  const emotion = page.locator(".scene-cue-editor select").last();
+  const emotion = page.locator(".scene-emotion");
   for (const [width, height] of [
     [1800, 1100],
     [1100, 760],
@@ -933,4 +933,155 @@ test("scene dock drains reviews, backs out, refreshes conflicts and reports tran
   await button("Cancel replies and proceed").click();
   await expect(page.getByRole("alert")).toContainText("Transition failed");
   expect(modes).toEqual(["wait", "back", "cancel", "cancel"]);
+});
+
+test("portrait gallery keeps compatible recordings and confirms stale audio after listening", async ({
+  page,
+  runtime,
+}, info) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
+  const config = await (await page.request.get(api + "/config")).json();
+  const images = config.ai_messages.characters[0].images;
+  images.push(
+    { ...images[0], id: "calm", description: "Спокойное лицо" },
+    { ...images[0], id: "urgent", delivery: "urgent", description: "Тревога" },
+    {
+      ...images[0],
+      id: "radio",
+      voice_id: "radio",
+      delivery: "dry",
+      description: "Связь по рации",
+    },
+  );
+  const updated = await page.request.post(api + "/config/update", {
+    data: config,
+  });
+  expect(updated.ok(), await updated.text()).toBe(true);
+  const library = async () => (await page.request.get(api + "/scenes")).json();
+  const original = (await library()).episodes[0].scenes[0].cues[0];
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      this.playbackRate = 4;
+      return play.call(this);
+    };
+  });
+  await page.goto(runtime.url + "/?gallery#/scenes");
+  await page.locator(".scene-child").click();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const gallery = page.locator("#scene-portraits");
+  const picker = page.locator(".scene-emotion");
+  const save = button("Сохранить изменения");
+  const status = page.locator(".scene-take-status");
+  await expect(page.locator(".scene-cue img")).toHaveCount(1);
+  await button("Увеличить портрет").click();
+  await expect(gallery.locator(".scene-zoom img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await picker.click();
+    await expect(gallery.locator("[aria-pressed=true]")).toHaveCount(1);
+    await expect(gallery.getByText("Другая подача")).toBeVisible();
+    await expect(gallery.getByText("Другой голос")).toBeVisible();
+    await expect(
+      gallery.getByRole("button", { name: "Закрыть" }),
+    ).toBeInViewport();
+    expect(
+      await gallery
+        .locator(".dialog-body")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await page.screenshot({
+      path: info.outputPath("gallery-" + width + ".png"),
+    });
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeFocused();
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await picker.click();
+  await gallery.getByRole("searchbox").fill("спокойное лицо");
+  await expect(gallery.locator(".pult-leaf")).toHaveCount(1);
+  await gallery.getByRole("searchbox").press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(status).toContainText("Запись подходит");
+  await save.click();
+  await expect(save).toBeDisabled();
+  expect((await library()).ready.line).toBe(true);
+  await page.screenshot({ path: info.outputPath("cue.png") });
+  await picker.click();
+  await gallery.getByText("Связь по рации").click();
+  await page.locator(".scene-cue-editor textarea").fill("Check engines!");
+  await save.click();
+  await expect(status).toContainText("Другой голос");
+  await expect(status).toContainText("Другая подача");
+  await expect(status).toContainText("Изменён текст");
+  const accept = page
+    .locator(".scene-cue-editor")
+    .getByRole("button", {
+      name: "Использовать существующий дубль",
+      exact: true,
+    });
+  await expect(accept).toBeDisabled();
+  await button("Прослушать").click();
+  await expect(accept).toBeEnabled();
+  await accept.click();
+  await page.keyboard.press("Escape");
+  expect((await library()).ready.line).toBe(false);
+  await accept.click();
+  await page
+    .locator("#accept-take")
+    .getByRole("button", { name: "Использовать существующий дубль" })
+    .click();
+  await expect(status).toHaveText("Озвучено");
+  const after = await library();
+  expect(after.ready.line).toBe(true);
+  expect(after.episodes[0].scenes[0].cues[0]).toMatchObject({
+    audio: original.audio,
+    image: "radio",
+    take_inputs: { voice_id: "radio", delivery: "dry", text: "Check engines!" },
+  });
+});
+
+test("missing artwork leaves local audition available and missing audio disables reuse", async ({
+  page,
+  runtime,
+}) => {
+  const api = runtime.url + "/api";
+  await prepareRecording(page, api);
+  const library = await (await page.request.get(api + "/scenes")).json();
+  library.ready.line = false;
+  library.sounds.line.portrait = false;
+  await page.route("**/api/scenes", (route) =>
+    route.fulfill({ json: library }),
+  );
+  const config = await (await page.request.get(api + "/config")).json();
+  const image = config.ai_messages.characters[0].images[0];
+  await page.route("**/overlay/assets/" + image.asset + "*", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.goto(runtime.url + "/?unavailable#/scenes");
+  await page.locator(".scene-child").click();
+  const status = page.locator(".scene-take-status");
+  await expect(status).toContainText("Портрет недоступен");
+  await expect(page.locator(".scene-portrait-picker [role=img]")).toBeVisible();
+  const listen = page.getByRole("button", { name: "Прослушать", exact: true });
+  await expect(listen).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Репетиция", exact: true }),
+  ).toBeDisabled();
+  await listen.click();
+  await expect(
+    page.getByRole("button", { name: "Остановить · 1" }),
+  ).toBeVisible();
+  library.sounds.line.available = false;
+  library.sounds.line.compatible = false;
+  await page.reload();
+  await page.locator(".scene-child").click();
+  await expect(status).toContainText("Аудиофайл недоступен");
+  await expect(listen).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Использовать существующий дубль" }),
+  ).toHaveCount(0);
 });

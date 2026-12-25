@@ -7,6 +7,13 @@ export type Cue = {
   image?: string;
   audio?: string;
   take?: string;
+  take_inputs?: {
+    character: string;
+    text: string;
+    image: string;
+    voice_id: string;
+    delivery: string;
+  };
   hint?: string;
   millis?: number;
   text?: string;
@@ -35,6 +42,16 @@ export type Library = {
   episodes: Episode[];
   policy: { drop_awards: boolean; drop_progress: boolean };
   ready?: Record<string, boolean>;
+  sounds?: Record<
+    string,
+    {
+      available: boolean;
+      compatible: boolean;
+      portrait: boolean;
+      expected: string;
+    }
+  >;
+  portraits?: Record<string, string>;
 };
 export const normalize = (l: Library): Library => ({
   ...l,
@@ -103,7 +120,12 @@ export function project(library: Library, draft?: Draft): Library {
     cues: draft.value.cues.map((q) => {
       const current = takes.get(q.id);
       return current && q.kind === "line"
-        ? { ...q, audio: current.audio, take: current.take }
+        ? {
+            ...q,
+            audio: current.audio,
+            take: current.take,
+            take_inputs: current.take_inputs,
+          }
         : q;
     }),
   };

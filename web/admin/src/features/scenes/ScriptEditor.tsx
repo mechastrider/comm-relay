@@ -1,3 +1,4 @@
+import { Portrait, PortraitPicker, TakeStatus } from "./Portraits";
 import { useRecordings, pending } from "./recordings";
 import { useLayoutEffect, useRef } from "react";
 import { useLocale } from "../../app/locale";
@@ -17,6 +18,8 @@ type Props = {
   seek?: (index: number) => void;
   stopRehearsal?: () => void;
   listen: (cue: Cue) => void;
+  heard?: string;
+  accept: (cue: Cue) => void;
   auto: boolean;
   setAuto: (value: boolean) => void;
   generate: (cues: Cue | Cue[]) => Promise<void>;
@@ -36,6 +39,8 @@ export function ScriptEditor({
   seek,
   stopRehearsal,
   listen,
+  heard,
+  accept,
   auto,
   setAuto,
   generate,
@@ -63,7 +68,10 @@ export function ScriptEditor({
   const actor = actors.find((a) => a.id === q?.character);
   const missing = cues.filter(
     (item) =>
-      item.kind === "line" && !library.ready?.[item.id] && !inQueue(item.id),
+      item.kind === "line" &&
+      !library.ready?.[item.id] &&
+      library.sounds?.[item.id]?.portrait !== false &&
+      !inQueue(item.id),
   );
   const active = q?.id;
   const rehearsing = !!seek;
@@ -164,7 +172,9 @@ export function ScriptEditor({
                   : item.hint || item.text || "…";
               const listening = playing === item.id;
               const action = tr(listening ? "stop" : "audition");
-              const ready = !!library.ready?.[item.id];
+              const ready =
+                library.sounds?.[item.id]?.compatible ??
+                !!library.ready?.[item.id];
               const job = jobs.get(item.id);
               const indicator =
                 job && (job.state === "queued" || job.state === "running")
@@ -183,6 +193,16 @@ export function ScriptEditor({
                     onClick={() => (seek ? seek(n) : select(item.id))}
                   >
                     <small>{n + 1}</small>
+                    {item.kind === "line" ? (
+                      <Portrait
+                        library={library}
+                        image={actors
+                          .find((a) => a.id === item.character)
+                          ?.images.find((im) => im.id === item.image)}
+                      />
+                    ) : (
+                      <i />
+                    )}
                     <strong title={label}>{label}</strong>
                     <span title={summary}>{summary}</span>
                   </button>
@@ -222,6 +242,7 @@ export function ScriptEditor({
                             ? "scene-recording-marker " + indicator
                             : ""
                       }
+                      disabled={library.sounds?.[item.id]?.available === false}
                       aria-label={action + " · " + (n + 1)}
                       title={
                         action +
@@ -323,45 +344,42 @@ export function ScriptEditor({
                       ))}
                     </select>
                   </AIField>
-                  <AIField label={tr("emotion")}>
-                    <select
-                      value={q.image}
-                      onChange={(e) => change({ image: e.target.value })}
-                    >
-                      {!actor?.images.some((im) => im.id === q.image) && (
-                        <option disabled value={q.image}>
-                          {tr("unknownEmotion")} · {q.image}
-                        </option>
-                      )}
-                      {actor?.images.map((im) => (
-                        <option key={im.id} value={im.id}>
-                          {im.description || im.id}
-                        </option>
-                      ))}
-                    </select>
-                  </AIField>
+                  <PortraitPicker
+                    key={q.id}
+                    cue={q}
+                    actor={actor}
+                    library={library}
+                    choose={(image) => change({ image })}
+                  />
                 </div>
                 {field(tr("text"), q.text, (text) => change({ text }))}
                 <div className="scene-row">
-                  <span className="field-hint">
-                    {dirty
-                      ? tr("check")
-                      : tr(
-                          library.ready?.[q.id]
-                            ? "ready"
-                            : q.audio
-                              ? "stale"
-                              : "missing",
-                        )}
-                  </span>
+                  <TakeStatus
+                    key={q.id + library.revision}
+                    cue={q}
+                    actor={actor}
+                    library={library}
+                    dirty={dirty}
+                    heard={!!q.audio && heard === q.audio}
+                    accept={() => accept(q)}
+                    blocked={inQueue(q.id) || rehearsing}
+                  />
                   <Button
-                    disabled={dirty || recordings.blocked || inQueue(q.id)}
+                    disabled={
+                      dirty ||
+                      recordings.blocked ||
+                      inQueue(q.id) ||
+                      library.sounds?.[q.id]?.portrait === false
+                    }
                     onClick={() => void generate(q)}
                   >
                     {tr(q.audio ? "replace" : "generate")}
                   </Button>
                   {q.audio && (
-                    <Button onClick={() => listen(q)}>
+                    <Button
+                      disabled={library.sounds?.[q.id]?.available === false}
+                      onClick={() => listen(q)}
+                    >
                       <span aria-hidden="true">
                         {playing === q.id ? "■" : "▶"}
                       </span>
