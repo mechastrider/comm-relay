@@ -231,12 +231,16 @@ function accentIdentity(name) {
   return { user: display, username: display, display_name: display };
 }
 
+function playerEvent(event,job_id){
+ if(socket?.readyState===1)socket.send(JSON.stringify({type:"ai_player",event,job_id}));
+}
 function playSound(alert) {
+ const report=event=>{if(alert.job_id&&!alert.scene)playerEvent(event,alert.job_id)};
   const current = presentationGeneration;
   const play = function (ctx) {
     return playAlertAudio(ctx, alert, function (filename) {
       return overlayAssetURL(filename, overlayAssetsRevision);
-    });
+    },report);
   };
   ensureAudioContext(audioCtx)
     .then(function (ctx) {
@@ -244,7 +248,7 @@ function playSound(alert) {
       if (!alert.voice && current === presentationGeneration) return play(ctx);
     })
     .catch(function () {
-      /* autoplay policy */
+      report("failed");
     });
 }
 
@@ -325,6 +329,7 @@ function handleSocketMessage(event) {
   if (!frame || typeof frame !== "object") {
     return;
   }
+  if(frame.type==="ai_dialogue"){const next=scheduler.dialogue(frame.active);if(next)showSplash(next);return;}
   if (frame.type === "scene_hold" || frame.type === "scene_end") {
     silenceScheduled(audioCtx);
     scheduler.reset();
@@ -376,6 +381,7 @@ function connect() {
   }
   socket = new WebSocket(wsURL());
   socket.addEventListener("open", function () {
+    playerEvent("register");
     reconnectDelayMs = INITIAL_RECONNECT_MS;
   });
   socket.addEventListener("message", handleSocketMessage);

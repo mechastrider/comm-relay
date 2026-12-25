@@ -35,6 +35,12 @@ function MessageRow({
   const { t, locale } = useLocale();
   const [feedback, setFeedback] = useState({ text: "", error: false });
   const reviewHost = useRef<HTMLDivElement>(null);
+  const focusSource=useRef<HTMLLIElement>(null);
+  useEffect(()=>{
+    if(new URLSearchParams(location.hash.split("?")[1]).get("source")===message.platform+"|"+message.id){
+       focusSource.current?.scrollIntoView({block:"center"});focusSource.current?.focus();
+    }
+  },[message.platform,message.id]);
   const pendingReview = message.is_ai_message && ["review_pending", "failed", "rejected"].includes(message.ai_state || "");
   useEffect(() => {
     const host = reviewHost.current;
@@ -53,7 +59,7 @@ function MessageRow({
         hourCycle: "h23",
       }).format(date);
   return (
-    <li
+    <li ref={focusSource} tabIndex={-1}
       className={`message-list__item${kind ? " message-list__item--command-" + kind : ""}`}
       data-ai-severity={message.is_ai_message ? aiSeverity(message.ai_state) : undefined}
       data-message-key={messageKey(message)}
@@ -81,7 +87,7 @@ function MessageRow({
         <MessageContent message={message} previews={previews} />
         {message.is_ai_message && (
           <p className="message-list__ai-status" role="status">
-            {isSpeechCooldown(message.ai_state) ? t("ai.skip." + message.ai_state) + remainingLabel(message.ai_status?.cooldown_until_ms, now, t) : t("ai.state." + (message.ai_state || "queued"))}
+            {isSpeechCooldown(message.ai_state) ? t("ai.skip." + message.ai_state) + remainingLabel(message.ai_status?.cooldown_until_ms, now, t) : t("ai.state." + (message.ai_status?.cancellation_reason||message.ai_state || "queued"))}
             {isSpeechCooldown(message.ai_state) && message.ai_status?.kind !== "host_reaction" && <Button type="button" onClick={async () => {
               try { setFeedback({text: await forceSpeech(message.platform, message.id, t), error: false}); }
               catch (err) { setFeedback({text: String(err), error: true}); }

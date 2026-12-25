@@ -1,6 +1,6 @@
 import { useViewState } from "../../app/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link,useSearchParams } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
@@ -18,8 +18,9 @@ export function useKeywordRules(
     runtime = useRuntime();
   const rules = config.keyword_rules ?? [];
   const [selectedID, select] = useViewState("reactions.keyword", "");
+  const [params]=useSearchParams();
   const [editor, setEditor] = useState(() => {
-    const rule = rules.find((item) => item.id === selectedID);
+    const rule = rules.find((item) => item.id === (params.get("rule")??selectedID));
     return rule ? { rule, isNew: false } : undefined;
   });
   function close() {

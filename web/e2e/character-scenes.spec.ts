@@ -617,7 +617,7 @@ test("script-only participants and explicit next scene in a short dock", async (
     button("Продолжить с начала шага").getByRole("tooltip"),
   ).toBeInViewport({ ratio: 0.99 });
   await page.screenshot({ path: info.outputPath("paused.png") });
-  await button("Завершить и обсудить").click();
+  await button("Перейти к обсуждению").click();
   await expect(dock.getByText("Pilot")).toHaveCount(0);
   await expect(dock.getByText("Await orders")).toBeVisible();
   await page.screenshot({ path: info.outputPath("discussion.png") });

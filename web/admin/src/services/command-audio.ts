@@ -2,10 +2,14 @@ import { silenceScheduled } from "../../../shared/scheduled-audio.js";
 import { createAlertScheduler } from "../../../alert/alert-scheduler.js";
 import { progressionAlertFromFrame } from "../../../alert/alert-frame.js";
 import { safeStoredSoundAssetFilename } from "../../../alert/alert-render.js";
-import { normalizeAlertSound, normalizeAlertVolume, scheduleAlertSound } from "../../../alert/alert-sound.js";
+import {
+  normalizeAlertSound,
+  normalizeAlertVolume,
+  scheduleAlertSound,
+} from "../../../alert/alert-sound.js";
 import { scheduleEffectAudio } from "../../../overlay/effects/sound.js";
 import { readPreference } from "../features/studio/preferences";
-import type { WireEvent } from "./live";
+import { reportPlayback, type WireEvent } from "./live";
 
 export type AudioStatus = "" | "blocked" | "failed";
 
@@ -41,7 +45,8 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     try {
       const ctx = audioContext();
       if (ctx.state === "suspended") await ctx.resume();
-      if (enabled && current === generation && ctx.state === "running") onStatus("");
+      if (enabled && current === generation && ctx.state === "running")
+        onStatus("");
     } catch {
       if (enabled && current === generation) onStatus("blocked");
     }
@@ -51,26 +56,47 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     const filename = safeStoredSoundAssetFilename(alert.sound_file);
     const sound = normalizeAlertSound(alert.sound);
     const volume = normalizeAlertVolume(alert.sound_volume);
-    if (volume <= 0 || (!filename && !sound)) return;
+    const report = (event: string) => {
+      if (alert.job_id && !alert.scene) reportPlayback(event, alert.job_id);
+    };
+    if (volume <= 0 || (!filename && !sound)) {
+      report("failed");
+      return;
+    }
     const current = generation;
     try {
       const ctx = audioContext();
       if (ctx.state !== "running") {
+        report("failed");
         onStatus("blocked");
         return;
       }
       if (filename) {
-        const player = new Audio("/overlay/assets/" + encodeURIComponent(filename));
+        const player = new Audio(
+          "/overlay/assets/" + encodeURIComponent(filename),
+        );
         media = player;
+        player.onended = () => report("ended");
+        player.onerror = () => report("failed");
         player.volume = volume / 100;
-        void player.play().then(() => {
-          if (enabled && current === generation && media === player) onStatus("");
-          else player.pause();
-        }).catch((error: unknown) => {
-          if (!enabled || current !== generation || media !== player) return;
-          stopMedia();
-          onStatus(error instanceof DOMException && error.name === "NotAllowedError" ? "blocked" : "failed");
-        });
+        void player
+          .play()
+          .then(() => {
+            if (enabled && current === generation && media === player) {
+              report("started");
+              onStatus("");
+            } else player.pause();
+          })
+          .catch((error: unknown) => {
+            if (!enabled || current !== generation || media !== player) return;
+            report("failed");
+            stopMedia();
+            onStatus(
+              error instanceof DOMException && error.name === "NotAllowedError"
+                ? "blocked"
+                : "failed",
+            );
+          });
       } else {
         scheduleAlertSound(ctx, sound, volume);
         onStatus("");
@@ -84,7 +110,13 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     const key = frame.effect;
     if (key !== "effect_fireworks" && key !== "effect_frost") return;
     const duration = frame.duration_ms;
-    if (typeof duration !== "number" || !Number.isInteger(duration) || duration < 1000 || duration > 120000) return;
+    if (
+      typeof duration !== "number" ||
+      !Number.isInteger(duration) ||
+      duration < 1000 ||
+      duration > 120000
+    )
+      return;
     const volume = Number(readPreference("commRelay.volume." + key, "70"));
     if (!(volume > 0 && volume <= 100)) return;
     try {
@@ -111,7 +143,9 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     const voice = alert.voice as WireEvent | undefined;
     play(voice ? { ...voice, sound_volume: alert.sound_volume } : alert);
     visibleUntil = Date.now() + Number(alert.duration_ms);
-    finishAfter(Math.max(Number(alert.duration_ms), Number(voice?.duration_ms) || 0));
+    finishAfter(
+      Math.max(Number(alert.duration_ms), Number(voice?.duration_ms) || 0),
+    );
   }
 
   function reset() {
@@ -130,11 +164,17 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     setEnabled(value: boolean) {
       if (enabled === value) return;
       enabled = value;
+      reportPlayback(enabled ? "register" : "off");
       if (!enabled) reset();
       onStatus("");
     },
     receive(frame: WireEvent) {
       if (!enabled) return;
+      if (frame.type === "ai_dialogue") {
+        const next = queue.dialogue(frame.active);
+        if (next) show(next);
+        return;
+      }
       if (frame.type === "scene_hold" || frame.type === "scene_end") {
         generation++;
         clearTimeout(timer);
@@ -150,23 +190,30 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
           stopMedia();
           play({ ...frame, sound_volume: visible.sound_volume });
           const duration = Number(frame.duration_ms);
-          if (duration > 0) finishAfter(Math.max(visibleUntil - Date.now(), duration));
+          if (duration > 0)
+            finishAfter(Math.max(visibleUntil - Date.now(), duration));
         }
         return;
       }
       if (frame.type === "ai_message_cancel") {
         const result = queue.cancelAI(frame);
         if (result.stopVoice) stopMedia();
-        if (result.canceledVisible) { generation++; clearTimeout(timer); stopMedia(); }
+        if (result.canceledVisible) {
+          generation++;
+          clearTimeout(timer);
+          stopMedia();
+        }
         if (result.next) show(result.next);
         return;
       }
-      const alert = frame.type === "alert" ? frame : progressionAlertFromFrame(frame);
+      const alert =
+        frame.type === "alert" ? frame : progressionAlertFromFrame(frame);
       if (!alert) return;
       const next = queue.enqueue(alert);
       if (next) show(next);
     },
     dispose() {
+      if (enabled) reportPlayback("off");
       enabled = false;
       reset();
     },

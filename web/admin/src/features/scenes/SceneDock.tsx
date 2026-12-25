@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocale } from "../../app/locale";
-import { post, request } from "../../services/api";
+import { ApiError,post, request } from "../../services/api";
 import { AIField } from "../ai-messages/AIFields";
 import { icons } from "./transport";
 import { Button, IconButton } from "../../components/Button";
@@ -17,6 +17,11 @@ const controls = {
   reset: "M4 3h16v2H4zM9 1h6v2H9zM5 7h14l-1 15H6zm4 2v10h2V9zm4 0v10h2V9z",
 };
 type Live = {
+  outstanding: number;
+  reviews: number;
+  playback: number;
+  transition?: string;
+  transition_failed?: boolean;
   id: string;
   phase: string;
   revision: number;
@@ -47,7 +52,9 @@ export function SceneDock() {
       try {
         const state = await request<Live>("/api/scenes/status");
         if (active)
-          setLive((old) => (old?.revision === state.revision ? old : state));
+          setLive((old) =>
+            JSON.stringify(old) === JSON.stringify(state) ? old : state,
+          );
       } catch (e) {
         if (active) fail(message(e, t));
       }
@@ -80,8 +87,22 @@ export function SceneDock() {
   const discussing = live?.phase === "discussion";
   const [resetRevision, confirm] = useState<number>();
   const confirming = live && resetRevision === live.revision;
-  async function send(action: string, target?: string) {
+  const [intent, setIntent] = useState<{
+    action: string;
+    target?: string;
+    revision: number;
+  }>();
+  async function send(action: string, target?: string, mode = "") {
     if (!live) return;
+    if (
+      !mode &&
+      live.outstanding > 0 &&
+      ["close", "open", "play", "reset"].includes(action)
+    ) {
+      setIntent({ action, target, revision: live.revision });
+      return;
+    }
+    setIntent(undefined);
     working(true);
     confirm(undefined);
     fail("");
@@ -90,16 +111,28 @@ export function SceneDock() {
       const state = await post<Live>("/api/scenes/control", {
         id: target ?? (live.id || sc?.id),
         action,
+        mode,
         revision: live.revision,
       });
       setLive(state);
-      if (action === "reset") report(tr("resetDone"));
+      if (!state.transition && mode !== "back" && action === "reset")
+        report(tr("resetDone"));
       if (state.id) select(state.id);
-      if (!state.id) {
+      if (!state.id && !state.transition) {
         report(tr("done"));
         reload((i) => i + 1);
       }
     } catch (e) {
+      if(e instanceof ApiError&&e.status===409){
+        const fresh=await request<Live>("/api/scenes/status").catch(()=>undefined);
+        if(fresh){
+          setLive(fresh);
+          if(fresh.revision===live.revision&&fresh.outstanding>0&&!fresh.transition&&["close","open","play","reset"].includes(action)){
+            setIntent({action,target,revision:fresh.revision});
+            return;
+          }
+        }
+      }
       fail(message(e, t));
     } finally {
       working(false);
@@ -160,8 +193,57 @@ export function SceneDock() {
       </IconButton>
     );
   }
+  const pending =
+    live && intent?.revision === live.revision ? intent : undefined;
+  const counts =
+    live && live.outstanding > 0 ? (
+      <span>
+        {tr("pendingReplies")} {live.outstanding} · {tr("audioReplies")}{" "}
+        {live.playback} · {tr("checkReplies")} {live.reviews}
+      </span>
+    ) : null;
+  if (live && (pending || live.transition)) {
+    const act = pending?.action ?? live.transition ?? "close";
+    return (
+      <main className="scene-dock">
+        <strong>
+          {live.title} · {tr(live.transition ? "draining" : act)}
+        </strong>
+        <p role="status">{counts}</p>
+        {error && <p role="alert">{error}</p>}
+        <div className="scene-row">
+          {pending && (
+            <Button
+              disabled={busy}
+              onClick={() => void send(act, pending.target, "wait")}
+            >
+              {tr("waitReplies")}
+            </Button>
+          )}
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={() => void send(act, pending?.target, "cancel")}
+          >
+            {tr("cancelReplies")}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              pending ? setIntent(undefined) : void send(act, undefined, "back")
+            }
+          >
+            {tr("backReplies")}
+          </Button>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="scene-dock">
+      {live?.transition_failed && <p role="alert">{tr("transitionFailed")}</p>}
+      {counts}
       {live?.id && (
         <header className="scene-controls">
           <strong>{tr(live.phase)}</strong>

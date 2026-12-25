@@ -144,7 +144,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     }
  if (frame.type === "ai_message_status" && typeof frame.state === "string") {
  const key = String(frame.message_platform) + "\0" + String(frame.message_id);
- const status = {state: frame.state, kind: String(frame.kind), cooldown_until_ms: Number(frame.cooldown_until_ms || 0)};
+ const status = {state: frame.state, cancellation_reason: String(frame.cancellation_reason||""), kind: String(frame.kind), cooldown_until_ms: Number(frame.cooldown_until_ms || 0)};
  aiStates.current.set(key, status);
  if (aiStates.current.size > 100) aiStates.current.delete(aiStates.current.keys().next().value!);
  mutate((items) => items.map((item) => messageKey(item) === key ? {...item, is_ai_message:true, ai_state: String(frame.state), ai_status: status} : item));

@@ -789,3 +789,25 @@ test("Decisions settings and isolated paid test use the saved OpenAI profile", a
   await page.getByLabel("Provider", { exact: true }).selectOption("custom");
   await expect(section).toHaveCount(0);
 });
+
+test("moderation and dialogue controls survive a speech settings save", async ({page,runtime},info)=>{
+  await page.goto(runtime.url + "/#/interactive/speech");
+  const section=page.getByRole("region",{name:"Moderation and tone"});
+  const profile=section.getByRole("combobox",{name:"Profile",exact:true});
+  await expect(profile).toHaveValue("standard");
+  await profile.selectOption("adult_no_obscenity");
+  const delay=page.getByLabel("Follow-up window, seconds");
+  await expect(delay).toHaveValue("3");
+  await delay.fill("5");
+  await page.locator("#settings-speech-panel").getByRole("button",{name:"Save",exact:true}).click();
+  await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
+  await page.reload();
+  await expect(profile).toHaveValue("adult_no_obscenity");
+  await expect(delay).toHaveValue("5");
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:800});
+    await profile.focus();
+    await expect(profile).toBeInViewport();
+    await page.screenshot({path:info.outputPath("moderation-"+width+".png")});
+  }
+});
