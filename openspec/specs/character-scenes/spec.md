@@ -119,3 +119,14 @@ Authenticated status SHALL expose only scene title, phase, one-based step and co
 - **WHEN** a scene is playing, paused or waiting
 - **THEN** the messages dock indicates its phase without opening the scene panel and briefly highlights new external scene refusals without audio or focus changes
 - **AND** discussion restores normal admission checks without replaying refused calls
+
+### Requirement: Scene lifecycle controls
+The system SHALL require a choice to drain or cancel outstanding work on close, replacement and reset. Distinguish viewer restrictions, closing and script occupancy.
+
+#### Scenario: Live stream
+- **WHEN** the operator chooses to wait with pending reviews
+- **THEN** the dock keeps review actions available, blocks new admissions and performs the transition after resolution and playback
+
+#### Scenario: Recovery and isolation
+- **WHEN** a stale dock closes a scene after a new question arrived
+- **THEN** the action conflicts without losing the question and the dock refreshes counts before retry

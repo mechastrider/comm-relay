@@ -19,7 +19,7 @@ For viewer speech through !say the system SHALL correct spelling and punctuation
 - **THEN** the job fails without synthesis or publication rather than substituting an unrelated asset
 
 ### Requirement: Three-way moderation checks original and prepared content
-The system SHALL reject profanity and insults of real people in original or prepared text. Game-character banter without profanity SHALL be permitted. The moderation result SHALL be allow, reject or review, with a concise reason for rejection or review. Review SHALL represent model-reported semantic uncertainty, not an uncalibrated confidence threshold. Reject SHALL dominate review, which SHALL dominate allow. Technical errors MUST fail closed and MUST NOT be treated as approval.
+The system SHALL reject obscene profanity (including disguised forms) and insults of real people in original or prepared text. Game-character banter without profanity SHALL be permitted. The moderation result SHALL be allow, reject or review, with a concise reason for rejection or review. Review SHALL indicate semantic uncertainty. Reject SHALL dominate review, which SHALL dominate allow. Technical errors MUST fail closed and MUST NOT be treated as approval.
 
 #### Scenario: Forbidden original
 - **WHEN** a viewer includes profanity that could be removed by rewriting
@@ -49,7 +49,7 @@ All viewers with a stable identity SHALL be eligible regardless of level. Admiss
 
 #### Scenario: Default processing limits
 - **WHEN** an operator has not customized limits
-- **THEN** defaults are 300 input and 600 display/spoken characters, 30 seconds audio, 60 seconds viewer cooldown, 10 seconds global interval, one active job, three waiting jobs and ten reviews
+- **THEN** defaults are 300 input and 600 display/spoken characters, 30 seconds audio, 60 seconds viewer cooldown, 10 seconds global interval, one ordinary active job, three ordinary waiting jobs and ten reviews
 - **AND** delivery expires after 90 seconds, review after five minutes, each LLM call times out after 15 seconds and TTS after 30 seconds
 
 #### Scenario: Concurrent flood
@@ -365,3 +365,54 @@ Chat Completions SHALL omit unset service tier and reasoning effort. The profile
 #### Scenario: No fallback
 - **WHEN** Decisions fails and fallback is disabled
 - **THEN** the prepared candidate requires manual approval in the OBS messages dock with the same context and recovery controls as full verification failure, and a preview returns review without synthesis
+
+### Requirement: AI moderation profiles
+The system SHALL apply family, standard (default), adult_no_obscenity or bounded custom guidance to preparation, verification and isolated text checks. Never allow obscene language or real-person insults.
+
+#### Scenario: Live stream
+- **WHEN** a voice question fails moderation
+- **THEN** the dock reports its target and cause privately and keeps uncertain results actionable until resolved
+
+#### Scenario: Recovery and isolation
+- **WHEN** the operator checks a phrase with a saved character
+- **THEN** the existing preview action accepts kind moderation, reports stage and verdict, and skips synthesis, history, broadcasts and cooldowns
+
+### Requirement: AI speech stress marks
+The system SHALL use ё and contextual U+0301 in synthesized Russian segments only. Compare stop words without stress marks.
+
+#### Scenario: Live stream
+- **WHEN** a spoken homograph needs disambiguation
+- **THEN** the model receives pronunciation guidance without changing display text or recorded cues
+
+#### Scenario: Recovery and isolation
+- **WHEN** a stop word contains an added acute accent
+- **THEN** the same denylist entry still matches and the word is never synthesized
+
+### Requirement: AI dialogue priority
+The system SHALL reserve one parallel generation slot and one waiting place for accepted streamer addresses. Finish active playback, defer lower priority speech through preparation and the follow-up window.
+
+#### Scenario: Live stream
+- **WHEN** a streamer speaks through the external API while a viewer reply plays
+- **THEN** the viewer finishes first and the host reply takes the next speech slot, followed by a three-second window measured from audio end
+
+#### Scenario: Recovery and isolation
+- **WHEN** a participating player disconnects or fails during a reply
+- **THEN** release that player from the wait without replay, leave other players running and bound missing confirmations by a timeout
+
+### Requirement: Scene admission feedback
+Viewer and operator rows SHALL distinguish script occupancy, questions disabled and discussion closing with localized terminal warnings.
+
+#### Scenario: Viewer questions disabled
+- **WHEN** a viewer addresses a participant during a restricted discussion
+- **THEN** the row explains the restriction without disclosing operator details
+
+### Requirement: AI reaction explanations
+The system SHALL keep matched ranges and chosen rule in private history and highlight only chosen matches in operator chat.
+
+#### Scenario: Live stream
+- **WHEN** multiple rules match and one is selected
+- **THEN** the dock identifies its original words and the private history distinguishes candidates from selection
+
+#### Scenario: Recovery and isolation
+- **WHEN** a historical record lacks offsets
+- **THEN** the operator sees available attribution without recomputing matches from edited rules
