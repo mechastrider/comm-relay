@@ -885,3 +885,52 @@ test("scene occupancy and refusal are visible without leaving dock chat", async 
   phase = "";
   await expect(scenes).toHaveAttribute("title", "Scenes");
 });
+
+test("scene dock drains reviews, backs out, refreshes conflicts and reports transition failure", async ({
+  page,
+  runtime,
+}) => {
+  let live = {
+    id: "scene",
+    title: "Briefing",
+    phase: "discussion",
+    revision: 5,
+    cast: [],
+    outstanding: 2,
+    reviews: 1,
+    playback: 1,
+    transition: "",
+    transition_failed: false,
+  };
+  const modes: string[] = [];
+  await page.route("**/api/scenes/status", (route) => route.fulfill({ json: live }));
+  await page.route("**/api/scenes/control", (route) => {
+    const { action, mode, revision } = route.request().postDataJSON();
+    expect(action).toBe("close");
+    expect(revision).toBe(live.revision);
+    modes.push(mode);
+    live = { ...live, revision: revision + 1 };
+    if (modes.length === 3) return route.fulfill({ status: 409, json: { error: "conflict" } });
+    live = {
+      ...live,
+      transition: mode === "wait" ? "close" : "",
+      phase: mode === "wait" ? "draining" : "discussion",
+      transition_failed: mode === "cancel",
+    };
+    return route.fulfill({ json: live });
+  });
+  await page.goto(runtime.url + "/#/dock-scenes");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Close scene").click();
+  await expect(page.getByRole("status")).toContainText("In review 1");
+  await button("Wait for replies").click();
+  await expect(page.getByText(/Waiting for replies/)).toBeVisible();
+  await button("Back").click();
+  await button("Close scene").click();
+  await button("Cancel replies and proceed").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await button("Close scene").click();
+  await button("Cancel replies and proceed").click();
+  await expect(page.getByRole("alert")).toContainText("Transition failed");
+  expect(modes).toEqual(["wait", "back", "cancel", "cancel"]);
+});

@@ -3,7 +3,13 @@ import { useLocale } from "../../app/locale";
 import { describeFailure, describeReason } from "./errors";
 import type { AIJob } from "./types";
 
-export function HistorySummary({ job }: { job: AIJob }) {
+function HistoryLink({ dock, to, children }: { dock: boolean; to: string; children: string }) {
+  return dock
+    ? <a href={"/#" + to} target="_top">{children}</a>
+    : <Link to={to}>{children}</Link>;
+}
+
+export function HistorySummary({ job, dock = false }: { job: AIJob; dock?: boolean }) {
   const { t, locale } = useLocale();
   const character =
     job.character_name || job.prepared?.character_id || job.target_id;
@@ -29,24 +35,24 @@ export function HistorySummary({ job }: { job: AIJob }) {
         <div>
           {character && <strong>{character}</strong>}
           {job.keyword && (
-            <Link
+            <HistoryLink dock={dock}
               to={
                 "/interactive/reactions?rule=" +
                 encodeURIComponent(job.keyword.id)
               }
             >
               {job.keyword.name}
-            </Link>
+            </HistoryLink>
           )}
           {job.keyword && job.message_id && (
-            <Link
+            <HistoryLink dock={dock}
               to={
                 "/live?source=" +
                 encodeURIComponent(job.platform + "|" + job.message_id)
               }
             >
               {t("ai.original")}
-            </Link>
+            </HistoryLink>
           )}
           <time dateTime={job.created_at}>
             {new Date(job.created_at).toLocaleString(locale)}

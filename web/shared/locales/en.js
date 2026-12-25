@@ -1,5 +1,7 @@
 /** English UI strings for CommRelay admin and OBS dock. */
 export default {
+  "ai.sourceMissing": "The original message is outside the chat buffer. Its text is available in history.",
+  "ai.ruleMissing": "This rule is no longer in the reactions list.",
   "mod.prepare": "Generation",
   "mod.verify": "Secondary check",
   "mod.denylist": "Denylist",

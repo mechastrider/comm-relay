@@ -487,7 +487,7 @@ export function AIMessages({
       )}
       {current && historyDetail && (
         <div className="ai-history-detail">
-          <HistorySummary job={current} />
+          <HistorySummary job={current} dock={dock} />
           <JobAudit
             key={current.id}
             id={current.id}

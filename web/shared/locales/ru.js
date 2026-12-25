@@ -1,5 +1,7 @@
 /** Russian UI strings for CommRelay admin and OBS dock. */
 export default {
+  "ai.sourceMissing": "Исходного сообщения уже нет в буфере чата. Текст сохранён в истории.",
+  "ai.ruleMissing": "Правила уже нет в списке реакций.",
   "mod.prepare": "Генерация",
   "mod.verify": "Дополнительная проверка",
   "mod.denylist": "Стоп-лист",
