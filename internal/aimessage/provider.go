@@ -291,7 +291,7 @@ func moderation(c config.AIMessages) string {
 	case "custom":
 		rules += " Additional tone guidance subject to mandatory constraints: " + c.Moderation.Custom
 	}
-	return rules + " Mandatory in every mode: profanity means obscene language including disguised Russian мат, not ordinary emotional language. Reject obscenity, real-person insults and private disclosures in input or output. Review genuine ambiguity. In Russian speech segments use ё where pronounced and combining acute U+0301 immediately after a stressed vowel for confident contextual disambiguation (во́йска vs войска́, штабны́е). Do not guess uncertain stress. Keep display text free of added stress marks. These pronunciation differences preserve meaning."
+	return rules + " Mandatory in every mode: profanity means obscene language including disguised Russian мат, not ordinary emotional language. Reject obscenity, real-person insults and private disclosures in input or output. Review genuine ambiguity. Use plain Russian speech with ё where pronounced. Expand numbers and abbreviations in speech. Do not add stress marks yourself. Preserve stress marks supplied by the operator in speech and use explicit viewer pronunciations exactly. Keep display text free of added stress marks."
 }
 
 func unaccented(text string) string { return strings.ToLower(strings.ReplaceAll(text, "\u0301", "")) }

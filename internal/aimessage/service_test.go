@@ -760,3 +760,35 @@ func fullCheckFixture(t *testing.T) (*Service, *config.Store, *[]map[string]any)
 	*frames = nil
 	return s, cs, frames
 }
+
+func TestProvider_RequestsPlainSpeechAndPreservesReturnedStress(t *testing.T) {
+	s, _, _ := fixture(t)
+	cfg := s.cfg.Snapshot().AIMessages
+	candidate := prepared("allow")
+	candidate.DisplayText = "Иван, проверь ещё 2 звена."
+	candidate.Segments[0].Text = "Ива́н, прове́рь ещё два звена."
+	request := Utterance{Kind: "host_reaction", ViewerName: "Ива́н", ExactName: true, Instruction: "Скажи: прове́рь ещё два звена."}
+	s.provider.Client = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		if strings.Contains(r.URL.Path, "text-to-speech") {
+			var body struct{ Text string }
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+			require.Equal(t, candidate.SpokenText(), body.Text)
+			return response(wave(2)), nil
+		}
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		require.Contains(t, string(body), "Do not add stress marks yourself")
+		require.Contains(t, string(body), "Preserve stress marks supplied by the operator")
+		require.Contains(t, string(body), "Expand numbers and abbreviations")
+		require.Contains(t, string(body), "ё where pronounced")
+		require.NotContains(t, string(body), "U+0301")
+		return response(completion(t, candidate)), nil
+	})}
+
+	result, _, err := s.provider.Prepare(t.Context(), cfg, request)
+	require.NoError(t, err)
+	require.Equal(t, candidate.DisplayText, result.DisplayText)
+	require.Equal(t, candidate.SpokenText(), result.SpokenText())
+	_, err = s.provider.Synthesize(t.Context(), cfg, result, "voice")
+	require.NoError(t, err)
+}
