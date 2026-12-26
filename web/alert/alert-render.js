@@ -324,5 +324,11 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     appendTextElement(documentRef, content, "p", "alert-text", model.text);
   }
   splash.append(content);
+  if (model.layout === "banner" && !options.reducedMotion) {
+    const line = documentRef.createElement("span");
+    line.className = "alert-opening-line";
+    line.setAttribute("aria-hidden", "true");
+    splash.append(line);
+  }
   return splash;
 }
