@@ -4,7 +4,7 @@ import { AchievementIcon } from "./AchievementIcon";
 import { deleteAsset, uploadAsset } from "../../services/assets";
 import { Button } from "../../components/Button";
 import { useReportSaveStatus } from "../../app/save-status";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { useLocale } from "../../app/locale";
 import { Dialog } from "../../components/Dialog";
@@ -83,6 +83,13 @@ export function Progression() {
     "level",
   );
   const [editorOpen, setEditorOpen] = useState(false);
+  const editorFocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = editorFocus.current;
+    if (!id || busy) return;
+    editorFocus.current = null;
+    document.getElementById(id)?.focus();
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statusGroup, setStatusGroup] = useState<Group | "maintenance">(
     "level",
@@ -224,15 +231,8 @@ export function Progression() {
     const openEditor = () => {
       setEditorOpen(true);
       if (!id || window.matchMedia("(max-width: 1023px)").matches)
-        requestAnimationFrame(() =>
-          document
-            .getElementById(
-              group === "level"
-                ? "progression-level-title"
-                : "progression-achievement-name",
-            )
-            ?.focus(),
-        );
+        editorFocus.current =
+          group === "level" ? "progression-level-title" : "progression-achievement-name";
     };
     if (id && id === (group === "level" ? level.id : achievement.id)) {
       openEditor();
@@ -282,14 +282,15 @@ export function Progression() {
       );
     });
   const report = (cause: unknown, group?: Group) => {
-    const message =
-      cause instanceof ApiError && cause.code === "achievement_cycle"
-        ? t("progression.cycle")
-        : cause instanceof ApiError && cause.code === "achievement_dependency"
-          ? t("progression.dependency") + " " + cause.message
-          : cause instanceof Error
-            ? cause.message
-            : String(cause);
+    let message = cause instanceof Error ? cause.message : String(cause);
+    if (cause instanceof ApiError) {
+      if (cause.code === "duplicate_level_xp")
+        message = t("progression.duplicateXP");
+      else if (cause.code === "achievement_cycle")
+        message = t("progression.cycle");
+      else if (cause.code === "achievement_dependency")
+        message = t("progression.dependency") + " " + cause.message;
+    }
     setError(message);
     if (cause instanceof ApiError && group) {
       const fields: Record<string, string> = {};
@@ -303,13 +304,7 @@ export function Progression() {
       if (!Object.keys(fields).length && group === "level")
         fields["progression-level-xp"] = message;
       setErrors(fields);
-      requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLElement>(
-            '#audience-progression-panel [aria-invalid="true"]',
-          )
-          ?.focus(),
-      );
+      editorFocus.current = Object.keys(fields)[0] ?? null;
     }
   };
   const uploadIcon = async (file: File) => {
@@ -544,9 +539,7 @@ export function Progression() {
           },
         }));
         setStatus("");
-        requestAnimationFrame(() =>
-          document.getElementById("progression-achievement-name")?.focus(),
-        );
+        editorFocus.current = "progression-achievement-name";
       });
     } else if (id === "progression-level-form") void save("level");
     else if (id === "progression-settings-form") void save("settings");

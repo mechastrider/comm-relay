@@ -115,3 +115,25 @@ func TestViewerUpdate_WhenProgressionAlertExclusionSet_ExpectPersistedFlag(t *te
 	require.Equal(t, http.StatusOK, getRec.Code, getRec.Body.String())
 	assert.Contains(t, getRec.Body.String(), `"progression_alerts_disabled":true`)
 }
+
+func TestProgressionRoutes_DuplicateLevelXP(t *testing.T) {
+	handler := testHandler(t)
+	post := func(action, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/progression/levels/"+action, strings.NewReader(body)))
+		return rec
+	}
+
+	for _, tc := range []struct{ action, body string }{
+		{"create", `{"title":"Duplicate baseline","min_xp":0}`},
+		{"create", `{"title":"Duplicate regular","min_xp":100}`},
+		{"update", `{"id":"regular","title":"Conflict","min_xp":500}`},
+	} {
+		rec := post(tc.action, tc.body)
+		require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+		require.Contains(t, rec.Body.String(), `"code":"duplicate_level_xp"`)
+	}
+
+	rec := post("update", `{"id":"regular","title":"Renamed","min_xp":100}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+}

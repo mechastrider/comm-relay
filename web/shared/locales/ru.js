@@ -1382,6 +1382,7 @@ export default {
   "progression.anyFilter": "Любой вариант",
   "progression.character_reply": "Адресный ответ",
   "progression.keyword_reaction": "Автоматическая реакция",
+  "progression.duplicateXP": "У другого уровня уже есть такой порог XP. Укажите другое значение.",
   "progression.cycle": "Достижение не может требовать само себя, в том числе через другие коллекции. Измените выбор.",
   "progression.dependency": "Проверьте ссылки в коллекциях. Сначала уберите требование из зависимых коллекций.",
   "progression.collection": "Получить все выбранные достижения",

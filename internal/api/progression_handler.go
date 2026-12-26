@@ -250,6 +250,8 @@ func progressionMutationError(w http.ResponseWriter, r *http.Request, action str
 			code = "achievement_cycle"
 		}
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"code": code, "error": err.Error()})
+	case errors.Is(err, store.ErrDuplicateLevelXP):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "duplicate_level_xp", "error": err.Error()})
 	case errors.Is(err, store.ErrProgressionValidation), errors.Is(err, store.ErrBaselineLevel):
 		writeError(w, http.StatusBadRequest, "invalid progression request")
 	default:

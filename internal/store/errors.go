@@ -55,6 +55,8 @@ var (
 	ErrAchievementNotFound = errors.New("achievement not found")
 	// ErrProgressionValidation is returned for a bounded progression catalog value.
 	ErrProgressionValidation = errors.New("invalid progression value")
+	// ErrDuplicateLevelXP indicates another level owns the requested threshold.
+	ErrDuplicateLevelXP = errors.New("another level already uses this XP threshold")
 	// ErrBaselineLevel is returned when an operation would remove or move the zero-XP level.
 	ErrBaselineLevel = errors.New("baseline progression level is protected")
 

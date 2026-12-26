@@ -1382,6 +1382,7 @@ export default {
   "progression.anyFilter": "Any",
   "progression.character_reply": "Addressed reply",
   "progression.keyword_reaction": "Automatic reaction",
+  "progression.duplicateXP": "Another level already uses this XP threshold. Choose a different value.",
   "progression.cycle": "An achievement cannot require itself, even through other collections. Change the selection.",
   "progression.dependency": "Check collection references. Remove the requirement from dependent collections first.",
   "progression.collection": "Earn all selected achievements",

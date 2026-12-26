@@ -581,6 +581,17 @@ test("saved desktop API key stays visible until an explicit replacement", async 
     const helpTooltip = keyHelp.getByRole("tooltip");
     await expect(helpTooltip).toContainText("Save the endpoint before binding a key.");
     await expect(helpTooltip).toBeInViewport({ ratio: 1 });
+    // Move the heading against each edge while the tooltip has keyboard focus.
+    for (const edge of ["start", "end"] as const) {
+      await keyHelp.evaluate((button, block) => {
+        button.closest(".credential-heading")!.scrollIntoView({ block });
+      }, edge);
+      await expect.poll(() => helpTooltip.evaluate((tip) => {
+        const heading = tip.closest(".credential-heading")!.getBoundingClientRect();
+        return tip.getBoundingClientRect().top >= heading.bottom;
+      })).toBe(edge === "start");
+      await expect(helpTooltip).toBeInViewport({ ratio: 1 });
+    }
     await keyHelp.press("Enter");
     await expect(keyHelp).toHaveAttribute("aria-expanded", "true");
     await expect(saved.locator(".credential-help-text")).toBeVisible();

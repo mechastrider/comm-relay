@@ -257,6 +257,22 @@ func (s *Store) ListProgressionLevels() ([]ProgressionLevel, error) {
 	return levels, nil
 }
 
+// checkLevelXPLocked runs under the same lock as the following catalog write.
+func (s *Store) checkLevelXPLocked(xp int, editingID string) error {
+	var owner string
+	err := s.db.QueryRow("SELECT id FROM progression_levels WHERE min_xp = ?", xp).Scan(&owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return errors.Errorf("check progression level threshold: %w", err)
+	}
+	if owner != editingID {
+		return ErrDuplicateLevelXP
+	}
+	return nil
+}
+
 // CreateProgressionLevel adds one unique XP threshold.
 func (s *Store) CreateProgressionLevel(input CreateProgressionLevelInput) (*ProgressionLevel, error) {
 	if !validLevelEmblem(input.Emblem) {
@@ -285,6 +301,9 @@ func (s *Store) CreateProgressionLevel(input CreateProgressionLevelInput) (*Prog
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err = s.checkLevelXPLocked(input.MinXP, ""); err != nil {
+		return nil, err
+	}
 	if _, err := s.db.Exec(`INSERT INTO progression_levels (id, title, min_xp, like_quota, buff_quota, announce, created_at, updated_at, emblem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, title, input.MinXP, input.LikeQuota, input.BuffQuota, boolInt(input.Announce), formatTime(now), formatTime(now), input.Emblem); err != nil {
 		return nil, errors.Errorf("insert progression level: %w", err)
 	}
@@ -322,6 +341,9 @@ func (s *Store) UpdateProgressionLevel(input UpdateProgressionLevelInput) (*Prog
 	}
 	if current.MinXP == 0 && input.MinXP != 0 {
 		return nil, ErrBaselineLevel
+	}
+	if err = s.checkLevelXPLocked(input.MinXP, id); err != nil {
+		return nil, err
 	}
 	if input.Emblem == "" {
 		input.Emblem = current.Emblem
