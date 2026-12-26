@@ -254,6 +254,14 @@ Operator settings and characters live in `comm-relay.db`. Media stays in `overla
 
 Do not publish `config.pre-migration.json` if it contains an OAuth client secret or tokens.
 
+## Scenes
+
+Create voiced characters in **Interactive**, then create and save an episode in **Scenes**. Click **Add scene**. In **Participants**, select everyone present, including silent witnesses. Add lines, timed pauses and checkpoints. A streamer cue has a private prompt and a separate statement that enters the story when confirmed.
+
+Save and choose **Generate missing takes**. Generation and retakes can incur TTS costs. Use ▶ on a cue to listen while editing. **Listen after generating a single line** is optional and never applies to a batch. Local rehearsal resumes from the paused position. Previous and next move to the start of the adjacent step. Seeking while paused keeps playback paused until you press **Continue**. Rehearse locally before opening **Scenes** in the OBS messages dock at `/dock/messages`. Use the usual alert source at `/overlay/alert`. Playback uses local recordings. Resume restarts the current cue. Skipped and interrupted lines stay out of discussion. Opening without playback assumes the full script.
+
+Direct questions share recent discussion across participants until close, a new stream or restart. The `episodes` pack section includes recordings and private author notes. Review them before sharing. [Episode format](docs/character-scenes.md).
+
 ## Content packs in Git
 
 Open **Settings → Data → Content packs** to preview and transfer commands, greetings, characters and media, host reactions, award types, levels and achievements. Select the host section explicitly to switch the active host. Provider configuration, credentials and viewer history stay in the profile.
@@ -270,6 +278,8 @@ comm-relay-desktop pack import ./packs/my-stream --data-dir ./profile --apply-ho
 Edits on both sides produce a per-record conflict. Unrelated records continue. Review both versions before choosing the source with `--resolve awards/clutch`. Removing a file keeps the profile entry. Use `--section achievements --id achievement_on_point` to include one achievement and its subject, or `--external-dependencies` to export the reference alone. Use `pack inspect`, `--json` or `pack --help` for automation. Exit 3 reports skipped conflicts or invalid records. Import v1 directly and export v2 into a separate directory. On macOS invoke the executable under `Contents/MacOS/`. The server executable also supports `pack`.
 
 To take the pack version for all selected records, enable **Import with replacement** before previewing or pass `--replace-existing` to the import command. Profile-only records are kept. `pack validate` checks the pack in a temporary profile and reports fields that need correction.
+
+To overwrite pack edits with profile versions, enable **Export with replacement** before previewing or run `comm-relay-desktop pack export ./packs/my-stream --data-dir ./profile --replace-existing`. Add `--dry-run` to preview. Selected records deleted from the pack are restored. Pack-only records and existing dependencies outside the selection are preserved.
 
 ## Updating
 

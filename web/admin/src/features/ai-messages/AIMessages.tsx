@@ -8,6 +8,7 @@ import { HistorySummary } from "./HistorySummary";
 import { JobAudit } from "./JobAudit";
 import {
   describeFailure,
+  describeReason,
   describeProviderTestError,
   translateAIError,
 } from "./errors";
@@ -27,6 +28,7 @@ import { ApiError, request, post } from "../../services/api";
 import { Tabs } from "../../components/Tabs";
 import { Button, IconButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { defaultDecisionsModel } from "./types";
 import { AIFields } from "./AIFields";
 import { firstAIErrorTarget, focusAIError } from "./error-focus";
 import type { AIPage, AISettings, AIJob } from "./types";
@@ -217,9 +219,11 @@ export function AIMessages({
                 ? { characters: edit("characters") }
                 : {
                     characters: edit("characters"),
+                    secondary_check: edit("secondary_check"),
                     stream_context: edit("stream_context"),
                     limits: edit("limits"),
                     chat_context: edit("chat_context"),
+                    external: edit("external"),moderation:edit("moderation"),dialogue:edit("dialogue"),
                     denylist: edit("denylist").map((x) => x.trim()).filter(Boolean),
                   };
           return {...latest,ai_messages:{...fresh,...changes}};
@@ -339,7 +343,7 @@ export function AIMessages({
                           : "interactive.speech",
                   )}{" "}
                 · {job.character_name && job.character_name + " · "}
-                {job.name} · {t("ai.state." + job.state)}
+                {job.streamer && "🎙 "}{job.name} · {t("ai.state." + job.state)}
               </Button>
               <p>{job.prepared?.display_text ?? job.original_text}</p>
               <small>
@@ -483,7 +487,7 @@ export function AIMessages({
       )}
       {current && historyDetail && (
         <div className="ai-history-detail">
-          <HistorySummary job={current} />
+          <HistorySummary job={current} dock={dock} />
           <JobAudit
             key={current.id}
             id={current.id}
@@ -531,7 +535,7 @@ export function AIMessages({
               }
             />
           )}
-          <p>{current.reason}</p>
+          <p>{describeReason(current, t)}</p>
           <JobAudit
             key={current.id}
             id={current.id}
@@ -679,6 +683,10 @@ export function AIMessages({
                 }}
                 surface={surface}
                 profileKind={profile}
+                testDecisions={dirty || busy ? undefined : () => {
+                  setTestResult(null);
+                  setTest("decisions");
+                }}
                 errors={fields}
                 savedProviders={runtime.config?.ai_messages}
               />
@@ -846,7 +854,7 @@ export function AIMessages({
         onClose={() => {
           if (!busy) setTest(null);
         }}
-        title={t("ai.test")}
+        title={t(test === "decisions" ? "ai.decisionsTest" : "ai.test")}
         actions={
           <>
             <Button
@@ -871,6 +879,9 @@ export function AIMessages({
           </>
         }
       >
+        {test === "decisions" && (
+          <p>{t("ai.decisionsModel")} · {value.llm.decisions_model?.trim() || defaultDecisionsModel}</p>
+        )}
         {testResult?.kind === "error" && (
           <p role="alert" className="field-error">
             {testResult.message}
@@ -887,7 +898,7 @@ export function AIMessages({
             <Link to="/interactive/queue">{t("interactive.queue")}</Link>
           </p>
         )}
-        {!busy && testResult?.kind !== "success" && <p>{t("ai.testHint")}</p>}
+        {!busy && testResult?.kind !== "success" && <p>{t(test === "decisions" ? "ai.decisionsTestHint" : "ai.testHint")}</p>}
       </Dialog>
     </div>
   );

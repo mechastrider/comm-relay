@@ -15,7 +15,7 @@ import (
 	"github.com/mechastrider/comm-relay/internal/store"
 )
 
-var sections = []string{"awards", "commands", "greetings", "characters", "host", "levels", "achievements", "dictionaries", "articles"}
+var sections = []string{"awards", "commands", "greetings", "characters", "host", "levels", "achievements", "dictionaries", "articles", "episodes"}
 
 type key struct{ Section, ID string }
 
@@ -108,6 +108,8 @@ type host struct {
 
 func blank(section string) any {
 	switch section {
+	case "episodes":
+		return new(config.Episode)
 	case "dictionaries":
 		return new(config.Dictionary)
 	case "articles":
@@ -131,6 +133,8 @@ func blank(section string) any {
 }
 func recordID(v any) string {
 	switch x := v.(type) {
+	case *config.Episode:
+		return x.ID
 	case *config.Dictionary:
 		return x.ID
 	case *config.DictionaryArticle:
@@ -154,6 +158,14 @@ func recordID(v any) string {
 }
 func dependencies(v any) []key {
 	switch x := v.(type) {
+	case *config.Episode:
+		var deps []key
+		for _, sc := range x.Scenes {
+			for _, id := range slices.Sorted(maps.Keys(sc.Cast)) {
+				deps = append(deps, key{"characters", id})
+			}
+		}
+		return deps
 	case *config.DictionaryArticle:
 		return []key{{"dictionaries", x.DictionaryID}}
 	case *host:
@@ -172,6 +184,12 @@ func dependencies(v any) []key {
 		return deps
 	case *achievement:
 		switch x.Metric {
+		case store.ProgressionMetricAchievementAll:
+			var deps []key
+			for _, id := range x.SubjectIDs {
+				deps = append(deps, key{"achievements", id})
+			}
+			return deps
 		case store.ProgressionMetricAIResponseCount:
 			var deps []key
 			if x.CharacterID != "" {
@@ -206,6 +224,9 @@ func dependencies(v any) []key {
 }
 func readProfile(db *store.Store, cfg config.Config) (records, error) {
 	rows := records{}
+	for _, e := range cfg.AIMessages.Episodes {
+		rows[key{"episodes", e.ID}] = &e
+	}
 	for _, d := range cfg.AIMessages.Dictionaries {
 		rows[key{"dictionaries", d.ID}] = &d
 	}
@@ -317,6 +338,13 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 	err := cfg.Mutate(func(c *config.Config) error {
 		ai = &c.AIMessages
 		switch x := v.(type) {
+		case *config.Episode:
+			i := slices.IndexFunc(ai.Episodes, func(e config.Episode) bool { return e.ID == x.ID })
+			if i < 0 {
+				ai.Episodes = append(ai.Episodes, *x)
+			} else {
+				ai.Episodes[i] = *x
+			}
 		case *config.Dictionary:
 			i := slices.IndexFunc(ai.Dictionaries, func(d config.Dictionary) bool { return d.ID == x.ID })
 			if i < 0 {
@@ -354,7 +382,11 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 			if i < 0 {
 				ai.Characters = append(ai.Characters, x.AICharacter)
 			} else {
-				ai.Characters[i] = x.AICharacter
+				next := x.AICharacter
+				if next.External == nil {
+					next.External = ai.Characters[i].External
+				}
+				ai.Characters[i] = next
 			}
 			ai.Commands = slices.DeleteFunc(ai.Commands, func(b config.AICommand) bool { return b.CharacterID == x.ID })
 			ai.Commands = append(ai.Commands, x.Bindings...)
@@ -399,8 +431,16 @@ func checkTriggers(ai config.AIMessages, c store.Command) error {
 func bytesOf(v any) []byte { b, _ := json.MarshalIndent(v, "", "  "); return append(b, '\n') }
 
 func persistAchievement(db *store.Store, ai config.AIMessages, x *achievement, exists bool) error {
-	if err := x.ValidateCatalog(ai); err != nil {
+	change, err := prepareAchievement(db, ai, x, exists)
+	if err != nil {
 		return err
+	}
+	return db.SaveAchievements([]store.AchievementChange{change})
+}
+
+func prepareAchievement(db *store.Store, ai config.AIMessages, x *achievement, exists bool) (store.AchievementChange, error) {
+	if err := x.ValidateCatalog(ai); err != nil {
+		return store.AchievementChange{}, err
 	}
 	input := store.CreateAchievementInput{ReactionFilter: x.ReactionFilter, IconAsset: x.IconAsset, ID: x.ID, Name: x.Name, Description: x.Description, Enabled: x.Enabled, Secret: x.Secret, Announce: x.Announce, Repeatable: x.Repeatable, Metric: x.Metric, SubjectIDs: x.SubjectIDs, SubjectID: x.SubjectID, Target: x.Target}
 	if x.SubjectID != "" {
@@ -415,21 +455,16 @@ func persistAchievement(db *store.Store, ai config.AIMessages, x *achievement, e
 		case store.ProgressionMetricAwardCount:
 			a, err := db.GetAward(x.SubjectID)
 			if err != nil {
-				return err
+				return store.AchievementChange{}, err
 			}
 			input.SubjectLabel = a.Name
 		case store.ProgressionMetricCommandCount:
 			c, err := db.GetCommand(x.SubjectID)
 			if err != nil {
-				return err
+				return store.AchievementChange{}, err
 			}
 			input.SubjectLabel = c.Trigger
 		}
 	}
-	if exists {
-		_, err := db.UpdateAchievement(input)
-		return err
-	}
-	_, err := db.CreateAchievement(input)
-	return err
+	return store.AchievementChange{Input: input, Create: !exists}, nil
 }

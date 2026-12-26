@@ -12,18 +12,21 @@ import (
 
 // CallMetric describes a completed provider attempt, including failures.
 type CallMetric struct {
-	Stage    string          `json:"stage"`
-	Provider string          `json:"provider"`
-	Model    string          `json:"model"`
-	Elapsed  int64           `json:"elapsed_ms"`
-	Outcome  string          `json:"outcome"`
-	Usage    json.RawMessage `json:"usage,omitempty"`
+	ServiceTier string          `json:"service_tier,omitempty"`
+	Stage       string          `json:"stage"`
+	Provider    string          `json:"provider"`
+	Model       string          `json:"model"`
+	Elapsed     int64           `json:"elapsed_ms"`
+	Outcome     string          `json:"outcome"`
+	Usage       json.RawMessage `json:"usage,omitempty"`
 }
 type captureKey struct{}
 type callCapture struct {
-	body       json.RawMessage
-	meta       responseMeta
-	generation uint64
+	enabled     bool
+	serviceTier string
+	body        json.RawMessage
+	meta        responseMeta
+	generation  uint64
 }
 
 // SetCapture controls detailed recording of subsequent paid job calls.
@@ -36,10 +39,7 @@ func (s *Service) SetCapture(enabled bool) {
 func (s *Service) callContext(ctx context.Context) (context.Context, *callCapture) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.capture {
-		return ctx, nil
-	}
-	c := &callCapture{generation: s.captureGeneration}
+	c := &callCapture{enabled: s.capture, generation: s.captureGeneration}
 	return context.WithValue(ctx, captureKey{}, c), c
 }
 func (s *Service) recordCall(ctx context.Context, id, stage string, p config.AIProvider, start time.Time, usage json.RawMessage, result any, c *callCapture, err error) {
@@ -54,13 +54,19 @@ func (s *Service) recordCall(ctx context.Context, id, stage string, p config.AIP
 		outcome = "failed"
 		result = nil
 	}
-	metric := CallMetric{stage, p.Preset, p.Model, s.now().Sub(start).Milliseconds(), outcome, usage}
+	metric := CallMetric{Stage: stage, Provider: p.Preset, Model: p.Model, Elapsed: s.now().Sub(start).Milliseconds(), Outcome: outcome, Usage: usage}
+	if c != nil {
+		metric.ServiceTier = c.serviceTier
+	}
 	j.Calls = append(j.Calls, metric)
 	// Cancellation can finish a job while the provider is returning.
 	if terminal(j.State) {
 		if saveErr := s.saveLocked(context.WithoutCancel(ctx), j); saveErr != nil {
 			clog.Errorf(ctx, "save final AI call metric: %w", saveErr)
 		}
+	}
+	if j.Dialogue != nil && j.Dialogue.InScene {
+		return
 	}
 	if c != nil && c.generation == s.captureGeneration && len(c.body) > 0 {
 		payload, e := json.Marshal(map[string]any{"stage": stage, "template_version": 1, "http_status": c.meta.Status, "request_id": c.meta.RequestID, "request": c.body, "result": result, "outcome": outcome})

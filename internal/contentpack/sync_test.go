@@ -2,6 +2,7 @@ package contentpack
 
 import (
 	"context"
+	"encoding/binary"
 	"image"
 	"image/png"
 	"os"
@@ -242,6 +243,64 @@ func TestImplicitAwardUsesExistingDefinition(t *testing.T) {
 	require.Equal(t, "update", actions(transfer(t, p, o))["awards/on_point"])
 }
 
+func TestExportWithReplacementPreservesUnselectedAndPackOnlyRecords(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	dir := filepath.Join(t.TempDir(), "pack")
+	o := Options{Action: "export", Dir: dir, Sections: []string{"awards"}}
+	require.False(t, transfer(t, p, o).HasSkips())
+	read := func(id string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(dir, "awards", id+".json"))
+		require.NoError(t, err)
+		return data
+	}
+	original := read("clutch")
+	restored := read("joke")
+	packOnly := read("meme")
+	require.NoError(t, p.DB.DeleteAward("meme"))
+	require.NoError(t, os.Remove(filepath.Join(dir, "awards", "joke.json")))
+	editAward(t, dir, "clutch", "Git version")
+	editAward(t, dir, "advice", "Outside selection")
+	other := read("advice")
+	edited := read("clutch")
+	o.IDs = []string{"clutch", "joke", "meme"}
+	o.DryRun = true
+	normal := transfer(t, p, o)
+	require.Equal(t, "keep", actions(normal)["awards/clutch"])
+	o.ReplaceExisting, o.DryRun, o.Expected = true, false, normal.Token
+	_, err := Run(t.Context(), p, o)
+	require.ErrorContains(t, err, "changed since preview")
+	o.DryRun, o.Expected = true, ""
+	preview := transfer(t, p, o)
+	require.Equal(t, map[string]string{"awards/clutch": "update", "awards/joke": "create", "awards/meme": "keep"}, actions(preview))
+	require.Equal(t, edited, read("clutch"))
+	require.NoFileExists(t, filepath.Join(dir, "awards", "joke.json"))
+	o.DryRun, o.Expected = false, preview.Token
+	require.Equal(t, actions(preview), actions(transfer(t, p, o)))
+	require.Equal(t, original, read("clutch"))
+	require.Equal(t, restored, read("joke"))
+	require.Equal(t, other, read("advice"))
+	require.Equal(t, packOnly, read("meme"))
+	o.Expected, o.ReplaceExisting = "", false
+	require.Equal(t, "same", actions(transfer(t, p, o))["awards/clutch"])
+}
+
+func TestExportWithReplacementPreservesImplicitDependency(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	p := testProfile(t)
+	o := Options{Action: "export", Dir: filepath.Join(t.TempDir(), "pack"), Sections: []string{"achievements"}, IDs: []string{"achievement_on_point"}, ReplaceExisting: true}
+	require.Equal(t, "create", actions(transfer(t, p, o))["awards/on_point"])
+	local, err := p.DB.GetAward("on_point")
+	require.NoError(t, err)
+	local.Name = "Local change"
+	_, err = p.DB.UpdateAward(store.UpdateAwardInput(*local))
+	require.NoError(t, err)
+	require.Equal(t, "keep", actions(transfer(t, p, o))["awards/on_point"])
+	o.Resolve = []string{"awards/on_point"}
+	require.Equal(t, "update", actions(transfer(t, p, o))["awards/on_point"])
+}
+
 func TestImport_WhenReplacingSelectedAwards_ExpectLocalOnlyAndUnselectedAwardsPreserved(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	p := testProfile(t)
@@ -436,7 +495,7 @@ func TestCharacterAchievementPackRoundTrip(t *testing.T) {
 	require.NoError(t, png.Encode(portrait, image.NewRGBA(image.Rect(0, 0, 2, 2))))
 	require.NoError(t, portrait.Close())
 	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
-		c.AIMessages.Characters = []config.AICharacter{{ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}}}
+		c.AIMessages.Characters = []config.AICharacter{{External: &config.ExternalCharacter{Enabled: true, VoiceNames: "Jake", Relationship: "Friend"}, ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}}}
 		return nil
 	}))
 	icon := "familiar.svg"
@@ -449,6 +508,7 @@ func TestCharacterAchievementPackRoundTrip(t *testing.T) {
 	require.FileExists(t, filepath.Join(dir, "characters", "jake.json"))
 	o.Action = "import"
 	require.False(t, transfer(t, dst, o).HasSkips())
+	require.Equal(t, src.Config.Snapshot().AIMessages.Characters[0].External, dst.Config.Snapshot().AIMessages.Characters[0].External)
 	restored, err := dst.DB.GetAchievement("familiar")
 	require.NoError(t, err)
 	require.Equal(t, "jake", restored.Revision.SubjectID)
@@ -607,4 +667,52 @@ func TestResponseAchievementResolvesImageAgainstEffectiveCharacter(t *testing.T)
 	require.Equal(t, a.ReactionFilter, got.Revision.ReactionFilter)
 	require.True(t, got.Secret)
 	require.Equal(t, 3, got.Revision.Target)
+}
+
+func TestEpisodePackRoundTrip(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	src, dst := testProfile(t), testProfile(t)
+	require.NoError(t, os.MkdirAll(src.Paths.AssetsDir, 0700))
+	f, err := os.Create(filepath.Join(src.Paths.AssetsDir, "pilot.png"))
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(f, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	require.NoError(t, f.Close())
+	audio := make([]byte, 44+8000*2)
+	copy(audio, "RIFF")
+	binary.LittleEndian.PutUint32(audio[4:], uint32(len(audio)-8))
+	copy(audio[8:], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(audio[16:], 16)
+	binary.LittleEndian.PutUint16(audio[20:], 1)
+	binary.LittleEndian.PutUint16(audio[22:], 1)
+	binary.LittleEndian.PutUint32(audio[24:], 8000)
+	binary.LittleEndian.PutUint32(audio[28:], 16000)
+	binary.LittleEndian.PutUint16(audio[32:], 2)
+	binary.LittleEndian.PutUint16(audio[34:], 16)
+	copy(audio[36:], "data")
+	binary.LittleEndian.PutUint32(audio[40:], uint32(len(audio)-44))
+
+	require.NoError(t, os.WriteFile(filepath.Join(src.Paths.AssetsDir, "take.wav"), audio, 0600))
+	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
+		c.AIMessages.Characters = []config.AICharacter{{ID: "pilot", Label: "Pilot", VoiceID: "test", DefaultDelivery: "dry", Images: []config.AIImage{{ID: "dry", Asset: "pilot.png"}}}}
+		c.AIMessages.Episodes = []config.Episode{{ID: "first", Title: "First", Scenes: []config.Scene{{ID: "intro", Title: "Intro", ScriptOnly: []string{"pilot"}, Cast: map[string]string{"pilot": "secret"}, Cues: []config.Cue{{ID: "hello", Kind: "line", Text: "Hello", Character: "pilot", Image: "dry", Audio: "take.wav", Take: "signature", Inputs: config.TakeInputs{Character: "pilot", Text: "Hello", Voice: "test", Delivery: "dry", Image: "dry"}}}}}}}
+		return nil
+	}))
+	o := Options{Action: "export", Dir: filepath.Join(t.TempDir(), "pack"), Sections: []string{"episodes"}}
+	result := transfer(t, src, o)
+	require.False(t, result.HasSkips(), "%+v", result.Rows)
+	o.Action = "import"
+	require.False(t, transfer(t, dst, o).HasSkips())
+	episodes := dst.Config.Snapshot().AIMessages.Episodes
+	require.Len(t, episodes, 1)
+	require.Equal(t, []string{"pilot"}, episodes[0].Scenes[0].ScriptOnly)
+	q := episodes[0].Scenes[0].Cues[0]
+	require.Equal(t, "hello", q.ID)
+	require.Equal(t, src.Config.Snapshot().AIMessages.Episodes[0].Scenes[0].Cues[0].Inputs, q.Inputs)
+	require.Equal(t, "signature", q.Take)
+	data, err := os.ReadFile(filepath.Join(dst.Paths.AssetsDir, q.Audio))
+	require.NoError(t, err)
+	require.Equal(t, audio, data)
+	o.Action = "export"
+	require.False(t, transfer(t, dst, o).HasSkips())
+	require.Equal(t, "same", actions(transfer(t, dst, o))["episodes/first"])
 }

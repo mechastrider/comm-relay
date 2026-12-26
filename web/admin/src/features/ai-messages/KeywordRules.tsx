@@ -1,6 +1,6 @@
 import { useViewState } from "../../app/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { Button } from "../../components/Button";
@@ -18,6 +18,8 @@ export function useKeywordRules(
     runtime = useRuntime();
   const rules = config.keyword_rules ?? [];
   const [selectedID, select] = useViewState("reactions.keyword", "");
+  const [params] = useSearchParams();
+  const requested = params.get("rule");
   const [editor, setEditor] = useState(() => {
     const rule = rules.find((item) => item.id === selectedID);
     return rule ? { rule, isNew: false } : undefined;
@@ -59,6 +61,18 @@ export function useKeywordRules(
       setEditor({ rule, isNew });
     });
   }
+  const openRequested = useEffectEvent((id: string) => {
+    const rule = rules.find(item => item.id === id);
+    if (!rule) {
+      setError(t("ai.ruleMissing"));
+      return;
+    }
+    if (editor?.rule.id !== id) open(rule);
+  });
+  useEffect(() => {
+    if (requested) openRequested(requested);
+  }, [requested]);
+
   async function move(id: string, delta: number) {
     setMoving(true);
     setError("");

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -41,4 +42,21 @@ func TestAISettings_RejectsUnsafeEndpointsAndInvalidLimits(t *testing.T) {
 	c := Default()
 	c.AIMessages.Limits.QueueCapacity = 100
 	require.Error(t, c.Validate())
+}
+
+func TestAIResponseOptions(t *testing.T) {
+	c := Default()
+	require.False(t, c.AIMessages.SecondaryCheck)
+	c.AIMessages.SecondaryCheck = true
+	c.AIMessages.LLM.ServiceTier = "fast"
+	c.AIMessages.LLM.ReasoningEffort = "low"
+	require.NoError(t, c.Validate())
+	c.AIMessages.LLM.DecisionsModel = strings.Repeat("a", 201)
+	require.Contains(t, ValidationFields(c.Validate()), "ai_messages.llm.decisions_model")
+	c.AIMessages.LLM.DecisionsModel = ""
+	c.AIMessages.LLM.ServiceTier = "unknown"
+	require.Contains(t, ValidationFields(c.Validate()), "ai_messages.llm.service_tier")
+	c.AIMessages.LLM.ServiceTier = ""
+	c.AIMessages.LLM.ReasoningEffort = "unknown"
+	require.Contains(t, ValidationFields(c.Validate()), "ai_messages.llm.reasoning_effort")
 }

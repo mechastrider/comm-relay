@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 
 	"github.com/muonsoft/clog"
@@ -21,6 +22,9 @@ const ClientSendBuffer = 64
 
 // Hub broadcasts chat events to connected WebSocket clients.
 type Hub struct {
+	player      func(any, string, string)
+	staging     bool
+	deferred    [][]byte
 	mu          sync.Mutex
 	clients     map[*wsClient]struct{}
 	bus         *bus.Bus
@@ -177,6 +181,13 @@ func (h *Hub) register(c *wsClient) {
 	defer h.mu.Unlock()
 
 	h.clients[c] = struct{}{}
+	if h.staging {
+		select {
+		case c.send <- []byte(`{"type":"scene_hold"}`):
+		default:
+			observability.Default.RecordWebSocketDrop("scene_hold")
+		}
+	}
 	if visibility != nil {
 		payload, err := leaderboardVisibilityWirePayload(visibility.Current())
 		if err == nil {
@@ -228,7 +239,49 @@ func (h *Hub) broadcast(payload []byte) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	switch wireFrameType(payload) {
+	case "scene_hold":
+		h.staging = true
+	case "scene_end":
+		h.staging = false
+		broadcastClients(h.clients, payload)
+		for _, frame := range h.deferred {
+			broadcastClients(h.clients, frame)
+		}
+		h.deferred = nil
+		return
+	case "screen_effect", "level_voice", "alert", "viewer_progression":
+		if h.staging && h.deferPresentation(payload) {
+			return
+		}
+	}
 	broadcastClients(h.clients, payload)
+}
+
+// deferPresentation only affects public presentation, after progression has committed.
+func (h *Hub) deferPresentation(payload []byte) bool {
+	var f struct {
+		Type   string
+		Source string
+		Scene  bool
+	}
+	if json.Unmarshal(payload, &f) != nil || f.Scene {
+		return false
+	}
+	policy := config.ScenePolicy{}
+	if h.cfgStore != nil {
+		policy = h.cfgStore.Snapshot().AIMessages.ScenePolicy
+	}
+	if (f.Type == "viewer_progression" && !policy.DropProgress) || ((f.Source == "award" || f.Source == "contract") && !policy.DropAwards) {
+		if len(h.deferred) < 20 {
+			h.deferred = append(h.deferred, payload)
+		} else {
+			observability.Default.RecordWebSocketDrop(f.Type)
+		}
+	} else {
+		clog.Debug(context.Background(), "Skipped background presentation during scene", "type", f.Type, "source", f.Source)
+	}
+	return true
 }
 
 func broadcastClients(clients map[*wsClient]struct{}, payload []byte) {

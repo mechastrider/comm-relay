@@ -1,3 +1,4 @@
+import { ExternalDialogue } from "./ExternalDialogue";
 import {FieldHelp} from "../../components/FieldHelp";
 import { SuggestionInput } from "../../components/SuggestionInput";
 import { CredentialField } from "../../components/CredentialField";
@@ -15,6 +16,7 @@ import { Button } from "../../components/Button";
 import { Field, FormSection } from "../../components/Field";
 import {
   presets,
+  defaultDecisionsModel,
   type AIChatContextSettings,
   type AISettings,
 } from "./types";
@@ -114,6 +116,7 @@ export function AIFields({
   value,
   savedProviders,
   profileKind,
+  testDecisions,
   change,
   surface,
   errors,
@@ -122,10 +125,15 @@ export function AIFields({
   change: (next: AISettings) => void;
   surface: string;
   errors: Record<string, string>;
+  testDecisions?: () => void;
   profileKind?: "llm" | "tts";
   savedProviders?: Pick<AISettings, "llm" | "tts">;
 }) {
   const { t } = useLocale();
+  const directOpenAI = value.llm.preset === "openai" &&
+    value.llm.base_url.replace(/\/+$/, "") === presets.openai.url;
+  const updateLLM = (patch: Partial<AISettings["llm"]>) =>
+    change({ ...value, llm: { ...value.llm, ...patch } });
   const chatContext = value.chat_context ?? chatContextDefaults;
   return (
     <>
@@ -209,19 +217,65 @@ export function AIFields({
                 />
               </AIField>
               {kind === "llm" && (
-                <AIField label={t("ai.outputMode")}>
-                  <select
-                    value={profile.output_mode}
-                    onChange={(e) => update({ output_mode: e.target.value })}
-                  >
-                    <option value="json_schema">JSON Schema</option>
-                    <option value="json_object">JSON object</option>
-                  </select>
-                </AIField>
+                <>
+                  <AIField label={t("ai.serviceTier")} help={t("ai.serviceTierHelp")} error={errors["ai_messages.llm.service_tier"]}>
+                    <select value={profile.service_tier ?? ""} onChange={(e) => update({ service_tier: e.target.value })}>
+                      <option value="">{t("ai.providerDefault")}</option>
+                      <option value="default">Standard</option>
+                      <option value="fast">Fast</option>
+                    </select>
+                  </AIField>
+                  <AIField label={t("ai.reasoning")} help={t("ai.reasoningHelp")} error={errors["ai_messages.llm.reasoning_effort"]}>
+                    <select value={profile.reasoning_effort ?? ""} onChange={(e) => update({ reasoning_effort: e.target.value })}>
+                      <option value="">{t("ai.providerDefault")}</option>
+                      {["none", "low", "medium", "high", "xhigh", "max"].map(level =>
+                        <option key={level} value={level}>{t("ai.effort." + level)}</option>)}
+                    </select>
+                  </AIField>
+                  <AIField label={t("ai.outputMode")}>
+                    <select
+                      value={profile.output_mode}
+                      onChange={(e) => update({ output_mode: e.target.value })}
+                    >
+                      <option value="json_schema">JSON Schema</option>
+                      <option value="json_object">JSON object</option>
+                    </select>
+                  </AIField>
+                </>
               )}
             </AISection>
           );
         })}
+      {surface === "providers" && profileKind !== "tts" && directOpenAI && (
+        <AISection title="OpenAI Decisions">
+          <p className="field-hint">{t(value.secondary_check ? "ai.decisionsOn" : "ai.decisionsOff")}</p>
+          <AIField label={t("ai.decisionsModel")} help={t("ai.decisionsModelHelp")}
+            error={errors["ai_messages.llm.decisions_model"]}>
+            <SuggestionInput
+              suggestions={[defaultDecisionsModel]}
+              value={value.llm.decisions_model ?? defaultDecisionsModel}
+              placeholder={defaultDecisionsModel}
+              maxLength={200}
+              spellCheck={false}
+              autoComplete="off"
+              onValue={(model) => updateLLM({ decisions_model: model })}
+            />
+          </AIField>
+          <div className="field-help-heading">
+            <label className="checkbox">
+              <input type="checkbox" checked={!value.llm.disable_decisions_fallback}
+                onChange={(e) => updateLLM({ disable_decisions_fallback: !e.target.checked })} />
+              <span>{t("ai.decisionsFallback")}</span>
+            </label>
+            <FieldHelp label={t("ai.decisionsFallback")} text={t("ai.decisionsFallbackHelp")} />
+          </div>
+          <div>
+            <Button type="button" disabled={!testDecisions} onClick={testDecisions}>
+              {t("ai.decisionsTest")}
+            </Button>
+          </div>
+        </AISection>
+      )}
       {surface === "speech" && (
         <AISection title={t("ai.policy")}>
           <p className="field-hint">{t("ai.policyHint")}</p>
@@ -326,6 +380,21 @@ export function AIFields({
           </Button>
         </AISection>
       )}
+      {surface === "speech" && (
+        <AISection title={t("ai.secondary")}>
+          <div className="field-help-heading">
+            <label className="checkbox">
+              <input type="checkbox" checked={value.secondary_check ?? false}
+                onChange={(e) => change({ ...value, secondary_check: e.target.checked })} />
+              <span>{t("ai.secondaryLabel")}</span>
+            </label>
+            <FieldHelp label={t("ai.secondaryLabel")} text={t("ai.secondaryHelp")} />
+          </div>
+          <p className="field-hint">{t(!directOpenAI ? "ai.secondaryOther" :
+            value.llm.disable_decisions_fallback ? "ai.secondaryManual" : "ai.secondaryHint")}</p>
+        </AISection>
+      )}
+      {surface === "speech" && <ExternalDialogue value={value} change={change}/>}
       {surface === "speech" && (
         <AISection title={t("ai.chatContext.title")}>
           <p className="field-hint">{t("ai.chatContext.hint")}</p>

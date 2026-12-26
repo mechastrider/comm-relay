@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/mechastrider/comm-relay/internal/config"
@@ -13,6 +14,7 @@ var keywordToken = regexp.MustCompile(`[\p{L}\p{N}]+`)
 
 // KeywordCandidate describes one locally eligible rule in operator order.
 type KeywordCandidate struct {
+	Ranges      [][2]int `json:"ranges,omitempty"`
 	RuleID      string   `json:"rule_id"`
 	Name        string   `json:"name"`
 	Words       []string `json:"words"`
@@ -44,6 +46,7 @@ func MatchKeywords(text string, rules []config.KeywordRule, host string) []Keywo
 			continue
 		}
 		match.Words = result.Words
+		match.Ranges = result.Ranges
 		match.Approximate = result.Approximate
 		matches = append(matches, match)
 	}
@@ -51,10 +54,14 @@ func MatchKeywords(text string, rules []config.KeywordRule, host string) []Keywo
 }
 
 // PhraseMessage tokenizes ordinary chat once for all candidate rules.
-type PhraseMessage struct{ words, tokens []string }
+type PhraseMessage struct {
+	words, tokens []string
+	positions     [][2]int
+}
 
 // PhraseMatch preserves the matched viewer spelling and marks approximate matches.
 type PhraseMatch struct {
+	Ranges      [][2]int `json:"ranges,omitempty"`
 	Words       []string `json:"words"`
 	Approximate bool     `json:"approximate"`
 }
@@ -69,7 +76,16 @@ func ParsePhraseMessage(text string) PhraseMessage {
 	for i, w := range words {
 		tokens[i] = normalized(w)
 	}
-	return PhraseMessage{words, tokens}
+	positions := make([][2]int, len(words))
+	offset, prev := 0, 0
+	for i, r := range keywordToken.FindAllStringIndex(text, -1) {
+		offset += len(utf16.Encode([]rune(text[prev:r[0]])))
+		positions[i][0] = offset
+		offset += len(utf16.Encode([]rune(words[i])))
+		positions[i][1] = offset
+		prev = r[1]
+	}
+	return PhraseMessage{words, tokens, positions}
 }
 
 // Match requires an alternative from every group.
@@ -84,6 +100,7 @@ func (m PhraseMessage) Match(groups [][]string, allowTypo bool) *PhraseMatch {
 			return nil
 		}
 		result.Approximate = result.Approximate || cost == 1
+		result.Ranges = append(result.Ranges, [2]int{m.positions[start][0], m.positions[end-1][1]})
 		result.Words = append(result.Words, strings.Join(m.words[start:end], " "))
 	}
 	return &result

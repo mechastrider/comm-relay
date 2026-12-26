@@ -228,3 +228,26 @@ When `/overlay` receives `command_outcome` with `status` `cooldown` or `rejected
 - **WHEN** `/overlay` receives `command_outcome` status `rejected` reason `ambiguous` and the hide flag is false
 - **THEN** `/overlay` shows a frozen row for 5 seconds including the clarify label
 - **AND** no alert splash is enqueued
+
+### Requirement: Restrained snow and banner entry
+Polar Night chat SHALL vary the position, drift and duration of a brief snow effect per new message. Banner layouts across themes SHALL open once from a centered horizontal strip without flashing or changing playback timing. Both effects SHALL be static under reduced motion.
+
+#### Scenario: New seasonal chat row
+- **WHEN** a message arrives in Polar Night with motion enabled
+- **THEN** snow drifts briefly near the frosted edge and fades away without looping
+
+#### Scenario: Banner appears
+- **WHEN** a banner enters with motion enabled
+- **THEN** the strip widens and opens vertically to show the full banner without stretching its contents
+
+#### Scenario: Reduced motion
+- **WHEN** reduced motion is requested
+- **THEN** the frost remains static and the complete banner appears immediately
+
+### Requirement: Individual Polar Night frost
+Polar Night chat SHALL vary the static snowflake and ice positions independently across messages and keep each row's decoration stable, including under reduced motion.
+
+#### Scenario: Neighboring messages after entry
+- **WHEN** messages with different identities are visible after entry
+- **THEN** their frost patterns vary and remain stationary while the rows are displayed
+- **AND** restoring the same platform and message ID restores the same frost placement

@@ -3,6 +3,7 @@ package aimessage
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 
 // PublicStatus contains only audience-safe data, never moderation diagnostics.
 type PublicStatus struct {
+	Cancellation   string `json:"cancellation_reason,omitempty"`
 	configRevision string
 	CooldownUntil  int64  `json:"cooldown_until_ms,omitempty"`
 	Reaction       string `json:"reaction,omitempty"`
@@ -43,17 +45,30 @@ func publicStatus(j *Job) PublicStatus {
 	if j.State == "rejected" {
 		text = ""
 	}
-	return PublicStatus{Reaction: j.Reaction, Type: "ai_message_status", Platform: j.Platform, MessageID: j.MessageID, Name: j.Name, Kind: j.Kind, State: j.State, Revision: j.Revision, DisplayText: text, CharacterName: j.CharacterName}
+	reason := ""
+	if j.State == "canceled" {
+		switch j.ErrorCode {
+		case "scene_closed":
+			reason = "scene_closed"
+		case "scene_started", "episode_reset":
+			reason = "scene_changed"
+		}
+	}
+	return PublicStatus{Reaction: j.Reaction, Type: "ai_message_status", Platform: j.Platform, MessageID: j.MessageID, Name: j.Name, Kind: j.Kind, State: j.State, Cancellation: reason, Revision: j.Revision, DisplayText: text, CharacterName: j.CharacterName}
 }
 
-func (s *Service) emitStatus(j *Job) { s.emit(publicStatus(j)) }
+func (s *Service) emitStatus(j *Job) {
+	if !j.Streamer {
+		s.emit(publicStatus(j))
+	}
+}
 
 // MessageStatus projects the same data for restored history and live updates.
 func (s *Service) MessageStatus(platform, id string) *PublicStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, j := range s.jobs {
-		if j.Platform == platform && j.MessageID == id {
+		if !j.Streamer && j.Platform == platform && j.MessageID == id {
 			v := publicStatus(j)
 			return &v
 		}
@@ -214,6 +229,9 @@ func (s *Service) readiness(c config.Config, target string) string {
 		return state
 	}
 	for _, ch := range c.AIMessages.Characters {
+		if s.show.Phase == "discussion" && slices.Contains(s.show.scene.ScriptOnly, ch.ID) {
+			continue
+		}
 		if (target != "" && ch.ID != target) || (target == "" && ch.SpeechDisabled) || ch.VoiceID == "" {
 			continue
 		}

@@ -1,3 +1,4 @@
+import { trackSource } from "../shared/scheduled-audio.js";
 import { safeStoredSoundAssetFilename } from "./alert-render.js";
 
 const ALERT_SOUND_TYPES = new Set(["chime", "ping", "soft", "alert", "achievement"]);
@@ -20,6 +21,7 @@ function playTone(ctx, start, options) {
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(start);
+  trackSource(ctx, osc);
   osc.stop(start + duration + 0.02);
 }
 
@@ -111,12 +113,17 @@ export function stopCustomAlertSound() {
   activeCustomAlertAudio = null;
 }
 
-export function playCustomAlertSound(url, volumePercent) {
+export function playCustomAlertSound(url, volumePercent,report) {
   stopCustomAlertSound();
   const audio = new Audio(url);
   activeCustomAlertAudio = audio;
   audio.volume = normalizeAlertVolume(volumePercent) / 100;
-  const playPromise = audio.play();
+  if(report){
+ audio.addEventListener("playing",()=>report("started"),{once:true});
+ audio.addEventListener("ended",()=>report("ended"),{once:true});
+ audio.addEventListener("error",()=>report("failed"),{once:true});
+ }
+ const playPromise = audio.play();
   playPromise.catch(function () {
     if (activeCustomAlertAudio === audio) {
       activeCustomAlertAudio = null;
@@ -134,11 +141,11 @@ export function playCustomAlertSound(url, volumePercent) {
   return playPromise;
 }
 
-export function playAlertAudio(ctx, alert, overlayAssetURL) {
+export function playAlertAudio(ctx, alert, overlayAssetURL,report) {
   const soundFile = safeStoredSoundAssetFilename(alert && alert.sound_file);
   const volume = normalizeAlertVolume(alert && alert.sound_volume);
   if (soundFile && typeof overlayAssetURL === "function") {
-    return playCustomAlertSound(overlayAssetURL(soundFile), volume);
+    return playCustomAlertSound(overlayAssetURL(soundFile), volume,report);
   }
   const builtIn = normalizeAlertSound(alert && alert.sound);
   if (!builtIn) {

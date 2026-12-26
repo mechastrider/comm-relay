@@ -164,8 +164,8 @@ func orderedKeys(wanted map[key]bool) []key {
 // Run previews or applies one pack, updating the common ancestor only after a successful transfer.
 func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 	var result Result
-	if o.ReplaceExisting && (o.Action != "import" || o.DurationsOnly) {
-		return result, errors.Errorf("replace_existing requires a full-record import")
+	if o.ReplaceExisting && (o.DurationsOnly || (o.Action != "import" && o.Action != "export")) {
+		return result, errors.Errorf("replace_existing requires a full-record import or export")
 	}
 	for _, id := range o.KeepProfile {
 		if o.Action != "import" || o.DurationsOnly || slices.Contains(o.Resolve, id) {
@@ -318,10 +318,12 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		p = &copyProfile
 		mediaDir = filepath.Join(scratch, "media")
 	}
+	preserveDependencies := (!export && !p.Fresh) || (export && o.ReplaceExisting)
 	blocked := map[key]bool{}
 	dirty := false
 	var imported []key
-	for _, k := range orderedKeys(wanted) {
+	staged := map[key]store.AchievementChange{}
+	for _, k := range transferOrder(wanted, source.rows) {
 		if err = ctx.Err(); err != nil {
 			return result, err
 		}
@@ -337,10 +339,11 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 		action, reason := decide(srcHash, dstHash, sourceBase, destBase, bootstrapImport)
 		var validationErrors config.FieldErrors
 		// Included dependencies use the existing definition unless explicitly replaced.
-		if !export && !p.Fresh && !o.selects(k, src) && src != nil && dst != nil && action != "same" {
+		selected := o.selects(k, src)
+		if preserveDependencies && !selected && src != nil && dst != nil && action != "same" {
 			action, reason = "keep", "using existing dependency by ID"
 		}
-		replace := o.ReplaceExisting && src != nil && o.selects(k, src)
+		replace := o.ReplaceExisting && src != nil && selected
 		selectable := !export && !o.DurationsOnly && !replace && src != nil && (action == "conflict" || action == "keep")
 		// Remember only the reviewed pair. Export still uses its actual sync ancestor.
 		pair := dstHash + "/" + srcHash
@@ -395,7 +398,15 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 				writeErr = updateDuration(p.DB, k.ID, src.(*command).DurationMs)
 			default:
 				if writeErr = source.copyMedia(src, mediaDir); writeErr == nil {
-					writeErr = persist(p.DB, p.Config, src, dst != nil)
+					if a, ok := src.(*achievement); ok {
+						var change store.AchievementChange
+						change, writeErr = prepareAchievement(p.DB, p.Config.Snapshot().AIMessages, a, dst != nil)
+						if writeErr == nil {
+							staged[k] = change
+						}
+					} else {
+						writeErr = persist(p.DB, p.Config, src, dst != nil)
+					}
 				}
 			}
 			if writeErr != nil {
@@ -430,6 +441,10 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 				} else {
 					dest.rows[k] = src
 				}
+				if _, pending := staged[k]; pending {
+					result.Rows = append(result.Rows, r)
+					continue
+				}
 				if action != "same" && !export {
 					imported = append(imported, k)
 				}
@@ -440,6 +455,14 @@ func Run(ctx context.Context, p *Profile, o Options) (Result, error) {
 			}
 		}
 		result.Rows = append(result.Rows, r)
+	}
+	if len(staged) > 0 {
+		for _, k := range commitAchievementGroups(p.DB, pack.rows, local.rows, staged, result.Rows) {
+			h := hashRecord(pack.rows[k])
+			baseline[k.String()] = commonVersion{Pack: h, Profile: h}
+			imported = append(imported, k)
+			dirty = true
+		}
 	}
 	if len(imported) > 0 && !o.DryRun {
 		stored, e := readProfile(p.DB, p.Config.Snapshot())

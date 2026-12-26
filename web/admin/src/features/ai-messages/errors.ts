@@ -26,7 +26,7 @@ const messages: Record<string, string> = {
   "Connection unavailable": "ai.error.network"
 };
 
-const codes = new Set(["network_error", "provider_timeout", "model_refusal", "output_truncated", "incomplete_response", "invalid_json", "schema_mismatch", "invalid_envelope", "configuration", "missing_key", "network_or_timeout", "read_response", "response_too_large", "invalid_result", "canceled_or_timeout", "denylist", "catalog_changed", "audio_duration", "audio_storage", "review_full", "restart", "invalid_record", "storage_error", "settings_changed"]);
+const codes = new Set(["decisions_forbidden", "network_error", "provider_timeout", "model_refusal", "output_truncated", "incomplete_response", "invalid_json", "schema_mismatch", "invalid_envelope", "configuration", "missing_key", "network_or_timeout", "read_response", "response_too_large", "invalid_result", "canceled_or_timeout", "denylist", "catalog_changed", "audio_duration", "audio_storage", "review_full", "restart", "invalid_record", "storage_error", "settings_changed"]);
 
 export function translateAIError(message: string, t: Translate): string {
   if (Object.hasOwn(messages, message)) return t(messages[message]);
@@ -60,4 +60,9 @@ export function describeProviderTestError(cause: unknown, t: Translate): string 
     t("ai.testSchemaDetail", { field, reason: t("ai.rule." + rule) }),
   );
   return details.length ? details.join(" ") : summary;
+}
+
+export function describeReason(result: Pick<AIJob, "reason" | "reason_code">, t: Translate) {
+  return ["decision_review", "decision_reject", "verification_unavailable"].includes(result.reason_code ?? "")
+    ? t("ai." + result.reason_code) : result.reason;
 }

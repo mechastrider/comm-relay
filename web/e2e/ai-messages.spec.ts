@@ -40,6 +40,40 @@ test("local admission refusals appear below the message on " + surface, async ({
 });
 }
 
+test("global AI speed and secondary review persist and reset independently", async ({ page, runtime }, info) => {
+  const save = async () => {
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Settings saved", { exact: true }).first()).toBeVisible();
+  };
+  const tier = page.getByLabel("Processing tier", { exact: true });
+  const effort = page.getByLabel("Reasoning effort", { exact: true });
+  const check = page.getByRole("checkbox", { name: "Check responses again before speech" });
+  for (const enabled of [true, false]) {
+    await page.goto(runtime.url + "/#/settings/providers");
+    await expect(tier).toHaveValue(enabled ? "" : "fast");
+    await expect(effort).toHaveValue(enabled ? "" : "low");
+    await tier.selectOption(enabled ? "fast" : "");
+    await effort.selectOption(enabled ? "low" : "");
+    await save();
+    await page.goto(runtime.url + "/#/interactive/speech");
+    await expect(check).toBeChecked({ checked: !enabled });
+    await check.setChecked(enabled);
+    await save();
+    await page.reload();
+    await expect(check).toBeChecked({ checked: enabled });
+    await check.scrollIntoViewIfNeeded();
+    if (enabled) {
+      await page.screenshot({path: info.outputPath("review.png")});
+      await page.setViewportSize({width: 860, height: 650});
+    }
+  }
+  await page.goto(runtime.url + "/#/settings/providers");
+  await expect(tier).toHaveValue("");
+  await expect(effort).toHaveValue("");
+  await effort.scrollIntoViewIfNeeded();
+  await page.screenshot({path: info.outputPath("speed.png")});
+});
+
 test("banner hold can be disabled and survives reload", async ({ page, runtime }) => {
   await page.goto(runtime.url + "/#/interactive/speech");
   const delay = page.getByLabel("Keep banner after speech, seconds");
@@ -257,6 +291,7 @@ for (const [path, action, keyword] of [["/", "approve", false], ["/dock/messages
     await page.routeWebSocket("**/ws", route => { socket = route; });
     const job = {
       ...(keyword ? {keyword:{name:"Возраст Джейка"}, kind:"keyword_reaction", character_name:"Джейк"} : {}),
+      reason_code: !live && !keyword ? "verification_unavailable" : "",
       platform: message.platform, message_id: message.id, id: "review-id", revision: 7,
       prepared: { display_text: "24", character_id: "mason", image_id: "repair", segments: [{ text: "Двадцать четыре.", delivery: "warm" }] }, reason: "Check context",
     };
@@ -280,7 +315,7 @@ for (const [path, action, keyword] of [["/", "approve", false], ["/dock/messages
       socket!.send(JSON.stringify({ type: "ai_message_status", message_platform: message.platform, message_id: message.id, state: "review_pending" }));
     }
     await expect(row).toContainText("Двадцать четыре.");
-    await expect(row).toContainText(job.reason);
+    await expect(row).toContainText(job.reason_code ? "Verification unavailable" : job.reason);
     if (keyword) {
       await row.locator("summary").filter({hasText:"Banner text"}).click();
       await expect(row.getByText(/Возраст Джейка/)).toBeVisible();
@@ -357,6 +392,7 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   await page.goto(runtime.url+"/dock/messages");
   await expect(page.locator("#queue-count")).toHaveText("1");
   await page.locator("#open-queue").click();
+  await expect(page.locator("#open-queue")).not.toHaveClass(/queue-arrival/);
   const frame=page.frameLocator("#queue-frame");
   await frame.getByRole("button",{name:/Viewer/}).click();
   const detail=frame.locator("#ai-review");
@@ -545,6 +581,17 @@ test("saved desktop API key stays visible until an explicit replacement", async 
     const helpTooltip = keyHelp.getByRole("tooltip");
     await expect(helpTooltip).toContainText("Save the endpoint before binding a key.");
     await expect(helpTooltip).toBeInViewport({ ratio: 1 });
+    // Move the heading against each edge while the tooltip has keyboard focus.
+    for (const edge of ["start", "end"] as const) {
+      await keyHelp.evaluate((button, block) => {
+        button.closest(".credential-heading")!.scrollIntoView({ block });
+      }, edge);
+      await expect.poll(() => helpTooltip.evaluate((tip) => {
+        const heading = tip.closest(".credential-heading")!.getBoundingClientRect();
+        return tip.getBoundingClientRect().top >= heading.bottom;
+      })).toBe(edge === "start");
+      await expect(helpTooltip).toBeInViewport({ ratio: 1 });
+    }
     await keyHelp.press("Enter");
     await expect(keyHelp).toHaveAttribute("aria-expanded", "true");
     await expect(saved.locator(".credential-help-text")).toBeVisible();
@@ -641,4 +688,137 @@ test("provider setup opens application Settings and Back restores Interactive", 
   await expect(page).toHaveURL(/#\/settings\/providers$/);
   await page.goBack();
   await expect(link).toBeVisible();
+});
+
+test("OBS queue signals new streamer reviews without interrupting scenes", async ({page, runtime}, info) => {
+  await page.setViewportSize({width:340,height:345});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  let items: {id:string,streamer:boolean}[] = [];
+  let offline = false;
+  await page.route("**/api/ai-messages?state=review_pending&limit=100", route =>
+    offline ? route.fulfill({status:503}) : route.fulfill({json:{items}}));
+  await page.goto(runtime.url + "/dock/messages");
+  const count = page.locator("#queue-count");
+  const queue = page.locator("#open-queue");
+  const hint = page.locator("#queue-hint");
+  await expect(count).toHaveText("0");
+  const scenes = page.locator("#open-scenes");
+  await scenes.click();
+  await queue.evaluate(el => el.addEventListener("animationstart", () => {
+    el.dataset.starts = String(Number(el.dataset.starts || 0) + 1);
+  }));
+  items = [{id:"voice",streamer:true}];
+  await expect(count).toHaveText("1");
+  await expect(hint).toBeVisible();
+  await expect(queue).toHaveAttribute("data-starts","1");
+  await expect(scenes).toBeFocused();
+  await expect(queue).toBeInViewport({ratio:0.99});
+  await page.screenshot({path:info.outputPath("voice-review.png")});
+  await expect(hint).toBeHidden();
+  await expect(queue).toHaveClass(/queue-pending/);
+  await expect(queue).toHaveAttribute("data-starts","1");
+  offline = true;
+  await expect(count).toHaveText("—");
+  offline = false;
+  await expect(count).toHaveText("1");
+  await expect(hint).toBeHidden();
+  items = [{id:"viewer",streamer:false}];
+  await expect(queue).toHaveAttribute("data-starts","2");
+  await expect(hint).toBeHidden();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  items = [{id:"another",streamer:true}];
+  await expect(hint).toBeVisible();
+  await expect(queue).toHaveCSS("animation-name","none");
+  await expect(scenes).toHaveAttribute("aria-selected","true");
+  items = [];
+  await expect(count).toHaveText("0");
+  await expect(queue).not.toHaveClass(/queue-pending/);
+  await expect(hint).toBeHidden();
+});
+
+test("Decisions settings and isolated paid test use the saved OpenAI profile", async ({ page, runtime }, info) => {
+  let calls = 0;
+  await page.route("**/api/ai-messages/test", async route => {
+    expect(route.request().postDataJSON()).toEqual({ profile: "decisions" });
+    calls++;
+    if (calls === 1) {
+      await route.fulfill({ status: 502, json: { error: "AI provider: decisions_forbidden" } });
+    } else {
+      await route.fulfill({ json: { profile: "decisions", elapsed_ms: 72 } });
+    }
+  });
+  await page.goto(runtime.url + "/#/settings/providers");
+  const section = page.getByRole("region", { name: "OpenAI Decisions" });
+  const model = section.getByLabel("Decisions model", { exact: true });
+  const fallback = section.getByRole("checkbox", { name: "Fall back to the main model" });
+  const testButton = section.getByRole("button", { name: "Test Decisions" });
+  const save = async () => {
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(testButton).toBeEnabled();
+    await page.reload();
+  };
+  await expect(model).toHaveValue("gpt-6-luna");
+  await expect(fallback).toBeChecked();
+  await expect(section).toContainText("Secondary review is off");
+  await model.fill("sample-decisions");
+  await fallback.uncheck();
+  await expect(testButton).toBeDisabled();
+  await save();
+  await expect(model).toHaveValue("sample-decisions");
+  await expect(fallback).not.toBeChecked();
+  for (const width of [1200, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await section.evaluate(el => el.scrollIntoView({ block: "center" }));
+    await expect(testButton).toBeInViewport();
+    expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({path: info.outputPath("decisions-" + width + ".png")});
+    const help = section.getByRole("button", { name: "Explain this setting" }).first();
+    await testButton.focus();
+    await help.focus();
+    await expect(help).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(help).toHaveAttribute("aria-expanded", "false");
+  }
+  await testButton.click();
+  const dialog = page.getByRole("dialog", { name: "Test Decisions" });
+  await expect(dialog).toContainText("sample-decisions");
+  expect(calls).toBe(0);
+  const confirm = dialog.getByRole("button", { name: "Run paid test" });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText("Decisions access denied");
+  await confirm.click();
+  await expect(dialog).toContainText("72 ms");
+  expect(calls).toBe(2);
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  await model.fill("");
+  await model.press("ArrowDown");
+  await model.press("Enter");
+  await fallback.check();
+  await save();
+  await expect(model).toHaveValue("gpt-6-luna");
+  await expect(fallback).toBeChecked();
+  await page.getByLabel("Provider", { exact: true }).selectOption("custom");
+  await expect(section).toHaveCount(0);
+});
+
+test("moderation and dialogue controls survive a speech settings save", async ({page,runtime},info)=>{
+  await page.goto(runtime.url + "/#/interactive/speech");
+  const section=page.getByRole("region",{name:"Moderation and tone"});
+  const profile=section.getByRole("combobox",{name:"Profile",exact:true});
+  await expect(profile).toHaveValue("standard");
+  await profile.selectOption("adult_no_obscenity");
+  const delay=page.getByLabel("Follow-up window, seconds");
+  await expect(delay).toHaveValue("3");
+  await delay.fill("5");
+  await page.locator("#settings-speech-panel").getByRole("button",{name:"Save",exact:true}).click();
+  await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
+  await page.reload();
+  await expect(profile).toHaveValue("adult_no_obscenity");
+  await expect(delay).toHaveValue("5");
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:800});
+    await profile.focus();
+    await expect(profile).toBeInViewport();
+    await page.screenshot({path:info.outputPath("moderation-"+width+".png")});
+  }
 });

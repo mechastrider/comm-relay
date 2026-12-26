@@ -33,6 +33,7 @@ interface MessageState {
 const Context = createContext<MessageState | null>(null);
 export function MessagesProvider({ children }: { children: ReactNode }) {
   const { config } = useRuntime();
+  const staging = useRef(false);
   const settings = useRef(config?.admin.message_sound);
   useEffect(() => {
     settings.current = config?.admin.message_sound;
@@ -107,7 +108,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
       next.forEach((message) => known.current.add(messageKey(message)));
       setMessages(next);
       const sound = settings.current;
-      if (ready.current && newMessages && sound?.enabled)
+      if (!staging.current && ready.current && newMessages && sound?.enabled)
         playSound(sound.sound, sound.volume);
       ready.current = true;
     } catch (cause) {
@@ -138,9 +139,12 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
   const aiStates = useRef(new Map<string, NonNullable<ChatMessage["ai_status"]>>());
   useWire((frame) => {
+    if (frame.type === "scene_hold" || frame.type === "scene_end" || frame.type === "reconnected") {
+      staging.current = frame.type === "scene_hold";
+    }
  if (frame.type === "ai_message_status" && typeof frame.state === "string") {
  const key = String(frame.message_platform) + "\0" + String(frame.message_id);
- const status = {state: frame.state, kind: String(frame.kind), cooldown_until_ms: Number(frame.cooldown_until_ms || 0)};
+ const status = {state: frame.state, cancellation_reason: String(frame.cancellation_reason||""), kind: String(frame.kind), cooldown_until_ms: Number(frame.cooldown_until_ms || 0)};
  aiStates.current.set(key, status);
  if (aiStates.current.size > 100) aiStates.current.delete(aiStates.current.keys().next().value!);
  mutate((items) => items.map((item) => messageKey(item) === key ? {...item, is_ai_message:true, ai_state: String(frame.state), ai_status: status} : item));
@@ -191,7 +195,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
       ),
     );
     const sound = settings.current;
-    if (ready.current && sound?.enabled) playSound(sound.sound, sound.volume);
+    if (!staging.current && ready.current && sound?.enabled) playSound(sound.sound, sound.volume);
   });
   return (
     <Context.Provider

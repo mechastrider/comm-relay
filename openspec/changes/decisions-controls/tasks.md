@@ -1,0 +1,3 @@
+- [x] Resolve the configured model and enforce the fallback policy.
+- [x] Add an isolated provider test and localized controls.
+- [x] Verify request isolation, review escalation, persistence and responsive layout.

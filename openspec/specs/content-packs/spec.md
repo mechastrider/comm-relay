@@ -105,6 +105,20 @@ Settings and the CLI SHALL allow the operator to take the pack version of select
 - **THEN** the pack version is applied for that record when it passes validation
 - **AND** profile-only records and dependencies outside the selection are preserved
 
+### Requirement: Export selected records with replacement
+
+Settings and the CLI SHALL allow the profile version to replace selected v2 pack records. Replacement SHALL retain validation, dependency and stale preview checks.
+
+#### Scenario: Review profile versions
+- **WHEN** an operator enables replacement before previewing an export
+- **THEN** Settings offers comparison of both versions for changed records and requires confirmation with the same mode and snapshot
+- **AND** opening another export starts with replacement disabled
+
+#### Scenario: Apply a scoped export
+- **WHEN** the operator confirms replacement or exports with `--replace-existing`
+- **THEN** valid selected profile records overwrite pack edits and restore pack deletions
+- **AND** pack-only records, unrelated files and existing implicit dependencies are preserved unless a dependency is explicitly resolved
+
 ### Requirement: Explain standalone pack validation failures
 
 The CLI SHALL report validation fields and reasons for rejected v2 records when validating a pack without a destination profile.
@@ -143,7 +157,7 @@ The commands section SHALL retain the built-in effect action, duration and optio
 - **THEN** the command keeps its ID, effect and duration without requiring media assets. Older packs with omitted density preserve an existing density on import
 
 ### Requirement: Portable fixed character reply list
-An achievement record with subject_ids SHALL preserve the fixed set and resolve each ID using character dependency selection and import validation.
+A `character_reply_count` achievement record with `subject_ids` SHALL preserve the fixed set and resolve each ID using character dependency selection and import validation.
 
 #### Scenario: Restore a selected cast
 - **WHEN** an operator exports and imports a fixed-list achievement into a fresh profile
@@ -188,3 +202,32 @@ The commands section SHALL transfer authored phrase groups, enabled state, typo 
 #### Scenario: Import an older effect record
 - **WHEN** an existing effect is updated from a pack omitting its phrase rule
 - **THEN** its local phrase configuration is preserved
+
+### Requirement: Portable episodes
+Shared v2 transfer SHALL support episodes with ordered scenes, optional script_only cast ID lists, stable cue IDs, character dependencies and referenced audio from Settings and CLI.
+#### Scenario: Restore a briefing
+- **WHEN** a prepared episode travels through Git to a fresh profile
+- **THEN** export preserves IDs, references and audio without runtime history or credentials
+- **AND** older packs without episodes leave existing episodes intact and divergent edits use conflict review
+
+### Requirement: Portable take inputs
+Episode transfer SHALL retain optional take_inputs with the recording and its signature.
+#### Scenario: Transfer prepared audio
+- **WHEN** an episode is exported, imported into a fresh profile and exported again
+- **THEN** voice, delivery, character, text, portrait reference and recording survive
+- **AND** importing a cue without metadata does not synthesize or rewrite signatures
+
+### Requirement: Portable achievement collections
+V2 transfers SHALL resolve `achievement_all` subject_ids as achievement dependencies recursively and validate the resulting profile graph.
+
+#### Scenario: Forward references
+- **WHEN** a selected collection precedes its requirements
+- **THEN** validation, preview and transfer resolve them independently of file order and preserve IDs on export
+
+#### Scenario: External requirement
+- **WHEN** a requirement is absent from the pack
+- **THEN** validation lists it as external and import requires a matching destination or reports a conflict
+
+#### Scenario: Invalid chain
+- **WHEN** importing a chain would create a cycle including an existing profile record or leave an unresolved dependency
+- **THEN** preview and apply report the problem without committing a partial achievement chain

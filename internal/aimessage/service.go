@@ -25,6 +25,11 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
+	voice               dialogueQueue
+	show                performance
+	recordings          RecordingQueue
+	episodes            map[string]episodeMemory
+	externalPaused      bool
 	replyProgression    func(context.Context, store.ReplyProgression)
 	captureGeneration   uint64
 	capture             bool
@@ -105,6 +110,7 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 			}
 		}
 	}
+	s.restoreRecordings()
 	s.revision = configRevision(cfg.Snapshot())
 	if s.paused == "" {
 		if err := s.ValidateConfig(cfg.Snapshot()); err != nil {
@@ -143,6 +149,8 @@ func (s *Service) migrateCharacterImages() error {
 }
 
 func configRevision(c config.Config) string {
+	c.AIMessages.Episodes = nil
+	c.AIMessages.ScenePolicy = config.ScenePolicy{}
 	data, _ := json.Marshal(c.AIMessages)
 	hash := sha256.Sum256(data)
 	return hex.EncodeToString(hash[:])
@@ -172,7 +180,7 @@ func (s *Service) persistJobLocked(ctx context.Context, j *Job) (*store.ReplyPro
 	j.Revision++
 	j.UpdatedAt = s.now()
 	r, err := record(j)
-	if err == nil && j.State == "dispatched" && (j.Kind == "character_reply" || j.Kind == "keyword_reaction") && j.Prepared != nil && j.ViewerID != "" {
+	if err == nil && j.State == "dispatched" && (j.Kind == "character_reply" || j.Kind == "keyword_reaction") && j.Prepared != nil && !j.Streamer && j.ViewerID != "" {
 		response := config.ReactionFilter{ResponseType: j.Kind, CharacterID: j.Prepared.CharacterID, ImageID: j.Prepared.ImageID}
 		if j.Kind == "keyword_reaction" {
 			response.RuleID = j.Prepared.RuleID
@@ -246,11 +254,16 @@ func (s *Service) ValidateConfig(c config.Config) error {
 	}
 	return nil
 }
-func (s *Service) resolve(ch config.AICharacter, im config.AIImage) (Presentation, error) {
+func imageVoice(ch config.AICharacter, im config.AIImage) string {
 	voice := ch.VoiceID
 	if im.VoiceID != "" {
 		voice = im.VoiceID
 	}
+	return voice
+}
+
+func (s *Service) resolve(ch config.AICharacter, im config.AIImage) (Presentation, error) {
+	voice := imageVoice(ch, im)
 	if im.Asset != "" {
 		if !overlayassets.FileExists(s.dir, im.Asset) {
 			return Presentation{}, ErrInvalid
@@ -327,6 +340,30 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.syncLocked(ctx)
 	c := s.cfg.Snapshot()
 	now := s.now()
+	streamer := kind == "external"
+	var fingerprint string
+	if streamer {
+		kind = "character_reply"
+		name = c.AIMessages.External.Name
+		hash := sha256.Sum256([]byte(target + "\x00" + text))
+		fingerprint = hex.EncodeToString(hash[:])
+		previous, err := s.checkExternal(ctx, c, messageID, target, fingerprint, now)
+		if err != nil || previous != "" {
+			return Job{ID: previous, TargetID: target, State: "duplicate"}, err
+		}
+	}
+	if s.voice.pending != nil {
+		observability.Default.RecordAIMessage("scene_closing")
+		return Job{}, decline(ErrUnavailable, "scene_closing", 0)
+	}
+	if s.show.Phase == "discussion" && !s.show.Viewers && kind == "character_reply" && !streamer {
+		observability.Default.RecordAIMessage("scene_viewers_disabled")
+		return Job{}, decline(ErrUnavailable, "scene_viewers_disabled", 0)
+	}
+	if s.show.exclusive() {
+		observability.Default.RecordAIMessage("scene_busy")
+		return Job{}, decline(ErrUnavailable, "scene_busy", 0)
+	}
 	var candidates []KeywordCandidate
 	if kind == "keyword_reaction" {
 		candidates = MatchKeywords(text, c.AIMessages.KeywordRules, c.AIMessages.HostID)
@@ -379,6 +416,9 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		return Job{}, decline(ErrUnavailable, "provider_backoff", wait)
 	}
 	if state := s.readiness(c, target); state != "ready" {
+		if !streamer && state == "character_not_configured" && target != "" {
+			state = "character_unavailable"
+		}
 		return Job{}, decline(ErrUnavailable, state, 0)
 	}
 	if viewerID == "" {
@@ -394,7 +434,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		if !ok || status.configRevision != s.revision || status.Kind != kind || (status.State != "viewer_cooldown" && status.State != "global_interval") {
 			return Job{}, decline(ErrConflict, "not_accepted", 0)
 		}
-	} else if kind != "keyword_reaction" {
+	} else if !streamer && kind != "keyword_reaction" {
 		if wait := s.cooldowns[viewerID].Sub(now); wait > 0 {
 			observability.Default.RecordAIMessage("rate_limited")
 			return Job{}, decline(ErrConflict, "viewer_cooldown", wait)
@@ -404,6 +444,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			return Job{}, decline(ErrConflict, "global_interval", wait)
 		}
 	}
+	s.queue = slices.DeleteFunc(s.queue, func(id string) bool { return s.jobs[id] == nil || s.jobs[id].State != "queued" })
 	waiting := len(s.queue)
 	// An opportunistic reaction must never consume the last explicit request slot.
 	if waiting > 0 {
@@ -411,7 +452,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 			waiting--
 		}
 	}
-	if waiting >= c.AIMessages.Limits.QueueCapacity {
+	if !c.AIMessages.Dialogue.Disabled && s.hostWaiting() {
+		waiting--
+	}
+	if waiting >= c.AIMessages.Limits.QueueCapacity && (!streamer || c.AIMessages.Dialogue.Disabled || s.hostWaiting()) {
 		observability.Default.RecordAIMessage("queue_full")
 		return Job{}, decline(ErrConflict, "queue_full", 0)
 	}
@@ -419,7 +463,7 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if messageID == "" {
 		sourceKey = "ephemeral:" + uuid.NewString()
 	}
-	job := &Job{Candidates: candidates, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
+	job := &Job{ModerationProfile: c.AIMessages.Moderation.Effective(), Streamer: streamer, Candidates: candidates, Reaction: event, TargetID: target, Kind: kind, ID: uuid.NewString(), Revision: 1, State: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Duration(c.AIMessages.Limits.LifetimeSeconds) * time.Second), Platform: platform, MessageID: messageID, ViewerID: viewerID, Name: name, OriginalText: text, ConfigRevision: s.revision, StageTimings: map[string]int64{}, Usage: []json.RawMessage{}}
 	for _, ch := range c.AIMessages.Characters {
 		if ch.ID == target {
 			sessionID, err := s.db.CurrentSessionID()
@@ -457,9 +501,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 		job.ViewerContext = context
 	}
 	for _, word := range c.AIMessages.Denylist {
-		if strings.Contains(strings.ToLower(text), strings.ToLower(word)) {
+		if strings.Contains(unaccented(text), unaccented(word)) {
 			job.State = "rejected"
 			job.Decision = "reject"
+			job.ModerationStage = "denylist"
 			job.ReasonCode = "denylist"
 			job.Reason = "Matched the operator denylist."
 			break
@@ -468,6 +513,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	r, err := record(job)
 	if err != nil {
 		return Job{}, err
+	}
+	if streamer {
+		r.ExternalJob = &job.ID
+		r.Fingerprint = &fingerprint
 	}
 	if err = s.db.CreateAIRecord(ctx, r, sourceKey); err != nil {
 		if errors.Is(err, store.ErrGreetingReserved) {
@@ -484,13 +533,18 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.trimHistoryLocked(ctx)
 	s.emitStatus(job)
 	if job.State == "queued" {
-		if len(candidates) == 0 && waiting < len(s.queue) {
+		if streamer {
+			s.enqueueStreamer(job.ID)
+		} else if !c.AIMessages.Dialogue.Disabled {
+			s.queue = append(s.queue, job.ID)
+			s.sortPendingLocked()
+		} else if len(candidates) == 0 && waiting < len(s.queue) {
 			s.queue = slices.Insert(s.queue, waiting, job.ID)
 		} else {
 			s.queue = append(s.queue, job.ID)
 		}
 	}
-	if len(candidates) == 0 {
+	if !streamer && len(candidates) == 0 {
 		s.cooldowns[viewerID] = now.Add(time.Duration(c.AIMessages.Limits.ViewerCooldownSeconds) * time.Second)
 		s.lastAdmission = now
 	}
@@ -501,6 +555,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	if job.State == "rejected" {
 		logRejection(ctx, job, "denylist")
 		observability.Default.RecordAIMessage("rejected")
+	}
+	if streamer {
+		s.voice.until = time.Time{}
+		s.updateVoiceLocked()
 	}
 	return cloneJob(job), nil
 }
@@ -520,7 +578,11 @@ func (s *Service) keywordBlocked(limits config.AILimits, now time.Time) string {
 }
 
 func (s *Service) syncLocked(ctx context.Context) {
-	revision := configRevision(s.cfg.Snapshot())
+	cfg := s.cfg.Snapshot()
+	if cfg.AIMessages.Paused && s.show.exclusive() {
+		s.endShow(false)
+	}
+	revision := configRevision(cfg)
 	if revision == s.revision {
 		return
 	}
@@ -532,9 +594,17 @@ func (s *Service) syncLocked(ctx context.Context) {
 	}
 }
 func (s *Service) cancelLocked(ctx context.Context, reason string) {
-	if s.cancel != nil {
+	// Scene transitions silence live output. Offline recording has no output.
+	if s.cancel != nil && (s.active != "recording" || !strings.HasPrefix(reason, "scene_")) {
 		s.cancel()
 	}
+	if s.voice.cancelHost != nil {
+		s.voice.cancelHost()
+	}
+	s.voice.pending = nil
+	s.voice.transitionFailed = false
+	s.voice.playing = playback{}
+	s.voice.until = time.Time{}
 	s.queue = nil
 	for _, job := range s.jobs {
 		if !terminal(job.State) {
@@ -546,6 +616,7 @@ func (s *Service) cancelLocked(ctx context.Context, reason string) {
 		}
 	}
 	s.emit(map[string]any{"type": "ai_message_cancel", "all": true})
+	s.updateVoiceLocked()
 }
 
 // CancelAll invalidates pending work and stops AI playback only.
@@ -553,6 +624,10 @@ func (s *Service) CancelAll(ctx context.Context, reason string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cancelLocked(ctx, reason)
+	if reason == "shutdown" || reason == "new_stream" {
+		s.endShow(false)
+		s.episodes = nil
+	}
 }
 
 // Sync applies config revision changes and invalidates stale jobs.
@@ -568,7 +643,7 @@ func (s *Service) emit(body any) {
 	}
 }
 
-// Run schedules one worker while keeping maintenance and cancellation responsive.
+// Run schedules live generation and background recording while keeping maintenance and cancellation responsive.
 func (s *Service) Run(ctx context.Context) error {
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
@@ -585,28 +660,16 @@ func (s *Service) Run(ctx context.Context) error {
 		case <-ticker.C:
 			s.mu.Lock()
 			s.syncLocked(ctx)
+			s.updateVoiceLocked()
 			s.expireLocked(ctx)
-			if s.active == "" && s.paused == "" && !s.now().Before(s.backoff) && len(s.queue) > 0 {
-				id := s.queue[0]
-				s.queue = s.queue[1:]
-				job := s.jobs[id]
-				if job != nil && !terminal(job.State) {
-					workCtx, cancel := context.WithDeadline(ctx, job.ExpiresAt)
-					s.active = id
-					s.cancel = cancel
-					s.workers.Add(1)
-					go func() {
-						defer s.workers.Done()
-						defer cancel()
-						s.process(workCtx, id)
-						s.mu.Lock()
-						s.active = ""
-						s.cancel = nil
-						s.mu.Unlock()
-					}()
-				}
-			}
+			publish := s.dispatchNextLocked(ctx)
+			s.finishTransitionLocked(ctx)
+			s.scheduleLocked(ctx)
+			s.startRecordingLocked(ctx)
 			s.mu.Unlock()
+			if publish != nil {
+				publish()
+			}
 		}
 	}
 }
@@ -622,6 +685,9 @@ func (s *Service) expireLocked(ctx context.Context) {
 		}
 		if !now.Before(deadline) {
 			j.State = "expired"
+			if s.voice.hostID == j.ID && s.voice.cancelHost != nil {
+				s.voice.cancelHost()
+			}
 			if s.active == j.ID && s.cancel != nil {
 				s.cancel()
 			}

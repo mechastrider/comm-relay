@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/mechastrider/comm-relay/internal/store"
-
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -59,7 +57,13 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 			if j.Dialogue == nil {
 				j.Dialogue = s.dialogueLocked(j, c.AIMessages)
 			}
-			if s.chatContext != nil {
+			if j.Dialogue.InScene {
+				j.Dialogue.Chat = ChatContext{}
+			} else if j.Streamer {
+				if s.chatContext != nil && c.AIMessages.External.RecentChat {
+					j.Dialogue.Chat = s.chatContext(ctx, "external", j.CreatedAt.UTC().Format(time.RFC3339Nano), j.SessionID, c.AIMessages.ChatContext)
+				}
+			} else if s.chatContext != nil {
 				j.Dialogue.Chat = s.chatContext(ctx, j.Platform, j.MessageID, j.SessionID, c.AIMessages.ChatContext)
 			}
 		}
@@ -69,7 +73,11 @@ func (s *Service) stage(ctx context.Context, id, state string) (Job, config.AIMe
 		clog.Errorf(ctx, "save AI stage: %w", err)
 		return Job{}, c.AIMessages, false
 	}
-	return cloneJob(j), c.AIMessages, true
+	out := cloneJob(j)
+	if out.Dialogue != nil && out.Dialogue.InScene {
+		out.Dialogue.Scene = s.show.contextFor(out.TargetID)
+	}
+	return out, c.AIMessages, true
 }
 func logRejection(ctx context.Context, j *Job, cause string) {
 	clog.Info(ctx, "AI message rejected", slog.String("job_id", j.ID), slog.String("message_id", j.MessageID), slog.String("stage", j.State), slog.String("cause", cause))
@@ -89,6 +97,8 @@ func (s *Service) finish(ctx context.Context, id, state, code string) {
 			cause := "moderation"
 			if code == "denylist" {
 				cause = code
+				j.ModerationStage = code
+				j.Decision, j.ReasonCode, j.Reason = "reject", code, "Matched the operator denylist."
 			}
 			logRejection(ctx, j, cause)
 		}
@@ -151,6 +161,7 @@ func (s *Service) updateResult(ctx context.Context, id string, p Prepared, usage
 			}
 		}
 	}
+	j.ModerationStage = stage
 	j.Prepared = &p
 	j.Decision = p.InputDecision
 	j.Reason = p.Reason
@@ -234,22 +245,14 @@ func (s *Service) process(ctx context.Context, id string) {
 			s.finish(ctx, id, "rejected", "")
 			return
 		}
-		if job.Kind != "keyword_reaction" {
+		if c.SecondaryCheck {
 			if _, _, ok = s.stage(ctx, id, "verifying"); !ok {
 				return
 			}
 			started = s.now()
-			callCtx, capture = s.callContext(ctx)
-			verdict, usage, err := s.llm.Verify(callCtx, c, request, p)
-			s.recordCall(ctx, id, "verify", c.LLM, started, usage, verdict, capture, err)
+			usage, err = s.verifyCandidate(ctx, id, job.ConfigRevision, c, request, &p)
 			if err != nil {
-				s.fail(ctx, id, err)
 				return
-			}
-			if verdict.Decision == "reject" || verdict.Decision == "review" && p.InputDecision == "allow" {
-				p.InputDecision = verdict.Decision
-				p.ReasonCode = verdict.ReasonCode
-				p.Reason = verdict.Reason
 			}
 			if !s.updateResult(ctx, id, p, usage, "verify", started) {
 				return
@@ -273,7 +276,7 @@ func (s *Service) process(ctx context.Context, id string) {
 		return
 	}
 	for _, word := range c.Denylist {
-		if strings.Contains(strings.ToLower(job.Prepared.DisplayText+" "+job.Prepared.SpokenText()), strings.ToLower(word)) {
+		if strings.Contains(unaccented(job.Prepared.DisplayText+" "+job.Prepared.SpokenText()), unaccented(word)) {
 			s.finish(ctx, id, "rejected", "denylist")
 			return
 		}
@@ -312,11 +315,11 @@ func (s *Service) process(ctx context.Context, id string) {
 		s.finish(ctx, id, "failed", "audio_storage")
 		return
 	}
-	var progression *store.ReplyProgression
-	// Publish outside the AI lock, after the character alert has been emitted.
+
+	var publish func()
 	defer func() {
-		if progression != nil && s.replyProgression != nil {
-			s.replyProgression(ctx, *progression)
+		if publish != nil {
+			publish()
 		}
 	}()
 	s.mu.Lock()
@@ -347,30 +350,50 @@ func (s *Service) process(ctx context.Context, id string) {
 		clog.Errorf(ctx, "save ready AI job: %w", err)
 		return
 	}
+	s.updateVoiceLocked()
+	publish = s.dispatchNextLocked(ctx)
+}
+
+func (s *Service) dispatchLocked(ctx context.Context, current *Job) (publish func()) {
+	c := s.cfg.Snapshot().AIMessages
+	id, filename, presentation := current.ID, current.AudioAsset, current.Presentation
+	current.StageTimings["playback_queue"] = s.now().Sub(current.UpdatedAt).Milliseconds()
 	current.State = "dispatched"
-	progression, err = s.persistJobLocked(ctx, current)
+	progression, err := s.persistJobLocked(ctx, current)
 	if err != nil {
 		clog.Errorf(ctx, "record AI dispatch: %w", err)
 		return
 	}
-	if job.Kind == "keyword_reaction" {
+	if progression != nil && s.replyProgression != nil {
+		publish = func() { s.replyProgression(ctx, *progression) }
+	}
+	s.show.remember(current)
+	if current.Kind == "keyword_reaction" {
 		s.keywordLastDispatch = s.now()
 	}
-	if job.Reaction == "level_up" {
-		s.emit(map[string]any{"type": "level_voice", "event_id": job.MessageID, "job_id": id, "duration_ms": current.AudioDurationMS, "sound_file": filename, "expires_at": job.ExpiresAt.UTC().Format(time.RFC3339Nano)})
+	if current.Reaction == "level_up" {
+		s.emit(map[string]any{"type": "level_voice", "event_id": current.MessageID, "job_id": id, "duration_ms": current.AudioDurationMS, "sound_file": filename, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano)})
 		return
 	}
+	s.trackLocked(current)
 	display := current.Prepared.DisplayText
-	if job.Kind == "character_reply" {
+	if current.Streamer && c.External.HideQuestion {
+		current.PublicText = ""
+	} else if current.Kind == "character_reply" {
 		for _, ch := range c.Characters {
-			if ch.ID == job.TargetID {
+			if ch.ID == current.TargetID {
 				display = current.OriginalText + "\n" + ch.Label + ": " + display
 				break
 			}
 		}
 	}
-	s.emit(map[string]any{"kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "viewer_text": current.PublicText, "character_name": current.CharacterName, "response_text": current.Prepared.DisplayText, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + c.Limits.BannerHoldSeconds*1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
+	priority := rank(current)
+	if c.Dialogue.Disabled {
+		priority = 0
+	}
+	s.emit(map[string]any{"priority": priority, "kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "viewer_text": current.PublicText, "character_name": current.CharacterName, "response_text": current.Prepared.DisplayText, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + c.Limits.BannerHoldSeconds*1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
 
+	return
 }
 func (s *Service) review(ctx context.Context, id string, c config.AIMessages) {
 	s.mu.Lock()
@@ -421,7 +444,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 	}
 	switch action {
 	case "approve", "retry":
-		if action == "retry" && !s.canRetry(j) {
+		if s.show.exclusive() || action == "retry" && (s.voice.pending != nil || !s.canRetry(j)) {
 			return Job{}, ErrConflict
 		}
 		if action == "approve" && (j.State != "review_pending" || j.Prepared == nil) {
@@ -431,7 +454,7 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		if !c.AIEnabled() || s.paused != "" || s.now().Before(s.backoff) {
 			return Job{}, ErrUnavailable
 		}
-		if len(s.queue) >= c.AIMessages.Limits.QueueCapacity {
+		if len(s.queue) >= c.AIMessages.Limits.QueueCapacity && (!j.Streamer || c.AIMessages.Dialogue.Disabled || s.hostWaiting()) {
 			return Job{}, ErrConflict
 		}
 		if err := s.ValidateConfig(c); err != nil {
@@ -444,6 +467,8 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 			}
 			j.Approved = true
 		} else {
+			j.ModerationProfile = c.AIMessages.Moderation.Effective()
+			j.ModerationStage = ""
 			j.Approved = false
 			j.PublicText = ""
 			j.Prepared = nil
@@ -460,7 +485,16 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		if err := s.saveLocked(ctx, j); err != nil {
 			return Job{}, err
 		}
-		s.queue = append(s.queue, id)
+		if j.Streamer {
+			s.enqueueStreamer(id)
+			s.voice.until = time.Time{}
+			s.updateVoiceLocked()
+		} else {
+			s.queue = append(s.queue, id)
+			if !c.AIMessages.Dialogue.Disabled {
+				s.sortPendingLocked()
+			}
+		}
 	case "reject":
 		if j.State != "review_pending" {
 			return Job{}, ErrConflict
@@ -473,11 +507,17 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		}
 	case "cancel":
 		j.State = "canceled"
+		if id == s.voice.hostID && s.voice.cancelHost != nil {
+			s.voice.cancelHost()
+		}
 		if id == s.active && s.cancel != nil {
 			s.cancel()
 		}
 		if err := s.saveLocked(ctx, j); err != nil {
 			return Job{}, err
+		}
+		if s.voice.playing.id == id {
+			s.finishPlaybackLocked(false)
 		}
 		s.emit(map[string]any{"type": "ai_message_cancel", "job_ids": []string{id}})
 	default:
@@ -565,7 +605,7 @@ func (s *Service) providerPausedLocked() bool {
 // Test is explicitly paid and never produces a production alert.
 func (s *Service) Test(ctx context.Context, profile string) (map[string]any, error) {
 	s.mu.Lock()
-	if s.active != "" {
+	if s.voice.hostID != "" || s.active != "" {
 		s.mu.Unlock()
 		return nil, ErrConflict
 	}
@@ -578,6 +618,18 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 	started := s.now()
 	result := map[string]any{"profile": profile}
 	switch profile {
+	case "decisions":
+		if !supportsDecisions(c.LLM) {
+			return nil, ErrInvalid
+		}
+		const sample = "Hello."
+		_, usage, err := s.provider.decide(ctx, config.AIMessages{LLM: c.LLM}, Utterance{Kind: "speech", Text: sample}, Prepared{DisplayText: sample, Segments: []Segment{{Text: sample}}})
+		if err != nil {
+			s.fail(ctx, "", err)
+			return nil, err
+		}
+		result["usage"] = usage
+		result["model"] = decisionsModel(c.LLM)
 	case "llm":
 		usage, err := s.llm.TestConnection(ctx, c.LLM)
 		if err != nil {

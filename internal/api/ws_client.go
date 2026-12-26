@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"time"
 
@@ -16,14 +17,18 @@ const (
 )
 
 type wsClient struct {
-	ctx  context.Context
-	hub  *Hub
-	conn *websocket.Conn
-	send chan []byte
+	localPlayer bool
+	ctx         context.Context
+	hub         *Hub
+	conn        *websocket.Conn
+	send        chan []byte
 }
 
 func (c *wsClient) readPump() {
 	defer func() {
+		if c.localPlayer && c.hub.player != nil {
+			c.hub.player(c, "off", "")
+		}
 		c.hub.unregister(c)
 		_ = c.conn.Close()
 	}()
@@ -35,7 +40,18 @@ func (c *wsClient) readPump() {
 	})
 
 	for {
-		if _, _, err := c.conn.ReadMessage(); err != nil {
+		_, data, err := c.conn.ReadMessage()
+		if err == nil && c.localPlayer && c.hub.player != nil {
+			var f struct {
+				Type  string
+				Event string
+				ID    string `json:"job_id"`
+			}
+			if json.Unmarshal(data, &f) == nil && f.Type == "ai_player" {
+				c.hub.player(c, f.Event, f.ID)
+			}
+		}
+		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				clog.Debug(c.ctx, "websocket read closed", slog.Any("error", err))
 			}
