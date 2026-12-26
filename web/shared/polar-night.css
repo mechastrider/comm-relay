@@ -38,7 +38,9 @@ body.overlay-theme--polar-night .message::before {
   inset: 0 0 auto;
   height: 14px;
   opacity: 1;
-  background: var(--polar-frost) left top / 176px 14px repeat-x;
+  background:
+    url("/shared/polar-frost.svg#flakes") var(--flake-offset, 0px) top / 187px 14px repeat-x,
+    url("/shared/polar-frost.svg#ice") var(--ice-offset, 0px) top / 160px 14px repeat-x;
 }
 
 body.overlay-theme--polar-night .message::after {

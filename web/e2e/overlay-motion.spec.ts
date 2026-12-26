@@ -31,6 +31,24 @@ test("Polar Night snow varies per row and banner opens from a strip", async ({ p
   await expect(banner).toBeVisible();
 });
 
+test("Polar Night ice and flakes vary independently and survive reload", async ({ page, runtime }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(runtime.url + "/overlay?preview=sample&theme=polar_night");
+  const rows = page.locator(".message");
+  const positions = async () => {
+    await expect(rows).toHaveCount(4);
+    return rows.evaluateAll(elements => elements.map(row =>
+      getComputedStyle(row, "::before").backgroundPositionX.split(", ").map(parseFloat)));
+  };
+  const frost = await positions();
+  for (const layer of [0, 1]) {
+    expect(new Set(frost.map(offsets => offsets[layer])).size).toBeGreaterThan(1);
+  }
+  expect(new Set(frost.map(([flakes, ice]) => flakes - ice)).size).toBeGreaterThan(1);
+  await page.reload();
+  expect(await positions()).toEqual(frost);
+});
+
 test("reduced motion keeps seasonal snow and banner static", async ({ page, runtime }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(runtime.url + "/overlay?preview=sample&theme=polar_night&max_messages=2");
