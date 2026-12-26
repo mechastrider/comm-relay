@@ -316,3 +316,10 @@ Command and award catalogs, progression, reactions, dictionaries, AI history, ap
 - **WHEN** a version or source address is copied from the workspace
 - **THEN** a dismissible localized notice appears without taking focus and expires after four seconds of inactivity
 - **AND** hovering or focusing pauses dismissal, duplicates merge and at most three notices remain visible
+
+### Requirement: Credential help placement
+Provider key help SHALL keep the hover and keyboard tooltip inside the visible scrolling panel whenever it fits on either side of the heading.
+
+#### Scenario: Key near the top of a narrow panel
+- **WHEN** the heading has insufficient space above and enough space below
+- **THEN** the complete tooltip appears below the heading and inline help remains accessible

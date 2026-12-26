@@ -35,6 +35,43 @@ export function SavedCredential({id, busy, replaceRef, onReplace}: {
   </>;
 }
 
+function CredentialHelpTooltip({ id }: { id: string }) {
+  const { t } = useLocale();
+  const tip = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const tooltip = tip.current;
+    const button = tooltip?.parentElement;
+    const heading = button?.closest(".credential-heading");
+    if (!tooltip || !button || !heading) return;
+    const place = () => {
+      if (!button.matches(":hover, :focus")) return;
+      let top = 0, bottom = window.innerHeight;
+      for (let parent = heading.parentElement; parent; parent = parent.parentElement) {
+        if (getComputedStyle(parent).overflowY === "visible") continue;
+        const bounds = parent.getBoundingClientRect();
+        top = Math.max(top, bounds.top + parent.clientTop);
+        bottom = Math.min(bottom, bounds.top + parent.clientTop + parent.clientHeight);
+      }
+      const bounds = heading.getBoundingClientRect();
+      const above = bounds.top - top;
+      const below = bottom - bounds.bottom;
+      const gap = parseFloat(getComputedStyle(heading).getPropertyValue("--primitive-space-3"));
+      tooltip.toggleAttribute("data-below", above < tooltip.offsetHeight + gap && below > above);
+    };
+    button.addEventListener("focus", place);
+    button.addEventListener("mouseenter", place);
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
+    return () => {
+      button.removeEventListener("focus", place);
+      button.removeEventListener("mouseenter", place);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
+    };
+  }, []);
+  return <span ref={tip} id={id} className="ui-tooltip" role="tooltip">{t("ai.keyHelpText")}</span>;
+}
+
 export function CredentialField({ kind, endpoint = "", connection = false, label, replacementLabel = "ai.credentialNewKey" }: {
   kind: string;
   endpoint?: string;
@@ -130,7 +167,7 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
               <circle cx="12" cy="12" r="9" />
               <path d="M9.5 9a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.2.9-1.2 1.8m0 3h.01" />
             </svg>
-            <span id={id + "-help-tip"} className="ui-tooltip" role="tooltip">{t("ai.keyHelpText")}</span>
+            <CredentialHelpTooltip id={id + "-help-tip"} />
           </IconButton>
         )}
       </div>
