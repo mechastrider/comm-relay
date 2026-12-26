@@ -12,5 +12,5 @@
 
 ## Stream follow-up
 
-- [x] 3.1 Request plain speech and remove generated Russian stress marks except in explicit viewer pronunciations.
+- [x] 3.1 Request plain speech and preserve operator hints without filtering the response.
 - [x] 3.2 Test the provider boundary and document the regression and decision.

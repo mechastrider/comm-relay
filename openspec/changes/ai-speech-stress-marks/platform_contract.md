@@ -1,2 +1,2 @@
 ## Platform contract
-Send prepared plain speech and exact operator pronunciations through the existing TTS request. Preserve recorded scene takes.
+Pass prepared speech through the existing TTS request without removing stress marks. Preserve recorded scene takes.
