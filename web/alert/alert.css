@@ -68,6 +68,52 @@ body {
   transform: none;
 }
 
+.alert-opening-line {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .alert-splash--layout-banner {
+    transition: none;
+    transform: none;
+  }
+
+  .alert-splash--layout-banner.alert-splash--visible:not(.alert-splash--reduced) {
+    animation: alert-banner-open 300ms ease-out;
+  }
+
+  .alert-splash--visible .alert-opening-line {
+    display: block;
+    position: absolute;
+    inset: calc(50% - 2px) 0 auto;
+    height: 4px;
+    z-index: 3;
+    background: var(--hud-cyan, #c0e8ff);
+    opacity: 0;
+    animation: alert-opening-line 150ms ease-out;
+  }
+}
+
+@keyframes alert-opening-line {
+  0%, 56% { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Preserve each theme's clipped corners and the final text geometry. */
+@keyframes alert-banner-open {
+  from {
+    mask: linear-gradient(black, black) center / 12% 2px no-repeat;
+    opacity: 0.55;
+  }
+  28% {
+    mask: linear-gradient(black, black) center / 98% 3px no-repeat;
+    opacity: 1;
+  }
+  to {
+    mask: linear-gradient(black, black) center / 100% 100% no-repeat;
+  }
+}
+
 .alert-avatar {
   grid-area: avatar;
   width: var(--alert-portrait-size);

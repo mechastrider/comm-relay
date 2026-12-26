@@ -1014,6 +1014,11 @@ import {
     }
 
     const row = document.createElement("div");
+    if (config.theme === "polar_night") {
+      row.style.setProperty("--snow-offset", Math.round(Math.random() * 100) + "px");
+      row.style.setProperty("--snow-drift", Math.round(Math.random() * 14 - 7) + "px");
+      row.style.setProperty("--snow-duration", Math.round(900 + Math.random() * 400) + "ms");
+    }
     const rewardSlot = fillMessageRow(row, frame);
     listEl.appendChild(row);
 

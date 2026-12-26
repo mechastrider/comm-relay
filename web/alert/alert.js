@@ -19,7 +19,7 @@ import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
 import { silenceScheduled } from "../shared/scheduled-audio.js";
 import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js?v=2";
 import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
-import { createAlertSplash } from "./alert-render.js?v=10";
+import { createAlertSplash } from "./alert-render.js?v=11";
 import { createAlertScheduler } from "./alert-scheduler.js?v=5";
 import { progressionAlertFromFrame } from "./alert-frame.js?v=2";
 import {
