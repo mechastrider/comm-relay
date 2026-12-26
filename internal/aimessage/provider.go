@@ -291,7 +291,7 @@ func moderation(c config.AIMessages) string {
 	case "custom":
 		rules += " Additional tone guidance subject to mandatory constraints: " + c.Moderation.Custom
 	}
-	return rules + " Mandatory in every mode: profanity means obscene language including disguised Russian мат, not ordinary emotional language. Reject obscenity, real-person insults and private disclosures in input or output. Review genuine ambiguity. In Russian speech segments use ё where pronounced and combining acute U+0301 immediately after a stressed vowel for confident contextual disambiguation (во́йска vs войска́, штабны́е). Do not guess uncertain stress. Keep display text free of added stress marks. These pronunciation differences preserve meaning."
+	return rules + " Mandatory in every mode: profanity means obscene language including disguised Russian мат, not ordinary emotional language. Reject obscenity, real-person insults and private disclosures in input or output. Review genuine ambiguity. Use plain Russian speech with ё where pronounced. Expand numbers and abbreviations in speech. Do not add stress marks to speech or display text. Preserve an explicit operator pronunciation exactly."
 }
 
 func unaccented(text string) string { return strings.ToLower(strings.ReplaceAll(text, "\u0301", "")) }
@@ -338,6 +338,23 @@ func generationPolicy(request Utterance) string {
 	return prompt
 }
 
+var russianStress = regexp.MustCompile(`([А-Яа-яЁё])\x{0301}+`)
+
+// Clean only generated segments so review and synthesis share the same text.
+func plainSpeech(text string, request Utterance) string {
+	if !strings.Contains(text, "\u0301") {
+		return text
+	}
+	if !request.ExactName || !strings.Contains(request.ViewerName, "\u0301") {
+		return russianStress.ReplaceAllString(text, "$1")
+	}
+	parts := strings.Split(text, request.ViewerName)
+	for i, part := range parts {
+		parts[i] = russianStress.ReplaceAllString(part, "$1")
+	}
+	return strings.Join(parts, request.ViewerName)
+}
+
 // Prepare checks the input and prepares an immutable candidate.
 func (p *Provider) Prepare(ctx context.Context, c config.AIMessages, request Utterance) (Prepared, json.RawMessage, error) {
 	var out Prepared
@@ -356,7 +373,12 @@ func (p *Provider) Prepare(ctx context.Context, c config.AIMessages, request Utt
 		schema["required"] = append(schema["required"].([]string), "rule_id")
 		schema["properties"].(map[string]any)["input_decision"] = map[string]any{"type": "string", "enum": []string{"allow", "reject", "review", "skip"}}
 	}
-	usage, err := p.chat(ctx, c.LLM, generationPolicy(request)+moderation(c)+namePolicy+primaryCheck, withHistory(map[string]any{"viewer_text": request.Text, "stream_context": c.StreamContext, "catalog": catalog}, request), schema, &out, func() error { return validateSelection(out, c, request) })
+	usage, err := p.chat(ctx, c.LLM, generationPolicy(request)+moderation(c)+namePolicy+primaryCheck, withHistory(map[string]any{"viewer_text": request.Text, "stream_context": c.StreamContext, "catalog": catalog}, request), schema, &out, func() error {
+		for i, segment := range out.Segments {
+			out.Segments[i].Text = plainSpeech(segment.Text, request)
+		}
+		return validateSelection(out, c, request)
+	})
 	return out, usage, err
 }
 

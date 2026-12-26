@@ -1,8 +1,11 @@
 ## Context
-Russian homographs sound wrong without context.
+The operator observed incorrect stress on ordinary words with gpt-6-luna. See the [stream findings](../../../docs/research/ai-speech-stress.md).
+
 ## Goals
-Use ё and contextual U+0301 in synthesized Russian segments only. Compare stop words without stress marks.
+Leave Russian stress to the voice while retaining ё, number and abbreviation expansion and explicit viewer pronunciation.
+
 ## Decisions
-The combining accent is a pronunciation hint. Strip U+0301 on both sides of denylist matching and preserve it in TTS requests. Reuse prepared segments without extra provider requests. The model receives pronunciation guidance without changing display text or recorded cues.
+Clean generated speech once during preparation so review, preview and synthesis agree. Keep the existing accent-insensitive denylist comparison. Preserve recorded takes and avoid extra provider requests.
+
 ## Non-Goals
-No speech detection or pack migration.
+No pronunciation dictionary, pack migration or rewriting of stored speech.

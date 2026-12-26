@@ -381,11 +381,15 @@ The system SHALL apply family, standard (default), adult_no_obscenity or bounded
 - **AND** denylist rejection takes precedence over model stages in preview and history
 
 ### Requirement: AI speech stress marks
-The system SHALL use ё and contextual U+0301 in synthesized Russian segments only. Compare stop words without stress marks.
+The system SHALL request plain Russian speech with ё where pronounced and expanded numbers and abbreviations. It SHALL remove combining acute marks (U+0301) after Russian letters in newly generated speech before review and synthesis, except within an exact operator-supplied viewer pronunciation. Stop-word matching SHALL ignore acute marks.
 
-#### Scenario: Live stream
-- **WHEN** a spoken homograph needs disambiguation
-- **THEN** the model receives pronunciation guidance without changing display text or recorded cues
+#### Scenario: Model adds stress to ordinary words
+- **WHEN** the model returns "Приня́л. Проверю́ звено́." for speech
+- **THEN** review and synthesis use "Принял. Проверю звено." without changing the banner or recorded cues
+
+#### Scenario: Operator pronunciation
+- **WHEN** the operator specifies "Семёнов Ива́н" and the model returns "Семёнов Ива́н, вперёд!"
+- **THEN** speech retains the exact pronunciation and both occurrences of ё
 
 #### Scenario: Recovery and isolation
 - **WHEN** a stop word contains an added acute accent

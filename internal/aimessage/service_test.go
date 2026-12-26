@@ -760,3 +760,40 @@ func fullCheckFixture(t *testing.T) (*Service, *config.Store, *[]map[string]any)
 	*frames = nil
 	return s, cs, frames
 }
+
+func TestProvider_PrepareStripsGeneratedStressBeforeSynthesis(t *testing.T) {
+	s, _, _ := fixture(t)
+	cfg := s.cfg.Snapshot().AIMessages
+	candidate := prepared("allow")
+	candidate.DisplayText = "Принял. Подходим к последним орудиям. Держим строй, после них проверю звено."
+	candidate.Segments[0].Text = "Приня́л. Подходи́м к после́дним ору́диям. Де́ржим строй, по́сле них проверю́ звено́."
+	s.provider.Client = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		if strings.Contains(r.URL.Path, "text-to-speech") {
+			var body struct{ Text string }
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+			require.Equal(t, candidate.DisplayText, body.Text)
+			return response(wave(2)), nil
+		}
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		require.Contains(t, string(body), "Do not add stress marks")
+		require.Contains(t, string(body), "ё where pronounced")
+		require.NotContains(t, string(body), "U+0301")
+		return response(completion(t, candidate)), nil
+	})}
+
+	result, _, err := s.provider.Prepare(t.Context(), cfg, Utterance{Text: candidate.DisplayText})
+	require.NoError(t, err)
+	require.Equal(t, candidate.DisplayText, result.DisplayText)
+	require.Equal(t, candidate.DisplayText, result.SpokenText())
+	_, err = s.provider.Synthesize(t.Context(), cfg, result, "voice")
+	require.NoError(t, err)
+}
+
+func TestPlainSpeech_OnlyPreservesExplicitRussianNameStress(t *testing.T) {
+	request := Utterance{ViewerName: "Ива́н", ExactName: true}
+	const text = "Ива́н, вперёд! Ива́н, прове́рь два́ самолёта и José."
+	require.Equal(t, "Ива́н, вперёд! Ива́н, проверь два самолёта и José.", plainSpeech(text, request))
+	request.ExactName = false
+	require.Equal(t, "Иван, вперёд! Иван, проверь два самолёта и José.", plainSpeech(text, request))
+}

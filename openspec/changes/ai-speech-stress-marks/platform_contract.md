@@ -1,3 +1,2 @@
 ## Platform contract
-
-Pass Unicode combining acute marks in the existing spoken segments. Make no additional model request. Preserve recorded scene takes.
+Send prepared plain speech and exact operator pronunciations through the existing TTS request. Preserve recorded scene takes.
