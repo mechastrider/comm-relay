@@ -11,27 +11,35 @@ import (
 )
 
 func parseChatAIInteraction(msg bus.ChatMessage, cfg config.Config, db *store.Store) (text, target string, matched bool) {
-	settings := cfg.AIMessages.ChatContext
-	if (settings.TwitchQuote || settings.RecentMessages > 0) && msg.Platform == "twitch" && msg.ReplyToID != "" && msg.ReplyMention != "" {
-		line := strings.TrimSpace(msg.Message)
-		if i := strings.IndexFunc(line, unicode.IsSpace); i >= 0 && strings.EqualFold(line[:i], "@"+msg.ReplyMention) {
-			if text, target, matched = aimessage.ParseInteraction(line[i:], cfg); matched && target != "" {
-				return text, target, true
-			}
-		}
-	}
-	return parseAIInteraction(msg.Message, cfg, db)
+	text, target, matched, _ = classifyChatInteraction(msg, cfg, db)
+	return text, target, matched
 }
 
-func parseAIInteraction(line string, cfg config.Config, db *store.Store) (text, target string, matched bool) {
+func classifyChatInteraction(msg bus.ChatMessage, cfg config.Config, db *store.Store) (text, target string, matched, natural bool) {
+	line := strings.TrimSpace(msg.Message)
+	threaded := false
+	settings := cfg.AIMessages.ChatContext
+	if (settings.TwitchQuote || settings.RecentMessages > 0) && msg.Platform == "twitch" && msg.ReplyToID != "" && msg.ReplyMention != "" {
+		if i := strings.IndexFunc(line, unicode.IsSpace); i >= 0 && strings.EqualFold(line[:i], "@"+msg.ReplyMention) {
+			line = strings.TrimSpace(line[i:])
+			threaded = true
+		}
+	}
 	text, target, matched = aimessage.ParseInteraction(line, cfg)
+	if threaded && target == "" {
+		return "", "", false, false
+	}
 	if matched && target == "" && aimessage.HasSpeechConflict(db) {
-		return "", "", false
+		return "", "", false, false
 	}
 	if !matched && hostCommand(line, cfg) != "" {
-		return strings.TrimSpace(line), cfg.AIMessages.HostID, true
+		return line, cfg.AIMessages.HostID, true, false
 	}
-	return text, target, matched
+	natural = matched && target != "" && !strings.HasPrefix(line, "!")
+	if natural && (msg.ServiceMessage || hasBotBadge(msg.Badges)) {
+		return "", "", false, false
+	}
+	return text, target, matched, natural
 }
 
 func fixedHostCommand(line string) bool {

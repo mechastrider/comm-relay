@@ -13,7 +13,7 @@ import {
 } from "react";
 import { useLocale } from "../../app/locale";
 import { Button } from "../../components/Button";
-import { Field, FormSection } from "../../components/Field";
+import { Field } from "../../components/Field";
 import {
   presets,
   defaultDecisionsModel,
@@ -306,78 +306,8 @@ export function AIFields({
       )}
       {surface === "commands" && (
         <AISection title={t("ai.direct")}>
-          {(value.commands ?? []).map((cmd, index) => {
-            function update(patch: Partial<typeof cmd>) {
-              change({
-                ...value,
-                commands: value.commands?.map((v, i) =>
-                  i === index ? { ...v, ...patch } : v,
-                ),
-              });
-            }
-            return (
-              <FormSection key={index} title={"!" + cmd.trigger}>
-                <AIField label={t("ai.trigger")}>
-                  <input type="text"
-                    value={cmd.trigger}
-                    onChange={(e) =>
-                      update({ trigger: e.target.value.replace(/^!/, "") })
-                    }
-                  />
-                </AIField>
-                <AIField label={t("ai.character")}>
-                  <select
-                    value={cmd.character_id}
-                    onChange={(e) => update({ character_id: e.target.value })}
-                  >
-                    {value.characters.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {ch.label}
-                      </option>
-                    ))}
-                  </select>
-                </AIField>
-                <label className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={cmd.enabled}
-                    onChange={(e) => update({ enabled: e.target.checked })}
-                  />
-                  {t("ai.enabled")}
-                </label>
-                <Button
-                  type="button"
-                  onClick={() =>
-                    change({
-                      ...value,
-                      commands: value.commands?.filter((_, i) => i !== index),
-                    })
-                  }
-                >
-                  {t("ai.removeBinding")}
-                </Button>
-              </FormSection>
-            );
-          })}
-          <Button
-            type="button"
-            disabled={!value.characters.length}
-            onClick={() =>
-              change({
-                ...value,
-                commands: [
-                  ...(value.commands ?? []),
-                  {
-                    trigger: "",
-                    enabled: false,
-                    character_id: value.characters[0].id,
-                  },
-                ],
-              })
-            }
-          >
-            {t("ai.addBinding")}
-          </Button>
+          <p className="field-hint">{t("characters.legacyHint")}</p>
+          <a href="#/interactive/characters">{t("ai.characters")}</a>
         </AISection>
       )}
       {surface === "speech" && (

@@ -3,6 +3,9 @@ import type { Translate } from "../../app/locale";
 import { ApiError } from "../../services/api";
 
 const messages: Record<string, string> = {
+  "Enter a primary name and up to 31 aliases.": "characters.addressCount",
+  "Use one word per chat name.": "characters.addressFormat",
+  "Choose a unique character chat name.": "characters.addressConflict",
   "Add at least one character before enabling.": "ai.error.charactersRequired",
   "Use HTTPS or an explicit loopback HTTP endpoint.": "ai.error.endpoint",
   "Timeout is outside the supported range.": "ai.error.timeout",

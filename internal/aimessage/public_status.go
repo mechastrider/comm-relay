@@ -263,6 +263,11 @@ func (s *Service) availableReadiness(c config.Config) string {
 			return "ready"
 		}
 	}
+	for _, ch := range c.AIMessages.Characters {
+		if ch.ChatAddress != nil && ch.ChatAddress.Enabled && s.readiness(c, ch.ID) == "ready" {
+			return "ready"
+		}
+	}
 	for _, binding := range c.AIMessages.Commands {
 		if binding.Enabled && s.readiness(c, binding.CharacterID) == "ready" {
 			return "ready"

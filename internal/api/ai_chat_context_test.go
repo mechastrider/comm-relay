@@ -96,3 +96,22 @@ func TestExternalChatUsesVisiblePlatforms(t *testing.T) {
 	require.Equal(t, "twitch", recent[0].Platform)
 	require.Equal(t, "youtube", recent[1].Platform)
 }
+
+func TestNaturalAddress_ThreadAndNonViewerMessages(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.AIMessages.ChatContext.TwitchQuote = true
+	cfg.AIMessages.Characters = []config.AICharacter{{ID: "jake", ChatAddress: &config.ChatAddress{Enabled: true, Names: []string{"Джейк"}}}}
+	msg := bus.ChatMessage{Platform: "twitch", ReplyToID: "parent", ReplyMention: "author", Message: "@author Джейк, привет"}
+	text, target, matched, natural := classifyChatInteraction(msg, *cfg, nil)
+	require.True(t, matched && natural)
+	require.Equal(t, "jake", target)
+	require.Equal(t, "привет", text)
+	msg.Badges = []string{"bot/1"}
+	_, _, matched = parseChatAIInteraction(msg, *cfg, nil)
+	require.False(t, matched)
+	msg.Badges = nil
+	msg.ServiceMessage = true
+	_, _, matched = parseChatAIInteraction(msg, *cfg, nil)
+	require.False(t, matched)
+}

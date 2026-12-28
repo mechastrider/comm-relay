@@ -792,3 +792,35 @@ func TestProvider_RequestsPlainSpeechAndPreservesReturnedStress(t *testing.T) {
 	_, err = s.provider.Synthesize(t.Context(), cfg, result, "voice")
 	require.NoError(t, err)
 }
+
+func TestCharacterAddress_FirstWordOnly(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	address := &config.ChatAddress{Enabled: true, Names: []string{"Джейк", "Jake", "Призрак"}}
+	cfg.AIMessages.Characters = []config.AICharacter{{ID: "pilot", ChatAddress: address}}
+	cfg.AIMessages.Commands = []config.AICommand{{Trigger: "jake", CharacterID: "pilot", Enabled: true}}
+	for _, line := range []string{"Джейк,как дела?", "ДЖЕЙК! как дела?", "  jake как дела? ", "Призрак: как дела?", "!jake как дела?"} {
+		text, id, ok := ParseInteraction(line, *cfg)
+		require.True(t, ok, line)
+		require.Equal(t, "pilot", id)
+		require.Equal(t, "как дела?", text)
+	}
+	for _, line := range []string{"Джейк", "Джейк, !", "где Джейк?", "Джейка зовут", "Джйек привет", "!Призрак привет", "Джейкоб, привет"} {
+		_, _, ok := ParseInteraction(line, *cfg)
+		require.False(t, ok, line)
+	}
+	address.Enabled = false
+	_, _, ok := ParseInteraction("Джейк, привет", *cfg)
+	require.False(t, ok)
+	_, _, ok = ParseInteraction("!jake привет", *cfg)
+	require.True(t, ok)
+}
+
+func TestSpeechTarget_CharacterAlias(t *testing.T) {
+	t.Parallel()
+	ai := config.AIMessages{Characters: []config.AICharacter{{ID: "pilot", ChatAddress: &config.ChatAddress{Names: []string{"Джейк", "Призрак"}}}}}
+	id, phrase, err := speechTarget(ai, "призрак Привет!")
+	require.NoError(t, err)
+	require.Equal(t, "pilot", id)
+	require.Equal(t, "Привет!", phrase)
+}

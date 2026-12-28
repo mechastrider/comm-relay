@@ -246,3 +246,37 @@ func TestAwardGrant_WhenSimulationPromotesViewer_ExpectBothBannerDurationsForHos
 	require.False(t, jobs[0].ExpiresAt.Before(before.Add(window)))
 	require.False(t, jobs[0].ExpiresAt.After(time.Now().Add(window)))
 }
+
+func TestAIIngest_NaturalAddressCountsOnceWithoutGreeting(t *testing.T) {
+	ingest, ai, cfg, db := testAIIngest(t)
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		c.AIMessages.Characters[0].ChatAddress = &config.ChatAddress{Enabled: true, Names: []string{"Мейсон", "Пилот"}}
+		c.AIMessages.Commands = []config.AICommand{{CharacterID: "mason", Trigger: "mason", Enabled: true}}
+		c.AIMessages.HostID = "mason"
+		c.AIMessages.Reactions = map[string]config.AIReaction{"new_viewer": {Enabled: true, Instruction: "Welcome."}}
+		c.ActivityXP = 3
+		c.ActivityIntervalSeconds = 60
+		c.ActivitySessionLimit = 5
+		return nil
+	}))
+	ctx := t.Context()
+	now := time.Now()
+	msg := bus.ChatMessage{ID: "first", Platform: "twitch", UserID: "one", Username: "Viewer", Message: "Пилот,как дела?", Timestamp: now}
+	ingest.handleMessage(ctx, msg)
+	jobs := ai.List(ctx, "", "", 10).Items
+	require.Len(t, jobs, 1)
+	require.Equal(t, "mason", jobs[0].TargetID)
+	require.Equal(t, "как дела?", jobs[0].OriginalText)
+	require.Empty(t, jobs[0].Reaction)
+	viewerID, ok := db.ViewerIDForIdentity("twitch", "one")
+	require.True(t, ok)
+	msg.ID, msg.Message = "second", "Мейсон, привет"
+	ingest.handleMessage(ctx, msg)
+	msg.ID, msg.Message = "legacy", "!mason привет"
+	ingest.handleMessage(ctx, msg)
+	viewer, err := db.Get(viewerID, 0, now)
+	require.NoError(t, err)
+	require.Equal(t, 2, viewer.MessageCount)
+	require.Equal(t, 3, viewer.XP)
+	require.Len(t, ai.List(ctx, "", "", 10).Items, 1)
+}

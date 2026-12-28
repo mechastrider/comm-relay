@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -53,8 +54,20 @@ type AIImage struct {
 	Description string       `json:"description"`
 }
 
+// ChatAddress stores the primary name followed by optional aliases.
+type ChatAddress struct {
+	Names   []string `json:"names"`
+	Enabled bool     `json:"enabled"`
+}
+
+// Matches reports whether a speaker token is a configured chat name.
+func (a *ChatAddress) Matches(token string) bool {
+	return a != nil && slices.ContainsFunc(a.Names, func(name string) bool { return strings.EqualFold(name, token) })
+}
+
 // AICharacter binds a selectable persona to a voice and image catalog.
 type AICharacter struct {
+	ChatAddress     *ChatAddress       `json:"chat_address,omitempty"`
 	External        *ExternalCharacter `json:"external,omitempty"`
 	ChatName        string             `json:"chat_name,omitempty"`
 	UseWhen         string             `json:"use_when,omitempty"`
@@ -154,6 +167,8 @@ func DefaultAIMessages() AIMessages {
 }
 
 var aiImageExtension = regexp.MustCompile(`(?i)\.(png|jpe?g|webp)$`)
+var addressName = regexp.MustCompile(`^[\p{L}][\p{L}\p{M}\p{N}_-]{0,63}$`)
+
 var aiIdentifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 
 // ValidAIEndpoint permits TLS providers and explicit loopback development servers only.
@@ -209,6 +224,7 @@ func (c *Config) validateAI(fields FieldErrors) {
 	if !a.ValidEpisodes() {
 		fields["ai_messages.episodes"] = "Invalid scene, cue or cast reference"
 	}
+	a.validateChatAddresses(fields)
 	// Zero-value configs used by legacy callers do not configure the experiment.
 	if !c.AIEnabled() && len(a.Commands) == 0 && a.LLM.BaseURL == "" && a.TTS.BaseURL == "" {
 		return
@@ -337,6 +353,51 @@ func (c *Config) validateAI(fields FieldErrors) {
 	}
 }
 
+// addressKey uses the same Unicode equivalence classes as strings.EqualFold.
+func addressKey(name string) string {
+	return strings.Map(func(r rune) rune {
+		first := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			first = min(first, next)
+		}
+		return first
+	}, name)
+}
+
+func (a AIMessages) validateChatAddresses(fields FieldErrors) {
+	const key = "ai_messages.characters.chat_address"
+	owners := make(map[string]string)
+	for _, c := range a.Characters {
+		owners[addressKey(c.ChatName)] = c.ID
+	}
+	for _, b := range a.Commands {
+		owners[addressKey(b.Trigger)] = b.CharacterID
+	}
+	seen := make(map[string]bool)
+	for _, ch := range a.Characters {
+		addr := ch.ChatAddress
+		if addr == nil {
+			continue
+		}
+		if len(addr.Names) > 32 || (addr.Enabled && len(addr.Names) == 0) {
+			fields[key] = "Enter a primary name and up to 31 aliases."
+			return
+		}
+		for _, name := range addr.Names {
+			if !addressName.MatchString(name) {
+				fields[key] = "Use one word per chat name."
+				return
+			}
+			folded := addressKey(name)
+			if seen[folded] || (owners[folded] != "" && owners[folded] != ch.ID) {
+				fields[key] = "Choose a unique character chat name."
+				return
+			}
+			seen[folded] = true
+		}
+	}
+}
+
 // SetCharacterChatNames fills pre-upgrade names while preserving legacy command aliases.
 func (a *AIMessages) SetCharacterChatNames() bool {
 	used := make(map[string]bool)
@@ -348,6 +409,11 @@ func (a *AIMessages) SetCharacterChatNames() bool {
 		}
 	}
 	for _, ch := range a.Characters {
+		if ch.ChatAddress != nil {
+			for _, name := range ch.ChatAddress.Names {
+				used[strings.ToLower(name)] = true
+			}
+		}
 		if ch.ChatName != "" {
 			used[strings.ToLower(ch.ChatName)] = true
 		}
@@ -407,6 +473,9 @@ func (a AIMessages) Clone() AIMessages {
 	a.Commands = append([]AICommand(nil), a.Commands...)
 	a.Characters = append([]AICharacter{}, a.Characters...)
 	for i := range a.Characters {
+		if v := a.Characters[i].ChatAddress; v != nil {
+			a.Characters[i].ChatAddress = &ChatAddress{Enabled: v.Enabled, Names: slices.Clone(v.Names)}
+		}
 		if v := a.Characters[i].External; v != nil {
 			copyValue := *v
 			a.Characters[i].External = &copyValue

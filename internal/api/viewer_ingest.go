@@ -142,6 +142,16 @@ func (v *ViewerIngest) startStreamOnNewDay(ctx context.Context, now time.Time, r
 	return err
 }
 
+func (v *ViewerIngest) admitChatInteraction(ctx context.Context, msg bus.ChatMessage, viewerID, text, target string) {
+	if _, err := v.ai.AdmitInteraction(ctx, msg.Platform, msg.ID, viewerID, command.DisplayName(msg.Username, msg.DisplayName), text, target); err != nil {
+		kind := "speech"
+		if target != "" {
+			kind = "character_reply"
+		}
+		v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, command.DisplayName(msg.Username, msg.DisplayName), kind, err)
+	}
+}
+
 func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 	cfg := v.cfgStore.Snapshot()
 	now := msg.Timestamp.Local()
@@ -155,8 +165,16 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		}
 	}
 	event := hostCommand(msg.Message, cfg)
+	var addressText, addressTarget string
 	if v.ai != nil && event == "" {
-		if text, target, ok := parseChatAIInteraction(msg, cfg, v.viewerStore); ok {
+		text, target, matched, natural := classifyChatInteraction(msg, cfg, v.viewerStore)
+		if natural {
+			addressText, addressTarget = text, target
+			observability.Default.RecordAIMessage("address_name")
+		} else if matched {
+			if target != "" {
+				observability.Default.RecordAIMessage("address_legacy")
+			}
 			viewerID := ""
 			if msg.Platform != "" && msg.UserID != "" {
 				viewerID = msg.Platform + ":" + msg.UserID
@@ -164,18 +182,12 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 					viewerID = id
 				}
 			}
-			if _, err := v.ai.AdmitInteraction(ctx, msg.Platform, msg.ID, viewerID, command.DisplayName(msg.Username, msg.DisplayName), text, target); err != nil {
-				kind := "speech"
-				if target != "" {
-					kind = "character_reply"
-				}
-				v.ai.ReportAdmission(ctx, msg.Platform, msg.ID, command.DisplayName(msg.Username, msg.DisplayName), kind, err)
-			}
+			v.admitChatInteraction(ctx, msg, viewerID, text, target)
 			return
 		}
 	}
 	var matchedCmd *store.Command
-	if v.matcher != nil {
+	if addressTarget == "" && v.matcher != nil {
 		match, parsed := v.matcher.LookupMatch(msg.Message)
 		if parsed && match.AmbiguousTypo {
 			clog.Debug(ctx, "command match skipped: ambiguous typo",
@@ -251,6 +263,11 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		}
 	}
 
+	if addressTarget != "" {
+		v.admitChatInteraction(ctx, msg, chatViewerID, addressText, addressTarget)
+		v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour, 0)
+		return
+	}
 	if event == "" && result.GreetingKind != "" && result.GreetingSuppressed != "excluded" && cfg.AIMessages.Reactions[string(result.GreetingKind)].Enabled {
 		event = string(result.GreetingKind)
 	}
