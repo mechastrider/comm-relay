@@ -495,7 +495,7 @@ func TestCharacterAchievementPackRoundTrip(t *testing.T) {
 	require.NoError(t, png.Encode(portrait, image.NewRGBA(image.Rect(0, 0, 2, 2))))
 	require.NoError(t, portrait.Close())
 	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
-		c.AIMessages.Characters = []config.AICharacter{{External: &config.ExternalCharacter{Enabled: true, VoiceNames: "Jake", Relationship: "Friend"}, ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}}}
+		c.AIMessages.Characters = []config.AICharacter{{ChatAddress: &config.ChatAddress{Enabled: true, Names: []string{"Джейк", "Jake", "Призрак"}}, External: &config.ExternalCharacter{Enabled: true, VoiceNames: "Jake", Relationship: "Friend"}, ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}}}
 		return nil
 	}))
 	icon := "familiar.svg"
@@ -508,6 +508,7 @@ func TestCharacterAchievementPackRoundTrip(t *testing.T) {
 	require.FileExists(t, filepath.Join(dir, "characters", "jake.json"))
 	o.Action = "import"
 	require.False(t, transfer(t, dst, o).HasSkips())
+	require.Equal(t, src.Config.Snapshot().AIMessages.Characters[0].ChatAddress, dst.Config.Snapshot().AIMessages.Characters[0].ChatAddress)
 	require.Equal(t, src.Config.Snapshot().AIMessages.Characters[0].External, dst.Config.Snapshot().AIMessages.Characters[0].External)
 	restored, err := dst.DB.GetAchievement("familiar")
 	require.NoError(t, err)
@@ -715,4 +716,20 @@ func TestEpisodePackRoundTrip(t *testing.T) {
 	o.Action = "export"
 	require.False(t, transfer(t, dst, o).HasSkips())
 	require.Equal(t, "same", actions(transfer(t, dst, o))["episodes/first"])
+}
+
+func TestCharacterImport_OmittedChatAddressPreservesNames(t *testing.T) {
+	p := testProfile(t)
+	ch := config.AICharacter{ID: "jake", Label: "Jake", VoiceID: "pilot", DefaultDelivery: "neutral", Images: []config.AIImage{{ID: "dry", Asset: "portrait.png"}}}
+	address := &config.ChatAddress{Enabled: true, Names: []string{"Джейк", "Jake"}}
+	require.NoError(t, p.Config.Mutate(func(c *config.Config) error {
+		c.AIMessages.Characters = []config.AICharacter{ch}
+		c.AIMessages.Characters[0].ChatAddress = address
+		return nil
+	}))
+	ch.Label = "Pilot"
+	require.NoError(t, persist(p.DB, p.Config, &character{AICharacter: ch}, true))
+	saved := p.Config.Snapshot().AIMessages.Characters[0]
+	require.Equal(t, "Pilot", saved.Label)
+	require.Equal(t, address, saved.ChatAddress)
 }

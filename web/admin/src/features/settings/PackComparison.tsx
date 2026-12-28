@@ -19,6 +19,7 @@ function changes(local: unknown, incoming: unknown, path: string[] = []): FieldC
 
 const labels = new Map([
   ["action", "commands.actionLabel"], ["enabled", "commands.enabledLabel"],
+  ["chat_address", "ai.direct"], ["names", "host.chatName"],
   ["aliases", "commands.aliasesLabel"], ["trigger", "ai.trigger"],
   ["duration_ms", "catalog.durationLabel"], ["sound", "catalog.soundLabel"],
   ["sound_volume", "catalog.soundVolumeLabel"], ["image_asset", "catalog.imageLabel"],

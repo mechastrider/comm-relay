@@ -383,6 +383,12 @@ func persist(db *store.Store, cfg *config.Store, v any, exists bool) error {
 				ai.Characters = append(ai.Characters, x.AICharacter)
 			} else {
 				next := x.AICharacter
+				if next.ChatAddress == nil {
+					next.ChatAddress = ai.Characters[i].ChatAddress
+				}
+				if next.ChatName == "" {
+					next.ChatName = ai.Characters[i].ChatName
+				}
 				if next.External == nil {
 					next.External = ai.Characters[i].External
 				}

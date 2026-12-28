@@ -409,7 +409,7 @@ test("OBS queue can approve an offscreen character request and return to chat", 
   await expect(page.locator("#queue-count")).toHaveText("0");
 });
 
-test("character artwork and direct command persist independently of provider settings", async ({page,runtime}) => {
+test("character artwork and natural addresses persist independently of provider settings", async ({page,runtime}, info) => {
   const stale = await (await page.request.get(runtime.url+"/api/config")).json();
   await page.goto(runtime.url + "/#/interactive/characters");
   await page.getByRole("button",{name:"Add character",exact:true}).click();
@@ -426,22 +426,60 @@ test("character artwork and direct command persist independently of provider set
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
   await page.getByRole("button",{name:"Basics",exact:true}).click();
-  await page.getByLabel("Chat name",{exact:true}).fill("jake");
+  await page.getByLabel("Chat name",{exact:true}).fill("Джейк");
+  await page.getByLabel("Additional names, separated by commas").fill("Jake, Призрак");
   await page.getByLabel("Reply when addressed by name").check();
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
   await page.reload();
-  await page.getByRole("button",{name:/Jake.*!jake/}).click();
+  await page.getByRole("button",{name:/Jake.*Призрак/}).click();
 
-  await expect(page.getByLabel("Chat name",{exact:true})).toHaveValue("jake");
+  await expect(page.getByLabel("Chat name",{exact:true})).toHaveValue("Джейк");
   await expect(page.getByLabel("Reply when addressed by name")).toBeChecked();
+  const name = page.getByLabel("Name", {exact:true});
+  const address = page.getByLabel("Chat name", {exact:true});
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({width, height:800});
+    await address.focus();
+    await expect(address).toBeFocused();
+    const style = (el: Element) => {
+      const css = getComputedStyle(el);
+      return [css.fontSize, css.height, css.borderRadius, css.backgroundColor];
+    };
+    await expect(address).toBeInViewport();
+    expect(await address.evaluate(style)).toEqual(await name.evaluate(style));
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("Additional names, separated by commas")).toBeFocused();
+    await page.screenshot({path: info.outputPath("address-" + width + ".png")});
+  }
+  await page.setViewportSize({width:1280,height:800});
   stale.ai_messages.llm.model = "secondary-client-model";
   const saved = await page.request.post(runtime.url+"/api/config/update?ai_section=providers",{data:stale});
   expect(saved.ok()).toBeTruthy();
   const cfg=await (await page.request.get(runtime.url+"/api/config")).json();
   expect(cfg.ai_messages.llm.model).toBe("secondary-client-model");
-  expect(cfg.ai_messages.commands[0].character_id).toBe(cfg.ai_messages.characters[0].id);
+  expect(cfg.ai_messages.commands ?? []).toHaveLength(0);
+  expect(cfg.ai_messages.characters[0].chat_address).toEqual({enabled:true,names:["Джейк","Jake","Призрак"]});
   expect(cfg.ai_messages.characters[0].images[0].asset).toBeTruthy();
+
+  // Simulate an existing profile and verify the deprecated switch is independent.
+  cfg.ai_messages.commands = [{trigger:"jake",character_id:cfg.ai_messages.characters[0].id,enabled:true}];
+  const legacy = await page.request.post(runtime.url+"/api/config/update?ai_section=cast",{data:cfg});
+  expect(legacy.ok()).toBeTruthy();
+  await page.reload();
+  const old = page.getByLabel("!jake · Deprecated command");
+  await expect(old).toBeChecked();
+  await old.uncheck();
+  const other = page.getByLabel("Additional names, separated by commas");
+  await other.fill("джейк");
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await expect(page.getByRole("alert").filter({hasText:/Duplicate name or another character/})).toBeVisible();
+  await other.fill("Jake, Призрак");
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await expect(page.getByText("Settings saved",{exact:true}).first()).toBeVisible();
+  await page.reload();
+  await expect(old).not.toBeChecked();
+  await expect(page.getByLabel("Reply when addressed by name")).toBeChecked();
 });
 
 test("long interactive forms scroll with the wheel in the desktop shell", async ({page,runtime}) => {

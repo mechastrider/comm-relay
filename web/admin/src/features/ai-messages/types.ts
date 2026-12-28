@@ -23,6 +23,7 @@ export interface AIImage {
 export interface AICharacter {
   external?: {enabled:boolean;voice_names:string;relationship:string};
   chat_name?: string;
+  chat_address?: { enabled: boolean; names: string[] };
   use_when?: string;
   speech_disabled?: boolean;
   id: string;

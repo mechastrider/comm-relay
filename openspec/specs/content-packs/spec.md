@@ -231,3 +231,10 @@ V2 transfers SHALL resolve `achievement_all` subject_ids as achievement dependen
 #### Scenario: Invalid chain
 - **WHEN** importing a chain would create a cycle including an existing profile record or leave an unresolved dependency
 - **THEN** preview and apply report the problem without committing a partial achievement chain
+
+### Requirement: Portable chat addresses
+Character records SHALL carry ordered chat names and their enabled state alongside legacy bindings. Missing address settings SHALL preserve existing settings on update.
+
+#### Scenario: Character transfer
+- **WHEN** a character is exported, imported into an empty profile and exported again
+- **THEN** the names, enabled state, ID, bindings and media survive while usage counters remain local
