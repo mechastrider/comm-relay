@@ -238,3 +238,10 @@ Character records SHALL carry ordered chat names and their enabled state alongsi
 #### Scenario: Character transfer
 - **WHEN** a character is exported, imported into an empty profile and exported again
 - **THEN** the names, enabled state, ID, bindings and media survive while usage counters remain local
+
+### Requirement: Portable exact keyword settings
+Host transfers SHALL preserve exact_match and priority_over_names with the existing ordered rules and references.
+
+#### Scenario: Mixed generations
+- **WHEN** a pack contains priority exact rules and legacy rules without either field
+- **THEN** the former retain both flags and the latter retain ordinary matching through import and re-export

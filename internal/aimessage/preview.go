@@ -85,6 +85,12 @@ func (s *Service) CheckKeywords(text string, rules []config.KeywordRule) ([]Keyw
 	return MatchKeywords(text, rules, c.HostID), nil
 }
 
+// KeywordShadowed reports whether a natural address would take this draft sample.
+func (s *Service) KeywordShadowed(text string, rules []config.KeywordRule) bool {
+	_, target, matched := ParseInteraction(text, s.cfg.Snapshot())
+	return matched && target != "" && PriorityKeyword(text, rules) == nil
+}
+
 // PreviewKeywords rehearses the same candidates as a free draft check.
 func (s *Service) PreviewKeywords(ctx context.Context, text string, rules []config.KeywordRule) (PreviewResult, error) {
 	candidates, err := s.CheckKeywords(text, rules)

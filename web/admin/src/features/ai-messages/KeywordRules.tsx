@@ -142,7 +142,7 @@ export function useKeywordRules(
               key={r.id}
               id={"keyword-" + r.id}
               name={r.name}
-              trigger={trigger}
+              trigger={r.exact_match ? `${t(r.priority_over_names ? "keywords.priorityShort" : "keywords.wholeShort")} · ${trigger}` : trigger}
               performer={performer}
               active={editor?.rule.id === r.id}
               enabled={r.enabled}

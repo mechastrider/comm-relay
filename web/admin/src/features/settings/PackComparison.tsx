@@ -30,6 +30,7 @@ const labels = new Map([
   ["splash_template", "catalog.splashTemplate"], ["display_name", "viewers.displayName"],
   ["keyword_rules", "keywords.title"], ["groups", "keywords.groups"], ["instruction", "keywords.instruction"],
   ["character_id", "keywords.performer"], ["image_ids", "keywords.emotionSummary"], ["allow_typo", "keywords.typo"],
+  ["exact_match", "keywords.whole"], ["priority_over_names", "keywords.priorityNames"],
 ]);
 
 export function packFieldLabel(path: string[], t: Translate): string {

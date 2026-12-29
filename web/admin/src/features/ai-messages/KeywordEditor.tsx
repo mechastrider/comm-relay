@@ -39,7 +39,10 @@ export function KeywordEditor({
   const { t } = useLocale();
   const [rule, setRule] = useState(initial);
   const [sample, setSample] = useState("");
-  const [match, setMatch] = useState<Match[]>();
+  type Check = { candidates: Match[]; shadowed_by_name?: boolean };
+  const [checkResult, setMatch] = useState<Check>();
+  const match = checkResult?.candidates;
+  const groupError = rule.exact_match && rule.groups.length !== 1 ? t("keywords.oneLine") : "";
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const revision = useRef(0);
@@ -57,6 +60,7 @@ export function KeywordEditor({
     (ch) => ch.id === (rule.character_id || config.host_id),
   );
   function replace(current: KeywordRule[]) {
+    if (groupError) throw new Error(groupError);
     if (isNew) return [...current, rule];
     if (!current.some((r) => r.id === rule.id))
       throw new Error(t("keywords.missing"));
@@ -71,11 +75,11 @@ export function KeywordEditor({
     const version = revision.current;
     setBusy(true);
     try {
-      const result = await post<{ candidates: Match[] }>("/api/ai-messages/check-keywords", {
+      const result = await post<Check>("/api/ai-messages/check-keywords", {
         text: sample,
         rules: rehearsalRules(),
       });
-      if (version === revision.current) setMatch(result.candidates);
+      if (version === revision.current) setMatch(result);
     } catch (e) {
       if (version === revision.current)
         setError(
@@ -114,7 +118,32 @@ export function KeywordEditor({
               onChange={(e) => patch({ name: e.target.value })}
             />
           </AIField>
-          <AIField label={t("keywords.groups")} help={t("keywords.groupHelp")}>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={!!rule.exact_match}
+              onChange={(e) => patch({
+                exact_match: e.target.checked,
+                priority_over_names: e.target.checked,
+                allow_typo: false,
+              })}
+            />
+            <span>{t("keywords.whole")}</span>
+          </label>
+          {rule.exact_match && (
+            <>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={!!rule.priority_over_names}
+                  onChange={(e) => patch({ priority_over_names: e.target.checked })}
+                />
+                <span>{t("keywords.priorityNames")}</span>
+              </label>
+              <p className="field-hint">{t("keywords.wholeHelp")}</p>
+            </>
+          )}
+          <AIField label={t("keywords.groups")} help={rule.exact_match ? undefined : t("keywords.groupHelp")} error={groupError}>
             <textarea
               required
               rows={3}
@@ -185,6 +214,7 @@ export function KeywordEditor({
           <label className="checkbox">
             <input
               type="checkbox"
+              disabled={!!rule.exact_match}
               checked={rule.allow_typo}
               onChange={(e) => patch({ allow_typo: e.target.checked })}
             />
@@ -217,13 +247,14 @@ export function KeywordEditor({
               </AIField>
               <Button
                 type="button"
-                disabled={busy || !sample.trim()}
+                disabled={busy || !!groupError || !sample.trim()}
                 onClick={() => void check()}
               >
                 {t("keywords.check")}
               </Button>
               {match && (
                 <div role="status">
+                  {checkResult?.shadowed_by_name && <p className="field-hint">{t("keywords.shadowed")}</p>}
                   {match.length ? (
                     <ul>{match.map(candidate => (
                       <li key={candidate.rule_id}>
