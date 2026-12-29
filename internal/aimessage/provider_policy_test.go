@@ -6,6 +6,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestGenerationPolicyStreamerSpeech(t *testing.T) {
+	t.Parallel()
+
+	for _, inScene := range []bool{false, true} {
+		request := Utterance{Kind: "character_reply", Dialogue: &Dialogue{Streamer: true, InScene: inScene}}
+
+		prompt := generationPolicy(request)
+
+		require.Contains(t, prompt, "transcription errors")
+		require.Contains(t, prompt, "Preserve negation, numbers and orders")
+		require.Contains(t, prompt, "brief in-character question")
+		require.Contains(t, prompt, "moderate the original input")
+
+		request.Dialogue.Streamer = false
+		require.NotContains(t, generationPolicy(request), "transcription errors")
+	}
+}
+
 func TestGenerationPolicyDirectAddress(t *testing.T) {
 	t.Parallel()
 	request := Utterance{Kind: "character_reply", TargetID: "borin", Text: "Where is the gold?"}

@@ -19,6 +19,8 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   await button("Save changes").click();
   await button("Add scene").click();
   await page.getByLabel("Title", { exact: true }).fill("Orders");
+  await page.getByRole("tab", { name: "Participants" }).click();
+  await expect(pane.getByText("Include silent witnesses")).toBeVisible();
   await page.getByRole("tab", { name: "Script", exact: true }).click();
   await button("+ Streamer line").click();
   await page.getByLabel("Dock prompt").fill("Read the map");
@@ -104,7 +106,7 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   await page.screenshot({ path: info.outputPath("dock.png") });
   await action("Continue").click();
   await expect(dock.getByText("Discussion", { exact: true })).toBeVisible();
-  await expect(dock.getByText("Script complete")).toBeVisible();
+  await expect(dock.getByText("Script complete. Keep the scene open")).toBeInViewport();
   await action("Close scene").click();
   await expect(dock.getByText("Scene closed")).toBeVisible();
   await expect(action("Play")).toBeVisible();
