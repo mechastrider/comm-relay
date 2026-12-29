@@ -35,7 +35,7 @@ export interface AICharacter {
 }
 export interface KeywordRule {
  id:string; name:string; groups:string[][]; enabled:boolean; instruction:string;
- character_id?:string; image_ids?:string[]; allow_typo:boolean;
+ character_id?:string; image_ids?:string[]; allow_typo:boolean; exact_match?:boolean; priority_over_names?:boolean;
 }
 export interface AIChatContextSettings {
   dialogue_pairs: number;

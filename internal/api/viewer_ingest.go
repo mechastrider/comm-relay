@@ -166,7 +166,8 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 	}
 	event := hostCommand(msg.Message, cfg)
 	var addressText, addressTarget string
-	if v.ai != nil && event == "" {
+	priority := v.ai != nil && priorityReaction(msg, cfg)
+	if v.ai != nil && event == "" && !priority {
 		text, target, matched, natural := classifyChatInteraction(msg, cfg, v.viewerStore)
 		if natural {
 			addressText, addressTarget = text, target
@@ -187,7 +188,7 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		}
 	}
 	var matchedCmd *store.Command
-	if addressTarget == "" && v.matcher != nil {
+	if !priority && addressTarget == "" && v.matcher != nil {
 		match, parsed := v.matcher.LookupMatch(msg.Message)
 		if parsed && match.AmbiguousTypo {
 			clog.Debug(ctx, "command match skipped: ambiguous typo",
@@ -263,6 +264,12 @@ func (v *ViewerIngest) handleMessage(ctx context.Context, msg bus.ChatMessage) {
 		}
 	}
 
+	if priority {
+		clog.Debug(ctx, "priority keyword matched", "platform", msg.Platform, "message_id", msg.ID)
+		v.tryKeywordReaction(ctx, msg, cfg.AIMessages, chatViewerID, result.SessionID)
+		v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour, 0)
+		return
+	}
 	if addressTarget != "" {
 		v.admitChatInteraction(ctx, msg, chatViewerID, addressText, addressTarget)
 		v.publishProgression(ctx, result.Progression, chatViewerID, cfg.DayResetHour, 0)
@@ -543,7 +550,7 @@ func (v *ViewerIngest) SetMessageHistory(history *MessageHistory) { v.history = 
 
 // tryKeywordReaction leaves ordinary chat and activity intact when the background job is skipped.
 func (v *ViewerIngest) tryKeywordReaction(ctx context.Context, msg bus.ChatMessage, c config.AIMessages, viewer, session string) {
-	if msg.Hidden || msg.IsAIMessage || hasBotBadge(msg.Badges) || utf8.RuneCountInString(msg.Message) > c.Limits.InputMaxChars {
+	if msg.Hidden || msg.IsAIMessage || msg.ServiceMessage || hasBotBadge(msg.Badges) || utf8.RuneCountInString(msg.Message) > c.Limits.InputMaxChars {
 		return
 	}
 	if len(c.KeywordRules) == 0 {

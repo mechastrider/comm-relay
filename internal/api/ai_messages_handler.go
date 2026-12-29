@@ -259,7 +259,7 @@ func (h aiMessagesHandler) checkKeywords(w http.ResponseWriter, r *http.Request)
 		aiError(w, r, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"candidates": match})
+	writeJSON(w, 200, map[string]any{"candidates": match, "shadowed_by_name": len(match) > 0 && h.service.KeywordShadowed(body.Text, body.Rules)})
 }
 func aiTriggerConflict(cfg *config.Store, trigger string, aliases []string) bool {
 	if cfg == nil {

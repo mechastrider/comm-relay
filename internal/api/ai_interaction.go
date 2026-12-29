@@ -11,6 +11,9 @@ import (
 )
 
 func parseChatAIInteraction(msg bus.ChatMessage, cfg config.Config, db *store.Store) (text, target string, matched bool) {
+	if priorityReaction(msg, cfg) {
+		return "", "", false
+	}
 	text, target, matched, _ = classifyChatInteraction(msg, cfg, db)
 	return text, target, matched
 }
@@ -40,6 +43,11 @@ func classifyChatInteraction(msg bus.ChatMessage, cfg config.Config, db *store.S
 		return "", "", false, false
 	}
 	return text, target, matched, natural
+}
+
+func priorityReaction(msg bus.ChatMessage, cfg config.Config) bool {
+	return cfg.AIEnabled() && !msg.Hidden && !msg.ServiceMessage && !msg.IsAIMessage && !hasBotBadge(msg.Badges) &&
+		aimessage.PriorityKeyword(msg.Message, cfg.AIMessages.KeywordRules) != nil
 }
 
 func fixedHostCommand(line string) bool {

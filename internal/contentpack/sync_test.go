@@ -357,7 +357,9 @@ func TestKeywordRulesTravelWithHostContent(t *testing.T) {
 	rule := config.KeywordRule{ID: "age", Name: "Age", CharacterID: "jake", ImageIDs: []string{"dry"}, Groups: [][]string{{"джейк"}, {"возраст", "сколько лет"}}, Enabled: true, AllowTypo: true, Instruction: "Answer with irony."}
 	paused := rule
 	paused.ID, paused.Enabled = "paused", false
-	rules := []config.KeywordRule{rule, paused}
+	exact := rule
+	exact.ID, exact.Groups, exact.AllowTypo, exact.ExactMatch, exact.PriorityOverNames = "winter", [][]string{{"Охотник Мороз", "Hunter Frost"}}, false, true, true
+	rules := []config.KeywordRule{rule, paused, exact}
 	require.NoError(t, src.Config.Mutate(func(c *config.Config) error {
 		c.AIMessages.Characters = []config.AICharacter{{ID: "jake", Label: "Jake", DefaultDelivery: "dry", VoiceID: "voice", Images: []config.AIImage{{ID: "dry", Asset: asset}}}}
 		c.AIMessages.KeywordRules = rules
