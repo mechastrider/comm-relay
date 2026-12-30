@@ -22,6 +22,9 @@ func (Features) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
 
 // AIProvider describes a non-secret provider connection.
 type AIProvider struct {
+	SpeechMode               string `json:"speech_mode,omitempty"`
+	WaitForComplete          bool   `json:"wait_for_complete,omitempty"`
+	BufferMS                 int    `json:"buffer_ms,omitempty"`
 	DecisionsModel           string `json:"decisions_model,omitempty"`
 	DisableDecisionsFallback bool   `json:"disable_decisions_fallback,omitempty"`
 	ServiceTier              string `json:"service_tier,omitempty"`
@@ -260,6 +263,21 @@ func (c *Config) validateAI(fields FieldErrors) {
 	}
 	if a.LLM.OutputMode != "json_schema" && a.LLM.OutputMode != "json_object" {
 		fields["ai_messages.llm.output_mode"] = "Choose json_schema or json_object."
+	}
+	switch a.TTS.SpeechMode {
+	case "":
+	case "stream", "turbo", "flash":
+		model := map[string]string{"stream": "eleven_v4", "turbo": "eleven_v4_turbo", "flash": "eleven_flash_v2_5"}[a.TTS.SpeechMode]
+		if a.TTS.Model != model {
+			fields["ai_messages.tts.model"] = "Choose the matching speech model."
+		}
+	default:
+		fields["ai_messages.tts.speech_mode"] = "Choose a supported speech mode."
+	}
+	switch a.TTS.BufferMS {
+	case 0, 100, 250, 500, 1000:
+	default:
+		fields["ai_messages.tts.buffer_ms"] = "Choose a supported audio buffer."
 	}
 	if a.TTS.OutputFormat != "mp3_44100_128" {
 		fields["ai_messages.tts.output_format"] = "Use mp3_44100_128 for this experiment."

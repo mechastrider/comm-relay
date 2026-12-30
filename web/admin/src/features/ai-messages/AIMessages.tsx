@@ -4,6 +4,7 @@ import { useViewState } from "../../app/navigation";
 import { SplitPane } from "../../components/SplitPane";
 import { JournalNav } from "../../components/JournalNav";
 import { Link } from "react-router";
+import { testSpeech, type SpeechTest } from "./speech-test";
 import { HistorySummary } from "./HistorySummary";
 import { JobAudit } from "./JobAudit";
 import {
@@ -75,10 +76,14 @@ export function AIMessages({
   const errorSummaryRef = useRef<HTMLParagraphElement>(null);
   const [test, setTest] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<
-    | { kind: "success"; elapsedMs: number; resumeRequired?: boolean }
+    | { kind: "success"; elapsedMs: number; resumeRequired?: boolean; speech?: SpeechTest }
     | { kind: "error"; message: string }
     | null
   >(null);
+  const sampleHost = useRef<HTMLDivElement>(null);
+  const sampleRequest = useRef<AbortController | null>(null);
+  const [sampleStart, setSampleStart] = useState<number>();
+  useEffect(() => () => sampleRequest.current?.abort(), [test]);
   const testCloseRef = useRef<HTMLButtonElement>(null);
   const [retryJob, setRetryJob] = useState<AIJob | null>(null);
   const viewKey = "ai-" + (queueView ?? surface);
@@ -176,16 +181,20 @@ export function AIMessages({
     void run(async () => {
       setTestResult(null);
       try {
-        const result = await post<{
-          elapsed_ms: number;
-          resume_required?: boolean;
-        }>("/api/ai-messages/test", { profile });
+        const controller = new AbortController();
+        sampleRequest.current = controller;
+        setSampleStart(undefined);
+        const result = profile === "tts" && sampleHost.current
+          ? await testSpeech(controller.signal, sampleHost.current, setSampleStart)
+          : await post<SpeechTest>("/api/ai-messages/test", { profile });
         setTestResult({
           kind: "success",
           elapsedMs: result.elapsed_ms,
+          speech: profile === "tts" ? result : undefined,
           resumeRequired: result.resume_required,
         });
       } catch (cause) {
+        sampleRequest.current?.abort();
         setTestResult({
           kind: "error",
           message: describeProviderTestError(cause, t),
@@ -496,6 +505,7 @@ export function AIMessages({
             addressed={current.kind === "character_reply"}
             history
           />
+          <SpeechMetrics metrics={current.stage_timings} />
           {current.stage_timings?.queue != null && (
             <small>
               {t("ai.queueTime")} {current.stage_timings.queue} ms
@@ -543,6 +553,7 @@ export function AIMessages({
             dock={dock}
             addressed={current.kind === "character_reply"}
           />
+          <SpeechMetrics metrics={current.stage_timings} />
           {current.stage_timings?.queue != null && (
             <p>
               {t("ai.queueTime")} {current.stage_timings.queue} ms
@@ -892,14 +903,41 @@ export function AIMessages({
           {testResult?.kind === "success" &&
             t("ai.testSuccess", { elapsed: testResult.elapsedMs })}
         </div>
+        {test === "tts" && <div ref={sampleHost} role="group" aria-label={t("characters.listen")} />}
+        {test && testResult?.kind === "success" && testResult.speech?.audio &&
+          <SpeechSample result={testResult.speech} start={sampleStart} />}
         {testResult?.kind === "success" && testResult.resumeRequired && (
           <p>
             {t("ai.resumeAfterTest")}{" "}
             <Link to="/interactive/queue">{t("interactive.queue")}</Link>
           </p>
         )}
-        {!busy && testResult?.kind !== "success" && <p>{t(test === "decisions" ? "ai.decisionsTestHint" : "ai.testHint")}</p>}
+        {!busy && testResult?.kind !== "success" && <p>{t(test === "decisions" ? "ai.decisionsTestHint" : test === "tts" ? "speech.testHint" : "ai.testHint")}</p>}
       </Dialog>
     </div>
   );
+}
+
+function SpeechMetrics({ metrics }: { metrics?: Record<string, number> }) {
+  const { t } = useLocale();
+  if (!metrics || metrics.characters == null) return null;
+  return <dl className="speech-metrics">
+    {["prepare", "verify", "connect", "first_audio", "synthesize", "playback_start", "characters"].map(key =>
+      metrics[key] != null && <div key={key}>
+        <dt>{t("speech." + key)}</dt>
+        <dd>{key === "characters" ? metrics[key] : t("speech.ms", { value: metrics[key] })}</dd>
+      </div>)}
+  </dl>;
+}
+
+function SpeechSample({ result, start }: { result: SpeechTest; start?: number }) {
+  const { t } = useLocale();
+  return <>
+    <p>{result.model} · {t("speech.seconds", { value: result.duration_seconds?.toFixed(2) ?? "" })}</p>
+    <SpeechMetrics metrics={result.metrics} />
+    {start != null && <p>{t("speech.sampleStart", { value: start })}</p>}
+    {result.socket_closed && <p>{t("speech.closed")}</p>}
+    <p className="field-hint">{t("speech.replay")}</p>
+
+  </>;
 }

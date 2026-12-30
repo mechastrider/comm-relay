@@ -3,6 +3,8 @@ import { createAlertScheduler } from "../../../alert/alert-scheduler.js";
 import { progressionAlertFromFrame } from "../../../alert/alert-frame.js";
 import { safeStoredSoundAssetFilename } from "../../../alert/alert-render.js";
 import {
+  createAlertAudio,
+  stopSpeechStream,
   normalizeAlertSound,
   normalizeAlertVolume,
   scheduleAlertSound,
@@ -25,6 +27,7 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
 
   function stopMedia() {
     if (media) {
+      stopSpeechStream(media);
       media.pause();
       media.removeAttribute("src");
       media.load();
@@ -57,6 +60,9 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
     const sound = normalizeAlertSound(alert.sound);
     const volume = normalizeAlertVolume(alert.sound_volume);
     const report = (event: string) => {
+      if (alert.streaming && (event === "ended" || event === "failed")) {
+        finishAfter(Number(alert.hold_ms) || 0);
+      }
       if (alert.job_id && !alert.scene) reportPlayback(event, alert.job_id);
     };
     if (volume <= 0 || (!filename && !sound)) {
@@ -72,12 +78,13 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
         return;
       }
       if (filename) {
-        const player = new Audio(
+        const player = createAlertAudio(
           "/overlay/assets/" + encodeURIComponent(filename),
+          alert.streaming === true,
         );
         media = player;
-        player.onended = () => report("ended");
-        player.onerror = () => report("failed");
+        player.onended = () => { if (media === player) report("ended"); };
+        player.onerror = () => { if (media === player) report("failed"); };
         player.volume = volume / 100;
         void player
           .play()
@@ -141,11 +148,12 @@ export function createCommandAudio(onStatus: (status: AudioStatus) => void) {
   function show(alert: WireEvent) {
     stopMedia();
     const voice = alert.voice as WireEvent | undefined;
-    play(voice ? { ...voice, sound_volume: alert.sound_volume } : alert);
+
     visibleUntil = Date.now() + Number(alert.duration_ms);
     finishAfter(
-      Math.max(Number(alert.duration_ms), Number(voice?.duration_ms) || 0),
+      Math.max(Number(alert.duration_ms), Number(voice?.duration_ms) || 0) + (alert.streaming ? 5000 : 0),
     );
+    play(voice ? { ...voice, sound_volume: alert.sound_volume } : alert);
   }
 
   function reset() {

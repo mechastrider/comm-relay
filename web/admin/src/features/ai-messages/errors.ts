@@ -3,6 +3,9 @@ import type { Translate } from "../../app/locale";
 import { ApiError } from "../../services/api";
 
 const messages: Record<string, string> = {
+  "Choose the matching speech model.": "speech.invalid",
+  "Choose a supported speech mode.": "speech.invalid",
+  "Choose a supported audio buffer.": "speech.invalid",
   "Enter a primary name and up to 31 aliases.": "characters.addressCount",
   "Use one word per chat name.": "characters.addressFormat",
   "Choose a unique character chat name.": "characters.addressConflict",

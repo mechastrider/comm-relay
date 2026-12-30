@@ -60,3 +60,15 @@ func TestAIResponseOptions(t *testing.T) {
 	c.AIMessages.LLM.ReasoningEffort = "unknown"
 	require.Contains(t, ValidationFields(c.Validate()), "ai_messages.llm.reasoning_effort")
 }
+
+func TestSpeechModeValidation(t *testing.T) {
+	c := Default()
+	c.AIMessages.TTS.Model = "custom"
+	require.NoError(t, c.Validate())
+	c.AIMessages.TTS.SpeechMode = "turbo"
+	require.Error(t, c.Validate())
+	c.AIMessages.TTS.Model = "eleven_v4_turbo"
+	require.NoError(t, c.Validate())
+	c.AIMessages.TTS.BufferMS = 501
+	require.Error(t, c.Validate())
+}

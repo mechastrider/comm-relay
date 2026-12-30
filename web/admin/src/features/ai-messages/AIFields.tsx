@@ -19,6 +19,7 @@ import {
   defaultDecisionsModel,
   type AIChatContextSettings,
   type AISettings,
+  type AIProvider,
 } from "./types";
 
 const limitMax: Record<string, number> = { banner_hold_seconds: 60, keyword_air_pause_seconds: 3600, keyword_requests_per_hour: 3600 };
@@ -171,29 +172,12 @@ export function AIFields({
                   </select>
                 </AIField>
               )}
-              {(["base_url", "model"] as const).map((key) => (
-                <AIField
-                  key={key}
-                  label={t("ai." + key)}
-                  error={errors[`ai_messages.${kind}.${key}`]}
-                >
-                  {kind === "tts" && key === "model" ? (
-                    <SuggestionInput
-                      type="text"
-                      suggestions={["eleven_v4", "eleven_v4_turbo", "eleven_v3"]}
-                      value={profile.model}
-                      onValue={(model) => update({ model })}
-                      spellCheck={false}
-                    />
-                  ) : (
-                    <input
-                      type="text"
-                      value={profile[key]}
-                      onChange={(e) => update({ [key]: e.target.value })}
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                  )}
+              {kind === "tts" ? (
+                <SpeechFields profile={profile} update={update} errors={errors} />
+              ) : (["base_url", "model"] as const).map((key) => (
+                <AIField key={key} label={t("ai." + key)} error={errors[`ai_messages.llm.${key}`]}>
+                  <input type="text" value={profile[key]} onChange={(e) => update({ [key]: e.target.value })}
+                    autoComplete="off" spellCheck={false} />
                 </AIField>
               ))}
               {profile.base_url === savedProviders?.[kind].base_url ? (
@@ -201,6 +185,7 @@ export function AIFields({
               ) : (
                 <p className="field-hint" role="status">{t("ai.credential.unsaved")}</p>
               )}
+              {kind === "llm" && (
               <AIField
                 label={t("ai.timeout")}
                 error={errors[`ai_messages.${kind}.timeout_seconds`]}
@@ -208,7 +193,7 @@ export function AIFields({
                 <input
                   type="number"
                   min={1}
-                  max={kind === "llm" ? 60 : 120}
+                  max={60}
                   aria-invalid={!!errors["ai_messages."+kind+".timeout_seconds"]}
                   value={profile.timeout_seconds}
                   onChange={(e) =>
@@ -216,6 +201,7 @@ export function AIFields({
                   }
                 />
               </AIField>
+              )}
               {kind === "llm" && (
                 <>
                   <AIField label={t("ai.serviceTier")} help={t("ai.serviceTierHelp")} error={errors["ai_messages.llm.service_tier"]}>
@@ -392,4 +378,72 @@ export function AIFields({
       )}
     </>
   );
+}
+
+const speechModels = {
+  stream: "eleven_v4",
+  turbo: "eleven_v4_turbo",
+  flash: "eleven_flash_v2_5",
+};
+
+function SpeechFields({ profile, update, errors }: {
+  profile: AIProvider;
+  update: (patch: Partial<AIProvider>) => void;
+  errors: Record<string, string>;
+}) {
+  const { t } = useLocale();
+  const mode = profile.speech_mode || "";
+  const early = !!mode && !profile.wait_for_complete;
+  const [manual, setManual] = useState(mode ? "eleven_v4" : profile.model);
+  const billing = t("speech.billing");
+  return <>
+    <AIField label={t("speech.mode")} help={t("speech.modeHelp")} error={errors["ai_messages.tts.speech_mode"]}>
+      <select value={mode} onChange={(event) => {
+        const next = event.target.value as NonNullable<AIProvider["speech_mode"]>;
+        if (!mode) setManual(profile.model);
+        update({ speech_mode: next, model: next ? speechModels[next] : manual });
+      }}>
+        {["", ...Object.keys(speechModels)].map(key =>
+          <option key={key} value={key}>{t("speech." + (key || "ordinary"))}</option>)}
+      </select>
+    </AIField>
+    <p role="status" className="field-hint">{t("speech." + (mode || "ordinary") + "Hint")}</p>
+    <AIField label={t("ai.model")} help={t("speech.modelHelp")} error={errors["ai_messages.tts.model"]}>
+      {mode ? <input type="text" readOnly value={profile.model} /> :
+        <SuggestionInput type="text" suggestions={["eleven_v4", "eleven_v4_turbo", "eleven_v3", "eleven_flash_v2_5"]}
+          value={profile.model} onValue={(model) => update({ model })} spellCheck={false} />}
+    </AIField>
+    <label className="checkbox">
+      <input type="checkbox" disabled={!mode} checked={early}
+        onChange={event => update({ wait_for_complete: !event.target.checked })} />
+      <span>{t("speech.early")}</span>
+    </label>
+    <p className="field-hint">{t(early ? "speech.earlyHint" : "speech.fileHint")}</p>
+    <div className="field-help-heading">
+      <span>{billing}</span><FieldHelp label={billing} text={t("speech.billingHelp")} />
+    </div>
+    <p className="field-hint">{t(mode === "turbo" || mode === "flash" ? "speech.lower" : "speech.cost")}{" "}
+      <a href="https://elevenlabs.io/pricing/api" target="_blank" rel="noreferrer">{t("speech.pricing")}</a>
+    </p>
+    <details open={!!(errors["ai_messages.tts.timeout_seconds"] || errors["ai_messages.tts.base_url"] || errors["ai_messages.tts.buffer_ms"])}>
+      <summary>{t("speech.advanced")}</summary>
+      <div className="form">
+        <AIField label={t("speech.buffer")} help={t("speech.bufferHelp")} error={errors["ai_messages.tts.buffer_ms"]}>
+          <select disabled={!early} value={profile.buffer_ms || 250}
+            onChange={event => update({ buffer_ms: Number(event.target.value) })}>
+            {[100, 250, 500, 1000].map(ms => <option key={ms} value={ms}>{t("speech.buffer" + ms)}</option>)}
+          </select>
+        </AIField>
+        <AIField label={t("ai.timeout")} error={errors["ai_messages.tts.timeout_seconds"]}>
+          <input type="number" min={1} max={120} value={profile.timeout_seconds}
+            onChange={event => update({ timeout_seconds: Number(event.target.value) })} />
+        </AIField>
+        <AIField label={t("speech.format")}><input type="text" readOnly value="MP3 · 44.1 kHz · 128 kbps" /></AIField>
+        <AIField label={t("ai.base_url")} error={errors["ai_messages.tts.base_url"]}>
+          <input type="text" value={profile.base_url} autoComplete="off" spellCheck={false}
+            onChange={event => update({ base_url: event.target.value })} />
+        </AIField>
+      </div>
+    </details>
+  </>;
 }

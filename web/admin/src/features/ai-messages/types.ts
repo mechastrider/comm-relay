@@ -1,6 +1,9 @@
 export const defaultDecisionsModel = "gpt-6-luna";
 
 export interface AIProvider {
+  speech_mode?: "" | "stream" | "turbo" | "flash";
+  buffer_ms?: number;
+  wait_for_complete?: boolean;
   decisions_model?: string;
   disable_decisions_fallback?: boolean;
   preset: string;

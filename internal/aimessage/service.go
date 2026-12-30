@@ -25,6 +25,7 @@ import (
 
 // Service owns serialized state transitions; provider work never holds its mutex.
 type Service struct {
+	streams             map[string]*liveSpeech
 	voice               dialogueQueue
 	show                performance
 	recordings          RecordingQueue
@@ -171,16 +172,19 @@ func record(j *Job) (store.AIRecord, error) {
 	return store.AIRecord{Greeting: j.isGreeting(), ViewerID: j.ViewerID, SessionID: j.SessionID, ID: j.ID, Revision: j.Revision, State: j.State, CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, Payload: data}, nil
 }
 func (s *Service) saveLocked(ctx context.Context, j *Job) error {
-	_, err := s.persistJobLocked(ctx, j)
+	_, err := s.persistJobLocked(ctx, j, false)
 	return err
 }
-func (s *Service) persistJobLocked(ctx context.Context, j *Job) (*store.ReplyProgression, error) {
+func (s *Service) persistJobLocked(ctx context.Context, j *Job, dispatch bool) (*store.ReplyProgression, error) {
 	var result *store.ReplyProgression
 	previous := j.Revision
 	j.Revision++
 	j.UpdatedAt = s.now()
 	r, err := record(j)
-	if err == nil && j.State == "dispatched" && (j.Kind == "character_reply" || j.Kind == "keyword_reaction") && j.Prepared != nil && !j.Streamer && j.ViewerID != "" {
+	if !dispatch && j.State == "dispatched" {
+		r.Greeting = false
+	}
+	if err == nil && dispatch && j.State == "dispatched" && (j.Kind == "character_reply" || j.Kind == "keyword_reaction") && j.Prepared != nil && !j.Streamer && j.ViewerID != "" {
 		response := config.ReactionFilter{ResponseType: j.Kind, CharacterID: j.Prepared.CharacterID, ImageID: j.Prepared.ImageID}
 		if j.Kind == "keyword_reaction" {
 			response.RuleID = j.Prepared.RuleID
