@@ -811,7 +811,7 @@ export default {
   "scenes.streamer": "Streamer line",
   "scenes.pause": "Pause",
   "scenes.wait": "Wait for action",
-  "scenes.hint": "Dock prompt",
+  "scenes.hint": "Operator prompt",
   "scenes.text": "Line text",
   "scenes.fact": "Content for discussion",
   "scenes.ms": "Duration in ms",
@@ -1677,7 +1677,7 @@ export default {
   "leaderboardVisibility.globalHint": "Applies to every production leaderboard source and is independent from Studio appearance presets.",
   "leaderboardVisibility.automaticHint": "Automatic triggers can show every production leaderboard source; Studio presets only change appearance.",
   "leaderboardVisibility.alwaysHint": "Every production leaderboard source stays visible; automatic triggers are retained but inactive.",
-  "leaderboardVisibility.onRequestHint": "Dock actions and configured viewer commands may show the board; automatic triggers are retained but inactive.",
+  "leaderboardVisibility.onRequestHint": "Show the board from Live, the dock or configured viewer commands. Automatic triggers are inactive.",
 
   "stream.newStream": "New stream",
   "stream.newStreamHint": "Resets session viewer XP and the session leaderboard. Day and all-time stay.",

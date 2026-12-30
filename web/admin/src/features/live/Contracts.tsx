@@ -1,3 +1,5 @@
+import { Presentation, type PresentationState } from "./Presentation";
+import { normalizeViewerContractState } from "../../../../shared/viewer-contract-state.js";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/Button";
 import { useEffect, useRef, useState } from "react";
@@ -9,22 +11,14 @@ import { ApiError, post } from "../../services/api";
 import { useResource } from "../../services/resource";
 import { validateViewerContractDraft } from "./contract-model";
 import type { Award } from "./MessageActions";
-interface Contract {
-  id: string;
-  title: string;
-  objective: string;
-  reward_name: string;
-  reward_points: number;
-  announced_at: string;
-}
 interface Viewer {
   id: string;
   display_name: string;
   platforms?: string[];
 }
-export function Contracts() {
+export function Contracts({ showPresentation = false }: { showPresentation?: boolean }) {
   const { t, locale } = useLocale();
-  const current = useResource<{ contract: Contract | null }>(
+  const current = useResource<PresentationState>(
     "/api/viewer-contracts/current",
   );
   const catalog = useResource<{ awards: Award[] }>("/api/awards");
@@ -63,6 +57,15 @@ export function Contracts() {
   };
   useWire((frame) => {
     if (frame.type === "reconnected") reload();
+    const updated = normalizeViewerContractState(frame);
+    if (updated) {
+      if (current.data && updated.contract?.id !== contract?.id && !inFlight.current) {
+        setDialog(null);
+        setSelected(null);
+        setStatus(t("contracts.conflict"));
+      }
+      current.receive(updated);
+    }
   });
   const close = () => {
     if (!inFlight.current) setDialog(null);
@@ -101,17 +104,17 @@ export function Contracts() {
     setBusy(true);
     setError("");
     try {
-      const payload = await post<{ contract?: Contract }>(
+      const payload = await post<PresentationState>(
         "/api/viewer-contracts/" + action,
         body,
       );
       if (!alive.current) return;
       if (action === "open") {
-        current.receive({ contract: payload.contract ?? null });
+        current.receive(payload);
         setDraft({ title: "", objective: "", rewardID: "", points: "30" });
       }
       if (action === "award" || action === "close") {
-        current.receive({ contract: null });
+        current.receive({ contract: null, content: "contract", visible: false });
         setDialog(null);
         requestAnimationFrame(() => titleRef.current?.focus());
       }
@@ -290,6 +293,7 @@ export function Contracts() {
         >
           <p className="live-contract-card__status">{t("contracts.active")}</p>
           <h3 id="live-contract-active-title">{contract.title}</h3>
+          {showPresentation && <Presentation current={current} />}
           <p
             id="live-contract-active-objective"
             className="live-contract-card__objective"

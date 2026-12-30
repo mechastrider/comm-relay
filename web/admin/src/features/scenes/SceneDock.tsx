@@ -35,12 +35,13 @@ type Live = {
   title: string;
   viewers: boolean;
 };
-export function SceneDock() {
+export function SceneDock({ initialScene = "", embedded = false }: { initialScene?: string; embedded?: boolean }) {
+  const Panel = embedded ? "section" : "main";
   const { t } = useLocale();
   const tr = (key: string) => t("scenes." + key);
   const [library, setLibrary] = useState<Library>();
   const [live, setLive] = useState<Live>();
-  const [selected, select] = useState("");
+  const [selected, select] = useState(initialScene);
   const [busy, working] = useState(false);
   const [error, fail] = useState("");
   const [notice, report] = useState("");
@@ -205,7 +206,7 @@ export function SceneDock() {
   if (live && (pending || live.transition)) {
     const act = pending?.action ?? live.transition ?? "close";
     return (
-      <main className="scene-dock">
+      <Panel className="scene-dock">
         <strong>
           {live.title} · {tr(live.transition ? "draining" : act)}
         </strong>
@@ -237,11 +238,11 @@ export function SceneDock() {
             {tr("backReplies")}
           </Button>
         </div>
-      </main>
+      </Panel>
     );
   }
   return (
-    <main className="scene-dock">
+    <Panel className="scene-dock">
       {live?.transition_failed && <p role="alert">{tr("transitionFailed")}</p>}
       {counts}
       {live?.id && (
@@ -409,6 +410,6 @@ export function SceneDock() {
           )}
         </>
       )}
-    </main>
+    </Panel>
   );
 }

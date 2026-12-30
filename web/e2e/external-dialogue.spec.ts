@@ -75,6 +75,13 @@ test("external dialogue is opt-in and the dock pauses only new addresses @extern
     );
     expect(output).toContain("200");
   }
+  await page.goto(runtime.url + "/#/live");
+  await page.getByRole("button", { name: "Pause voice requests" }).click();
+  const dock = await page.context().newPage();
+  await dock.goto(runtime.url + "/dock/messages");
+  await dock.getByRole("button", { name: "Resume voice requests" }).click();
+  await expect(page.getByRole("button", { name: "Pause voice requests" })).toBeVisible();
+  await dock.close();
   await page.goto(runtime.url + "/dock/messages");
   await page.getByRole("button", { name: "Pause voice requests" }).click();
   await page.getByRole("button", { name: "Resume voice requests" }).click();

@@ -23,7 +23,7 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   await expect(pane.getByText("Include silent witnesses")).toBeVisible();
   await page.getByRole("tab", { name: "Script", exact: true }).click();
   await button("+ Streamer line").click();
-  await page.getByLabel("Dock prompt").fill("Read the map");
+  await page.getByLabel("Operator prompt").fill("Read the map");
   await page.getByLabel("Content for discussion").fill("I checked the map");
   await button("+ Pause").click();
   await expect(pane.locator(".scene-cues .pult-leaf")).toHaveCount(2);
@@ -96,6 +96,23 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
     ratio: 0.99,
   });
   await button("Stop").click();
+  await page.locator("#scenes-live-tab").click();
+  await button("Play").click();
+  await expect(pane.getByText(/Read the map/)).toBeVisible();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(button("Continue")).toBeInViewport();
+    await page.screenshot({ path: info.outputPath("live-" + width + ".png") });
+  }
+  const remote = await page.context().newPage();
+  await remote.goto(runtime.url + "/dock/messages");
+  await remote.locator("#open-scenes").click();
+  await remote.frameLocator("#scenes-frame").getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(pane.getByText("Discussion", { exact: true })).toBeVisible();
+  await button("Close scene").click();
+  await expect(remote.frameLocator("#scenes-frame").getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await remote.close();
+  await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(runtime.url + "/dock/messages");
   await page.locator("#open-scenes").click();
   const dock = page.frameLocator("#scenes-frame");

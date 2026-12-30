@@ -1,3 +1,4 @@
+import { SceneDock } from "./SceneDock";
 import { RecordingPanel } from "./RecordingPanel";
 import { useRecordings } from "./recordings";
 import { useEffect, useState, useRef, useEffectEvent } from "react";
@@ -27,7 +28,7 @@ import { SceneTree } from "./SceneTree";
 import { ScriptEditor } from "./ScriptEditor";
 
 const autoKey = "commRelay.scenes.listenAfterGeneration";
-const tabs = ["episodes", "settings"] as const;
+const tabs = ["episodes", "live", "settings"] as const;
 const sections = ["script", "participants", "contextTab"] as const;
 
 export function Scenes() {
@@ -452,7 +453,7 @@ export function Scenes() {
             {t("nav.scenes")}
           </h1>
           <Tabs
-            items={tabs.map((id) => ({ id, label: tr(id) }))}
+            items={tabs.map((id) => ({ id, label: id === "live" ? t("nav.live") : tr(id) }))}
             selected={tab}
             onSelect={(next) => {
               if (!busy)
@@ -474,7 +475,9 @@ export function Scenes() {
           id={"scenes-" + tab + "-panel"}
           aria-labelledby={"scenes-" + tab + "-tab"}
         >
-          {!saved ? (
+          {tab === "live" ? (
+            <SceneDock initialScene={sc?.id} embedded />
+          ) : !saved ? (
             <>
               {!error && <p role="status">{t("ai.state.loading")}</p>}
               {footer}

@@ -53,7 +53,7 @@ comm-relay/
 
    Every sound played by a CommRelay OBS source must also play in the application by default, even with OBS closed. Respect the app monitoring switch, event volume, silence, timing and cancellation. Verify both playback paths and avoid duplicating isolated previews.
 
-For every new or changed live operator decision, the existing OBS messages dock must support discovery, full decision context, the action, and confirmation or failure recovery. Specify the dock scenario in OpenSpec and verify it in OBS.
+9. **Operator controls**: CommRelay is the primary control surface. Every operator action must be discoverable through normal application navigation and usable with OBS closed. Include current state, decision context, execution, confirmation and failure recovery. A dock URL, API, preview or rehearsal cannot satisfy this requirement. The OBS messages dock is an optional shortcut for a subset of time-sensitive actions. Every shortcut must have an in-app equivalent with the same effects and safeguards.
 
 ## Language Conventions
 
@@ -214,6 +214,7 @@ Before reporting a task as done:
 - If preparing a release: move `[Unreleased]` into a versioned section, set the date, and keep README artifact names/install steps in sync.
 - For React admin layout/styling changes: compare the rendered page with a named sibling surface at desktop and narrow widths; verify actual control styling, keyboard states, error visibility and scroll reachability per `comm-relay-admin-ui`. Experimental pages use the same gate.
 - If static UI changed: smoke-check overlay (transparent background, message limit) and admin forms.
+- For operator changes, specify the in-app path in OpenSpec and verify the full workflow with OBS closed. For any shared action, also specify and verify the shortcut in OBS and check state updates in both directions. See the [control inventory](docs/research/operator-controls.md).
 - If observable behavior changed: keep `openspec/specs/` in sync (change delta → archive or `openspec-sync-specs`).
 - State clearly if a check could not be run and why.
 
