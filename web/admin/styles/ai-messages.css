@@ -236,3 +236,19 @@
 @media (max-width: 600px) {
   .ai-call__summary { grid-template-columns: 1fr 1fr; }
 }
+
+.speech-metrics > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--primitive-space-3);
+  flex-wrap: wrap;
+}
+
+.speech-metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+#ai-paid-test audio {
+  max-width: 100%;
+}

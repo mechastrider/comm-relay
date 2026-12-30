@@ -108,7 +108,36 @@ func (h aiMessagesHandler) action(action string) http.HandlerFunc {
 		case "clear-history":
 			writeJSON(w, 200, map[string]int{"deleted": h.service.ClearHistory(r.Context())})
 		case "test":
-			result, err := h.service.Test(r.Context(), body.Profile)
+			var output func([]byte) error
+			streaming := false
+			encoder := json.NewEncoder(w)
+			if body.Profile == "tts" && r.Header.Get("Accept") == "application/x-ndjson" {
+				w.Header().Set("Cache-Control", "no-store")
+				output = func(chunk []byte) error {
+					if !streaming {
+						w.Header().Set("Content-Type", "application/x-ndjson")
+						streaming = true
+					}
+					if err := encoder.Encode(map[string]any{"chunk": chunk}); err != nil {
+						return err
+					}
+					return http.NewResponseController(w).Flush()
+				}
+			}
+			result, err := h.service.TestWithAudio(r.Context(), body.Profile, output)
+			if streaming {
+				if err != nil {
+					code := "read_response"
+					if provider, ok := errors.As[*aimessage.ProviderError](err); ok {
+						code = provider.Code
+					}
+					result = map[string]any{"error": code}
+				}
+				if e := encoder.Encode(result); e != nil {
+					clog.Debug(r.Context(), "AI test player disconnected")
+				}
+				return
+			}
 			if err != nil {
 				if provider, ok := errors.As[*aimessage.ProviderError](err); ok {
 					clog.Warn(r.Context(), "AI provider connection test failed", "profile", body.Profile,

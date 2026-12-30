@@ -7,7 +7,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
+	"unicode/utf8"
 
 	"regexp"
 	"slices"
@@ -87,6 +89,9 @@ func (p *Provider) request(ctx context.Context, c config.AIProvider, path string
 	req.Header.Set("Content-Type", "application/json")
 	if audio {
 		req.Header.Set("xi-api-key", key)
+		if run := speechFrom(ctx); run != nil {
+			req = req.WithContext(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { run.connected.Store(time.Since(run.start).Milliseconds()) }}))
+		}
 	} else {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
@@ -115,6 +120,12 @@ func (p *Provider) request(ctx context.Context, c config.AIProvider, path string
 	}
 	maxBytes := int64(64 << 10)
 	if audio && resp.StatusCode == http.StatusOK {
+		if run := speechFrom(ctx); run != nil {
+			if _, copyErr := io.Copy(run, resp.Body); copyErr != nil {
+				return nil, speechFailure(ctx, copyErr)
+			}
+			return run.buf.Bytes(), nil
+		}
 		maxBytes = 10 << 20
 	}
 	result, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
@@ -394,7 +405,24 @@ func (p *Provider) Synthesize(ctx context.Context, c config.AIMessages, prepared
 		}
 		parts = append(parts, tag+seg.Text)
 	}
-	return p.request(ctx, c.TTS, "/text-to-speech/"+url.PathEscape(voice)+"?output_format="+url.QueryEscape(c.TTS.OutputFormat), map[string]any{"model_id": c.TTS.Model, "text": strings.Join(parts, " ")}, true, &responseMeta{})
+	text := strings.Join(parts, " ")
+	run := speechFrom(ctx)
+	if run == nil {
+		ctx, run = newSpeechRun(ctx)
+	}
+	run.characters = utf8.RuneCountInString(text)
+	path := "/text-to-speech/" + url.PathEscape(voice)
+	body := map[string]any{"model_id": c.TTS.Model, "text": text}
+	switch c.TTS.SpeechMode {
+	case "turbo":
+		return p.turbo(ctx, c.TTS, voice, text, run)
+	case "stream":
+		path = "/text-to-dialogue/stream"
+		body = map[string]any{"model_id": c.TTS.Model, "inputs": []map[string]string{{"text": text, "voice_id": voice}}}
+	case "flash":
+		path += "/stream"
+	}
+	return p.request(ctx, c.TTS, path+"?output_format="+url.QueryEscape(c.TTS.OutputFormat), body, true, &responseMeta{})
 }
 
 // schemaFailure also enforces required fields in JSON-object compatibility mode.

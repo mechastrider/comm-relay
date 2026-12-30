@@ -1,0 +1,1 @@
+Use local HTTP and WebSocket doubles. Check partial reads, final frames, errors, cancellation, limits, profile validation and local replay. Smoke test both clients. Verify real OBS and WebView audio on Windows before changing defaults.

@@ -295,10 +295,33 @@ func (s *Service) process(ctx context.Context, id string) {
 	}
 	started := s.now()
 	callCtx, capture := s.callContext(ctx)
+	callCtx, run := newSpeechRun(callCtx)
+	live := s.beginSpeech(ctx, job, c, presentation, run)
 	audio, err := s.speech.Synthesize(callCtx, c, *job.Prepared, presentation.VoiceID)
+	elapsed := s.now().Sub(started)
+	if live.started {
+		if live.capped {
+			err = nil
+			clog.Info(ctx, "AI speech reached audio limit", "job_id", id)
+		} else if err == nil && live.offset != len(audio) {
+			err = &ProviderError{Code: "incomplete_response"}
+		}
+		if err == nil && ctx.Err() != nil {
+			err = ctx.Err()
+		}
+		if err == nil {
+			if _, e := s.writeAudio(id, live.data); e != nil {
+				err = &ProviderError{Code: "audio_storage"}
+			}
+		}
+	}
+	s.endSpeech(ctx, id, live, run, elapsed, err)
 	s.recordCall(ctx, id, "synthesize", c.TTS, started, nil, nil, capture, err)
 	if err != nil {
 		s.fail(ctx, id, err)
+		return
+	}
+	if live.started {
 		return
 	}
 	seconds, err := overlayassets.AudioDurationSeconds(audio)
@@ -359,7 +382,7 @@ func (s *Service) dispatchLocked(ctx context.Context, current *Job) (publish fun
 	id, filename, presentation := current.ID, current.AudioAsset, current.Presentation
 	current.StageTimings["playback_queue"] = s.now().Sub(current.UpdatedAt).Milliseconds()
 	current.State = "dispatched"
-	progression, err := s.persistJobLocked(ctx, current)
+	progression, err := s.persistJobLocked(ctx, current, true)
 	if err != nil {
 		clog.Errorf(ctx, "record AI dispatch: %w", err)
 		return
@@ -391,7 +414,7 @@ func (s *Service) dispatchLocked(ctx context.Context, current *Job) (publish fun
 	if c.Dialogue.Disabled {
 		priority = 0
 	}
-	s.emit(map[string]any{"priority": priority, "kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "viewer_text": current.PublicText, "character_name": current.CharacterName, "response_text": current.Prepared.DisplayText, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + c.Limits.BannerHoldSeconds*1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
+	s.emit(map[string]any{"streaming": s.streams[filename] != nil, "hold_ms": c.Limits.BannerHoldSeconds * 1000, "priority": priority, "kind": current.Kind, "target_id": current.TargetID, "type": "alert", "points": 0, "source": "ai_message", "job_id": id, "expires_at": current.ExpiresAt.UTC().Format(time.RFC3339Nano), "text": display, "name": current.Name, "viewer_text": current.PublicText, "character_name": current.CharacterName, "response_text": current.Prepared.DisplayText, "image_asset": presentation.ImageAsset, "sound_file": filename, "sound_volume": presentation.SoundVolume, "layout": presentation.Layout, "image_fit": presentation.ImageFit, "image_size_pct": presentation.ImageSizePct, "duration_ms": current.AudioDurationMS + c.Limits.BannerHoldSeconds*1000, "timestamp": s.now().UTC().Format(time.RFC3339Nano)})
 
 	return
 }
@@ -604,6 +627,11 @@ func (s *Service) providerPausedLocked() bool {
 
 // Test is explicitly paid and never produces a production alert.
 func (s *Service) Test(ctx context.Context, profile string) (map[string]any, error) {
+	return s.TestWithAudio(ctx, profile, nil)
+}
+
+// TestWithAudio can deliver a private sample to the requesting operator only.
+func (s *Service) TestWithAudio(ctx context.Context, profile string, output func([]byte) error) (map[string]any, error) {
 	s.mu.Lock()
 	if s.voice.hostID != "" || s.active != "" {
 		s.mu.Unlock()
@@ -641,7 +669,27 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 		if len(c.Characters) == 0 {
 			return nil, ErrInvalid
 		}
-		audio, err := s.speech.Synthesize(ctx, c, Prepared{Segments: []Segment{{Text: "Проверка связи.", Delivery: "neutral"}}}, c.Characters[0].VoiceID)
+		testCtx, run := newSpeechRun(ctx)
+		if output != nil && c.TTS.SpeechMode != "" && !c.TTS.WaitForComplete {
+			var sample liveSpeech
+			sent := 0
+			run.progress = func(data []byte) error {
+				capped, e := sample.scan(data, c.Limits.AudioMaxSeconds)
+				if e != nil {
+					return e
+				}
+				if capped {
+					return &ProviderError{Code: "audio_duration"}
+				}
+				if !sample.buffered(c.TTS.BufferMS) || sent == sample.offset {
+					return nil
+				}
+				chunk := data[sent:sample.offset]
+				sent = sample.offset
+				return output(chunk)
+			}
+		}
+		audio, err := s.speech.Synthesize(testCtx, c, Prepared{Segments: []Segment{{Text: "Проверка связи.", Delivery: "neutral"}}}, c.Characters[0].VoiceID)
 		if err != nil {
 			s.fail(ctx, "", err)
 			return nil, err
@@ -650,7 +698,14 @@ func (s *Service) Test(ctx context.Context, profile string) (map[string]any, err
 		if err != nil {
 			return nil, err
 		}
+		if duration > float64(c.Limits.AudioMaxSeconds) {
+			return nil, ErrInvalid
+		}
 		result["duration_seconds"] = duration
+		result["audio"] = audio
+		result["model"] = c.TTS.Model
+		result["socket_closed"] = c.TTS.SpeechMode == "turbo"
+		result["metrics"] = run.metrics()
 	default:
 		return nil, ErrInvalid
 	}

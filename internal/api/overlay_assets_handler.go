@@ -106,6 +106,20 @@ func (h *overlayAssetsHandler) handleUpload(w http.ResponseWriter, r *http.Reque
 
 func (h *overlayAssetsHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.PathValue("filename"))
+	if h.ai != nil {
+		if stream := h.ai.StreamSpeech(name); stream != nil {
+			w.Header().Set("Content-Type", "audio/mpeg")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Accept-Ranges", "none")
+			if r.Method == http.MethodHead {
+				return
+			}
+			if err := stream(r.Context(), w, http.NewResponseController(w).Flush); err != nil {
+				clog.Debug(r.Context(), "AI audio reader disconnected")
+			}
+			return
+		}
+	}
 	overlayassets.ServeFile(w, r, h.dir, name)
 }
 

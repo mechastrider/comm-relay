@@ -17,7 +17,7 @@ import { createChatRender } from "/shared/chat-render.js?v=12";
 import { createLevelBadge } from "/shared/viewer-visual-status.js";
 import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
 import { silenceScheduled } from "../shared/scheduled-audio.js";
-import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js?v=2";
+import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js?v=3";
 import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
 import { createAlertSplash } from "./alert-render.js?v=11";
 import { createAlertScheduler } from "./alert-scheduler.js?v=5";
@@ -235,7 +235,14 @@ function playerEvent(event,job_id){
  if(socket?.readyState===1)socket.send(JSON.stringify({type:"ai_player",event,job_id}));
 }
 function playSound(alert) {
- const report=event=>{if(alert.job_id&&!alert.scene)playerEvent(event,alert.job_id)};
+  const report = (event) => {
+    if (current !== presentationGeneration) return;
+    if (alert.job_id && !alert.scene) playerEvent(event, alert.job_id);
+    if (alert.streaming && (event === "ended" || event === "failed")) {
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(finishSplash, alert.hold_ms || 0);
+    }
+  };
   const current = presentationGeneration;
   const play = function (ctx) {
     return playAlertAudio(ctx, alert, function (filename) {
@@ -305,7 +312,7 @@ function showSplash(alert, previewAudio) {
       if (alert.voice) return playLevelVoice(alert);
       return previewAudio ? playCustomAlertSound(previewAudio, alert.sound_volume) : playSound(alert);
     },
-    durationMs: Math.max(durationMs, alert.voice?.duration_ms || 0),
+    durationMs: Math.max(durationMs, alert.voice?.duration_ms || 0) + (alert.streaming ? 5000 : 0),
     keepVisible: samplePreviewEnabled && params.get("scenario") !== "character_reply",
     setTimeout: window.setTimeout.bind(window),
     onComplete: finishSplash,

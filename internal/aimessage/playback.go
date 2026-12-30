@@ -131,6 +131,15 @@ func (s *Service) Player(client any, event, id string) {
 			if !started {
 				p.awaiting[client] = true
 				if j := s.jobs[id]; j != nil {
+					if _, exists := j.StageTimings["playback_start"]; !exists {
+						if j.StageTimings == nil {
+							j.StageTimings = map[string]int64{}
+						}
+						j.StageTimings["playback_start"] = s.now().Sub(j.CreatedAt).Milliseconds()
+						if err := s.saveLocked(context.Background(), j); err != nil {
+							clog.Errorf(context.Background(), "save playback measurement: %w", err)
+						}
+					}
 					p.ends = s.now().Add(time.Duration(j.AudioDurationMS)*time.Millisecond + 5*time.Second)
 					clog.Info(context.Background(), "AI playback started", "job_id", id, "elapsed_ms", s.now().Sub(j.CreatedAt).Milliseconds())
 				}
