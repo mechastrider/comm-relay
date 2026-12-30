@@ -1,4 +1,4 @@
-import { SceneDock } from "./SceneDock";
+import { SceneLive } from "./SceneLive";
 import { RecordingPanel } from "./RecordingPanel";
 import { useRecordings } from "./recordings";
 import { useEffect, useState, useRef, useEffectEvent } from "react";
@@ -476,7 +476,7 @@ export function Scenes() {
           aria-labelledby={"scenes-" + tab + "-tab"}
         >
           {tab === "live" ? (
-            <SceneDock initialScene={sc?.id} embedded />
+            <SceneLive initialScene={sc?.id} />
           ) : !saved ? (
             <>
               {!error && <p role="status">{t("ai.state.loading")}</p>}

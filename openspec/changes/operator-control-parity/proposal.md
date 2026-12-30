@@ -4,7 +4,7 @@ Operators without an OBS dock cannot conduct a prepared scene or reach several l
 
 ## What Changes
 
-Expose the existing scene transport, leaderboard visibility, active objective selection and external voice pause in the app. Make the dock an optional shortcut in project guidance.
+Provide a searchable, resizable scene workspace with a live script and expose the existing scene transport, leaderboard visibility, active objective selection and external voice pause in the app. Make the dock an optional shortcut in project guidance.
 
 ## Capabilities
 

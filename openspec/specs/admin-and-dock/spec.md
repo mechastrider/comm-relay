@@ -1431,3 +1431,15 @@ Every dock action SHALL be accessible through normal app navigation with OBS clo
 #### Scenario: Switch surfaces
 - **WHEN** an operator uses either the dock or the app
 - **THEN** the other surface reflects the resulting state without a page reload
+
+#### Scenario: Follow the script from the app
+- **WHEN** an operator opens Scenes → Live with at least 660 CSS pixels of workspace width
+- **THEN** a resizable episode tree shows search, scene readiness and the active scene beside the live controls
+- **AND** before launch the operator can review the description, cast and ordered script
+- **AND** during playback the current cue, next cue, script position and progress follow the active scene while transport remains reachable
+- **AND** waiting for the streamer offers a labeled Continue action
+
+#### Scenario: Operate a narrow scene workspace
+- **WHEN** the workspace has less than 660 CSS pixels
+- **THEN** the operator can switch between list and detail without stopping the scene
+- **AND** app controls use standard admin targets of at least 38px on desktop and 44px on narrow screens while the dock retains its compact layout

@@ -97,11 +97,26 @@ test("prepare a scene and conduct it in the narrow messages dock", async ({
   });
   await button("Stop").click();
   await page.locator("#scenes-live-tab").click();
+  await pane.locator(".pult-back").click();
+  await pane.getByRole("searchbox").fill("Ord");
+  await pane.locator(".scene-child").click();
+  await expect(pane.getByRole("list", { name: "Script" }).locator("li")).toHaveCount(2);
   await button("Play").click();
-  await expect(pane.getByText(/Read the map/)).toBeVisible();
+  await expect(pane.locator(".scene-live-current")).toContainText("Read the map");
+  await expect(pane.locator('[aria-current="step"]')).toContainText("Read the map");
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(button("Continue")).toBeInViewport();
+    await expect(pane.getByRole("separator")).toHaveCount(width === 390 ? 0 : 1);
+    const min = width === 390 ? 44 : 38;
+    for (const control of [button("Continue"), button("Next step"), button("Close scene")]) {
+      await expect(control).toBeInViewport({ratio: 1});
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(min);
+    }
+    await button("Go to discussion").focus();
+    await page.keyboard.press("Tab");
+    await expect(button("Close scene")).toBeFocused();
+    await expect(button("Close scene").getByRole("tooltip")).toBeInViewport();
     await page.screenshot({ path: info.outputPath("live-" + width + ".png") });
   }
   const remote = await page.context().newPage();
@@ -1103,4 +1118,50 @@ test("missing artwork leaves local audition available and missing audio disables
   await expect(
     page.getByRole("button", { name: "Использовать существующий дубль" }),
   ).toHaveCount(0);
+});
+
+test("live script follows a long Russian scene while transport stays reachable", async ({
+  page, runtime,
+}, info) => {
+  const config = await (await page.request.get(runtime.url + "/api/config")).json();
+  config.admin.time_locale = "ru-RU";
+  expect((await page.request.post(runtime.url + "/api/config/update", { data: config })).ok()).toBe(true);
+  const api = runtime.url + "/api/scenes";
+  const library = await (await page.request.get(api)).json();
+  library.episodes = [{
+    id: "arrival", title: "Прибытие", scenes: [{
+      id: "contact", title: "Первый контакт", cast: {},
+      description: "Уточнить у капитана цель миссии.",
+      cues: Array.from({ length: 24 }, (_, i) => ({
+        id: "step" + i, kind: "streamer", hint: "Вопрос капитану №" + (i + 1),
+      })),
+    }],
+  }];
+  const saved = await page.request.post(api + "/save", { data: library });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await page.evaluate(() => localStorage.setItem("commRelay.uiLocale", "ru-RU"));
+  await page.goto(runtime.url + "/?live-script#/scenes");
+  await page.locator("#scenes-live-tab").click();
+  await expect(page.getByText("Уточнить у капитана цель миссии.")).toBeVisible();
+  await page.getByRole("button", { name: "Запустить", exact: true }).click();
+  const current = page.locator(".scene-live-current");
+  const advance = page.getByRole("button", { name: "Продолжить", exact: true });
+  for (let step = 1; step <= 12; step++) {
+    await expect(current).toContainText("Вопрос капитану №" + step);
+    await advance.click();
+  }
+  await expect(current).toContainText("Вопрос капитану №13");
+  const script = page.locator(".scene-live-script ol");
+  await expect(script.locator('[aria-current="step"]')).toBeInViewport();
+  expect(await script.evaluate(list => list.scrollTop)).toBeGreaterThan(0);
+  await page.screenshot({path: info.outputPath("script-ru.png")});
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.locator("#workspace-scenes .pult-back").click();
+  await page.locator(".scene-return").click();
+  await expect(advance).toBeInViewport({ratio: 1});
+  await expect(current).toContainText("Вопрос капитану №13");
+  await expect(script.locator('[aria-current="step"]')).toBeInViewport();
+  await page.screenshot({path: info.outputPath("script-ru-narrow.png")});
+  await page.getByRole("button", { name: "Закрыть сцену" }).click();
+  await expect(page.getByText("Сцена закрыта")).toBeVisible();
 });

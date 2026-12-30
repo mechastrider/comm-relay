@@ -13,7 +13,7 @@
 | Содержимое источника при активном задании | [Создание, повтор объявления, награждение и закрытие](../../web/admin/src/features/live/Contracts.tsx) | Переключение между целью задания и таблицей без изменения видимости | «Эфир» → «Задания» и рядом с управлением показом |
 | Голосовые обращения | [Настройки внешнего доступа](../../web/admin/src/features/ai-messages/ExternalDialogue.tsx) и общая остановка ИИ | Временная пауза и возобновление только внешних голосовых обращений | «Эфир» → верхняя строка состояния при включённых внешних обращениях |
 
-Все четыре группы действий добавлены в приложение в рамках [изменения OpenSpec](../../openspec/specs/admin-and-dock/spec.md#requirement-in-app-live-operation). Сцену можно вести через общий с доком пульт. [Видимость и содержимое](../../web/admin/src/features/live/Presentation.tsx) обновляются через WebSocket, [голосовые обращения](../../web/admin/src/features/live/VoiceRequests.tsx) — через периодическую проверку состояния.
+Все четыре группы действий добавлены в приложение в рамках [изменения OpenSpec](../../openspec/specs/admin-and-dock/spec.md#requirement-in-app-live-operation). [Пульт приложения](../../web/admin/src/features/scenes/SceneLive.tsx) показывает дерево эпизодов и сценарий. С компактным доком его объединяет [общая логика управления](../../web/admin/src/features/scenes/useSceneControl.ts). [Видимость и содержимое](../../web/admin/src/features/live/Presentation.tsx) обновляются через WebSocket, [голосовые обращения](../../web/admin/src/features/live/VoiceRequests.tsx) — через периодическую проверку состояния.
 
 ### Регрессионные проверки
 

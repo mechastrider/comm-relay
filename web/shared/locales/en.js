@@ -793,6 +793,8 @@ export default {
   "scenes.select": "Select an episode or a scene.",
   "scenes.castHelp": "Include silent witnesses too. They can answer questions about the scene unless you limit them to scripted lines. Remove a speaker’s lines before removing them.",
   "scenes.episodes": "Episodes",
+  "scenes.onAir": "On air",
+  "scenes.current": "Current line",
   "scenes.settings": "Settings",
   "scenes.episode": "Episode",
   "scenes.scene": "Scene",
