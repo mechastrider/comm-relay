@@ -20,6 +20,7 @@ rules:
     - "Capabilities lists new/modified spec slugs (matching openspec/specs/<slug>/)"
     - For changes to content structures, fields or sections, state the import/export impact in the proposal. Ask the operator during design if it is unclear which data belongs in Git backups.
   specs:
+    - For operator actions, specify discovery through normal app navigation, context, execution, confirmation and recovery with OBS closed. The optional messages dock may mirror a subset of actions. Specify shared state and equivalent safeguards for each shortcut.
     - Write in English
     - Use WHEN/THEN/AND scenario format for all testable requirements
     - One spec file per capability slug at openspec/specs/<slug>/spec.md
@@ -32,6 +33,7 @@ rules:
     - "Each decision states the choice made and the rationale"
     - Include Non-Goals to make scope explicit
   tasks:
+    - Verify operator workflows in the app with OBS closed. For shared actions, also test the shortcut in OBS and verify state changes from each surface reach the other.
     - Write in English
     - "Group by area: backend, frontend, docs, verification"
     - Each checklist item should be completable in under 2 hours

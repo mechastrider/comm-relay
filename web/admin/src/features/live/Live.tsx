@@ -16,6 +16,7 @@ import { Leaderboard } from "./Leaderboard";
 import { Statistics } from "./Statistics";
 import { Contracts } from "./Contracts";
 import { useNavigation } from "../../app/navigation";
+import { VoiceRequests } from "./VoiceRequests";
 import { Recap } from "./Recap";
 
 const tabs = [
@@ -92,6 +93,7 @@ export function Live() {
               count: diagnostics?.websocket_clients ?? "—",
             })}
           </p>
+          {config?.ai_messages?.external?.enabled && <VoiceRequests />}
           <div className="live-status-strip__preset">
             <label htmlFor="live-active-preset">{t("live.activePreset")}</label>
             <select
@@ -225,7 +227,7 @@ export function Live() {
                         refreshVersion={refreshVersion}
                       />
                     ) : (
-                      <Contracts />
+                      <Contracts showPresentation />
                     ))}
                 </section>
               ))}

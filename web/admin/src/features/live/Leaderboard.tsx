@@ -1,3 +1,4 @@
+import { Presentation } from "./Presentation";
 import { Button } from "../../components/Button";
 import { useEffect } from "react";
 import { useLocale } from "../../app/locale";
@@ -62,6 +63,7 @@ export function Leaderboard({
       className="live-region"
       aria-busy={loading}
     >
+      <Presentation />
       <div className="live-leaderboard-toolbar">
         <label htmlFor="live-leaderboard-period">
           {t("live.leaderboardPeriod")}

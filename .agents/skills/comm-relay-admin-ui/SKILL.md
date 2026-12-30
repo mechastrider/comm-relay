@@ -11,6 +11,12 @@ Keep concrete component, class and path guidance here; do not put it into vendor
 
 ## Start with the existing surface
 
+For every operator action, identify a visible entry point from the normal app
+navigation. Test the complete workflow with OBS closed, including current state,
+confirmation and recovery. A hidden dock route or an isolated rehearsal does
+not cover live use. When adding a dock shortcut, trace it back to its in-app
+control and verify both reflect the same state. Keep the dock optional.
+
 1. Read the [admin design-system contract](../../../openspec/specs/admin-design-system/spec.md).
 2. Pick the closest existing page in the **same surface** and inspect its JSX,
    CSS and rendered appearance. Name that reference in the implementation plan.
