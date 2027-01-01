@@ -52,15 +52,17 @@ export function SceneTree({
           </Button>
         )}
       </div>
-      <div className="form__field scene-search">
-        <input
-          type="search"
-          aria-label={t("pult.search")}
-          placeholder={t("pult.search")}
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-      </div>
+      {episodes.length > 0 && (
+        <div className="form__field scene-search">
+          <input
+            type="search"
+            aria-label={t("pult.search")}
+            placeholder={t("pult.search")}
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </div>
+      )}
       {visible.map(({ ep, children }) => {
         const expanded = !!term || !collapsed.includes(ep.id);
         const toggle = () =>
@@ -130,7 +132,7 @@ export function SceneTree({
       })}
       {!visible.length && (
         <p className="empty-state">
-          {t(term ? "pult.noResults" : "scenes.empty")}
+          {t(episodes.length ? "pult.noResults" : "scenes.empty")}
         </p>
       )}
     </>

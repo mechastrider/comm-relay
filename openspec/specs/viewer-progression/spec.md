@@ -18,7 +18,12 @@ The system SHALL maintain an operator-editable level catalog whose rows contain 
 - **THEN** the request fails with a field-safe validation error and the catalog is unchanged
 
 ### Requirement: Levels persist like and buff session quotas
-Each level row SHALL include integers `like_quota` and `buff_quota` in 0 through 100. Starter levels SHALL receive defaults recruit 1, regular 2, veteran 3, elite 4, and legend 5000-XP title 5 for both quotas when first inserted. Operator edits MUST persist. A viewer's current quotas SHALL be those of the level derived from all-time XP at the moment of the social action. Changing a level's quotas MUST NOT rewrite already consumed uses in the open session; remaining uses SHALL be `max(0, new_quota - uses_already_committed_this_session)`.
+Each level row SHALL include integers `like_quota` and `buff_quota` in 0 through 100. Starter levels SHALL receive defaults recruit 1, regular 2, veteran 3, elite 4, and legend 5000-XP title 5 for both quotas when first inserted. Operator edits MUST persist.
+
+#### Scenario: Quota persistence
+- **WHEN** the operator edits a level
+- **THEN** A viewer's current quotas SHALL be those of the level derived from all-time XP at the moment of the social action.
+- **AND** Changing a level's quotas MUST NOT rewrite already consumed uses in the open session; remaining uses SHALL be `max(0, new_quota - uses_already_committed_this_session)`.
 
 #### Scenario: Veteran likes
 - **WHEN** a viewer at veteran with `like_quota` 3 has not liked this session and sends a valid `!like`
@@ -29,7 +34,13 @@ Each level row SHALL include integers `like_quota` and `buff_quota` in 0 through
 - **THEN** further likes reject with reason `quota` until a new stream session
 
 ### Requirement: Starter social achievements
-On first social-catalog initialization, the system SHALL insert three deletable one-time announced non-secret achievements when those ids are absent: `cheerleader` (Болельщик / Cheerleader) targeting 10 successful fires of the like command id; `chat_favorite` (Любимец чата / Chat Favorite) targeting 10 grants of award `viewer_like`; `copilot` (Второй пилот / Copilot) targeting 10 successful fires of the buff command id. If the subject command or award is missing at insert time, that achievement SHALL still be created and SHALL gain progress only after the subject exists. Global achievement alerts remain independently gated. Deleted or edited seeds MUST NOT be restored later.
+On first social-catalog initialization, the system SHALL insert three deletable one-time announced non-secret achievements when those ids are absent: `cheerleader` (Болельщик / Cheerleader) targeting 10 successful fires of the like command id; `chat_favorite` (Любимец чата / Chat Favorite) targeting 10 grants of award `viewer_like`; `copilot` (Второй пилот / Copilot) targeting 10 successful fires of the buff command id.
+
+#### Scenario: Social achievement initialization
+- **WHEN** the application initializes starter achievements
+- **THEN** If the subject command or award is missing at insert time, that achievement SHALL still be created and SHALL gain progress only after the subject exists.
+- **AND** Global achievement alerts remain independently gated.
+- **AND** Deleted or edited seeds MUST NOT be restored later.
 
 #### Scenario: Cheerleader unlocks from giving likes
 - **WHEN** Alice's tenth successful `!like` commits
@@ -45,7 +56,13 @@ On first social-catalog initialization, the system SHALL insert three deletable 
 - **THEN** Cheerleader progress does not increase
 
 ### Requirement: Starter on-point achievement
-On first on-point catalog initialization of a database that does not already contain achievement id `achievement_on_point`, the system SHALL insert a deletable one-time announced non-secret achievement `achievement_on_point` named `Синхрон` for `ru-RU` and `In Sync` for `en-GB`, targeting 10 grants of award `on_point`. Descriptions SHALL be `Получите десять наград «В точку».` and `Receive ten On Point awards.` If award `on_point` is missing at insert time, the achievement SHALL still be created and SHALL gain progress only after that award exists. Global achievement alerts remain independently gated. Deleted or edited seeds MUST NOT be restored later.
+On first on-point catalog initialization of a database that does not already contain achievement id `achievement_on_point`, the system SHALL insert a deletable one-time announced non-secret achievement `achievement_on_point` named `Синхрон` for `ru-RU` and `In Sync` for `en-GB`, targeting 10 grants of award `on_point`.
+
+#### Scenario: On-point achievement initialization
+- **WHEN** the application initializes starter achievements
+- **THEN** Descriptions SHALL be `Получите десять наград «В точку».` and `Receive ten On Point awards.` If award `on_point` is missing at insert time, the achievement SHALL still be created and SHALL gain progress only after that award exists.
+- **AND** Global achievement alerts remain independently gated.
+- **AND** Deleted or edited seeds MUST NOT be restored later.
 
 #### Scenario: Fresh Russian database
 - **WHEN** on-point catalog initialization runs while `admin.time_locale` is `ru-RU` and `achievement_on_point` is absent
@@ -166,7 +183,16 @@ A live level crossing SHALL be announceable only when the level, global level al
 - **THEN** the viewer response does not reveal its name, description, subject, target, or numeric progress
 
 ### Requirement: Starter progression catalog is locale-aware and user-owned
-On first progression initialization, every fresh and upgraded database SHALL receive ordinary editable levels `recruit` (0), `regular` (100), `veteran` (500), `elite` (1500), and `legend` (5000), plus starter achievements First Contact (1 message), Intel Officer (5 `intel` awards), Spotter (10 `spotter` awards), Comedian (10 `joke` awards), Meme Lord (10 `meme` awards), Veteran (10 participating streams), Clutch (1 `clutch` award), and Contractor (1 contract win). Achievement `achievement_on_point` (Синхрон / In Sync, 10 `on_point` awards) SHALL be inserted by on-point catalog initialization when that id is absent, including on databases whose progression catalog already initialized. Starter achievements SHALL be enabled, non-secret, announced, and one-time; starter levels SHALL be announced. Global achievement and level alerts SHALL default disabled so upgrades cannot create an unsolicited on-stream behavior change. Display text SHALL use the persisted initialization locale. Stable ids and thresholds SHALL match across locales. Deleted or edited seeds MUST NOT be restored, translated, or reset later.
+On first progression initialization, every fresh and upgraded database SHALL receive ordinary editable levels `recruit` (0), `regular` (100), `veteran` (500), `elite` (1500), and `legend` (5000), plus starter achievements First Contact (1 message), Intel Officer (5 `intel` awards), Spotter (10 `spotter` awards), Comedian (10 `joke` awards), Meme Lord (10 `meme` awards), Veteran (10 participating streams), Clutch (1 `clutch` award), and Contractor (1 contract win).
+
+#### Scenario: Catalog ownership
+- **WHEN** the application initializes the progression catalog
+- **THEN** Achievement `achievement_on_point` (Синхрон / In Sync, 10 `on_point` awards) SHALL be inserted by on-point catalog initialization when that id is absent, including on databases whose progression catalog already initialized.
+- **AND** Starter achievements SHALL be enabled, non-secret, announced, and one-time; starter levels SHALL be announced.
+- **AND** Global achievement and level alerts SHALL default disabled so upgrades cannot create an unsolicited on-stream behavior change.
+- **AND** Display text SHALL use the persisted initialization locale.
+- **AND** Stable ids and thresholds SHALL match across locales.
+- **AND** Deleted or edited seeds MUST NOT be restored, translated, or reset later.
 
 #### Scenario: Upgrade creates the catalog once
 - **WHEN** an existing database without progression bootstrap metadata opens under `ru-RU`

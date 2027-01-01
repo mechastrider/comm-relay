@@ -116,7 +116,9 @@ export function SceneLive({ initialScene }: { initialScene?: string }) {
               sc ? (
                 <ScenePreview control={control} />
               ) : (
-                <p className="empty-state">{tr("empty")}</p>
+                <p className="empty-state">
+                  {tr(library?.episodes.length ? "firstScene" : "firstEpisode")}
+                </p>
               )
             ) : discussing ? (
               <SceneDiscussion control={control} />

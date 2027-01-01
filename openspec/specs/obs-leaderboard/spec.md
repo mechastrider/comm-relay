@@ -30,7 +30,15 @@ The leaderboard document at `/overlay/leaderboard` SHALL use a transparent page 
 - **THEN** the chat overlay document is served and does not embed the leaderboard ranking
 
 ### Requirement: Period query selects the ranking window
-The `period` query parameter SHALL accept `session`, `day`, or `all`. Missing or invalid values SHALL use `session`. Rows SHALL be canonical viewers who are not leaderboard-hidden and who are not the operator's channel account, ordered by `xp` descending for that period, then by `message_count` descending. Each row SHALL include rank, display name, optional resolved `avatar_url`, `xp`, and `message_count`. Rows MUST NOT include `score`. Viewers with zero XP and zero messages in that period MAY be omitted. Visible ranking copy SHALL label the value as XP. The number of rows SHALL be at most the resolved `max_entries` (preset default 5, then a valid query `limit` 1–20 when present).
+The `period` query parameter SHALL accept `session`, `day`, or `all`. Missing or invalid values SHALL use `session`. Rows SHALL be canonical viewers who are not leaderboard-hidden and who are not the operator's channel account, ordered by `xp` descending for that period, then by `message_count` descending.
+
+#### Scenario: Ranking period resolution
+- **WHEN** the leaderboard resolves its query parameters
+- **THEN** Each row SHALL include rank, display name, optional resolved `avatar_url`, `xp`, and `message_count`.
+- **AND** Rows MUST NOT include `score`.
+- **AND** Viewers with zero XP and zero messages in that period MAY be omitted.
+- **AND** Visible ranking copy SHALL label the value as XP.
+- **AND** The number of rows SHALL be at most the resolved `max_entries` (preset default 5, then a valid query `limit` 1–20 when present).
 
 #### Scenario: Session ranking
 - **WHEN** OBS loads `/overlay/leaderboard?period=session` after contribution in the current session
@@ -71,7 +79,17 @@ If the WebSocket drops, the leaderboard page SHALL reconnect with exponential ba
 - **THEN** the leaderboard attempts to reconnect without operator action
 
 ### Requirement: Leaderboard appearance follows the overlay preset
-The leaderboard page SHALL apply `overlay.presets` resolved by valid query `preset`, then `active_preset_id` when the query is missing or unknown, then the first preset: theme, shared style tokens, leaderboard sizing mode, font/layout, title mode and title, message-count visibility, max entries, and leaderboard panel opacity. It SHALL resolve opacity from `surfaces.leaderboard.panel_opacity`, normally falling back to shared `style.panel_opacity`. When a legacy cockpit preset has shared zero and no leaderboard override, leaderboard chrome SHALL retain that theme's historical glass color and alpha; an explicit leaderboard value, including zero, SHALL win. Query `font_size_px` SHALL select the fixed compatibility path when valid. Query `layout` SHALL override leaderboard layout when valid. Query `theme` SHALL override theme when it is a known theme id. Query `limit` SHALL override max entries when it is an integer 1–20. Chat-only fields (`max_messages`, `message_ttl_seconds`, platform marker) MUST NOT change ranking behavior, and opacity MUST NOT be applied to the transparent page, ranking text, or avatars.
+The leaderboard page SHALL apply `overlay.presets` resolved by valid query `preset`, then `active_preset_id` when the query is missing or unknown, then the first preset: theme, shared style tokens, leaderboard sizing mode, font/layout, title mode and title, message-count visibility, max entries, and leaderboard panel opacity.
+
+#### Scenario: Preset rendering
+- **WHEN** the leaderboard renders the active preset
+- **THEN** It SHALL resolve opacity from `surfaces.leaderboard.panel_opacity`, normally falling back to shared `style.panel_opacity`.
+- **AND** When a legacy cockpit preset has shared zero and no leaderboard override, leaderboard chrome SHALL retain that theme's historical glass color and alpha; an explicit leaderboard value, including zero, SHALL win.
+- **AND** Query `font_size_px` SHALL select the fixed compatibility path when valid.
+- **AND** Query `layout` SHALL override leaderboard layout when valid.
+- **AND** Query `theme` SHALL override theme when it is a known theme id.
+- **AND** Query `limit` SHALL override max entries when it is an integer 1–20.
+- **AND** Chat-only fields (`max_messages`, `message_ttl_seconds`, platform marker) MUST NOT change ranking behavior, and opacity MUST NOT be applied to the transparent page, ranking text, or avatars.
 
 #### Scenario: Preset query
 - **WHEN** OBS loads `/overlay/leaderboard?preset=<id>&period=session` for an existing preset
@@ -117,7 +135,12 @@ Leaderboard layout SHALL be `panel` or `chips`. Missing or invalid stored/query 
 - **THEN** each rank is a separate chip, not one shared frame
 
 ### Requirement: Leaderboard sample preview never uses live stats
-When the leaderboard URL includes `preview=sample`, the page SHALL generate a built-in fictitious ranking up to the resolved `max_entries` and apply the same responsive scale, complete-row fitting, title, and content rules as the live surface. It MUST NOT fetch `GET /api/leaderboard` or apply live `leaderboard` WebSocket snapshots for display. `preview_background` SHALL use the same values as chat overlay preview (`white`, `checker`, `scene`, `dark`; legacy `busy` as `scene`). Without a preview query, `html` and `body` backgrounds MUST stay transparent and live ranking SHALL work as already specified.
+When the leaderboard URL includes `preview=sample`, the page SHALL generate a built-in fictitious ranking up to the resolved `max_entries` and apply the same responsive scale, complete-row fitting, title, and content rules as the live surface. It MUST NOT fetch `GET /api/leaderboard` or apply live `leaderboard` WebSocket snapshots for display.
+
+#### Scenario: Preview isolation
+- **WHEN** a sample leaderboard is requested
+- **THEN** `preview_background` SHALL use the same values as chat overlay preview (`white`, `checker`, `scene`, `dark`; legacy `busy` as `scene`).
+- **AND** Without a preview query, `html` and `body` backgrounds MUST stay transparent and live ranking SHALL work as already specified.
 
 #### Scenario: Short sample preview
 - **WHEN** a sample preview has five fictitious ranks but its height fits three complete rows
@@ -132,7 +155,13 @@ When the leaderboard URL includes `preview=sample`, the page SHALL generate a bu
 - **THEN** the page background stays transparent and ranking data comes from the leaderboard API and `/ws`
 
 ### Requirement: Leaderboard scales as one bounded composition
-In automatic sizing, the leaderboard SHALL derive one bounded responsive scale from the available Browser Source width and apply it consistently to text, avatars, gaps, padding, borders, and decorative chrome. Source height SHALL determine how many complete ranking rows are visible up to the resolved `max_entries`; the overlay MUST NOT expose a partial row or a scrollbar. In automatic sizing only, height MAY reduce the scale when required to preserve at least one complete row and its enabled title. Fixed sizing SHALL retain its configured base size and fit only complete rows.
+In automatic sizing, the leaderboard SHALL derive one bounded responsive scale from the available Browser Source width and apply it consistently to text, avatars, gaps, padding, borders, and decorative chrome.
+
+#### Scenario: Layout constraints
+- **WHEN** the leaderboard adapts to the available space
+- **THEN** Source height SHALL determine how many complete ranking rows are visible up to the resolved `max_entries`; the overlay MUST NOT expose a partial row or a scrollbar.
+- **AND** In automatic sizing only, height MAY reduce the scale when required to preserve at least one complete row and its enabled title.
+- **AND** Fixed sizing SHALL retain its configured base size and fit only complete rows.
 
 #### Scenario: Wider source increases the composition scale
 - **WHEN** the operator increases the leaderboard Browser Source viewport width while preserving sufficient height

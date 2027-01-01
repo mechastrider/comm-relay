@@ -55,9 +55,15 @@ Opening a contract SHALL snapshot the selected reward's id, display name, points
 - **THEN** the request returns HTTP 409 and no announcement is broadcast
 
 ### Requirement: The operator can override active contract presentation
-`POST /api/viewer-contracts/display` SHALL accept the active contract `id`, `content` (`contract` or `leaderboard`), and `visible`. A successful request SHALL update only process-local presentation state and broadcast its authoritative snapshot; it MUST NOT mutate the durable contract or ordinary leaderboard visibility policy. Stale ids and requests without an active contract MUST return HTTP 409. Opening or recovering an active contract after process restart SHALL default to `content=contract` and `visible=true`.
+`POST /api/viewer-contracts/display` SHALL accept the active contract `id`, `content` (`contract` or `leaderboard`), and `visible`. A successful request SHALL update only process-local presentation state and broadcast its authoritative snapshot; it MUST NOT mutate the durable contract or ordinary leaderboard visibility policy.
 
-When an active contract exists, ordinary leaderboard Show, Pin, Resume, Hide, automatic transitions, and timed expiry SHALL synchronize the active presentation's visibility without changing its selected content. Contract/Leaderboard mode actions SHALL change only content and preserve visibility. Fixed contract-card labels SHALL follow the configured EN/RU interface locale, and the card content SHALL align to the top of the Browser Source.
+#### Scenario: Task presentation transitions
+- **WHEN** the operator changes the active task display
+- **THEN** Stale ids and requests without an active contract MUST return HTTP 409.
+- **AND** Opening or recovering an active contract after process restart SHALL default to `content=contract` and `visible=true`.
+- **AND** When an active contract exists, ordinary leaderboard Show, Pin, Resume, Hide, automatic transitions, and timed expiry SHALL synchronize the active presentation's visibility without changing its selected content.
+- **AND** Contract/Leaderboard mode actions SHALL change only content and preserve visibility.
+- **AND** Fixed contract-card labels SHALL follow the configured EN/RU interface locale, and the card content SHALL align to the top of the Browser Source.
 
 #### Scenario: Hide the active contract surface
 - **WHEN** the operator submits the active id with `visible=false`
@@ -76,7 +82,12 @@ When an active contract exists, ordinary leaderboard Show, Pin, Resume, Hide, au
 - **THEN** presentation resets to the visible contract objective and connected clients receive that snapshot
 
 ### Requirement: Winner settlement is atomic and idempotent
-`POST /api/viewer-contracts/award` SHALL accept active contract `id` and canonical `viewer_id`. It MUST resolve a visible canonical viewer, atomically mark the contract awarded, grant exactly the snapshotted reward points to session, day, and all-time XP, and append one award interaction event. Only after commit SHALL it broadcast the normal award alert and refreshed leaderboards. Retrying the same or another settlement for a non-active id MUST return HTTP 409 without another grant, event, or alert.
+`POST /api/viewer-contracts/award` SHALL accept active contract `id` and canonical `viewer_id`. It MUST resolve a visible canonical viewer, atomically mark the contract awarded, grant exactly the snapshotted reward points to session, day, and all-time XP, and append one award interaction event.
+
+#### Scenario: Settlement retries
+- **WHEN** the operator settles a task
+- **THEN** Only after commit SHALL it broadcast the normal award alert and refreshed leaderboards.
+- **AND** Retrying the same or another settlement for a non-active id MUST return HTTP 409 without another grant, event, or alert.
 
 #### Scenario: Award a known viewer
 - **WHEN** the operator awards the active contract to a canonical Twitch, YouTube, VK, or merged viewer

@@ -25,7 +25,12 @@ The overlay SHALL keep at most `max_messages` rows (default 30). When `message_t
 - **THEN** that row is removed with the leave animation
 
 ### Requirement: Appearance follows the active preset and optional URL overrides
-Overlay look SHALL come from `overlay.presets` and `active_preset_id` (theme, display mode, font size, style tokens, panel image). When `preset` is absent, `/overlay` and `/leaderboard` MUST follow the current `active_preset_id`, including changes delivered through `overlay_settings`. When a valid `preset` is present, that source MUST remain pinned to the named preset. Query parameters `max_messages`, `message_ttl_seconds`, `font_size_px`, `display_mode`, and `theme` SHALL override matching values when valid so one process can feed multiple OBS scenes.
+Overlay look SHALL come from `overlay.presets` and `active_preset_id` (theme, display mode, font size, style tokens, panel image). When `preset` is absent, `/overlay` and `/leaderboard` MUST follow the current `active_preset_id`, including changes delivered through `overlay_settings`.
+
+#### Scenario: Appearance resolution
+- **WHEN** the chat overlay resolves its appearance
+- **THEN** When a valid `preset` is present, that source MUST remain pinned to the named preset.
+- **AND** Query parameters `max_messages`, `message_ttl_seconds`, `font_size_px`, `display_mode`, and `theme` SHALL override matching values when valid so one process can feed multiple OBS scenes.
 
 #### Scenario: Unpinned source follows activation
 - **WHEN** an overlay or leaderboard URL has no `preset` query and the active preset changes
@@ -190,7 +195,11 @@ The chat overlay SHALL resolve panel opacity from `surfaces.chat.panel_opacity`,
 - **THEN** chat chrome retains that theme's historical dark glass rather than becoming transparent
 
 ### Requirement: Empty chat avatars use the resolved viewer portrait
-When a chat overlay row has a non-empty `avatar_url`, the overlay SHALL render that image with `referrerPolicy` `no-referrer` and fall back to the existing theme placeholder if the image fails. When `avatar_url` is empty, the overlay SHALL still render the theme avatar slot using the same placeholder. Live `/ws` `message` frames and `GET /api/messages/recent` history SHALL already carry a resolved `avatar_url` when the hub knows a cached or custom portrait for that identity, so Twitch lines without a platform photo can still show a face after a cache or custom upload exists.
+When a chat overlay row has a non-empty `avatar_url`, the overlay SHALL render that image with `referrerPolicy` `no-referrer` and fall back to the existing theme placeholder if the image fails. When `avatar_url` is empty, the overlay SHALL still render the theme avatar slot using the same placeholder.
+
+#### Scenario: Portrait resolution
+- **WHEN** a message lacks a usable chat avatar
+- **THEN** Live `/ws` `message` frames and `GET /api/messages/recent` history SHALL already carry a resolved `avatar_url` when the hub knows a cached or custom portrait for that identity, so Twitch lines without a platform photo can still show a face after a cache or custom upload exists.
 
 #### Scenario: Twitch line after custom portrait
 - **WHEN** a Twitch PRIVMSG has no platform avatar and the canonical viewer has a custom portrait enabled
@@ -210,7 +219,15 @@ The chat overlay's top-level runtime container MUST occupy the complete Browser 
 - **AND** message cards are not stretched to fill the frame
 
 ### Requirement: Overlay shows a short frozen cooldown row
-When `/overlay` receives `command_outcome` with `status` `cooldown` or `rejected` and `hide_command_cooldown_overlay` is false, the chat overlay SHALL show the matching command line as a frozen row for a fixed 5 seconds. The overlay MUST NOT display a live countdown, MUST NOT use a Studio slider for that duration, and MUST NOT enqueue an alert splash for the cooldown or rejected outcome. If the matching `message` frame has not arrived yet, the overlay SHALL apply the frozen treatment when the line appears. When `hide_command_cooldown_overlay` is true, the overlay MUST NOT render that frozen row. Successful command lines SHALL continue to follow `hide_command_messages` and the normal message cap/TTL. Rejected rows MAY show the short `reason_label`.
+When `/overlay` receives `command_outcome` with `status` `cooldown` or `rejected` and `hide_command_cooldown_overlay` is false, the chat overlay SHALL show the matching command line as a frozen row for a fixed 5 seconds.
+
+#### Scenario: Cooldown rendering
+- **WHEN** the overlay receives a cooldown outcome
+- **THEN** The overlay MUST NOT display a live countdown, MUST NOT use a Studio slider for that duration, and MUST NOT enqueue an alert splash for the cooldown or rejected outcome.
+- **AND** If the matching `message` frame has not arrived yet, the overlay SHALL apply the frozen treatment when the line appears.
+- **AND** When `hide_command_cooldown_overlay` is true, the overlay MUST NOT render that frozen row.
+- **AND** Successful command lines SHALL continue to follow `hide_command_messages` and the normal message cap/TTL.
+- **AND** Rejected rows MAY show the short `reason_label`.
 
 #### Scenario: Default cooldown flash
 - **WHEN** hide-cooldown-overlay is false and a cooldown outcome arrives for a visible or pending command line

@@ -521,7 +521,7 @@ export function Scenes() {
                     ? tr("pendingRemoval")
                     : episodes.length
                       ? tr("select")
-                      : tr("empty")}
+                      : tr("firstScript")}
                 </p>
               ) : (
                 <>
