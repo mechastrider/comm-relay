@@ -118,7 +118,8 @@ visual reference and verify rendered consistency, not just functional behavior.
 
 | Skill | Use when |
 |-------|----------|
-| `changelog` | Preparing releases, editing `CHANGELOG.md`, or writing user-facing release notes |
+| [release-preparation](.agents/skills/release-preparation/SKILL.md) | Check release readiness, prepare a candidate on dev, and verify stream evidence before promotion to main |
+| `changelog` | Editing `CHANGELOG.md` or writing user-facing release notes |
 | `release-announce` | Short Russian social posts (Telegram/VK/Twitter) for a version — `CHANGELOG.md` as source, friendly meaning-first streamer wording |
 | `interactive-research` | Triage stream/session notes, maintain `docs/interactive/backlog.md`, and reconcile initiative status with OpenSpec |
 
@@ -211,7 +212,7 @@ Before reporting a task as done:
 - For frontend edits: `npm ci` (once), `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, and relevant Playwright regression (`npm run test:e2e`). Build before Go embeds the admin.
 - If you touched ingest, bus, commands, awards, connectors, or WebSocket delivery: verify logging and `pipeline` counters per skill `comm-relay-observability`.
 - If the change is user-visible product behavior (see Core Principle 6 and skill `changelog`): update `CHANGELOG.md` under `[Unreleased]`. Skip changelog for marketing assets, README promo images, and no-behavior refactors of admin/overlay code.
-- If preparing a release: move `[Unreleased]` into a versioned section, set the date, and keep README artifact names/install steps in sync.
+- When preparing a release, follow [release-preparation](.agents/skills/release-preparation/SKILL.md). Check `[Unreleased]` with `scripts/prepare-changelog.sh` in `--check-only` mode and verify both READMEs against the packages. The release workflow dates and promotes the section on main.
 - For React admin layout/styling changes: compare the rendered page with a named sibling surface at desktop and narrow widths; verify actual control styling, keyboard states, error visibility and scroll reachability per `comm-relay-admin-ui`. Experimental pages use the same gate.
 - If static UI changed: smoke-check overlay (transparent background, message limit) and admin forms.
 - For operator changes, specify the in-app path in OpenSpec and verify the full workflow with OBS closed. For any shared action, also specify and verify the shortcut in OBS and check state updates in both directions. See the [control inventory](docs/research/operator-controls.md).
