@@ -59,7 +59,13 @@ On load, omitted `buffs_per_award_per_viewer` SHALL default to 1 and omitted `bu
 - **THEN** the value persists and successful buffing is disabled per `viewer-social-commands`
 
 ### Requirement: Invalid settings are rejected with field errors
-The system SHALL reject invalid settings before persisting them. Validation SHALL cover port range 1–65535, overlay message count ≥ 1, TTL ≥ 0, font size 12–48 px, known display modes and themes, required channel values when a platform is enabled, YouTube connection/chat modes, image-preview bounds, `day_reset_hour` as an integer 0–23, and `activity_interval_seconds`, `activity_session_limit`, and `activity_xp` as integers ≥ 0. Validation SHALL additionally cover `buffs_per_award_per_viewer` and `buff_max_unique_viewers` as integers ≥ 0. Presence of `overlay.page_opacity` SHALL be rejected so the overlay page stays transparent for OBS.
+The system SHALL reject invalid settings before persisting them.
+
+#### Scenario: Settings validation
+- **WHEN** a submitted configuration fails validation
+- **THEN** Validation SHALL cover port range 1–65535, overlay message count ≥ 1, TTL ≥ 0, font size 12–48 px, known display modes and themes, required channel values when a platform is enabled, YouTube connection/chat modes, image-preview bounds, `day_reset_hour` as an integer 0–23, and `activity_interval_seconds`, `activity_session_limit`, and `activity_xp` as integers ≥ 0.
+- **AND** Validation SHALL additionally cover `buffs_per_award_per_viewer` and `buff_max_unique_viewers` as integers ≥ 0.
+- **AND** Presence of `overlay.page_opacity` SHALL be rejected so the overlay page stays transparent for OBS.
 
 #### Scenario: Enabled Twitch without channel
 - **WHEN** an update enables Twitch with an empty channel
@@ -118,9 +124,41 @@ The config store SHALL validate and persist a requested `overlay.active_preset_i
 - **THEN** the mutation is rejected and the stored config remains unchanged
 
 ### Requirement: Overlay presets may store per-surface overrides
-Each overlay preset MAY include a `surfaces` object. `surfaces.leaderboard.sizing_mode` SHALL be `auto` or `fixed` when present. `surfaces.leaderboard.font_size_px` SHALL be an integer 12–48 when present. `surfaces.leaderboard.layout` SHALL be `panel` or `chips` when present. `surfaces.leaderboard.title_mode` SHALL be `theme`, `custom`, or `hidden` when present. `surfaces.leaderboard.title` SHALL be a string of at most 64 Unicode code points when present and SHALL be non-blank when `title_mode` is `custom`. `surfaces.leaderboard.show_message_count` SHALL be boolean when present and omitted SHALL default to false. `surfaces.leaderboard.max_entries` SHALL be an integer 1–20 when present; omitted SHALL default to 5. `surfaces.alerts.sizing_mode` SHALL be `auto` or `fixed` when present. `surfaces.alerts.font_size_px` SHALL be an integer 12–48 when present, and `surfaces.alerts.image_size_pct` SHALL be an integer 25–300 when present. Omitted alerts font SHALL inherit the preset `font_size_px`; omitted alerts image size SHALL default to 100. `surfaces.chat.panel_opacity`, `surfaces.leaderboard.panel_opacity`, and `surfaces.alerts.panel_opacity` SHALL each be a number from 0 through 1 when present. Omitted surface opacity SHALL normally inherit shared `style.panel_opacity`. For a legacy `cockpit_panel`, `cockpit_popups`, or `g_rebels_popups` preset whose shared opacity is zero, omission SHALL preserve that theme's historical glass alpha; any explicit surface opacity, including zero, SHALL win. Unknown surface keys MAY be ignored. Chat fields on the preset SHALL remain the chat defaults. Page opacity MUST remain unsupported.
+Each overlay preset MAY include a `surfaces` object. The application SHALL resolve per-surface overrides without rewriting stored presets on load.
 
-Omitted leaderboard sizing SHALL resolve to `fixed` when a legacy leaderboard-specific `font_size_px` exists and to `auto` otherwise. Omitted alerts sizing SHALL resolve to `fixed` when a legacy alerts-specific `font_size_px` exists and to `auto` otherwise. A valid `font_size_px` query override SHALL always select fixed behavior. Omitted title mode SHALL resolve to `custom` when a non-blank legacy title exists and to `theme` otherwise. Theme mode MAY have no visible default title for a minimal theme. These resolutions MUST NOT rewrite stored presets merely because they were loaded or published unchanged.
+#### Scenario: Leaderboard fields
+- **WHEN** a preset supplies leaderboard settings
+- **THEN** `surfaces.leaderboard.sizing_mode` SHALL be `auto` or `fixed` when present.
+- **AND** `surfaces.leaderboard.font_size_px` SHALL be an integer 12–48 when present.
+- **AND** `surfaces.leaderboard.layout` SHALL be `panel` or `chips` when present.
+- **AND** `surfaces.leaderboard.title_mode` SHALL be `theme`, `custom`, or `hidden` when present.
+- **AND** `surfaces.leaderboard.title` SHALL be a string of at most 64 Unicode code points when present and SHALL be non-blank when `title_mode` is `custom`.
+- **AND** `surfaces.leaderboard.show_message_count` SHALL be boolean when present and omitted SHALL default to false.
+- **AND** `surfaces.leaderboard.max_entries` SHALL be an integer 1–20 when present; omitted SHALL default to 5.
+
+#### Scenario: Alert fields
+- **WHEN** a preset supplies alert settings
+- **THEN** `surfaces.alerts.sizing_mode` SHALL be `auto` or `fixed` when present.
+- **AND** `surfaces.alerts.font_size_px` SHALL be an integer 12–48 when present, and `surfaces.alerts.image_size_pct` SHALL be an integer 25–300 when present.
+- **AND** Omitted alerts font SHALL inherit the preset `font_size_px`; omitted alerts image size SHALL default to 100.
+
+#### Scenario: Surface opacity and scope
+- **WHEN** the application resolves surface styles
+- **THEN** `surfaces.chat.panel_opacity`, `surfaces.leaderboard.panel_opacity`, and `surfaces.alerts.panel_opacity` SHALL each be a number from 0 through 1 when present.
+- **AND** Omitted surface opacity SHALL normally inherit shared `style.panel_opacity`.
+- **AND** For a legacy `cockpit_panel`, `cockpit_popups`, or `g_rebels_popups` preset whose shared opacity is zero, omission SHALL preserve that theme's historical glass alpha; any explicit surface opacity, including zero, SHALL win.
+- **AND** Unknown surface keys MAY be ignored.
+- **AND** Chat fields on the preset SHALL remain the chat defaults.
+- **AND** Page opacity MUST remain unsupported.
+
+#### Scenario: Legacy sizing and titles
+- **WHEN** the application loads a preset with omitted modes
+- **THEN** Omitted leaderboard sizing SHALL resolve to `fixed` when a legacy leaderboard-specific `font_size_px` exists and to `auto` otherwise.
+- **AND** Omitted alerts sizing SHALL resolve to `fixed` when a legacy alerts-specific `font_size_px` exists and to `auto` otherwise.
+- **AND** A valid `font_size_px` query override SHALL always select fixed behavior.
+- **AND** Omitted title mode SHALL resolve to `custom` when a non-blank legacy title exists and to `theme` otherwise.
+- **AND** Theme mode MAY have no visible default title for a minimal theme.
+- **AND** These resolutions MUST NOT rewrite stored presets merely because they were loaded or published unchanged.
 
 #### Scenario: New default presentation
 - **WHEN** a preset omits sizing mode, leaderboard font override, title mode, title, message-count visibility, and max entries
@@ -279,7 +317,12 @@ SQLite SHALL store `custom_avatars_enabled` as a boolean, default true. Omitted 
 - **THEN** resolved portraits ignore stored custom files until the flag is enabled again
 
 ### Requirement: Config persists leaderboard visibility policy
-The profile and public config SHALL expose `leaderboard_visibility` with `policy`, `display_seconds`, `cooldown_seconds`, `dirty_interval_seconds`, `show_on_award`, and `show_on_rank_change`. Policy SHALL be `always`, `automatic`, or `on_request`; numeric bounds SHALL follow the leaderboard-visibility capability; trigger fields SHALL be boolean. New configuration files SHALL default to automatic policy, 15-second display, 300-second cooldown, 900-second dirty interval, and both automatic triggers enabled. Loading an older file with no `leaderboard_visibility` object SHALL use `always` to preserve its shipped behavior.
+The profile and public config SHALL expose `leaderboard_visibility` with `policy`, `display_seconds`, `cooldown_seconds`, `dirty_interval_seconds`, `show_on_award`, and `show_on_rank_change`. Policy SHALL be `always`, `automatic`, or `on_request`; numeric bounds SHALL follow the leaderboard-visibility capability; trigger fields SHALL be boolean.
+
+#### Scenario: Leaderboard policy values
+- **WHEN** the application loads visibility settings
+- **THEN** New configuration files SHALL default to automatic policy, 15-second display, 300-second cooldown, 900-second dirty interval, and both automatic triggers enabled.
+- **AND** Loading an older file with no `leaderboard_visibility` object SHALL use `always` to preserve its shipped behavior.
 
 #### Scenario: New installation defaults
 - **WHEN** CommRelay creates a new config file

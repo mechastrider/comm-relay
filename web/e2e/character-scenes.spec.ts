@@ -1165,3 +1165,25 @@ test("live script follows a long Russian scene while transport stays reachable",
   await page.getByRole("button", { name: "Закрыть сцену" }).click();
   await expect(page.getByText("Сцена закрыта")).toBeVisible();
 });
+
+test("Scenes guides the first setup and keeps an empty search recoverable", async ({ page }) => {
+  await page.locator('[data-workspace-nav="scenes"]:visible').click();
+  const pane = page.locator("#workspace-scenes");
+  const search = pane.getByRole("searchbox");
+  await expect(pane.getByText("No episodes yet.")).toBeVisible();
+  await expect(search).toHaveCount(0);
+  await page.locator("#scenes-episodes-tab").press("ArrowRight");
+  await expect(pane.getByText(/On the Episodes tab, select Add episode/)).toBeVisible();
+  await page.locator("#scenes-live-tab").press("ArrowLeft");
+  await pane.getByRole("button", { name: "Add episode" }).click();
+  await pane.getByRole("button", { name: "Save changes" }).click();
+  await expect(pane.getByText("Saved", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#scenes-live-tab").click();
+  await expect(pane.getByText(/open an existing episode and select Add scene/)).toBeInViewport();
+  await pane.locator(".pult-back").click();
+  await search.fill("missing");
+  await expect(pane.locator(".scene-branch")).toHaveCount(0);
+  await search.fill("");
+  await expect(pane.locator(".scene-branch")).toBeInViewport();
+});

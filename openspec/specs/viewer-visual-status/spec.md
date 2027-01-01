@@ -15,7 +15,15 @@ Chat presets SHALL support independently persisted `show_level_badges` and `show
 - **AND** saving false and reloading MUST keep that particular visual disabled without changing the others
 
 ### Requirement: Bounded ammunition display
-Chat SHALL display independent like and buff magazines in a right-aligned header group with the level emblem; viewer identity stays on the left and message text spans the full content width below. Capacities 1 through 8 SHALL use filled available cartridges and outlined spent cartridges. Larger capacities SHALL use one fixed magazine icon and exact remaining/total text, including 100. Empty stocks SHALL remain visible with zero. Capacity zero SHALL omit that action on stream. Audience viewer detail SHALL show exact counts and label unavailable actions. Unknown state MUST NOT be represented as full capacity.
+Chat SHALL display independent like and buff magazines in a right-aligned header group with the level emblem; viewer identity stays on the left and message text spans the full content width below. Capacities 1 through 8 SHALL use filled available cartridges and outlined spent cartridges.
+
+#### Scenario: Ammunition rendering
+- **WHEN** the client displays remaining ammunition
+- **THEN** Larger capacities SHALL use one fixed magazine icon and exact remaining/total text, including 100.
+- **AND** Empty stocks SHALL remain visible with zero.
+- **AND** Capacity zero SHALL omit that action on stream.
+- **AND** Audience viewer detail SHALL show exact counts and label unavailable actions.
+- **AND** Unknown state MUST NOT be represented as full capacity.
 
 #### Scenario: Large capacity remains compact
 - **WHEN** a viewer has 73 remaining like uses from a capacity of 100
@@ -26,7 +34,12 @@ Chat SHALL display independent like and buff magazines in a right-aligned header
 - **THEN** its remaining stock is unchanged and existing rejection presentation is preserved
 
 ### Requirement: Shared level emblems
-Chat, leaderboard and Audience detail SHALL use the same built-in SVG emblem for a level. Emblems MUST remain distinguishable by shape without relying on color, have accessible localized text, and preserve nickname and message readability in every theme. The level editor SHALL offer a finite built-in emblem selector. Existing starter levels SHALL receive one, two and three chevrons, star and laureled star respectively; custom levels SHALL receive a neutral shield. Renaming a level MUST NOT change its emblem.
+Chat, leaderboard and Audience detail SHALL use the same built-in SVG emblem for a level. Emblems MUST remain distinguishable by shape without relying on color, have accessible localized text, and preserve nickname and message readability in every theme. The level editor SHALL offer a finite built-in emblem selector.
+
+#### Scenario: Emblem rendering
+- **WHEN** a surface displays a viewer level
+- **THEN** Existing starter levels SHALL receive one, two and three chevrons, star and laureled star respectively; custom levels SHALL receive a neutral shield.
+- **AND** Renaming a level MUST NOT change its emblem.
 
 #### Scenario: Custom level rename
 - **WHEN** an operator renames a level with a selected star emblem
@@ -38,7 +51,13 @@ Chat, leaderboard and Audience detail SHALL use the same built-in SVG emblem for
 - **AND** absent feedback MUST NOT reserve an empty row; present feedback MAY increase card height but MUST NOT change text width or its offset within the card
 
 ### Requirement: Authoritative bounded snapshots
-The server SHALL expose a read-only bounded status lookup for up to 100 platform/user-id pairs, returning their canonical viewer, current level and session id and remaining/capacity values. No lookup SHALL grant XP or create identities. Remaining uses SHALL reuse committed social-use accounting. Clients SHALL refresh after messages and command outcomes, on restoration/reconnect, and at least every five seconds while displaying known identities. Repeated identities MUST share state. Sample preview surfaces MUST use synthetic data without live status lookup.
+The server SHALL expose a read-only bounded status lookup for up to 100 platform/user-id pairs, returning their canonical viewer, current level and session id and remaining/capacity values. No lookup SHALL grant XP or create identities. Remaining uses SHALL reuse committed social-use accounting.
+
+#### Scenario: Snapshot contents
+- **WHEN** the system prepares visual status
+- **THEN** Clients SHALL refresh after messages and command outcomes, on restoration/reconnect, and at least every five seconds while displaying known identities.
+- **AND** Repeated identities MUST share state.
+- **AND** Sample preview surfaces MUST use synthetic data without live status lookup.
 
 #### Scenario: Session reset and level edit
 - **WHEN** a new stream starts or level quotas change
@@ -54,9 +73,16 @@ The server SHALL expose a read-only bounded status lookup for up to 100 platform
 - **THEN** restored messages show the shared canonical viewer's current remaining uses
 
 ### Requirement: Snapshot and emblem API compatibility
-`POST /api/viewers/status` SHALL accept `identities`, an array of at most 100 objects with `platform` and `user_id`. It SHALL return a no-store `statuses` array containing known visible identities with `viewer_id`, `session_id`, `level`, `like` and `buff`; each action contains integer `remaining` and `capacity`. Unknown identities SHALL be omitted. Malformed requests SHALL return 400; unavailable storage SHALL return 503 and read failures SHALL return 500. Viewer detail SHALL include `visual_status` when readable.
+`POST /api/viewers/status` SHALL accept `identities`, an array of at most 100 objects with `platform` and `user_id`. It SHALL return a no-store `statuses` array containing known visible identities with `viewer_id`, `session_id`, `level`, `like` and `buff`; each action contains integer `remaining` and `capacity`. Unknown identities SHALL be omitted.
 
-Level responses SHALL include `emblem`. Supported ids SHALL be `shield`, `chevron_1`, `chevron_2`, `chevron_3`, `star`, and `laurel`. Creation without an emblem SHALL use `shield`; update without an emblem SHALL preserve the stored value. Successful level mutations SHALL broadcast `viewer_status_changed`, prompting chat and leaderboard snapshots to refresh without creating progression rewards.
+#### Scenario: Status compatibility
+- **WHEN** a client reads visual status or emblems
+- **THEN** Malformed requests SHALL return 400; unavailable storage SHALL return 503 and read failures SHALL return 500.
+- **AND** Viewer detail SHALL include `visual_status` when readable.
+- **AND** Level responses SHALL include `emblem`.
+- **AND** Supported ids SHALL be `shield`, `chevron_1`, `chevron_2`, `chevron_3`, `star`, and `laurel`.
+- **AND** Creation without an emblem SHALL use `shield`; update without an emblem SHALL preserve the stored value.
+- **AND** Successful level mutations SHALL broadcast `viewer_status_changed`, prompting chat and leaderboard snapshots to refresh without creating progression rewards.
 
 #### Scenario: Older level editor
 - **WHEN** an older client updates a level without an emblem field

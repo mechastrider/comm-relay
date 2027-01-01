@@ -7,7 +7,17 @@ Lets the operator define chat commands that the server matches on ingested lines
 ## Requirements
 
 ### Requirement: Operator can manage a command catalog
-The system SHALL persist chat commands in local SQLite. Each command SHALL have a unique trigger slug, optional unique aliases, enabled flag, per-viewer cooldown seconds, and `action` of `alert`, `show_leaderboard`, `like`, `buff`, `effect_snow`, `effect_frost`, or `effect_fireworks`. Alert commands SHALL retain the current required splash template, sound, duration, optional media, volume, layout, image-fit, and image-size fields. Show-leaderboard commands SHALL require no splash presentation and SHALL use global leaderboard display duration. Like commands SHALL require `award_id` of an existing award type. Buff commands SHALL require positive integer `points` and MUST NOT require splash presentation. `GET /api/commands` and existing POST-action mutations SHALL expose and accept `action` and `aliases`; omitted action SHALL mean `alert` for backward compatibility; omitted aliases SHALL mean none. Empty media fields SHALL continue to clear alert assets. The operator MUST be able to delete any command.
+The system SHALL persist chat commands in local SQLite. Each command SHALL have a unique trigger slug, optional unique aliases, enabled flag, per-viewer cooldown seconds, and `action` of `alert`, `show_leaderboard`, `like`, `buff`, `effect_snow`, `effect_frost`, or `effect_fireworks`.
+
+#### Scenario: Catalog operations
+- **WHEN** the operator manages chat commands
+- **THEN** Alert commands SHALL retain the current required splash template, sound, duration, optional media, volume, layout, image-fit, and image-size fields.
+- **AND** Show-leaderboard commands SHALL require no splash presentation and SHALL use global leaderboard display duration.
+- **AND** Like commands SHALL require `award_id` of an existing award type.
+- **AND** Buff commands SHALL require positive integer `points` and MUST NOT require splash presentation.
+- **AND** `GET /api/commands` and existing POST-action mutations SHALL expose and accept `action` and `aliases`; omitted action SHALL mean `alert` for backward compatibility; omitted aliases SHALL mean none.
+- **AND** Empty media fields SHALL continue to clear alert assets.
+- **AND** The operator MUST be able to delete any command.
 
 #### Scenario: Existing alert command
 - **WHEN** an existing command row is read after upgrade
@@ -65,7 +75,13 @@ Commands with `action` `like` or `buff` SHALL match a leading bang trigger (cano
 - **THEN** `command_outcome.trigger` is `like` if the canonical trigger length is at least 4 and the unique-typo rule otherwise matches
 
 ### Requirement: Commands may declare unique aliases
-Each command MAY persist zero or more additional trigger slugs (`aliases`) besides its canonical `trigger`. Every alias SHALL use the same slug rules as `trigger` (`[a-z0-9_]{1,32}`, no `!`, no whitespace). The system MUST reject a save when any alias equals that command's canonical trigger, duplicates another alias on the same command, or collides with any other command's trigger or alias, enabled or disabled. Omitted `aliases` on create or update SHALL mean an empty list. At most 16 aliases SHALL be stored per command.
+Each command MAY persist zero or more additional trigger slugs (`aliases`) besides its canonical `trigger`. Every alias SHALL use the same slug rules as `trigger` (`[a-z0-9_]{1,32}`, no `!`, no whitespace).
+
+#### Scenario: Alias constraints
+- **WHEN** the operator defines alternate triggers
+- **THEN** The system MUST reject a save when any alias equals that command's canonical trigger, duplicates another alias on the same command, or collides with any other command's trigger or alias, enabled or disabled.
+- **AND** Omitted `aliases` on create or update SHALL mean an empty list.
+- **AND** At most 16 aliases SHALL be stored per command.
 
 #### Scenario: Alias saved
 - **WHEN** the operator saves enabled command `heat` with aliases `["heate"]`
@@ -99,7 +115,13 @@ Each command MAY persist zero or more additional trigger slugs (`aliases`) besid
 - **THEN** the request fails with HTTP 400 and a field error on `image_asset`
 
 ### Requirement: Locale-aware one-time starter commands
-On first initialization of a new local database, the system SHALL insert enabled deletable starter commands `gg` and `hi` with cooldown 30 seconds, default splash templates using `{viewer}`, and a built-in tone. Splash text SHALL match the operator's configured `admin.time_locale` at initialization time (`ru-RU` or `en-GB`). Command ids and triggers MUST remain `gg` and `hi` in every locale. After initialization completes, the catalog MUST be treated as ordinary user-owned data: changing `admin.time_locale`, editing rows, deleting seeds, or leaving an empty catalog MUST NOT cause automatic translation, restoration, or re-insertion. Existing databases that already contained starter commands before this behavior shipped MUST be adopted without modifying any command fields.
+On first initialization of a new local database, the system SHALL insert enabled deletable starter commands `gg` and `hi` with cooldown 30 seconds, default splash templates using `{viewer}`, and a built-in tone. Splash text SHALL match the operator's configured `admin.time_locale` at initialization time (`ru-RU` or `en-GB`).
+
+#### Scenario: Starter command ownership
+- **WHEN** the application initializes the command catalog
+- **THEN** Command ids and triggers MUST remain `gg` and `hi` in every locale.
+- **AND** After initialization completes, the catalog MUST be treated as ordinary user-owned data: changing `admin.time_locale`, editing rows, deleting seeds, or leaving an empty catalog MUST NOT cause automatic translation, restoration, or re-insertion.
+- **AND** Existing databases that already contained starter commands before this behavior shipped MUST be adopted without modifying any command fields.
 
 #### Scenario: Fresh Russian database
 - **WHEN** CommRelay opens a new database while `admin.time_locale` is `ru-RU`
@@ -176,7 +198,13 @@ An enabled command SHALL match a whole-line bang token that equals its canonical
 - **THEN** the line remains ordinary chat and no command outcome is published
 
 ### Requirement: Unique one-edit typo may match a long canonical trigger
-After exact trigger and alias lookup fails, the matcher MAY treat a whole-line bang token (no spaces) as a match when Damerau-Levenshtein distance to the candidate set is ≤ 1, the command is enabled, its canonical trigger is at least 4 characters, and exactly one command wins. The candidate set for a command SHALL be its canonical trigger plus its aliases. Seeded short triggers (`gg`, `hi`) MUST NOT win a typo match. If two distinct commands are at distance ≤ 1, or the typed token has extra words, the line MUST remain ordinary chat. Fuzzy matches MUST apply the same canonical cooldown, `is_command`, interaction event, and `command_outcome` rules as an exact match.
+After exact trigger and alias lookup fails, the matcher MAY treat a whole-line bang token (no spaces) as a match when Damerau-Levenshtein distance to the candidate set is ≤ 1, the command is enabled, its canonical trigger is at least 4 characters, and exactly one command wins. The candidate set for a command SHALL be its canonical trigger plus its aliases.
+
+#### Scenario: Typo candidates
+- **WHEN** an incoming message qualifies for typo matching
+- **THEN** Seeded short triggers (`gg`, `hi`) MUST NOT win a typo match.
+- **AND** If two distinct commands are at distance ≤ 1, or the typed token has extra words, the line MUST remain ordinary chat.
+- **AND** Fuzzy matches MUST apply the same canonical cooldown, `is_command`, interaction event, and `command_outcome` rules as an exact match.
 
 #### Scenario: Unique typo fires
 - **WHEN** enabled command `heat` has no alias `heate`, no other enabled command is at distance 1, and a viewer sends `!heate`
@@ -237,7 +265,14 @@ Firing `alert` or `show_leaderboard` MUST NOT increment or decrement `xp`. Firin
 - **THEN** the chat overlay shows the line and the alert overlay still shows the splash
 
 ### Requirement: Matched commands publish a fired or cooldown outcome
-After an enabled command matches with a stable identity, the server SHALL decide exactly one outcome: `fired`, `cooldown`, or `rejected` (social actions only, per `viewer-social-commands`). Unknown, disabled, extra-word (non-social), or non-bang lines MUST remain ordinary chat and MUST NOT receive an outcome. The server MUST NOT reply on a streaming platform. A `fired` outcome SHALL still enqueue the alert or request leaderboard visibility as today, or apply social effects per `viewer-social-commands`. A `cooldown` outcome MUST NOT enqueue an alert, MUST NOT request leaderboard visibility, MUST NOT write an interaction event, and MUST NOT reply on a streaming platform. Empty-identity skips MUST keep current diagnostics and MUST NOT produce viewer-facing overlay feedback.
+After an enabled command matches with a stable identity, the server SHALL decide exactly one outcome: `fired`, `cooldown`, or `rejected` (social actions only, per `viewer-social-commands`). Unknown, disabled, extra-word (non-social), or non-bang lines MUST remain ordinary chat and MUST NOT receive an outcome.
+
+#### Scenario: Command feedback delivery
+- **WHEN** a command matches an incoming message
+- **THEN** The server MUST NOT reply on a streaming platform.
+- **AND** A `fired` outcome SHALL still enqueue the alert or request leaderboard visibility as today, or apply social effects per `viewer-social-commands`.
+- **AND** A `cooldown` outcome MUST NOT enqueue an alert, MUST NOT request leaderboard visibility, MUST NOT write an interaction event, and MUST NOT reply on a streaming platform.
+- **AND** Empty-identity skips MUST keep current diagnostics and MUST NOT produce viewer-facing overlay feedback.
 
 #### Scenario: First bang fires
 - **WHEN** a viewer with a stable identity sends `!gg` outside cooldown

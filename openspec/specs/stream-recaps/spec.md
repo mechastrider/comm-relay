@@ -6,7 +6,12 @@ Define manual, durable end-of-stream recap snapshots and bounded session history
 ## Requirements
 
 ### Requirement: Recap capture is manual, immutable, and session-safe
-The system SHALL create at most one recap snapshot for the currently open stream session when the operator confirms Show recap. The request MUST identify the expected current `session_id`; a stale or non-current id MUST fail without capturing or showing anything. Capture and snapshot persistence MUST be atomic. Repeating Show for that session SHALL reuse the stored snapshot. Capturing, showing, hiding, or re-showing a recap MUST NOT end the session, create a session, reset counters, or alter XP, achievements, awards, commands, contracts, or leaderboard visibility.
+The system SHALL create at most one recap snapshot for the currently open stream session when the operator confirms Show recap. The request MUST identify the expected current `session_id`; a stale or non-current id MUST fail without capturing or showing anything. Capture and snapshot persistence MUST be atomic.
+
+#### Scenario: Snapshot capture
+- **WHEN** the operator captures a session recap
+- **THEN** Repeating Show for that session SHALL reuse the stored snapshot.
+- **AND** Capturing, showing, hiding, or re-showing a recap MUST NOT end the session, create a session, reset counters, or alter XP, achievements, awards, commands, contracts, or leaderboard visibility.
 
 #### Scenario: First confirmed show
 - **WHEN** the operator confirms Show recap for the open session and no snapshot exists
@@ -22,7 +27,15 @@ The system SHALL create at most one recap snapshot for the currently open stream
 - **THEN** capture fails with a conflict and no recap becomes visible
 
 ### Requirement: Snapshot content is bounded and public-safe
-A recap snapshot SHALL contain a format version, snapshot id, session id, session `started_at`, `captured_at`, total participating viewers, total messages, total session XP, at most five leaderboard rows, and at most six achievement groups. Leaderboard rows SHALL use the final session ordering and include rank, snapshotted display name, optional resolved portrait URL, session XP, message count, and optional current title. Viewers excluded from leaderboards MUST be omitted from ranking rows. Achievement groups SHALL contain only non-backfilled unlocks attributed to that session whose current definition permits announcement and whose viewer has not disabled progression announcements; unlocked secret achievements MAY appear. Repeated occurrences of the same achievement revision for one viewer SHALL be grouped with their count, and groups SHALL be selected by latest unlock time descending. Global live progression-alert toggles MUST NOT suppress an explicitly requested recap.
+A recap snapshot SHALL contain a format version, snapshot id, session id, session `started_at`, `captured_at`, total participating viewers, total messages, total session XP, at most five leaderboard rows, and at most six achievement groups.
+
+#### Scenario: Public snapshot fields
+- **WHEN** the system assembles a recap snapshot
+- **THEN** Leaderboard rows SHALL use the final session ordering and include rank, snapshotted display name, optional resolved portrait URL, session XP, message count, and optional current title.
+- **AND** Viewers excluded from leaderboards MUST be omitted from ranking rows.
+- **AND** Achievement groups SHALL contain only non-backfilled unlocks attributed to that session whose current definition permits announcement and whose viewer has not disabled progression announcements; unlocked secret achievements MAY appear.
+- **AND** Repeated occurrences of the same achievement revision for one viewer SHALL be grouped with their count, and groups SHALL be selected by latest unlock time descending.
+- **AND** Global live progression-alert toggles MUST NOT suppress an explicitly requested recap.
 
 #### Scenario: Busy session is bounded
 - **WHEN** a session has twelve ranked viewers and ten eligible achievement groups
@@ -53,7 +66,13 @@ The server SHALL maintain one runtime recap visibility state: hidden, or visible
 - **AND** any previously stored session snapshot remains in history
 
 ### Requirement: Session history is durable and bounded per response
-The system SHALL retain existing stream-session rows, per-viewer session aggregates, attributed interactions, attributed achievement unlocks, and recap snapshots in local SQLite. It SHALL expose cursor-paginated session summaries ordered newest first and a detail for one session. A summary SHALL identify whether the session is current and whether it has a recap. A detail SHALL provide aggregate totals, the same bounded public-safe leaderboard and achievement grouping used for capture, and the stored recap when present. The system MUST NOT reconstruct or expose full chat text.
+The system SHALL retain existing stream-session rows, per-viewer session aggregates, attributed interactions, attributed achievement unlocks, and recap snapshots in local SQLite. It SHALL expose cursor-paginated session summaries ordered newest first and a detail for one session.
+
+#### Scenario: Session history paging
+- **WHEN** a client retrieves a session history page
+- **THEN** A summary SHALL identify whether the session is current and whether it has a recap.
+- **AND** A detail SHALL provide aggregate totals, the same bounded public-safe leaderboard and achievement grouping used for capture, and the stored recap when present.
+- **AND** The system MUST NOT reconstruct or expose full chat text.
 
 #### Scenario: Historical session without recap
 - **WHEN** the operator opens a completed session that predates recap capture
@@ -64,7 +83,13 @@ The system SHALL retain existing stream-session rows, per-viewer session aggrega
 - **THEN** the response contains no more than that limit and provides an opaque cursor for the next page
 
 ### Requirement: All-time recap is live status, not a capture
-The system SHALL compute a bounded all-time presentation from current canonical viewer aggregates without writing `stream_recaps`. Unique `viewer_count` SHALL be the number of non-hidden canonical viewers with all-time `message_count` greater than 0. `message_count` and `xp` totals SHALL be the sums of those all-time fields over non-hidden canonical viewers. Ranking SHALL contain at most five rows using the same eligibility, ordering, portraits, and optional titles as `GET /api/leaderboard` with `period` `all`. The all-time presentation MUST omit achievement groups. Showing, switching to, or hiding all-time MUST NOT create, replace, or delete a session snapshot and MUST NOT start, end, or reset a session.
+The system SHALL compute a bounded all-time presentation from current canonical viewer aggregates without writing `stream_recaps`. Unique `viewer_count` SHALL be the number of non-hidden canonical viewers with all-time `message_count` greater than 0. `message_count` and `xp` totals SHALL be the sums of those all-time fields over non-hidden canonical viewers.
+
+#### Scenario: All-time totals
+- **WHEN** the operator requests an all-time recap
+- **THEN** Ranking SHALL contain at most five rows using the same eligibility, ordering, portraits, and optional titles as `GET /api/leaderboard` with `period` `all`.
+- **AND** The all-time presentation MUST omit achievement groups.
+- **AND** Showing, switching to, or hiding all-time MUST NOT create, replace, or delete a session snapshot and MUST NOT start, end, or reset a session.
 
 #### Scenario: Show all-time without a session snapshot
 - **WHEN** the current session has no stored recap and the operator shows the all-time window
@@ -82,7 +107,13 @@ The system SHALL compute a bounded all-time presentation from current canonical 
 - **AND** totals still include the first viewer's XP
 
 ### Requirement: Recap presentation has one visible window
-Runtime recap state SHALL be hidden, or visible with exactly one window: `session` or `all`. Session window SHALL reuse the stored current-session snapshot and existing capture rules. All-time window SHALL use the last computed all-time presentation until the operator hides, switches, shows all-time again, or starts a new stream. Showing all-time again SHALL recompute from current aggregates. Process restart SHALL start hidden. New stream SHALL hide whichever window is visible without deleting stored snapshots.
+Runtime recap state SHALL be hidden, or visible with exactly one window: `session` or `all`. Session window SHALL reuse the stored current-session snapshot and existing capture rules. All-time window SHALL use the last computed all-time presentation until the operator hides, switches, shows all-time again, or starts a new stream.
+
+#### Scenario: Presentation transitions
+- **WHEN** the operator changes the visible recap
+- **THEN** Showing all-time again SHALL recompute from current aggregates.
+- **AND** Process restart SHALL start hidden.
+- **AND** New stream SHALL hide whichever window is visible without deleting stored snapshots.
 
 #### Scenario: Reshow all-time refreshes status
 - **WHEN** all-time is visible and later awards increase all-time XP and the operator shows all-time again

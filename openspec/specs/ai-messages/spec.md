@@ -19,7 +19,7 @@ For viewer speech through !say the system SHALL correct spelling and punctuation
 - **THEN** the job fails without synthesis or publication rather than substituting an unrelated asset
 
 ### Requirement: Three-way moderation checks original and prepared content
-The system SHALL reject obscene profanity (including disguised forms) and insults of real people in original or prepared text. Game-character banter without profanity SHALL be permitted. The moderation result SHALL be allow, reject or review, with a concise reason for rejection or review. Review SHALL indicate semantic uncertainty. Reject SHALL dominate review, which SHALL dominate allow. Technical errors MUST fail closed and MUST NOT be treated as approval.
+The system SHALL reject obscene profanity (including disguised forms) and insults of real people in original or prepared text. Game-character banter without profanity SHALL be permitted. The moderation result SHALL be allow, reject or review, with a concise reason for rejection or review. Review SHALL indicate model-reported semantic uncertainty. Reject SHALL dominate review, which SHALL dominate allow. Technical errors MUST fail closed and MUST NOT be treated as approval.
 
 #### Scenario: Forbidden original
 - **WHEN** a viewer includes profanity that could be removed by rewriting
@@ -28,6 +28,7 @@ The system SHALL reject obscene profanity (including disguised forms) and insult
 #### Scenario: Ambiguous target
 - **WHEN** no check rejects but a check cannot determine whether an insult targets a real person
 - **THEN** the exact prepared result enters operator review without synthesis and without blocking other jobs
+- **AND** an uncalibrated confidence threshold alone MUST NOT trigger review
 
 #### Scenario: Unsafe prepared output
 - **WHEN** preparation or optional verification detects forbidden content or changed meaning

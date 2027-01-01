@@ -21,8 +21,14 @@ Every dock action SHALL be accessible through normal app navigation with OBS clo
 - **WHEN** an operator uses either the dock or the app
 - **THEN** the other surface reflects the resulting state without a page reload
 
+#### Scenario: Prepare the first scene
+- **WHEN** the operator opens Scenes without any episodes
+- **THEN** the tree omits search and the editor explains how to add scenes without duplicating the list message
+- **AND** Live points to Episodes and distinguishes creating the first episode from adding a scene to an existing one
+- **AND** when episodes exist, search remains available even if the current filter matches nothing
+
 #### Scenario: Follow the script from the app
-- **WHEN** an operator opens Scenes → Live with at least 660 CSS pixels of workspace width
+- **WHEN** an operator opens Scenes → Live with saved episodes and at least 660 CSS pixels of workspace width
 - **THEN** a resizable episode tree shows search, scene readiness and the active scene beside the live controls
 - **AND** before launch the operator can review the description, cast and ordered script
 - **AND** during playback the current cue, next cue, script position and progress follow the active scene while transport remains reachable
