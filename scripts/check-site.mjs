@@ -20,6 +20,39 @@ async function verifyDemos(page, reduced) {
   await track.click();
   assert.equal(await page.locator(".playing").count(), 0);
 
+  const cue = page.locator("#cue");
+  const repeat = page.locator("#repeat");
+  const count = page.locator(".counter");
+  await page.locator('.pitch a[href="#scenes"]').click();
+  await cue.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#repeat.playing");
+  assert.equal(await count.textContent(), "Шаг 2 / 6");
+  assert.match(await page.locator(".answer:visible").innerText(), /Нора/);
+  await repeat.click();
+  assert.equal(await page.locator(".playing").count(), 0);
+  await repeat.click();
+  await page.waitForSelector("#repeat.playing");
+  await page.locator("#restart").click();
+  assert.equal(await count.textContent(), "Шаг 1 / 6");
+  assert.ok(await cue.evaluate(el => document.activeElement === el));
+  for (let step = 2; step <= 6; step++) {
+    await cue.click();
+    assert.equal(await count.textContent(), "Шаг " + step + " / 6");
+    assert.equal(await page.locator(".dialogue li:visible").count(), 1);
+    assert.equal(await page.locator(".answer:visible").count(), step % 2 ? 0 : 1);
+    assert.equal(await page.locator(".playing").count(), step % 2 ? 0 : 1);
+    assert.ok(await cue.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    if (step % 2 === 0) {
+      await page.waitForFunction(() => currentAudio?.currentTime > 0);
+      assert.equal(await page.evaluate(() => currentAudio.clip), ["nora", "engine", "farad"][step / 2 - 1]);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
+  }
+  await cue.click();
+  assert.ok(await page.locator("#voice-title").evaluate(el => document.activeElement === el));
+  assert.equal(await page.locator(".playing").count(), 0);
+
   const effect = page.locator("#launch");
   await effect.click();
   if (reduced) {
@@ -33,9 +66,8 @@ async function verifyDemos(page, reduced) {
   }
   for (const clip of ["bolts", "engine"]) {
     const control = page.locator(`[data-listen="${clip}"]`);
-    const response = page.waitForResponse(r => r.url().endsWith("/" + clip + ".mp3") && r.ok());
     await control.click();
-    await response;
+    await page.waitForSelector('[data-listen="' + clip + '"].playing');
     assert.equal(await page.locator(".playing").count(), 1);
   }
   await page.waitForFunction(() => !document.querySelector(".playing"));
@@ -98,7 +130,7 @@ try {
         const rect = node.getBoundingClientRect();
         return scrollY + rect.top + rect.height / 2 - innerHeight / 2;
       }));
-      assert.equal(offsets.length, 4);
+      assert.equal(offsets.length, 2);
       for (const y of [...offsets, ...offsets.toReversed()]) {
         await page.evaluate(async y => {
           scrollTo({top:y, behavior:"instant"});
@@ -121,11 +153,13 @@ try {
         } else assert.deepEqual(states, offsets.map(() => true));
       }
       const chatImage = page.locator("#chat img");
+      await chatImage.scrollIntoViewIfNeeded();
       await chatImage.evaluate(image => image.decode());
       assert.equal(await chatImage.evaluate(image => image.currentSrc.endsWith("/message.webp")), width <= 640);
       assert.equal(await page.locator("#chat a").getAttribute("href"), "./assets/live.webp");
       for (const image of await page.locator("img").all()) {
-        await image.scrollIntoViewIfNeeded();
+        if (await image.isVisible()) await image.scrollIntoViewIfNeeded();
+        else await image.evaluate(el => { el.loading = "eager"; });
         await image.evaluate(el => el.decode());
       }
       if (width === 390 || (width === 1440 && pinned)) {
@@ -138,7 +172,8 @@ try {
   }
   const fallback = await browser.newPage({ javaScriptEnabled: false });
   await fallback.goto(url.href);
-  assert.equal(await fallback.locator(".story-frame:visible").count(), 4);
+  assert.equal(await fallback.locator(".story-frame:visible").count(), 2);
+  assert.equal(await fallback.locator(".dialogue .answer:visible").count(), 3);
   assert.equal(await fallback.locator("button:visible").count(), 0);
   assert.ok(await fallback.locator(".hero .button").isVisible());
   await fallback.close();

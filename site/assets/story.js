@@ -80,7 +80,7 @@ if ("IntersectionObserver" in window) {
   document.querySelectorAll(".intro, .tagline, .feature, .tool, .setup ol").forEach(el => observer.observe(el));
 }
 
-// Both hero controls operate the same recording. No audio is fetched before a click.
+// All demos share one player. No audio is fetched before a click.
 const switches = document.querySelector(".switcher");
 const portraits = document.querySelectorAll(".art img");
 const transmissions = document.querySelectorAll(".transmission");
@@ -93,16 +93,20 @@ let currentAudio = null;
 function updateControls() {
   for (const control of controls) {
     const clip = control.dataset.listen || selected.audio;
-    const playing = currentAudio?.clip === clip;
+    const playing = currentAudio?.clip === clip && !currentAudio.scene;
     control.classList.toggle("playing", playing);
     control.querySelector("use").setAttribute("href", playing ? "#stop" : "#play");
     const action = playing ? "Остановить" : "Послушать";
     if (control === track) {
       control.setAttribute("aria-label", action + " " + selected.speaker);
     } else {
-      control.querySelector("span").textContent = action + (control.dataset.listen ? " Фарада" : " пример");
+      control.querySelector("span").textContent = action + " Фарада";
     }
   }
+  const inScene = Boolean(currentAudio?.scene);
+  repeat.classList.toggle("playing", inScene);
+  repeat.querySelector("use").setAttribute("href", inScene ? "#stop" : "#play");
+  repeat.querySelector("span").textContent = inScene ? "Остановить" : "Повторить ответ";
   track.dataset.voice = selected.audio;
   track.style.setProperty("--progress", "0%");
   time.textContent = selected.duration;
@@ -114,22 +118,27 @@ function stopAudio() {
   updateControls();
 }
 
-async function listen(control) {
+function listen(control) {
   const clip = control.dataset.listen || selected.audio;
-  const stopping = currentAudio?.clip === clip;
+  const stopping = currentAudio?.clip === clip && !currentAudio.scene;
   stopAudio();
   if (stopping) return;
   const error = control.dataset.listen ? control.nextElementSibling : document.querySelector(".demo .error");
+  playRecording(clip, error);
+}
+
+async function playRecording(clip, error, scene = false) {
   error.textContent = "";
   const audio = new Audio("./assets/" + clip + ".mp3");
   audio.clip = clip;
+  audio.scene = scene;
   currentAudio = audio;
   updateControls();
   audio.onended = () => {
     if (audio === currentAudio) stopAudio();
   };
   audio.ontimeupdate = () => {
-    if (audio === currentAudio && clip === selected.audio && audio.duration) {
+    if (audio === currentAudio && !scene && clip === selected.audio && audio.duration) {
       track.style.setProperty("--progress", (100 * audio.currentTime / audio.duration) + "%");
     }
   };
@@ -164,6 +173,65 @@ switches.querySelectorAll("button").forEach((button, index) => {
     });
   });
 });
+// Each turn waits for the visitor. The complete script stays readable without JS.
+const episode = document.querySelector(".episode");
+const turns = [...episode.querySelectorAll(".dialogue li")];
+const counter = episode.querySelector(".counter");
+const cue = document.querySelector("#cue");
+const repeat = document.querySelector("#repeat");
+const restart = document.querySelector("#restart");
+const sceneError = episode.querySelector(".error");
+let turn = 0;
+let answered = false;
+
+function renderCue() {
+  turns.forEach((item, index) => {
+    item.hidden = index !== turn;
+    item.querySelector(".answer").hidden = !answered;
+  });
+  const step = turn * 2 + (answered ? 2 : 1);
+  counter.textContent = "Шаг " + step + " / " + turns.length * 2;
+  repeat.hidden = !answered;
+  restart.hidden = step === 1;
+  cue.textContent = answered
+    ? (turn === turns.length - 1 ? "К обсуждению ↓" : "Дальше →")
+    : (turn === 0 ? "Запустить сцену" : "Продолжить");
+  sceneError.textContent = "";
+}
+
+function playAnswer() {
+  playRecording(turns[turn].dataset.clip, sceneError, true);
+}
+
+cue.addEventListener("click", () => {
+  stopAudio();
+  if (answered && turn === turns.length - 1) {
+    document.querySelector("#voice-title").focus({ preventScroll: true });
+    document.querySelector("#voice").scrollIntoView();
+    return;
+  }
+  if (answered) turn++;
+  answered = !answered;
+  renderCue();
+  if (answered) playAnswer();
+  // On small screens the new response can push the controls below the fold.
+  episode.querySelector(".transport").scrollIntoView({ block: "nearest", behavior: "instant" });
+});
+repeat.addEventListener("click", () => {
+  const stopping = currentAudio?.scene;
+  stopAudio();
+  if (!stopping) playAnswer();
+});
+restart.addEventListener("click", () => {
+  stopAudio();
+  turn = 0;
+  answered = false;
+  renderCue();
+  cue.focus();
+});
+counter.hidden = false;
+episode.querySelector(".transport").hidden = false;
+renderCue();
 updateControls();
 addEventListener("pagehide", stopAudio);
 
