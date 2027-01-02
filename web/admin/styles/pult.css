@@ -327,6 +327,10 @@
   overflow: auto;
   container-type: inline-size;
 }
+.pult-split .pult-list {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
 .pult-detail,
 .pult-page,
 .pult-page .ai-workspace,
@@ -374,6 +378,7 @@
   z-index: 1;
   flex-wrap: wrap;
   padding: var(--pult-gap);
+  padding-inline-end: max(var(--pult-gap), var(--scroll-action-inset));
   background: var(--pult-bar);
 }
 .pult-split input[type="search"] {
@@ -473,6 +478,7 @@
   overflow: auto;
   scrollbar-gutter: stable;
   padding: var(--pult-pad);
+  padding-inline-end: max(var(--pult-pad), var(--scroll-action-inset));
 }
 .pult-page
   :is(

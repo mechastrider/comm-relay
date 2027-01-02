@@ -75,6 +75,7 @@ func (h *MessageHistory) append(msg bus.ChatMessage) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	msg.HistoryArrival = time.Now()
 	h.messages = append(h.messages, msg)
 	if len(h.messages) > h.capacity {
 		h.messages = h.messages[len(h.messages)-h.capacity:]

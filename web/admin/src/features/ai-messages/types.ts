@@ -1,7 +1,16 @@
+export const defaultDecisionsModel = "gpt-6-luna";
+
 export interface AIProvider {
+  speech_mode?: "" | "stream" | "turbo" | "flash";
+  buffer_ms?: number;
+  wait_for_complete?: boolean;
+  decisions_model?: string;
+  disable_decisions_fallback?: boolean;
   preset: string;
   base_url: string;
   model: string;
+  service_tier?: string;
+  reasoning_effort?: string;
   output_mode: string;
   output_format: string;
   timeout_seconds: number;
@@ -15,7 +24,9 @@ export interface AIImage {
   description: string;
 }
 export interface AICharacter {
+  external?: {enabled:boolean;voice_names:string;relationship:string};
   chat_name?: string;
+  chat_address?: { enabled: boolean; names: string[] };
   use_when?: string;
   speech_disabled?: boolean;
   id: string;
@@ -27,7 +38,7 @@ export interface AICharacter {
 }
 export interface KeywordRule {
  id:string; name:string; groups:string[][]; enabled:boolean; instruction:string;
- character_id?:string; image_ids?:string[]; allow_typo:boolean;
+ character_id?:string; image_ids?:string[]; allow_typo:boolean; exact_match?:boolean; priority_over_names?:boolean;
 }
 export interface AIChatContextSettings {
   dialogue_pairs: number;
@@ -38,6 +49,10 @@ export interface AIChatContextSettings {
 }
 export interface DictionaryArticle { id:string; dictionary_id:string; title:string; aliases:string[]; text:string }
 export interface AISettings {
+ moderation?: {profile:string;custom_instructions:string};
+ dialogue?: {disabled:boolean;no_followup:boolean;window_seconds:number;warn_seconds:number};
+  secondary_check?: boolean;
+  external?: {enabled:boolean;name:string;role:string;recent_chat:boolean;hide_question:boolean;cooldown_seconds:number;requests_per_hour:number};
  dictionaries?:{ id:string; name:string; enabled:boolean }[];
  articles?:DictionaryArticle[];
  keyword_rules?:KeywordRule[];
@@ -54,6 +69,9 @@ export interface AISettings {
   characters: AICharacter[];
 }
 export interface AIJob {
+ moderation_profile?:string; moderation_stage?:string;
+ keyword_candidates?: {rule_id:string;name:string;words:string[];approximate:boolean}[];
+  streamer?:boolean;
   platform?: string;
   message_id?: string;
  keyword?:KeywordRule;
@@ -67,6 +85,7 @@ export interface AIJob {
   state: string;
   name: string;
   original_text: string;
+  reason_code?: string;
   reason?: string;
   error_code?: string;
   retryable?: boolean;

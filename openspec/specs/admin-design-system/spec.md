@@ -138,9 +138,12 @@ Collapsed Advanced, preview overflow, and Add to OBS triggers MUST have visible 
 - **AND** the operator can reach every revealed field and return to Publish
 
 ### Requirement: Studio communicates preview and surface state
-The surface selector selected state SHALL combine at least two of background, edge marker, icon treatment, label weight, or explicit mark so it is not color-only. Surface controls SHALL use localized accessible names and SHALL support directional keyboard movement as a group.
+The surface selector selected state SHALL combine at least two of background, edge marker, icon treatment, label weight, or explicit mark so it is not color-only. Surface controls SHALL use localized accessible names and SHALL support directional keyboard movement as a group. The preview SHALL expose loading and failed states outside the iframe.
 
-The preview SHALL expose loading and failed states outside the iframe. Failure SHALL offer Retry without discarding or publishing the draft. Essentials SHALL show a compact copy action instead of requiring the raw URL; All settings SHALL keep the selectable raw and pinned URLs.
+#### Scenario: Preview feedback
+- **WHEN** Studio loads the selected surface
+- **THEN** Failure SHALL offer Retry without discarding or publishing the draft.
+- **AND** Essentials SHALL show a compact copy action instead of requiring the raw URL; All settings SHALL keep the selectable raw and pinned URLs.
 
 #### Scenario: Preview fails and retries
 - **WHEN** the selected surface preview does not load within the client timeout or emits an error
@@ -148,7 +151,12 @@ The preview SHALL expose loading and failed states outside the iframe. Failure S
 - **AND** retry reloads the same surface with the same unpublished draft
 
 ### Requirement: Studio panels share one visual grid
-The surface rail, preview, and inspector SHALL align to the same top edge and SHALL use one spacing rhythm for panel padding, internal section gaps, and control groups. Peer panels MUST use consistent border, radius, and surface treatment so the workspace reads as one editor rather than unrelated cards. On wide screens the inspector MAY grow beyond its base width with a wider preview by default and a user-adjustable boundary. Preview overflow and Advanced SHALL provide clear spacing between adjacent fields and group boundaries.
+The surface rail, preview, and inspector SHALL align to the same top edge and SHALL use one spacing rhythm for panel padding, internal section gaps, and control groups. Peer panels MUST use consistent border, radius, and surface treatment so the workspace reads as one editor rather than unrelated cards.
+
+#### Scenario: Panel alignment
+- **WHEN** Studio arranges the preview and side panels
+- **THEN** On wide screens the inspector MAY grow beyond its base width with a wider preview by default and a user-adjustable boundary.
+- **AND** Preview overflow and Advanced SHALL provide clear spacing between adjacent fields and group boundaries.
 
 #### Scenario: Compare wide panel geometry
 - **WHEN** Studio is viewed at a wide desktop size
@@ -233,7 +241,11 @@ Admin controls SHALL retain readable labels and valid accessible names/roles acr
 - **THEN** their computed small-text contrast is at least 4.5:1
 
 ### Requirement: Admin action geometry is independent of emphasis
-Ordinary admin action buttons SHALL use shared 38 CSS pixel minimum height, 12px text and consistent padding on desktop. Icon-only actions SHALL use the same height and square width. Narrow layouts SHALL provide at least 44px targets. Primary, secondary and destructive emphasis MUST NOT change geometry. Text labels may wrap when constrained rather than clip. Navigation, inline template/duration chips, message-row actions and selectable cards are distinct control types, not priority-based size variants.
+Ordinary admin action buttons SHALL use shared 38 CSS pixel minimum height, 12px text and consistent padding on desktop. Icon-only actions SHALL use the same height and square width. Narrow layouts SHALL provide at least 44px targets. Primary, secondary and destructive emphasis MUST NOT change geometry. Text labels may wrap when constrained rather than clip.
+
+#### Scenario: Action sizing
+- **WHEN** admin actions with different emphasis appear together
+- **THEN** Navigation, inline template/duration chips, message-row actions and selectable cards are distinct control types, not priority-based size variants.
 #### Scenario: Comparable actions across workspaces
 - **WHEN** an operator visits catalogs, progression, settings, live toolbars, Studio or dialogs at desktop width
 - **THEN** ordinary actions share geometry regardless of emphasis or workspace
@@ -316,3 +328,10 @@ Command and award catalogs, progression, reactions, dictionaries, AI history, ap
 - **WHEN** a version or source address is copied from the workspace
 - **THEN** a dismissible localized notice appears without taking focus and expires after four seconds of inactivity
 - **AND** hovering or focusing pauses dismissal, duplicates merge and at most three notices remain visible
+
+### Requirement: Credential help placement
+Provider key help SHALL keep the hover and keyboard tooltip inside the visible scrolling panel whenever it fits on either side of the heading.
+
+#### Scenario: Key near the top of a narrow panel
+- **WHEN** the heading has insufficient space above and enough space below
+- **THEN** the complete tooltip appears below the heading and inline help remains accessible

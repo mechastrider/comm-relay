@@ -4,7 +4,7 @@ import { request } from "../../services/api";
 
 import { ProviderCalls, type ProviderCall } from "./ProviderCalls";
 
-type ChatLine = { author: string; text: string };
+type ChatLine = { platform?:string; author: string; text: string };
 
 interface JobAuditDetail {
   dialogue?: {
@@ -13,6 +13,8 @@ interface JobAuditDetail {
     estimated_tokens?: number;
     omitted: number;
     role: string;
+    streamer_role?:string;
+    relationship?:string;
     stream: string;
     chat?: { quote?: ChatLine; recent?: ChatLine[] };
   };
@@ -96,7 +98,7 @@ export function JobAudit({
               <strong>{t("ai.chatContext.recent")}</strong>
               <ol>
                 {d.chat.recent.map((line, index) => (
-                  <li key={index}>{line.author} · {line.text}</li>
+                  <li key={index}>{line.platform && line.platform+" · "}{line.author} · {line.text}</li>
                 ))}
               </ol>
             </section>
@@ -105,6 +107,8 @@ export function JobAudit({
             <summary>{t("ai.contextSnapshot")}</summary>
             <p>{d.role}</p>
             <p>{d.stream}</p>
+            {d.streamer_role && <p>{t("external.role")} · {d.streamer_role}</p>}
+            {d.relationship && <p>{t("external.relationship")} · {d.relationship}</p>}
           </details>
         </details>
       )}

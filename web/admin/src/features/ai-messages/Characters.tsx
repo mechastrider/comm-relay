@@ -33,6 +33,8 @@ export function Characters() {
   const [created, setCreated] = useState<string | null>(null);
   const selectedID = created ?? mode ?? null;
   const [addressEnabled, setAddressEnabled] = useState<boolean | null>(null);
+  const [aliases, setAliases] = useState<string | null>(null);
+  const [legacy, setLegacy] = useState<Record<string, boolean>>({});
   const [chatName, setChatName] = useState<string | null>(null);
   const [query, setQuery] = useViewState("characters.query", "");
   const [commands, setCommands] = useState<ImageCommand[]>([]);
@@ -51,7 +53,13 @@ export function Characters() {
   const characters = config?.characters ?? [];
   const character = draft ?? characters.find((ch) => ch.id === selectedID);
   const hasCharacter = !!character;
-  const dirty = draft !== null || chatName !== null || addressEnabled !== null;
+  const address = character?.chat_address;
+  const suggestion = character?.label.trim().match(/^[\p{L}][\p{L}\p{M}\p{N}_-]*/u)?.[0] ?? "";
+  const primary = chatName ?? address?.names?.[0] ?? "";
+  const otherNames = aliases ?? address?.names?.slice(1).join(", ") ?? "";
+  const enabled = addressEnabled ?? address?.enabled ?? false;
+  const addressDirty = chatName !== null || aliases !== null || addressEnabled !== null;
+  const dirty = draft !== null || addressDirty || Object.keys(legacy).length > 0;
   useReportSaveStatus(dirty, busy);
   const guard = useDraftGuard(dirty, busy, { save, reset });
   useEffect(() => {
@@ -105,6 +113,8 @@ export function Characters() {
       .join(" · ");
   }
   function reset() {
+    setAliases(null);
+    setLegacy({});
     setChatName(null);
     setAddressEnabled(null);
     setDraft(null);
@@ -136,7 +146,7 @@ export function Characters() {
         if (first.includes("images")) show("images");
         else if (/voice|delivery|speech_disabled/.test(first)) show("voice");
         else if (/description|use_when/.test(first)) show("personality");
-        else if (/label|command|chat_name/.test(first)) show("basics");
+        else if (/label|command|chat_name|chat_address|external/.test(first)) show("basics");
       }
       const messages =
         cause instanceof ApiError ? Object.values(cause.fields) : [];
@@ -157,37 +167,25 @@ export function Characters() {
   async function persist(edited: AICharacter) {
     await runtime.updateConfig((latest) => {
       const current = latest.ai_messages!;
-      const commands = [...(current.commands ?? [])];
-      if (chatName !== null || addressEnabled !== null) {
-        const index = commands.findIndex(
-          (cmd) => cmd.character_id === edited.id,
-        );
-        const trigger = (
-          chatName ??
-          edited.chat_name ??
-          commands[index]?.trigger ??
-          ""
-        ).trim();
-        if (trigger) {
-          const binding = {
-            trigger,
-            character_id: edited.id,
-            enabled: addressEnabled ?? commands[index]?.enabled ?? false,
-          };
-          if (index >= 0) commands[index] = binding;
-          else commands.push(binding);
-        } else if (index >= 0) commands.splice(index, 1);
-      }
+      const commands = (current.commands ?? []).map((cmd) =>
+        cmd.character_id === edited.id && Object.hasOwn(legacy, cmd.trigger)
+          ? { ...cmd, enabled: legacy[cmd.trigger] }
+          : cmd,
+      );
       if (!created && !current.characters.some((ch) => ch.id === edited.id))
         throw new Error(t("characters.noMatches"));
-      const record =
-        chatName === null ? edited : { ...edited, chat_name: chatName.trim() };
+      const names = [primary.trim(), ...otherNames.split(",").map((n) => n.trim()).filter(Boolean)];
+      const record = addressDirty
+        ? { ...edited, chat_address: { enabled, names: names.length === 1 && !names[0] ? [] : names } }
+        : edited;
       const characters = current.characters.some((ch) => ch.id === record.id)
         ? current.characters.map((ch) => (ch.id === record.id ? record : ch))
         : [...current.characters, record];
       return { ...latest, ai_messages: { ...current, characters, commands } };
     }, "cast");
     setAddressEnabled(null);
+    setAliases(null);
+    setLegacy({});
     setChatName(null);
     setDraft(null);
     setFeedback(t("ai.saved"));
@@ -216,6 +214,7 @@ export function Characters() {
     [
       ch.label,
       ch.description,
+      ...(ch.chat_address?.names ?? []),
       ...bindings(ch.id).map((cmd) => "!" + cmd.trigger),
     ]
       .join(" ")
@@ -312,9 +311,12 @@ export function Characters() {
                     {ch.description || t("characters.noRole")}
                   </span>
                   <span className="character-bindings">
+                    {ch.chat_address?.enabled && ch.chat_address.names.map((name) => (
+                      <span key={name}>{name}</span>
+                    ))}
                     {bindings(ch.id).map((cmd) => (
                       <span key={cmd.trigger}>
-                        !{cmd.trigger}
+                        !{cmd.trigger} · {t("characters.deprecated")}
                         {!cmd.enabled && " · " + t("characters.disabled")}
                       </span>
                     ))}
@@ -392,30 +394,47 @@ export function Characters() {
                         setError("");
                       }}
                     >
-                      <AIField label={t("host.chatName")}>
-                        <input
-                          type="text"
-                          value={
-                            chatName ??
-                            character.chat_name ??
-                            bindings(character.id)[0]?.trigger ??
-                            ""
-                          }
-                          onChange={(e) => setChatName(e.target.value)}
-                        />
-                      </AIField>
                       <label className="checkbox">
                         <input
                           type="checkbox"
-                          checked={
-                            addressEnabled ??
-                            bindings(character.id)[0]?.enabled ??
-                            false
-                          }
-                          onChange={(e) => setAddressEnabled(e.target.checked)}
+                          checked={enabled}
+                          onChange={(e) => {
+                            setAddressEnabled(e.target.checked);
+                            if (e.target.checked && !primary.trim()) setChatName(suggestion);
+                          }}
                         />
                         <span>{t("host.directEnabled")}</span>
                       </label>
+                      <AIField label={t("host.chatName")}>
+                        <input
+                          type="text"
+                          placeholder={suggestion}
+                          required={enabled || !!otherNames.trim()}
+                          value={primary}
+                          onChange={(e) => setChatName(e.target.value)}
+                        />
+                      </AIField>
+                      <AIField label={t("characters.aliases")}>
+                        <input type="text" value={otherNames} onChange={(e) => setAliases(e.target.value)} />
+                      </AIField>
+                      <p className="field-hint">
+                        {t("characters.addressHint", { name: primary.trim() || suggestion || t("characters.exampleName") })}
+                      </p>
+                      {linkedCommands.length > 0 && (
+                        <>
+                          <p className="field-hint">{t("characters.legacyHint")}</p>
+                          {bindings(character.id).map((cmd) => (
+                            <label className="checkbox" key={cmd.trigger}>
+                              <input
+                                type="checkbox"
+                                checked={Object.hasOwn(legacy, cmd.trigger) ? legacy[cmd.trigger] : cmd.enabled}
+                                onChange={(e) => setLegacy({ ...legacy, [cmd.trigger]: e.target.checked })}
+                              />
+                              <span>!{cmd.trigger} · {t("characters.deprecated")}</span>
+                            </label>
+                          ))}
+                        </>
+                      )}
                     </CharacterEditor>
                   </fieldset>
                 </form>
@@ -459,10 +478,11 @@ export function Characters() {
                           : "characters.speechOn",
                       )}
                     </p>
+                    {enabled && <p>{t("host.chatName")} · {[primary, otherNames].filter(Boolean).join(", ")}</p>}
                     {linkedCommands.length ? (
                       bindings(character.id).map((cmd) => (
                         <p key={cmd.trigger}>
-                          !{cmd.trigger} ·{" "}
+                          !{cmd.trigger} · {t("characters.deprecated")} ·{" "}
                           {t(
                             cmd.enabled
                               ? "characters.enabled"

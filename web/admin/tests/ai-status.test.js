@@ -53,3 +53,17 @@ test("AI rejected text stays hidden; deleted source never returns from late stat
  chat.remove("twitch","1");visible.clear();chat.status(status("dispatched",8,"Allowed"));
  assert.equal(renders.length,1);
 });
+
+test("scene outcomes are localized terminal warnings",async()=>{
+ const {aiTerminal,aiSeverity,publicAILabel}=await import("../../shared/ai-status.js");
+ for(const lang of ["ru","en"]){
+  const strings=(await import("../../shared/locales/"+lang+".js")).default;
+  for(const state of ["scene_busy","scene_closing","scene_closed","scene_changed","scene_viewers_disabled","character_unavailable"]){
+    assert.equal(aiTerminal(state),true);
+    if(state==="scene_closed"||state==="scene_changed")assert.equal(publicAILabel({state:"canceled",cancellation_reason:state},k=>strings[k]),strings["ai.state."+state]);
+    assert.equal(aiSeverity(state),"warning");
+    assert.ok(strings["ai.state."+state]);
+    assert.equal(publicAILabel({state},k=>strings[k]),strings["ai.state."+state]);
+  }
+ }
+});

@@ -1,4 +1,4 @@
-import { memo, useState, type CSSProperties } from "react";
+import { memo, useEffect, useState, type CSSProperties } from "react";
 import { createChatRender, safeImageURL } from "../../../../shared/chat-render";
 import {
   commandOutcomeChromeKind,
@@ -67,6 +67,52 @@ export const MessageContent = memo(function MessageContent({
   message: ChatMessage;
   previews: PreviewSettings;
 }) {
+  const [hint, setHint] = useState<{ label: string; ranges: number[][] }>();
+  useEffect(() => {
+    if (
+      message.ai_status?.kind !== "keyword_reaction" ||
+      message.ai_state !== "dispatched"
+    )
+      return;
+    let active = true;
+    void fetch("/api/ai-messages/external-control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (active)
+          setHint(data.operator?.hints?.[message.platform + "\0" + message.id]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [message.ai_status?.kind, message.ai_state, message.platform, message.id]);
+  function decorate(text: string, start: number) {
+    if (!hint) return text;
+    const parts = [];
+    let cursor = 0;
+    for (const [a, b] of [...hint.ranges].sort((x, y) => x[0] - y[0])) {
+      const left = Math.max(cursor, a - start),
+        right = Math.min(text.length, b - start);
+      if (left >= right) continue;
+      parts.push(
+        text.slice(cursor, left),
+        <u
+          key={left}
+          title={hint.label}
+          tabIndex={0}
+          aria-label={text.slice(left, right) + " · " + hint.label}
+        >
+          {text.slice(left, right)}
+        </u>,
+      );
+      cursor = right;
+    }
+    return [...parts, text.slice(cursor)];
+  }
   const fragments = message.fragments?.filter(
     (fragment) => fragment && typeof fragment === "object",
   );
@@ -81,10 +127,17 @@ export const MessageContent = memo(function MessageContent({
                 previews={previews}
               />
             ) : (
-              <span key={index}>{fragment.text || ""}</span>
+              <span key={index}>
+                {decorate(
+                  fragment.text || "",
+                  fragments
+                    .slice(0, index)
+                    .reduce((n, f) => n + (f.text?.length || 0), 0),
+                )}
+              </span>
             ),
           )
-        : message.message}
+        : decorate(message.message, 0)}
     </p>
   );
 });

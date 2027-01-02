@@ -1,4 +1,4 @@
-import { effectAudio, fireworkSchedule, launchFraction, frostSpan } from "./sound.js?v=3";
+import { stopEffectAudio, effectAudio, fireworkSchedule, launchFraction, frostSpan } from "./sound.js?v=3";
 
 const canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
@@ -205,6 +205,7 @@ function connect() {
   socket.onmessage = ({ data }) => {
     let event;
     try { event = JSON.parse(data); } catch { return; }
+    if (event?.type === "scene_hold") { active.clear(); stopEffectAudio(); }
     if (event?.type === "screen_effect") play(event.effect, event.duration_ms, event.effect_density_pct, undefined, event.timing_seed);
   };
 }

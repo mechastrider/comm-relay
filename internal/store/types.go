@@ -207,6 +207,8 @@ const (
 	ProgressionMetricCommandCount ProgressionMetric = "command_count"
 	// ProgressionMetricSessionCount counts distinct participating sessions.
 	ProgressionMetricSessionCount ProgressionMetric = "session_count"
+	// ProgressionMetricAchievementAll counts distinct earned prerequisites.
+	ProgressionMetricAchievementAll ProgressionMetric = "achievement_all"
 	// ProgressionMetricAIResponseCount counts filtered published AI responses.
 	ProgressionMetricAIResponseCount ProgressionMetric = "ai_response_count"
 	// ProgressionMetricCharacterReplyCount counts dispatched addressed replies.

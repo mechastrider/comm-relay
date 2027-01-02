@@ -30,7 +30,14 @@ A successful `like` command SHALL enqueue one award alert for the recipient usin
 - **THEN** the alert surface renders with that theme's tokens rather than an unthemed fallback
 
 ### Requirement: Splashes are queued and do not preempt
-The alert client SHALL show exactly one splash at a time and MUST NOT replace or cut short the visible splash. Pending award and command alerts SHALL keep FIFO order within separate lanes. After the visible splash ends, the oldest pending award SHALL run; when no award waits, the oldest non-expired command SHALL run. A command waiting for more than 10 seconds SHALL expire. The total pending capacity SHALL remain 20. At capacity, a new award SHALL displace the oldest pending command when one exists, otherwise the oldest pending award; a new command SHALL replace the oldest pending command but MUST NOT displace an award. An alert without a recognized `source` SHALL use command scheduling for compatibility.
+The alert client SHALL show exactly one splash at a time and MUST NOT replace or cut short the visible splash. Pending award and command alerts SHALL keep FIFO order within separate lanes. After the visible splash ends, the oldest pending award SHALL run; when no award waits, the oldest non-expired command SHALL run.
+
+#### Scenario: Queue ordering
+- **WHEN** multiple splash events compete for playback
+- **THEN** A command waiting for more than 10 seconds SHALL expire.
+- **AND** The total pending capacity SHALL remain 20.
+- **AND** At capacity, a new award SHALL displace the oldest pending command when one exists, otherwise the oldest pending award; a new command SHALL replace the oldest pending command but MUST NOT displace an award.
+- **AND** An alert without a recognized `source` SHALL use command scheduling for compatibility.
 
 #### Scenario: Award arrives behind a visible command
 - **WHEN** one command is visible, two commands wait, and an award arrives
@@ -53,7 +60,25 @@ The alert client SHALL show exactly one splash at a time and MUST NOT replace or
 - **THEN** the incoming command is discarded and no award is removed
 
 ### Requirement: Splash content uses avatar or custom media, template text, and sound
-Each alert frame SHALL include `type` `"alert"`, viewer display `name`, `avatar_url` when known, resolved `text`, `points` (0 for command fires), `sound` (a built-in id, empty for silence, or omitted when a custom file is used), `duration_ms`, `layout` (`card`, `banner`, or `fullscreen`; missing or unknown values SHALL use `fullscreen`), `sound_volume` (0–100; missing SHALL use 70), optional `image_asset`, optional `sound_file`, optional `image_fit` (`cover`, `contain`, `fill`, or `tile`; missing SHALL use `contain`), and optional `image_size_pct` (25–300; missing or zero SHALL use 100). When `image_asset` is a safe stored filename, the client SHALL render `/overlay/assets/{filename}` as the primary graphic and SHALL apply `image_fit` to that element. When `image_asset` is absent or fails to load, the client SHALL render a built-in command signal or award medal instead of the viewer avatar. Known starter command triggers and award ids SHALL have stable semantic symbols; the `like` award SHALL use an outlined thumbs-up with a small four-point sparkle. Every other catalog item SHALL receive a stable generic emblem derived from its source and identifier. Built-in graphics MUST NOT contain generated letters, monograms, or catalog text; all alert copy SHALL remain in the content area. When `sound_file` is a safe stored filename, the client SHALL play `/overlay/assets/{filename}` at `sound_volume` and MUST NOT also play a built-in tone. Otherwise sound SHALL play in this page using the built-in tone set (`chime`, `ping`, `soft`, `alert`) or silence, at `sound_volume`. Text SHALL be a text node (no `innerHTML`), and built-in graphics MUST be decorative to assistive technology.
+Each alert frame SHALL describe the viewer, rendered text, points, audio, timing and presentation.
+
+#### Scenario: Alert frame defaults
+- **WHEN** the client receives a splash
+- **THEN** Each alert frame SHALL include
+  - `type` `"alert"`, viewer display `name`, `avatar_url` when known, resolved `text`, `points` (0 for command fires),
+  - `sound` (a built-in id, empty for silence, or omitted when a custom file is used),
+  - `duration_ms`, `layout` (`card`, `banner`, or `fullscreen`; missing or unknown values SHALL use `fullscreen`),
+  - `sound_volume` (0–100; missing SHALL use 70),
+  - optional `image_asset`, optional `sound_file`, optional `image_fit` (`cover`, `contain`, `fill`, or `tile`; missing SHALL use `contain`),
+  - and optional `image_size_pct` (25–300; missing or zero SHALL use 100).
+- **AND** When `image_asset` is a safe stored filename, the client SHALL render `/overlay/assets/{filename}` as the primary graphic and SHALL apply `image_fit` to that element.
+- **AND** When `image_asset` is absent or fails to load, the client SHALL render a built-in command signal or award medal instead of the viewer avatar.
+- **AND** Known starter command triggers and award ids SHALL have stable semantic symbols; the `like` award SHALL use an outlined thumbs-up with a small four-point sparkle.
+- **AND** Every other catalog item SHALL receive a stable generic emblem derived from its source and identifier.
+- **AND** Built-in graphics MUST NOT contain generated letters, monograms, or catalog text; all alert copy SHALL remain in the content area.
+- **AND** When `sound_file` is a safe stored filename, the client SHALL play `/overlay/assets/{filename}` at `sound_volume` and MUST NOT also play a built-in tone.
+- **AND** Otherwise sound SHALL play in this page using the built-in tone set (`chime`, `ping`, `soft`, `alert`) or silence, at `sound_volume`.
+- **AND** Text SHALL be a text node (no `innerHTML`), and built-in graphics MUST be decorative to assistive technology.
 
 #### Scenario: Command uses a built-in signal
 - **WHEN** an alert frame for `!gg` arrives without `image_asset`
@@ -88,7 +113,12 @@ Each alert frame SHALL include `type` `"alert"`, viewer display `name`, `avatar_
 - **THEN** the page plays that asset at 70 percent and does not play a built-in tone
 
 ### Requirement: Templates resolve on the server
-Splash templates MAY contain `{viewer}`, `{name}`, `{streamer}`, `{points}`, and `{message}`. The server SHALL substitute `{viewer}` and `{name}` with the canonical or last-seen display name, `{streamer}` with `streamer_display_name` (empty string when unset), `{points}` with the numeric points for that event, and `{message}` with the bounded award quote when present, otherwise the matched command line when the source is a command, otherwise empty. Unknown placeholders SHALL be left unchanged. Command fires SHALL substitute `{points}` as 0.
+Splash templates MAY contain `{viewer}`, `{name}`, `{streamer}`, `{points}`, and `{message}`. The server SHALL substitute `{viewer}` and `{name}` with the canonical or last-seen display name, `{streamer}` with `streamer_display_name` (empty string when unset), `{points}` with the numeric points for that event, and `{message}` with the bounded award quote when present, otherwise the matched command line when the source is a command, otherwise empty.
+
+#### Scenario: Template substitution
+- **WHEN** the server resolves a splash template
+- **THEN** Unknown placeholders SHALL be left unchanged.
+- **AND** Command fires SHALL substitute `{points}` as 0.
 
 #### Scenario: Award template
 - **WHEN** the fresh-catalog Advice award is granted to a viewer whose display name is `Bob`
@@ -118,7 +148,12 @@ The alert client SHALL apply `layout` `card` as compact content, `banner` as a w
 - **THEN** achievement and separate level samples use the saved progression layout, just like catalog achievements. The character reply uses its own banner layout
 
 ### Requirement: Alert portrait scale expands the layout column
-The alert client SHALL resolve a combined portrait scale from the active preset `surfaces.alerts.image_size_pct` (25–300; missing or zero SHALL use 100) multiplied by the alert frame `image_size_pct` (25–300; missing or zero SHALL use 100) for either a built-in or custom primary graphic. The portrait column SHALL grow with that scale and MUST push the accent bar and text area rather than overlapping them. In cockpit and popup themes the portrait grid track MUST NOT remain a fixed pixel width when scale is above 100 percent.
+The alert client SHALL resolve a combined portrait scale from the active preset `surfaces.alerts.image_size_pct` (25–300; missing or zero SHALL use 100) multiplied by the alert frame `image_size_pct` (25–300; missing or zero SHALL use 100) for either a built-in or custom primary graphic.
+
+#### Scenario: Portrait layout
+- **WHEN** a splash uses a scaled portrait
+- **THEN** The portrait column SHALL grow with that scale and MUST push the accent bar and text area rather than overlapping them.
+- **AND** In cockpit and popup themes the portrait grid track MUST NOT remain a fixed pixel width when scale is above 100 percent.
 
 #### Scenario: Preset enlarges portrait
 - **WHEN** the active preset stores `surfaces.alerts.image_size_pct` 150 and a sample or live alert is shown
@@ -151,7 +186,12 @@ Command and award splashes SHALL use distinct variants in every supported overla
 - **THEN** the award variant shows its name, viewer, and points without an empty quote container
 
 ### Requirement: Alert typography follows its surface font
-The alert page SHALL resolve a base font size from `surfaces.alerts.font_size_px` when present (12–48), otherwise from the preset `font_size_px`. Query `font_size_px` SHALL override the resolved alert font when valid. When `surfaces.alerts.sizing_mode` is `auto` or omitted without an explicit fixed-font override, the client SHALL scale text, portraits, spacing, and chrome from the Browser Source width using layout-specific reference widths (`banner` 800 px, `card` 520 px, `fullscreen` 640 px) and MUST clamp the computed font to 12–48 px. When `sizing_mode` is `fixed`, or when a stored alerts font exists without `sizing_mode`, the resolved font MUST remain constant regardless of Browser Source width.
+The alert page SHALL resolve a base font size from `surfaces.alerts.font_size_px` when present (12–48), otherwise from the preset `font_size_px`. Query `font_size_px` SHALL override the resolved alert font when valid.
+
+#### Scenario: Text sizing
+- **WHEN** an alert is laid out
+- **THEN** When `surfaces.alerts.sizing_mode` is `auto` or omitted without an explicit fixed-font override, the client SHALL scale text, portraits, spacing, and chrome from the Browser Source width using layout-specific reference widths (`banner` 800 px, `card` 520 px, `fullscreen` 640 px) and MUST clamp the computed font to 12–48 px.
+- **AND** When `sizing_mode` is `fixed`, or when a stored alerts font exists without `sizing_mode`, the resolved font MUST remain constant regardless of Browser Source width.
 
 #### Scenario: Stored alerts font
 - **WHEN** the active preset has `font_size_px` 18 and `surfaces.alerts.font_size_px` 28 with fixed sizing
@@ -166,7 +206,12 @@ The alert page SHALL resolve a base font size from `surfaces.alerts.font_size_px
 - **THEN** the fictitious splash rescales with the preview viewport width before Publish
 
 ### Requirement: Alert chrome uses its surface opacity
-The alert page SHALL resolve panel opacity from `surfaces.alerts.panel_opacity`, normally falling back to the preset shared `style.panel_opacity`. When a legacy cockpit preset has shared zero and no alerts override, alert chrome SHALL retain that theme's historical glass color and alpha; an explicit alerts value, including zero, SHALL win. It MUST apply the resolved appearance to alert background/chrome rather than the whole document, text, avatar, or media. The page background MUST remain transparent outside preview.
+The alert page SHALL resolve panel opacity from `surfaces.alerts.panel_opacity`, normally falling back to the preset shared `style.panel_opacity`. When a legacy cockpit preset has shared zero and no alerts override, alert chrome SHALL retain that theme's historical glass color and alpha; an explicit alerts value, including zero, SHALL win.
+
+#### Scenario: Panel treatment
+- **WHEN** an alert uses surface opacity
+- **THEN** It MUST apply the resolved appearance to alert background/chrome rather than the whole document, text, avatar, or media.
+- **AND** The page background MUST remain transparent outside preview.
 
 #### Scenario: Translucent alert chrome
 - **WHEN** the active preset has alert panel opacity `0.35`
@@ -262,7 +307,16 @@ The alert root and its primary themed chrome MUST size from the complete Browser
 - **THEN** its content reflows without clipped borders, page scrollbars, or a fixed aspect-ratio assumption
 
 ### Requirement: Generated AI alerts have bounded independent expiry
-AI messages SHALL use `source: ai_message`, immutable `job_id`, prepared display text, resolved local image/audio, measured duration plus one second, and an absolute `expires_at`. They SHALL share the total pending capacity of twenty, run below protected alerts and in readiness order with low-priority alerts, and retain their own deadline rather than the ordinary ten-second command expiry. At capacity a new AI item MAY replace only the oldest pending AI item; otherwise it SHALL be dropped. Expiry SHALL be checked before playback; started playback SHALL finish normally unless explicitly canceled. Text MUST be rendered as text nodes, without speech tags. Existing OBS theme, transparency, volume, reduced-motion and safe media rules SHALL apply.
+AI messages SHALL use `source: ai_message`, immutable `job_id`, prepared display text, resolved local image/audio, measured duration plus configured banner hold, and an absolute `expires_at`.
+
+#### Scenario: Speech expiry
+- **WHEN** a generated alert waits for playback
+- **THEN** Legacy unranked AI alerts SHALL share the total pending capacity of twenty, run below protected alerts and in readiness order with low-priority alerts, and retain their own deadline rather than the ordinary ten-second command expiry.
+- **AND** Ranked server-dispatched replies SHALL use dedicated pending playback so ordinary traffic cannot evict them.
+- **AND** At capacity a new unranked AI item MAY replace only the oldest pending AI item; otherwise it SHALL be dropped.
+- **AND** Expiry SHALL be checked before playback; started playback SHALL finish normally unless explicitly canceled.
+- **AND** Text MUST be rendered as text nodes, without speech tags.
+- **AND** Existing OBS theme, transparency, volume, reduced-motion and safe media rules SHALL apply.
 
 #### Scenario: Generated audio is longer than a usual command
 - **WHEN** validated audio lasts 24 seconds and reaches playback before its deadline
@@ -316,3 +370,14 @@ Studio SHALL present the selected achievement with its real name, icon and progr
 #### Scenario: Replay a catalog entry
 - **WHEN** the operator selects an achievement and replays the sample
 - **THEN** the preview renders the selected entry without publishing a live alert or recording an unlock
+
+### Requirement: Live player feedback
+Registered OBS and enabled monitor players SHALL report AI audio progress by job identifier. The visible banner and follow-up window SHALL use independent clocks. A dialogue hold SHALL defer new sounds without interrupting visible speech.
+
+#### Scenario: Voice ends before the banner
+- **WHEN** a three-second dialogue window and a four-second banner hold start together
+- **THEN** the window expires after three seconds and the banner remains for the fourth second
+
+#### Scenario: Recovery and isolation
+- **WHEN** a participating player disconnects or fails during a reply
+- **THEN** release that player from the wait without replay, leave other players running and bound missing confirmations by a timeout

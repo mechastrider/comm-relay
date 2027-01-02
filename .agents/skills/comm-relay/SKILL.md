@@ -82,6 +82,13 @@ Extend with `display_name`, `avatar_url`, `badges` when available — keep backw
 
 ## Admin and dock UI (CommRelay)
 
+Start each operator workflow in the application. List the app navigation path,
+current state, decision context, action, confirmation and recovery with OBS
+closed. The OBS messages dock is optional and may mirror a subset of urgent
+actions. Never introduce a dock-only action. For each shortcut, test the same
+preconditions, effects and conflict handling from both surfaces, including
+switching surfaces mid-operation. See the [inventory](../../../docs/research/operator-controls.md).
+
 The admin is React/TypeScript under `web/admin/src/`; OBS surfaces and dock
 remain static HTML/CSS/JS. Before changing admin pages, settings, forms or dialogs,
 read the project-owned [admin UI skill](../comm-relay-admin-ui/SKILL.md).

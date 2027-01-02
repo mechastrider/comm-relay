@@ -16,9 +16,10 @@ import {
 import { createChatRender } from "/shared/chat-render.js?v=12";
 import { createLevelBadge } from "/shared/viewer-visual-status.js";
 import { createAlertEmblem } from "/shared/alert-emblem.js?v=2";
-import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js?v=2";
+import { silenceScheduled } from "../shared/scheduled-audio.js";
+import { ensureAudioContext, playAlertAudio, playCustomAlertSound, stopCustomAlertSound } from "./alert-sound.js?v=3";
 import { startSplashLifecycle } from "./alert-lifecycle.js?v=2";
-import { createAlertSplash } from "./alert-render.js?v=10";
+import { createAlertSplash } from "./alert-render.js?v=11";
 import { createAlertScheduler } from "./alert-scheduler.js?v=5";
 import { progressionAlertFromFrame } from "./alert-frame.js?v=2";
 import {
@@ -52,6 +53,7 @@ let reconnectTimer = null;
 let reconnectDelayMs = INITIAL_RECONNECT_MS;
 let shouldRun = true;
 let audioCtx = null;
+let presentationGeneration = 0;
 let hideTimer = null;
 let visibleUntil = 0;
 let layoutFrame = null;
@@ -213,6 +215,7 @@ function applyServerOverlayConfig(serverOverlay) {
 }
 
 function clearSplash() {
+  presentationGeneration++;
   if (hideTimer !== null) {
     window.clearTimeout(hideTimer);
     hideTimer = null;
@@ -228,19 +231,31 @@ function accentIdentity(name) {
   return { user: display, username: display, display_name: display };
 }
 
+function playerEvent(event,job_id){
+ if(socket?.readyState===1)socket.send(JSON.stringify({type:"ai_player",event,job_id}));
+}
 function playSound(alert) {
+  const report = (event) => {
+    if (current !== presentationGeneration) return;
+    if (alert.job_id && !alert.scene) playerEvent(event, alert.job_id);
+    if (alert.streaming && (event === "ended" || event === "failed")) {
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(finishSplash, alert.hold_ms || 0);
+    }
+  };
+  const current = presentationGeneration;
   const play = function (ctx) {
     return playAlertAudio(ctx, alert, function (filename) {
       return overlayAssetURL(filename, overlayAssetsRevision);
-    });
+    },report);
   };
   ensureAudioContext(audioCtx)
     .then(function (ctx) {
       audioCtx = ctx;
-      if (!alert.voice) return play(ctx);
+      if (!alert.voice && current === presentationGeneration) return play(ctx);
     })
     .catch(function () {
-      /* autoplay policy */
+      report("failed");
     });
 }
 
@@ -297,7 +312,7 @@ function showSplash(alert, previewAudio) {
       if (alert.voice) return playLevelVoice(alert);
       return previewAudio ? playCustomAlertSound(previewAudio, alert.sound_volume) : playSound(alert);
     },
-    durationMs: Math.max(durationMs, alert.voice?.duration_ms || 0),
+    durationMs: Math.max(durationMs, alert.voice?.duration_ms || 0) + (alert.streaming ? 5000 : 0),
     keepVisible: samplePreviewEnabled && params.get("scenario") !== "character_reply",
     setTimeout: window.setTimeout.bind(window),
     onComplete: finishSplash,
@@ -319,6 +334,13 @@ function handleSocketMessage(event) {
     return;
   }
   if (!frame || typeof frame !== "object") {
+    return;
+  }
+  if(frame.type==="ai_dialogue"){const next=scheduler.dialogue(frame.active);if(next)showSplash(next);return;}
+  if (frame.type === "scene_hold" || frame.type === "scene_end") {
+    silenceScheduled(audioCtx);
+    scheduler.reset();
+    clearSplash();
     return;
   }
   if (frame.type === "ai_message_cancel") {
@@ -366,6 +388,7 @@ function connect() {
   }
   socket = new WebSocket(wsURL());
   socket.addEventListener("open", function () {
+    playerEvent("register");
     reconnectDelayMs = INITIAL_RECONNECT_MS;
   });
   socket.addEventListener("message", handleSocketMessage);

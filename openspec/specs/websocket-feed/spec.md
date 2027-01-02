@@ -39,7 +39,13 @@ When a message is deleted, the hub SHALL broadcast `{ "type": "message_deleted",
 - **THEN** every WebSocket client receives `type` `message_deleted` with `platform` `twitch` and `id` `abc`
 
 ### Requirement: Leaderboard snapshots are broadcast as a generic event
-When viewer session, day, or all-time XP changes (including after merge, a new stream, an award, an activity grant, a leaderboard-hidden toggle, a custom portrait change, or a rank-cap change that requires a refresh), the hub SHALL broadcast JSON with `type` `"leaderboard"`, `period` (`session`, `day`, or `all`), and `entries` as the ranking rows for that period (`rank`, `display_name`, optional resolved `avatar_url`, `xp`, `message_count`). Entries MUST NOT include `score`. Entries MUST omit leaderboard-hidden viewers and MUST contain at most the resolved `max_entries`. Chat overlay and dock clients that do not handle this type MUST continue to process `message` and `message_deleted` frames.
+When viewer session, day, or all-time XP changes (including after merge, a new stream, an award, an activity grant, a leaderboard-hidden toggle, a custom portrait change, or a rank-cap change that requires a refresh), the hub SHALL broadcast JSON with `type` `"leaderboard"`, `period` (`session`, `day`, or `all`), and `entries` as the ranking rows for that period (`rank`, `display_name`, optional resolved `avatar_url`, `xp`, `message_count`).
+
+#### Scenario: Leaderboard delivery
+- **WHEN** a client receives a leaderboard snapshot
+- **THEN** Entries MUST NOT include `score`.
+- **AND** Entries MUST omit leaderboard-hidden viewers and MUST contain at most the resolved `max_entries`.
+- **AND** Chat overlay and dock clients that do not handle this type MUST continue to process `message` and `message_deleted` frames.
 
 #### Scenario: Score changes
 - **WHEN** an award or activity grant increases a viewer's session XP
@@ -73,7 +79,15 @@ Each client SHALL have a bounded outbound queue (64 frames). If that queue is fu
 - **THEN** other connected clients still receive new frames
 
 ### Requirement: Alert events use a stable wire envelope
-Command and award events SHALL continue to use `type` `"alert"` with `name`, optional `avatar_url`, resolved `text`, `points`, `sound`, `duration_ms`, and `source`. Every alert SHALL include RFC3339 `created_at`. Command alerts SHALL include `trigger`. Award alerts SHALL include `award_id`, `award_name`, and optional `message_platform`, `message_id`, and bounded `message_text`. Optional `image_asset`, `sound_file`, `sound_volume`, `layout`, `image_fit`, and `image_size_pct` MAY be present. These additions MUST remain optional so older clients can ignore them. The chat overlay SHALL inspect award alerts only to highlight a matching visible row; admin, dock, and leaderboard clients MAY otherwise ignore alert frames. Custom media fields MUST be generated filenames, not filesystem paths or remote URLs.
+Command and award events SHALL continue to use `type` `"alert"` with `name`, optional `avatar_url`, resolved `text`, `points`, `sound`, `duration_ms`, and `source`. Every alert SHALL include RFC3339 `created_at`. Command alerts SHALL include `trigger`.
+
+#### Scenario: Alert delivery
+- **WHEN** a client receives an alert event
+- **THEN** Award alerts SHALL include `award_id`, `award_name`, and optional `message_platform`, `message_id`, and bounded `message_text`.
+- **AND** Optional `image_asset`, `sound_file`, `sound_volume`, `layout`, `image_fit`, and `image_size_pct` MAY be present.
+- **AND** These additions MUST remain optional so older clients can ignore them.
+- **AND** The chat overlay SHALL inspect award alerts only to highlight a matching visible row; admin, dock, and leaderboard clients MAY otherwise ignore alert frames.
+- **AND** Custom media fields MUST be generated filenames, not filesystem paths or remote URLs.
 
 #### Scenario: Message-aware award frame
 - **WHEN** Advice is granted from Twitch message `abc`
@@ -111,7 +125,19 @@ After a successful config update that changes `hide_command_messages` or `hide_c
 - **THEN** connected overlay clients receive the updated cooldown-visibility flag
 
 ### Requirement: Command outcomes use a dedicated WebSocket envelope
-The production `/ws` feed SHALL broadcast JSON with `type` `command_outcome`, `message_platform`, `message_id`, `trigger`, `status` (`fired`, `cooldown`, or `rejected`), and integer `cooldown_remaining_ms` (≥ 0). When `status` is `rejected`, the frame SHALL include `reason` as one of `missing_arg`, `not_found`, `ambiguous`, `self`, `no_award`, `quota`, `already_buffed`, or `award_full`, and MAY include locale-safe `reason_label` (`уточни` / `clarify` for `ambiguous`; short labels for other reasons). `trigger` MUST be the canonical catalog trigger of the matched command when the chat line used an alias or unique one-edit typo. `message_platform` and `message_id` SHALL identify the matched chat line using the same platform plus source id as `message` / `message_deleted`. Frames for cooldown MUST include remaining milliseconds until that identity may fire the same command again. Frames for `fired` MAY set `cooldown_remaining_ms` to the command's configured cooldown in milliseconds (0 when the command has no cooldown). Rejected frames SHALL set `cooldown_remaining_ms` to 0 unless a cooldown also applies. The `message` frame for that line SHALL set `is_command` true on exact trigger, exact alias, unique typo match, or a matched social command including rejections, and MUST remain ordinary (`is_command` absent or false) when the **command-trigger** typo is ambiguous. Clients that ignore the type MUST continue processing `message`, `alert`, and other existing frames. The server MUST NOT consume command cooldown when tagging `is_command` on the `message` frame.
+The production `/ws` feed SHALL broadcast JSON with `type` `command_outcome`, `message_platform`, `message_id`, `trigger`, `status` (`fired`, `cooldown`, or `rejected`), and integer `cooldown_remaining_ms` (≥ 0).
+
+#### Scenario: Command outcome delivery
+- **WHEN** a client receives a command result
+- **THEN** When `status` is `rejected`, the frame SHALL include `reason` as one of `missing_arg`, `not_found`, `ambiguous`, `self`, `no_award`, `quota`, `already_buffed`, or `award_full`, and MAY include locale-safe `reason_label` (`уточни` / `clarify` for `ambiguous`; short labels for other reasons).
+- **AND** `trigger` MUST be the canonical catalog trigger of the matched command when the chat line used an alias or unique one-edit typo.
+- **AND** `message_platform` and `message_id` SHALL identify the matched chat line using the same platform plus source id as `message` / `message_deleted`.
+- **AND** Frames for cooldown MUST include remaining milliseconds until that identity may fire the same command again.
+- **AND** Frames for `fired` MAY set `cooldown_remaining_ms` to the command's configured cooldown in milliseconds (0 when the command has no cooldown).
+- **AND** Rejected frames SHALL set `cooldown_remaining_ms` to 0 unless a cooldown also applies.
+- **AND** The `message` frame for that line SHALL set `is_command` true on exact trigger, exact alias, unique typo match, or a matched social command including rejections, and MUST remain ordinary (`is_command` absent or false) when the **command-trigger** typo is ambiguous.
+- **AND** Clients that ignore the type MUST continue processing `message`, `alert`, and other existing frames.
+- **AND** The server MUST NOT consume command cooldown when tagging `is_command` on the `message` frame.
 
 #### Scenario: Fired outcome
 - **WHEN** `!gg` fires for a Twitch line with source id `abc`
@@ -169,7 +195,12 @@ After a production `/ws` client connects, the server SHALL send the current visi
 - **THEN** it receives pinned visible state without waiting for another control action
 
 ### Requirement: Contract announcements use an alert envelope
-Opening or explicitly repeating an active contract SHALL broadcast one production `/ws` frame with `type` `alert`, `source` `contract`, `contract_id`, `contract_title`, `contract_objective`, `award_id`, `award_name`, positive `points`, RFC3339 `created_at`, and the snapshotted alert presentation fields. Existing clients that do not recognize `source` `contract` MUST continue processing chat, award, command, leaderboard, and settings frames. New connections MUST NOT replay an active or historical contract announcement automatically.
+Opening or explicitly repeating an active contract SHALL broadcast one production `/ws` frame with `type` `alert`, `source` `contract`, `contract_id`, `contract_title`, `contract_objective`, `award_id`, `award_name`, positive `points`, RFC3339 `created_at`, and the snapshotted alert presentation fields.
+
+#### Scenario: Announcement delivery
+- **WHEN** the server announces a task
+- **THEN** Existing clients that do not recognize `source` `contract` MUST continue processing chat, award, command, leaderboard, and settings frames.
+- **AND** New connections MUST NOT replay an active or historical contract announcement automatically.
 
 #### Scenario: Open announcement
 - **WHEN** a contract is successfully opened
@@ -195,7 +226,12 @@ The production `/ws` feed SHALL use a `viewer_contract_state` frame containing `
 - **THEN** connected clients receive `contract=null` and resume ordinary leaderboard behavior
 
 ### Requirement: Progression events use a stable aggregate envelope
-For one live committed cause, the production feed SHALL publish at most one `viewer_progression` frame containing RFC3339 `created_at`, viewer id, display name, optional resolved `avatar_url`, current `level`, optional `previous_level`, an `achievements` array of newly unlocked id, revision, occurrence, name, and description snapshots, and the resolved progression `layout`, `sound`, `sound_volume`, and `duration_ms`. The frame SHALL include only announce-eligible results; it MUST NOT be sent with an empty result set. Clients that do not recognize the type MUST continue processing existing frames.
+For one live committed cause, the production feed SHALL publish at most one `viewer_progression` frame containing RFC3339 `created_at`, viewer id, display name, optional resolved `avatar_url`, current `level`, optional `previous_level`, an `achievements` array of newly unlocked id, revision, occurrence, name, and description snapshots, and the resolved progression `layout`, `sound`, `sound_volume`, and `duration_ms`.
+
+#### Scenario: Progression delivery
+- **WHEN** the server publishes a progression event
+- **THEN** The frame SHALL include only announce-eligible results; it MUST NOT be sent with an empty result set.
+- **AND** Clients that do not recognize the type MUST continue processing existing frames.
 
 #### Scenario: Award causes multiple results
 - **WHEN** one award crosses a level threshold and unlocks two announced achievements
@@ -220,7 +256,12 @@ Live `leaderboard` entries SHALL add a nullable `level` summary containing stabl
 - **THEN** that entry carries the Veteran level summary without changing rank or XP
 
 ### Requirement: Recap state uses a stable WebSocket envelope
-The production `/ws` feed SHALL use `type` `stream_recap_state` with boolean `visible`, nullable `window`, nullable session `snapshot`, and nullable `all_time`. When a session recap is visible, `snapshot` SHALL contain the bounded recap snapshot. When hidden, `snapshot` and `all_time` SHALL be null. A successful session Show, all-time Show, Hide, or New stream action SHALL publish the resulting state only after authoritative storage and session operations succeed. Clients that do not recognize the type MUST continue processing known frames.
+The production `/ws` feed SHALL use `type` `stream_recap_state` with boolean `visible`, nullable `window`, nullable session `snapshot`, and nullable `all_time`. When a session recap is visible, `snapshot` SHALL contain the bounded recap snapshot. When hidden, `snapshot` and `all_time` SHALL be null.
+
+#### Scenario: Recap delivery
+- **WHEN** the server publishes a recap update
+- **THEN** A successful session Show, all-time Show, Hide, or New stream action SHALL publish the resulting state only after authoritative storage and session operations succeed.
+- **AND** Clients that do not recognize the type MUST continue processing known frames.
 
 #### Scenario: Show committed recap
 - **WHEN** a recap snapshot commits and becomes visible

@@ -233,3 +233,59 @@ test("keyword rehearsal shows overlapping candidates and the model's choice", as
   const result = editor.getByRole("status").filter({ hasText: "Пилот цел?" });
   await expect(result).toContainText("Repair");
 });
+
+test("whole-message keyword takes priority over a character name", async ({page,runtime}, info) => {
+  const config = await (await page.request.get(runtime.url + "/api/config")).json();
+  config.ai_messages.characters = [{
+    id: "hunter", label: "Hunter", voice_id: "voice", default_delivery: "neutral",
+    chat_address: {enabled: true, names: ["Охотник"]},
+    images: [{id:"winter",asset:"asset_test.png",description:"Winter"}],
+  }];
+  config.ai_messages.host_id = "hunter";
+  expect((await page.request.post(runtime.url + "/api/config/update", {data:config})).ok()).toBe(true);
+  await page.goto(runtime.url + "/#/interactive/reactions");
+  const section = page.getByRole("region", {name:"Chat keywords",exact:true});
+  await section.getByRole("button", {name:"Add rule"}).click();
+  const editor = page.locator("#reaction-editor");
+  await editor.getByLabel("Rule name").fill("Winter");
+  const phrases = editor.getByLabel("Words and phrases", {exact:true});
+  await phrases.fill("Охотник\nМороз");
+  await editor.getByLabel("When and how to respond").fill("Announce the call sign.");
+  const whole = editor.getByLabel("Match the whole message");
+  await whole.focus();
+  await page.keyboard.press("Space");
+  await expect(editor.getByText("Enter alternatives on one line separated by |.")).toBeVisible();
+  await phrases.fill("Охотник Мороз|Hunter Frost");
+  const priority = editor.getByLabel("Take priority over names and greetings");
+  await expect(priority).toBeChecked();
+  await expect(editor.getByLabel("Allow one typo")).toBeDisabled();
+  for (const width of [1280,390]) {
+    await page.setViewportSize({width,height:720});
+    await priority.scrollIntoViewIfNeeded();
+    await expect(priority).toBeInViewport();
+    expect(await editor.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:info.outputPath("whole-"+width+".png")});
+  }
+  await priority.uncheck();
+  await editor.getByText("Test rule",{exact:true}).click();
+  const sample = editor.getByLabel("Sample chat message",{exact:true});
+  const check = editor.getByRole("button",{name:"Check match"});
+  await sample.fill("Охотник мороз!");
+  await check.click();
+  await expect(editor.getByRole("status")).toContainText("goes to a character");
+  await priority.check();
+  await check.click();
+  await expect(editor.getByRole("status")).toContainText("Winter");
+  await expect(editor.getByRole("status")).not.toContainText("goes to a character");
+  await sample.fill("Это не Охотник Мороз");
+  await check.click();
+  await expect(editor.getByRole("status")).toContainText("No matching rules");
+  await editor.getByRole("button",{name:"Save",exact:true}).click();
+  await expect(section.getByRole("status")).toContainText("Settings saved");
+  await runtime.restart();
+  await page.reload();
+  await section.getByRole("button",{name:"Winter",exact:true}).click();
+  await expect(whole).toBeChecked();
+  await expect(priority).toBeChecked();
+  await expect(phrases).toHaveValue("Охотник Мороз|Hunter Frost");
+});

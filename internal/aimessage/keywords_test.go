@@ -156,3 +156,47 @@ func TestKeywordSelectionMustBelongToChosenRule(t *testing.T) {
 		require.Equal(t, "rule_id", failure.Field)
 	}
 }
+
+func TestWholeKeywordAlternatives(t *testing.T) {
+	t.Parallel()
+	rule := config.KeywordRule{ID: "winter", Enabled: true, ExactMatch: true, Groups: [][]string{{"Охотник Мороз", "Hunter Frost", "🧊 лёд"}}}
+	for _, text := range []string{"Охотник мороз", "  ОХОТНИК   Мороз?! ", "Hunter\tFROST…"} {
+		got := MatchKeywords(text, []config.KeywordRule{rule}, "hunter")
+		require.Len(t, got, 1, text)
+		require.False(t, got[0].Approximate)
+		require.Equal(t, "hunter", got[0].CharacterID)
+	}
+	got := MatchKeywords("  🧊 Лёд!", []config.KeywordRule{rule}, "hunter")
+	require.Len(t, got, 1)
+	require.Equal(t, [][2]int{{2, 8}}, got[0].Ranges)
+	require.Equal(t, []string{"🧊 Лёд"}, got[0].Words)
+	for _, text := range []string{"Это не Охотник Мороз", "Охотник мороз подарок", "Охтник мороз", "!Охотник Мороз", "Охотник, Мороз", "Охотник-Мороз", "«Охотник Мороз»", "🧊 лед"} {
+		require.Empty(t, MatchKeywords(text, []config.KeywordRule{rule}, "hunter"), text)
+	}
+	broad := config.KeywordRule{ID: "broad", Enabled: true, Groups: [][]string{{"Мороз"}}}
+	require.Len(t, MatchKeywords("Охотник мороз", []config.KeywordRule{broad, rule}, ""), 2)
+	rule.PriorityOverNames = true
+	other := rule
+	other.ID = "other"
+	rules := []config.KeywordRule{broad, rule, other}
+	got = MatchKeywords("Охотник мороз", rules, "")
+	require.Len(t, got, 1)
+	require.Equal(t, "winter", got[0].RuleID)
+	rules[1].Enabled = false
+	require.Equal(t, "other", MatchKeywords("Охотник мороз", rules, "")[0].RuleID)
+}
+
+func TestWholeKeywordValidation(t *testing.T) {
+	t.Parallel()
+	var c config.AIMessages
+	r := config.KeywordRule{ID: "seasonal", Name: "Winter", Instruction: "Reply", Groups: [][]string{{"winter"}}, PriorityOverNames: true}
+	valid := func() bool { return c.ValidKeywordRules([]config.KeywordRule{r}) }
+	require.False(t, valid())
+	r.ExactMatch = true
+	require.True(t, valid())
+	r.AllowTypo = true
+	require.False(t, valid())
+	r.AllowTypo = false
+	r.Groups = append(r.Groups, []string{"more"})
+	require.False(t, valid())
+}

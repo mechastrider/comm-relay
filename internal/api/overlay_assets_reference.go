@@ -12,6 +12,15 @@ func overlayAssetReferenced(name string, cfg config.Config, viewerStore *store.S
 		return false, nil
 	}
 
+	for _, e := range cfg.AIMessages.Episodes {
+		for _, sc := range e.Scenes {
+			for _, q := range sc.Cues {
+				if q.Audio == name {
+					return true, nil
+				}
+			}
+		}
+	}
 	for _, ch := range cfg.AIMessages.Characters {
 		for _, im := range ch.Images {
 			if im.Asset == name {

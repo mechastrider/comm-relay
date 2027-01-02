@@ -200,7 +200,7 @@
 }
 
 .studio-inspector-mount .studio-inspector__body.studio-inspector__body--scrollable {
-  padding-right: var(--primitive-space-3);
+  padding-inline-end: max(var(--primitive-space-3), var(--scroll-action-inset));
 }
 
 .studio-inspector__body {

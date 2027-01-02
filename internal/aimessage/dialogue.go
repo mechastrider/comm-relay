@@ -15,8 +15,9 @@ type Exchange struct {
 
 // ChatLine contains the public chat fields needed to understand one message.
 type ChatLine struct {
-	Author string `json:"author"`
-	Text   string `json:"text"`
+	Platform string `json:"platform,omitempty"`
+	Author   string `json:"author"`
+	Text     string `json:"text"`
 }
 
 // ChatContext contains an exact quote or an excerpt from the live chat.
@@ -27,13 +28,18 @@ type ChatContext struct {
 
 // Dialogue records context selected for one addressed reply.
 type Dialogue struct {
-	References      []Reference `json:"references,omitempty"`
-	History         []Exchange  `json:"history"`
-	Role            string      `json:"role"`
-	Stream          string      `json:"stream"`
-	EstimatedTokens int         `json:"estimated_tokens"`
-	Omitted         int         `json:"omitted"`
-	Chat            ChatContext `json:"chat,omitzero"`
+	InScene         bool           `json:"in_scene,omitempty"`
+	Scene           map[string]any `json:"-"`
+	Streamer        bool           `json:"streamer,omitempty"`
+	StreamerRole    string         `json:"streamer_role,omitempty"`
+	Relationship    string         `json:"relationship,omitempty"`
+	References      []Reference    `json:"references,omitempty"`
+	History         []Exchange     `json:"history"`
+	Role            string         `json:"role"`
+	Stream          string         `json:"stream"`
+	EstimatedTokens int            `json:"estimated_tokens"`
+	Omitted         int            `json:"omitted"`
+	Chat            ChatContext    `json:"chat,omitzero"`
 }
 
 func (s *Service) dialogueLocked(job *Job, c config.AIMessages) *Dialogue {
@@ -41,12 +47,22 @@ func (s *Service) dialogueLocked(job *Job, c config.AIMessages) *Dialogue {
 	for _, ch := range c.Characters {
 		if ch.ID == job.TargetID {
 			d.Role = ch.Description
+			if job.Streamer && ch.External != nil {
+				d.Streamer = true
+				d.StreamerRole = c.External.Role
+				d.Relationship = ch.External.Relationship
+			}
 			break
 		}
 	}
+	if _, ok := s.show.scene.Cast[job.TargetID]; ok && s.show.Phase == "discussion" {
+		d.InScene = true
+		d.References = selectReferences(job.OriginalText, c, nil)
+		return d
+	}
 	var prior []*Job
 	for _, j := range s.jobs {
-		if j.Kind == "character_reply" && job.SessionID != "" && j.SessionID == job.SessionID && j.TargetID == job.TargetID && j.ViewerID == job.ViewerID && j.State == "dispatched" && j.Prepared != nil {
+		if (j.Dialogue == nil || !j.Dialogue.InScene) && j.Kind == "character_reply" && job.SessionID != "" && j.SessionID == job.SessionID && j.TargetID == job.TargetID && j.Streamer == job.Streamer && j.ViewerID == job.ViewerID && j.State == "dispatched" && j.Prepared != nil {
 			prior = append(prior, j)
 		}
 	}

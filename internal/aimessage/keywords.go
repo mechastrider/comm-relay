@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/mechastrider/comm-relay/internal/config"
@@ -13,6 +14,7 @@ var keywordToken = regexp.MustCompile(`[\p{L}\p{N}]+`)
 
 // KeywordCandidate describes one locally eligible rule in operator order.
 type KeywordCandidate struct {
+	Ranges      [][2]int `json:"ranges,omitempty"`
 	RuleID      string   `json:"rule_id"`
 	Name        string   `json:"name"`
 	Words       []string `json:"words"`
@@ -24,12 +26,51 @@ type KeywordCandidate struct {
 
 func normalized(word string) string { return strings.ReplaceAll(strings.ToLower(word), "ё", "е") }
 
-// MatchKeywords keeps all matching rules, including overlapping approximate matches.
+func wholeText(text string) string {
+	return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(text), ".!?…"))
+}
+
+func wholePhrase(text string) string {
+	return strings.Join(strings.Fields(wholeText(text)), " ")
+}
+
+func matchesWhole(phrase string, rule config.KeywordRule) bool {
+	return phrase != "" && len(rule.Groups) == 1 && slices.ContainsFunc(rule.Groups[0], func(alt string) bool {
+		return strings.EqualFold(phrase, wholePhrase(alt))
+	})
+}
+
+// PriorityKeyword returns the first exclusive rule in operator order.
+func PriorityKeyword(text string, rules []config.KeywordRule) *config.KeywordRule {
+	var phrase string
+	for i := range rules {
+		r := &rules[i]
+		if !r.Enabled || !r.ExactMatch || !r.PriorityOverNames {
+			continue
+		}
+		if phrase == "" {
+			phrase = wholePhrase(text)
+			if phrase == "" || strings.HasPrefix(phrase, "!") {
+				return nil
+			}
+		}
+		if matchesWhole(phrase, *r) {
+			return r
+		}
+	}
+	return nil
+}
+
+// MatchKeywords selects a priority rule or keeps all ordinary matching rules.
 func MatchKeywords(text string, rules []config.KeywordRule, host string) []KeywordCandidate {
 	if strings.HasPrefix(strings.TrimSpace(text), "!") {
 		return []KeywordCandidate{}
 	}
+	if priority := PriorityKeyword(text, rules); priority != nil {
+		rules = []config.KeywordRule{*priority}
+	}
 	message := ParsePhraseMessage(text)
+	var phrase string
 	matches := []KeywordCandidate{}
 	for _, rule := range rules {
 		if !rule.Enabled {
@@ -39,11 +80,25 @@ func MatchKeywords(text string, rules []config.KeywordRule, host string) []Keywo
 		if match.CharacterID == "" {
 			match.CharacterID = host
 		}
-		result := message.Match(rule.Groups, rule.AllowTypo)
+		var result *PhraseMatch
+		if rule.ExactMatch {
+			if phrase == "" {
+				phrase = wholePhrase(text)
+			}
+			if !matchesWhole(phrase, rule) {
+				continue
+			}
+			original := wholeText(text)
+			start := len(utf16.Encode([]rune(text[:strings.Index(text, original)])))
+			result = &PhraseMatch{Words: []string{original}, Ranges: [][2]int{{start, start + len(utf16.Encode([]rune(original)))}}}
+		} else {
+			result = message.Match(rule.Groups, rule.AllowTypo)
+		}
 		if result == nil {
 			continue
 		}
 		match.Words = result.Words
+		match.Ranges = result.Ranges
 		match.Approximate = result.Approximate
 		matches = append(matches, match)
 	}
@@ -51,10 +106,14 @@ func MatchKeywords(text string, rules []config.KeywordRule, host string) []Keywo
 }
 
 // PhraseMessage tokenizes ordinary chat once for all candidate rules.
-type PhraseMessage struct{ words, tokens []string }
+type PhraseMessage struct {
+	words, tokens []string
+	positions     [][2]int
+}
 
 // PhraseMatch preserves the matched viewer spelling and marks approximate matches.
 type PhraseMatch struct {
+	Ranges      [][2]int `json:"ranges,omitempty"`
 	Words       []string `json:"words"`
 	Approximate bool     `json:"approximate"`
 }
@@ -69,7 +128,16 @@ func ParsePhraseMessage(text string) PhraseMessage {
 	for i, w := range words {
 		tokens[i] = normalized(w)
 	}
-	return PhraseMessage{words, tokens}
+	positions := make([][2]int, len(words))
+	offset, prev := 0, 0
+	for i, r := range keywordToken.FindAllStringIndex(text, -1) {
+		offset += len(utf16.Encode([]rune(text[prev:r[0]])))
+		positions[i][0] = offset
+		offset += len(utf16.Encode([]rune(words[i])))
+		positions[i][1] = offset
+		prev = r[1]
+	}
+	return PhraseMessage{words, tokens, positions}
 }
 
 // Match requires an alternative from every group.
@@ -84,6 +152,7 @@ func (m PhraseMessage) Match(groups [][]string, allowTypo bool) *PhraseMatch {
 			return nil
 		}
 		result.Approximate = result.Approximate || cost == 1
+		result.Ranges = append(result.Ranges, [2]int{m.positions[start][0], m.positions[end-1][1]})
 		result.Words = append(result.Words, strings.Join(m.words[start:end], " "))
 	}
 	return &result

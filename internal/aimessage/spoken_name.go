@@ -20,12 +20,12 @@ func spokenName(platform, name, override string, denylist []string) string {
 		}
 		return r
 	}, name)), " ")
-	lower := strings.ToLower(name)
+	lower := unaccented(name)
 	if strings.ContainsAny(name, "<>/") || strings.Contains(lower, "www.") {
 		return ""
 	}
 	for _, word := range denylist {
-		if word != "" && strings.Contains(lower, strings.ToLower(word)) {
+		if word != "" && strings.Contains(lower, unaccented(word)) {
 			return ""
 		}
 	}

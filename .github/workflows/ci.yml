@@ -8,6 +8,7 @@ on:
 jobs:
   macos-placement:
     name: macOS window placement
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +50,9 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+
+      - name: Validate OpenSpec
+        run: npm exec --yes --package=@fission-ai/openspec@2.1.1 -- openspec validate --all --strict
 
       - name: Build React admin
         run: npm ci && npm run build

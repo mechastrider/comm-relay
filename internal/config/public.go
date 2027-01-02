@@ -29,6 +29,7 @@ type PublicConfig struct {
 
 // Public returns admin-safe settings (tokens and client secret omitted).
 func (c Config) Public() PublicConfig {
+	c.AIMessages.Episodes = nil
 	return PublicConfig{
 		Features: c.Features, AIMessages: c.AIMessages,
 		ServerPort:                 c.ServerPort,

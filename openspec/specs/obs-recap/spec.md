@@ -17,7 +17,13 @@ Provide a dedicated full-canvas OBS Browser Source for a manually controlled end
 - **THEN** showing recap fills only the dedicated recap rectangle and does not change alert layout or queue state
 
 ### Requirement: Every theme renders a readable full-canvas recap
-The recap page SHALL support every existing overlay theme and resolve the active preset or a valid `preset` query using the same rules as other themed surfaces. It SHALL render a full-canvas composition with closing title, aggregate summary, leaderboard, and eligible achievement groups for the session window. The all-time window SHALL use the same theme rules with all-time title and metrics and without an achievements section. The composition MUST adapt when ranking or achievement sections are empty, keep complete primary content inside landscape, square, and portrait rectangles, avoid scrollbars, and replace decorative motion with static emphasis under reduced motion. All-time empty totals SHALL remain a valid zero-total closing card.
+The recap page SHALL support every existing overlay theme and resolve the active preset or a valid `preset` query using the same rules as other themed surfaces. It SHALL render a full-canvas composition with closing title, aggregate summary, leaderboard, and eligible achievement groups for the session window.
+
+#### Scenario: Recap layout
+- **WHEN** a theme renders a recap
+- **THEN** The all-time window SHALL use the same theme rules with all-time title and metrics and without an achievements section.
+- **AND** The composition MUST adapt when ranking or achievement sections are empty, keep complete primary content inside landscape, square, and portrait rectangles, avoid scrollbars, and replace decorative motion with static emphasis under reduced motion.
+- **AND** All-time empty totals SHALL remain a valid zero-total closing card.
 
 #### Scenario: No achievements
 - **WHEN** a visible snapshot has ranking rows but no achievement groups
@@ -65,7 +71,13 @@ The production recap page SHALL apply the current server visibility snapshot on 
 - **THEN** the preview shows fictitious sample data and production remains unchanged
 
 ### Requirement: Recap overlay presents the selected window
-When `stream_recap_state` is visible with `window` `session`, `/overlay/recap` SHALL render the immutable session snapshot using existing session copy, totals, ranking, and achievement groups. When visible with `window` `all`, it SHALL render the all-time presentation with all-time closing title and metric labels, totals, and ranking, and MUST NOT render an achievements section. Hidden state MUST remain fully transparent. Switching windows MUST replace the composition without requiring New stream or a second Browser Source.
+When `stream_recap_state` is visible with `window` `session`, `/overlay/recap` SHALL render the immutable session snapshot using existing session copy, totals, ranking, and achievement groups.
+
+#### Scenario: Window selection
+- **WHEN** the overlay receives a selected recap window
+- **THEN** When visible with `window` `all`, it SHALL render the all-time presentation with all-time closing title and metric labels, totals, and ranking, and MUST NOT render an achievements section.
+- **AND** Hidden state MUST remain fully transparent.
+- **AND** Switching windows MUST replace the composition without requiring New stream or a second Browser Source.
 
 #### Scenario: All-time has no achievement rail
 - **WHEN** the visible window is `all` and the last session snapshot contained achievement groups

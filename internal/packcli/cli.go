@@ -25,7 +25,7 @@ const usage = `Usage: pack {inspect|validate|import|export} DIRECTORY [options]
   --section NAME       repeatable, or comma-separated
   --id ID              restrict a single section (repeatable)
   --apply-host         switch the active host and reactions
-  --replace-existing   import selected pack records over local edits
+  --replace-existing   replace selected destination records on import or export
   --resolve SECTION/ID explicitly take the source version for this record
   --keep-profile SECTION/ID accept the local version for this import conflict
   --external-dependencies export references without bundling their targets
@@ -67,7 +67,7 @@ func Run(args []string, out, diagnostics io.Writer) int {
 	flags.BoolVar(&o.External, "external-dependencies", false, "export references only")
 	flags.BoolVar(&o.DryRun, "dry-run", false, "preview")
 	flags.BoolVar(&o.Host, "apply-host", false, "apply host")
-	flags.BoolVar(&o.ReplaceExisting, "replace-existing", false, "import selected pack records over local edits")
+	flags.BoolVar(&o.ReplaceExisting, "replace-existing", false, "replace selected destination records on import or export")
 	flags.BoolVar(&asJSON, "json", false, "JSON report")
 	for name, target := range map[string]*[]string{"section": &o.Sections, "id": &o.IDs, "resolve": &o.Resolve, "keep-profile": &o.KeepProfile} {
 		flags.Func(name, name, func(s string) error { *target = append(*target, contentpack.Sections(s)...); return nil })
@@ -86,8 +86,8 @@ func Run(args []string, out, diagnostics io.Writer) int {
 		_, _ = fmt.Fprint(diagnostics, usage)
 		return 2
 	}
-	if o.ReplaceExisting && (o.Action != "import" || o.DurationsOnly) {
-		_, _ = fmt.Fprintln(diagnostics, "--replace-existing requires a full-record import")
+	if o.ReplaceExisting && (o.DurationsOnly || (o.Action != "import" && o.Action != "export")) {
+		_, _ = fmt.Fprintln(diagnostics, "--replace-existing requires a full-record import or export")
 		return 2
 	}
 	if o.Action == "export-characters" {

@@ -6,7 +6,8 @@ export interface ProviderCall {
   provider: string;
   elapsed_ms: number;
   outcome: string;
-  usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
+  service_tier?: string;
+  usage?: { cached_tokens?: number; reasoning_tokens?: number; prompt_tokens?: number; completion_tokens?: number; cost?: number };
 }
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -72,6 +73,7 @@ export function ProviderCalls({ calls, traces }: { calls: ProviderCall[]; traces
   const paired = new Set<number>();
   const firstFailed = calls.findIndex(call => call.outcome === "failed");
   return <section className="ai-call-list"><h3>{t("ai.traces")}</h3>
+    {calls.length > 0 && <small>{t("ai.providerTotal")}: {calls.reduce((sum, call) => sum + call.elapsed_ms, 0)} ms</small>}
     {calls.map((call, index) => {
       const group = calls.filter(item => item.stage === call.stage);
       const matching = traces.map((trace, i) => object(trace) && trace.stage === call.stage ? i : -1).filter(i => i >= 0);
@@ -85,6 +87,9 @@ export function ProviderCalls({ calls, traces }: { calls: ProviderCall[]; traces
         <div className="ai-call__body">
           {traceIndex !== undefined && <Trace trace={traces[traceIndex]} />}
           <small>{call.stage !== "synthesize" && <>{t("ai.tokens")}: {call.usage?.prompt_tokens ?? t("ai.unknown")} / {call.usage?.completion_tokens ?? t("ai.unknown")} · </>}
+            {call.service_tier && <>{t("ai.serviceTier")}: {call.service_tier} · </>}
+            {call.usage?.cached_tokens != null && <>{t("ai.cachedTokens")}: {call.usage.cached_tokens} · </>}
+            {call.usage?.reasoning_tokens != null && <>{t("ai.reasoningTokens")}: {call.usage.reasoning_tokens} · </>}
             {t("ai.cost")}: {call.usage?.cost ?? t("ai.unknown")}</small>
         </div>
       </details>;

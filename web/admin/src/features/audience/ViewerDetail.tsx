@@ -301,9 +301,9 @@ return true;
                       <AchievementIcon asset={item.achievement.icon_asset} />
                       {item.achievement.name +
                         " · " +
-                        (item.value || 0) +
-                        "/" +
-                        (item.achievement.revision?.target || 0) +
+                        (item.achievement.revision?.metric === "achievement_all"
+                          ? t("progression.received", { count: item.value, total: item.achievement.revision.target })
+                          : (item.value || 0) + "/" + (item.achievement.revision?.target || 0)) +
                         (item.occurrences > 1 ? " ×" + item.occurrences : "")}
                     </li>
                   ))}

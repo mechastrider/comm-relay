@@ -7,7 +7,13 @@ Let viewers like another session viewer and buff a recent operator award through
 ## Requirements
 
 ### Requirement: Buff targets the latest operator award
-An enabled command whose `action` is `buff` SHALL treat a whole-line bang with no remainder as targeting the most recent successful operator award in the open stream session. A remainder SHALL be resolved as a nick and SHALL target that canonical viewer's most recent successful operator award in the open session. Operator awards are grants created by `POST /api/awards/grant` or contract settlement. Peer `viewer_like` grants, activity XP, and command fires MUST NOT be buff targets. A successful buff SHALL add that command's positive `points` to the recipient's session, day, and all-time XP once, MUST NOT increment the original award id's grant count, MUST NOT enqueue a second splash for the original award, and MUST NOT change the giver's XP.
+An enabled command whose `action` is `buff` SHALL treat a whole-line bang with no remainder as targeting the most recent successful operator award in the open stream session. A remainder SHALL be resolved as a nick and SHALL target that canonical viewer's most recent successful operator award in the open session.
+
+#### Scenario: Buff eligibility
+- **WHEN** a viewer requests a buff
+- **THEN** Operator awards are grants created by `POST /api/awards/grant` or contract settlement.
+- **AND** Peer `viewer_like` grants, activity XP, and command fires MUST NOT be buff targets.
+- **AND** A successful buff SHALL add that command's positive `points` to the recipient's session, day, and all-time XP once, MUST NOT increment the original award id's grant count, MUST NOT enqueue a second splash for the original award, and MUST NOT change the giver's XP.
 
 #### Scenario: Buff without nick
 - **WHEN** the latest operator award this session is Spotter to Alice and Bob sends `!buff` outside cooldown with remaining quota
@@ -27,7 +33,13 @@ An enabled command whose `action` is `buff` SHALL treat a whole-line bang with n
 - **THEN** clients receive status `rejected` with reason `no_award` and no XP changes
 
 ### Requirement: Like requires a nick and grants a catalog award
-An enabled command whose `action` is `buff` is unchanged by this requirement. An enabled command whose `action` is `like` SHALL require a non-empty nick remainder. A successful like SHALL grant the command's bound existing award type to the resolved recipient exactly as an operator grant of that type would: same points, award alert, reward-history row, and award interaction event. The giver's XP MUST NOT change. A like with no remainder MUST match as a command and MUST publish `rejected` with reason `missing_arg` rather than remaining ordinary chat.
+An enabled command whose `action` is `buff` is unchanged by this requirement. An enabled command whose `action` is `like` SHALL require a non-empty nick remainder.
+
+#### Scenario: Like processing
+- **WHEN** a viewer invokes a like command
+- **THEN** A successful like SHALL grant the command's bound existing award type to the resolved recipient exactly as an operator grant of that type would: same points, award alert, reward-history row, and award interaction event.
+- **AND** The giver's XP MUST NOT change.
+- **AND** A like with no remainder MUST match as a command and MUST publish `rejected` with reason `missing_arg` rather than remaining ordinary chat.
 
 #### Scenario: Like with nick
 - **WHEN** Alice sends `!like bob` that uniquely resolves to Bob and quota remains
@@ -53,7 +65,14 @@ Like and buff MUST compare canonical viewer ids. If the resolved recipient is th
 - **THEN** the outcome is `rejected` with reason `self` and that award is unchanged
 
 ### Requirement: Session quotas come from the giver's level
-Each level catalog row SHALL persist non-negative integers `like_quota` and `buff_quota`. A successful like or buff SHALL consume one use of that action for the giver in the open session. When the giver's remaining quota for that action is 0, the server MUST publish `rejected` with reason `quota` without granting XP. Quota 0 on the current level SHALL mean the action is unavailable. Starting a new stream session SHALL reset remaining quotas. A process restart MUST preserve remaining quotas for the still-open session. Like and buff quotas MUST be independent.
+Each level catalog row SHALL persist non-negative integers `like_quota` and `buff_quota`. A successful like or buff SHALL consume one use of that action for the giver in the open session. When the giver's remaining quota for that action is 0, the server MUST publish `rejected` with reason `quota` without granting XP.
+
+#### Scenario: Quota accounting
+- **WHEN** a viewer uses a social command
+- **THEN** Quota 0 on the current level SHALL mean the action is unavailable.
+- **AND** Starting a new stream session SHALL reset remaining quotas.
+- **AND** A process restart MUST preserve remaining quotas for the still-open session.
+- **AND** Like and buff quotas MUST be independent.
 
 #### Scenario: Quota exhausted
 - **WHEN** Alice's level `like_quota` is 1, she has already liked once this session, and she sends another valid `!like bob`
@@ -68,7 +87,14 @@ Each level catalog row SHALL persist non-negative integers `like_quota` and `buf
 - **THEN** Alice's buff remaining returns to her current level's `buff_quota`
 
 ### Requirement: One award accepts a limited unique buff set
-The operator SHALL configure `buffs_per_award_per_viewer` (default 1, integer ≥ 0) and `buff_max_unique_viewers` (default 5, integer ≥ 0). After a viewer successfully buffs an operator award, further buffs of that same award by the same viewer MUST publish `rejected` with reason `already_buffed` until a different award is targeted. When the number of distinct viewers who successfully buffed that award is at least `buff_max_unique_viewers`, further buffs MUST publish `rejected` with reason `award_full`. `buff_max_unique_viewers` 0 MUST disable successful buffing (every buff rejects `award_full`). `buffs_per_award_per_viewer` 0 MUST reject every buff as `already_buffed`. These rejections MUST NOT consume session quota.
+The operator SHALL configure `buffs_per_award_per_viewer` (default 1, integer ≥ 0) and `buff_max_unique_viewers` (default 5, integer ≥ 0). After a viewer successfully buffs an operator award, further buffs of that same award by the same viewer MUST publish `rejected` with reason `already_buffed` until a different award is targeted.
+
+#### Scenario: Buff limits
+- **WHEN** a viewer attempts to buff an award
+- **THEN** When the number of distinct viewers who successfully buffed that award is at least `buff_max_unique_viewers`, further buffs MUST publish `rejected` with reason `award_full`.
+- **AND** `buff_max_unique_viewers` 0 MUST disable successful buffing (every buff rejects `award_full`).
+- **AND** `buffs_per_award_per_viewer` 0 MUST reject every buff as `already_buffed`.
+- **AND** These rejections MUST NOT consume session quota.
 
 #### Scenario: Second buff of the same award
 - **WHEN** Alice already buffed the latest Spotter and sends `!buff` again while quota remains
@@ -79,9 +105,15 @@ The operator SHALL configure `buffs_per_award_per_viewer` (default 1, integer �
 - **THEN** the outcome is `rejected` with reason `award_full` and Eve's quota is unchanged
 
 ### Requirement: Nick resolution uses a unique-winner pipeline
-The nick remainder SHALL be the trimmed text after the trigger token, including spaces, with a single leading `@` stripped. Candidates SHALL be visible canonical viewers who have a counted message or an operator award in the open session. Each candidate's keys SHALL be the operator override display name plus every identity username and display name. Matching SHALL normalize keys and the query with Unicode NFKC, Unicode casefold, then keep only letters and digits (drop spaces, `_`, `-`, emoji, and other punctuation). Queries shorter than 2 characters after normalize MUST reject `not_found`.
+The nick remainder SHALL be the trimmed text after the trigger token, including spaces, with a single leading `@` stripped. Candidates SHALL be visible canonical viewers who have a counted message or an operator award in the open session. Each candidate's keys SHALL be the operator override display name plus every identity username and display name.
 
-The server SHALL then: (1) collect exact normalized key matches; if exactly one viewer, that viewer wins; if several, win only when exactly one of them has an identity on the same platform as the command chat line; otherwise reject `ambiguous`; (2) if none, and the normalized query length is at least 4, collect Damerau-Levenshtein distance ≤ 1 against normalized keys; if exactly one viewer, that viewer wins; if several or none, reject `ambiguous` or `not_found` respectively. Ambiguous outcomes MUST use operator locale copy `уточни` or `clarify` and MUST NOT name candidates or pick a closest winner. Transliteration MUST NOT be applied.
+#### Scenario: Nick matching
+- **WHEN** a social command names another viewer
+- **THEN** Matching SHALL normalize keys and the query with Unicode NFKC, Unicode casefold, then keep only letters and digits (drop spaces, `_`, `-`, emoji, and other punctuation).
+- **AND** Queries shorter than 2 characters after normalize MUST reject `not_found`.
+- **AND** The server SHALL then: (1) collect exact normalized key matches; if exactly one viewer, that viewer wins; if several, win only when exactly one of them has an identity on the same platform as the command chat line; otherwise reject `ambiguous`; (2) if none, and the normalized query length is at least 4, collect Damerau-Levenshtein distance ≤ 1 against normalized keys; if exactly one viewer, that viewer wins; if several or none, reject `ambiguous` or `not_found` respectively.
+- **AND** Ambiguous outcomes MUST use operator locale copy `уточни` or `clarify` and MUST NOT name candidates or pick a closest winner.
+- **AND** Transliteration MUST NOT be applied.
 
 #### Scenario: Unique exact
 - **WHEN** session viewer Bob has username `bob` and Alice sends `!like Bob`
@@ -108,7 +140,13 @@ The server SHALL then: (1) collect exact normalized key matches; if exactly one 
 - **THEN** the outcome is `rejected` with reason `not_found`
 
 ### Requirement: Social rejections are visible without platform replies
-A matched like or buff with a stable identity SHALL publish exactly one `command_outcome`: `fired`, `cooldown`, or `rejected`. Rejected and cooldown matches MUST NOT grant XP, MUST NOT write a successful-command achievement fact, and MUST NOT reply on a streaming platform. Overlay rejected rows SHALL follow `hide_command_cooldown_overlay` using the same short frozen duration as cooldown. Admin and dock MUST show the reason. Empty-identity lines MUST keep current diagnostics and MUST NOT produce viewer-facing social effects.
+A matched like or buff with a stable identity SHALL publish exactly one `command_outcome`: `fired`, `cooldown`, or `rejected`. Rejected and cooldown matches MUST NOT grant XP, MUST NOT write a successful-command achievement fact, and MUST NOT reply on a streaming platform.
+
+#### Scenario: Rejection feedback
+- **WHEN** the system rejects a social command
+- **THEN** Overlay rejected rows SHALL follow `hide_command_cooldown_overlay` using the same short frozen duration as cooldown.
+- **AND** Admin and dock MUST show the reason.
+- **AND** Empty-identity lines MUST keep current diagnostics and MUST NOT produce viewer-facing social effects.
 
 #### Scenario: Ambiguous nick on overlay
 - **WHEN** `hide_command_cooldown_overlay` is false and a viewer sends an ambiguous `!like alicx`

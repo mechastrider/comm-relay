@@ -1,4 +1,11 @@
+import { trackSource, silenceScheduled } from "../../shared/scheduled-audio.js";
+
 let context;
+let generation = 0;
+export function stopEffectAudio() {
+  generation++;
+  silenceScheduled(context);
+}
 
 // Studio supplies a context unlocked by the operator's Play gesture.
 export function effectAudio(volume, preview) {
@@ -8,6 +15,7 @@ export function effectAudio(volume, preview) {
   }
   let audio;
   let resuming;
+  const current = generation;
   try {
     audio = preview ? preview.context : (context ??= new AudioContext());
     if (!audio) throw new Error("Audio unavailable");
@@ -23,6 +31,7 @@ export function effectAudio(volume, preview) {
       await resuming;
       if (performance.now() - started > 100) return;
     }
+    if (generation !== current) return;
     if (audio.state !== "running") {
       preview?.report("blocked");
       return;
@@ -42,6 +51,7 @@ function playCue(context, kind, level, span, now = context.currentTime) {
     envelope.gain.exponentialRampToValueAtTime(0.0001, now + span);
     whistle.connect(envelope).connect(context.destination);
     whistle.start(now);
+    trackSource(context, whistle);
     whistle.stop(now + span);
     return;
   }
@@ -69,6 +79,7 @@ function playNoise(context, buffer, now) {
   noise.buffer = buffer;
   noise.connect(context.destination);
   noise.start(now);
+  trackSource(context, noise);
 }
 
 export const launchFraction = 0.24;

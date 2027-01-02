@@ -42,7 +42,16 @@ API mutations SHALL use `POST /api/<resource>/<action>` with identifiers in the 
 - **THEN** the client calls `POST /api/viewers/avatar/clear` with JSON `id`
 
 ### Requirement: Reads, health, static, WebSocket, and OAuth callbacks may use GET
-The following GET routes SHALL remain available: `/`, `/overlay`, `/overlay/leaderboard`, `/overlay/alert`, `/overlay/recap`, `/dock/messages`, `/shared/`, `/health`, `/ws`, `/api/config`, `/api/status`, `/api/diagnostics`, `/api/messages/recent`, `/api/viewers`, `/api/viewers/get`, `/api/sessions`, `/api/sessions/get`, `/api/sessions/title-suggestion`, `/api/stream-recaps/current`, `/api/leaderboard`, `/api/commands`, `/api/awards`, `/api/reward-history`, `/overlay/assets/{filename}`, `/oauth/youtube/start`, and `/oauth/youtube/callback`.
+The server SHALL retain GET access for the UI, overlays, shared assets, health checks, WebSocket upgrade, read APIs and YouTube OAuth.
+
+#### Scenario: Read endpoints
+- **WHEN** a client requests a read-only resource or starts a platform flow
+- **THEN** The following GET routes SHALL remain available:
+  - `/`, `/overlay`, `/overlay/leaderboard`, `/overlay/alert`, `/overlay/recap`, `/dock/messages`, `/shared/`,
+  - `/health`, `/ws`, `/api/config`, `/api/status`, `/api/diagnostics`,
+  - `/api/messages/recent`, `/api/viewers`, `/api/viewers/get`, `/api/sessions`, `/api/sessions/get`, `/api/sessions/title-suggestion`,
+  - `/api/stream-recaps/current`, `/api/leaderboard`, `/api/commands`, `/api/awards`, `/api/reward-history`,
+  - `/overlay/assets/{filename}`, `/oauth/youtube/start`, and `/oauth/youtube/callback`.
 
 #### Scenario: Status poll
 - **WHEN** the admin polls connector state
@@ -87,7 +96,16 @@ Generic failures SHALL return `{"error":"<short message>"}`. Config validation f
 - **THEN** the response is 400 and `fields` includes `overlay_font_size_px`
 
 ### Requirement: Overlay assets upload is bounded and type-checked
-`POST /api/overlay/assets/upload` SHALL accept a multipart `file` and optional form field `kind` of `panel` (default), `alert_image`, `alert_sound`, or `viewer_avatar`. Panel uploads SHALL keep the existing 512 KiB limit, reject HEIC/AVIF and unsafe SVG, and return `{"filename":"<stored name>"}` on success. `kind` `alert_image` SHALL accept static PNG, JPEG, or WebP up to 4 MiB, reject SVG, GIF, HEIC/AVIF, and animated WebP, and reject images whose decoded pixel count exceeds 16 megapixels or whose longest side exceeds 4096 px. `kind` `alert_sound` SHALL accept MP3 or WAV up to 5 MiB whose decoded duration is 1–15 seconds, reject other types, and reject looping metadata as a reason to fail closed if duration cannot be determined. `kind` `viewer_avatar` SHALL accept static PNG, JPEG, or WebP up to 512 KiB, reject SVG, GIF, HEIC/AVIF, and animated WebP, and reject images whose longest side exceeds 1024 px. `POST /api/viewers/avatar/upload` SHALL apply the same `viewer_avatar` rules. `GET /overlay/assets/{filename}` SHALL serve only stored names that pass the asset-name safety check, including audio and cached portraits. Type SHALL be detected from content, not only the filename extension.
+`POST /api/overlay/assets/upload` SHALL accept a multipart `file` and optional form field `kind` of `panel` (default), `alert_image`, `alert_sound`, or `viewer_avatar`. Panel uploads SHALL keep the existing 512 KiB limit, reject HEIC/AVIF and unsafe SVG, and return `{"filename":"<stored name>"}` on success.
+
+#### Scenario: Upload validation
+- **WHEN** a client submits an overlay asset
+- **THEN** `kind` `alert_image` SHALL accept static PNG, JPEG, or WebP up to 4 MiB, reject SVG, GIF, HEIC/AVIF, and animated WebP, and reject images whose decoded pixel count exceeds 16 megapixels or whose longest side exceeds 4096 px.
+- **AND** `kind` `alert_sound` SHALL accept MP3 or WAV up to 5 MiB whose decoded duration is 1–15 seconds, reject other types, and reject looping metadata as a reason to fail closed if duration cannot be determined.
+- **AND** `kind` `viewer_avatar` SHALL accept static PNG, JPEG, or WebP up to 512 KiB, reject SVG, GIF, HEIC/AVIF, and animated WebP, and reject images whose longest side exceeds 1024 px.
+- **AND** `POST /api/viewers/avatar/upload` SHALL apply the same `viewer_avatar` rules.
+- **AND** `GET /overlay/assets/{filename}` SHALL serve only stored names that pass the asset-name safety check, including audio and cached portraits.
+- **AND** Type SHALL be detected from content, not only the filename extension.
 
 #### Scenario: PNG panel image
 - **WHEN** the admin uploads a PNG under the panel size limit
@@ -154,7 +172,13 @@ Generic failures SHALL return `{"error":"<short message>"}`. Config validation f
 - **THEN** the read returns its current absolute deadline
 
 ### Requirement: Leaderboard visibility mutations use POST actions
-The API SHALL provide `POST /api/leaderboard/show`, `/api/leaderboard/hide`, `/api/leaderboard/pin`, and `/api/leaderboard/resume`. Show MAY accept `duration_seconds`; omitted duration SHALL use config and an out-of-range duration SHALL return HTTP 400. Resume SHALL remain available for compatibility and for UI toggles that clear a manual hide or pin, even though the dock does not expose a standalone Resume control. Successful actions SHALL return the resulting visibility state and broadcast it. Malformed JSON or controller failure SHALL use existing UI-safe error conventions.
+The API SHALL provide `POST /api/leaderboard/show`, `/api/leaderboard/hide`, `/api/leaderboard/pin`, and `/api/leaderboard/resume`. Show MAY accept `duration_seconds`; omitted duration SHALL use config and an out-of-range duration SHALL return HTTP 400.
+
+#### Scenario: Visibility actions
+- **WHEN** a client changes leaderboard visibility
+- **THEN** Resume SHALL remain available for compatibility and for UI toggles that clear a manual hide or pin, even though the dock does not expose a standalone Resume control.
+- **AND** Successful actions SHALL return the resulting visibility state and broadcast it.
+- **AND** Malformed JSON or controller failure SHALL use existing UI-safe error conventions.
 
 #### Scenario: Show with configured duration
 - **WHEN** the dock posts an empty object to `/api/leaderboard/show`
@@ -223,7 +247,11 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 - **THEN** it can continue reading rank, display name, portrait, XP, and message count unchanged
 
 ### Requirement: Session history uses bounded GET reads
-`GET /api/sessions` SHALL accept an optional limit from 1 through 50 and opaque cursor and return newest-first session summaries plus optional `next_cursor`. `GET /api/sessions/get` SHALL require `id` as a query parameter and return one session detail or HTTP 404. Each summary and detail SHALL include `title` when the operator saved one. Responses SHALL use snake_case, bounded ranking and achievement arrays, RFC3339 timestamps, and MUST NOT expose raw chat, source-message identifiers, filesystem paths, or hidden achievement definitions.
+`GET /api/sessions` SHALL accept an optional limit from 1 through 50 and opaque cursor and return newest-first session summaries plus optional `next_cursor`. `GET /api/sessions/get` SHALL require `id` as a query parameter and return one session detail or HTTP 404. Each summary and detail SHALL include `title` when the operator saved one.
+
+#### Scenario: History query bounds
+- **WHEN** a client requests session history
+- **THEN** Responses SHALL use snake_case, bounded ranking and achievement arrays, RFC3339 timestamps, and MUST NOT expose raw chat, source-message identifiers, filesystem paths, or hidden achievement definitions.
 
 #### Scenario: List first page
 - **WHEN** the admin requests `/api/sessions?limit=20`
@@ -234,7 +262,16 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 - **THEN** the server returns HTTP 404 with a short JSON error
 
 ### Requirement: New stream accepts an optional title
-`POST /api/sessions/start` SHALL accept an empty body or a JSON object with optional `title`. The title SHALL be trimmed. An empty title SHALL start an untitled session. A title longer than 140 Unicode scalar values, or one that contains a control character, SHALL return HTTP 400 and MUST NOT end the current session. `GET /api/sessions/title-suggestion` SHALL return `title` and, when a live title was found, `platform` of `twitch`, `youtube`, or `vk`, choosing the first non-empty live title in that order among enabled connections. YouTube SHALL prefer the signed-in broadcast title and otherwise read the public live page. Twitch and VK titles SHALL be read from the public live metadata for the configured channel. A platform that is offline, disabled, or unreachable SHALL be skipped. Lookup failure MUST NOT fail the suggestion request; the response title is then empty. The suggestion MUST NOT be stored until the operator confirms New stream.
+`POST /api/sessions/start` SHALL accept an empty body or a JSON object with optional `title`. The title SHALL be trimmed. An empty title SHALL start an untitled session. A title longer than 140 Unicode scalar values, or one that contains a control character, SHALL return HTTP 400 and MUST NOT end the current session.
+
+#### Scenario: Session naming
+- **WHEN** the operator starts a stream
+- **THEN** `GET /api/sessions/title-suggestion` SHALL return `title` and, when a live title was found, `platform` of `twitch`, `youtube`, or `vk`, choosing the first non-empty live title in that order among enabled connections.
+- **AND** YouTube SHALL prefer the signed-in broadcast title and otherwise read the public live page.
+- **AND** Twitch and VK titles SHALL be read from the public live metadata for the configured channel.
+- **AND** A platform that is offline, disabled, or unreachable SHALL be skipped.
+- **AND** Lookup failure MUST NOT fail the suggestion request; the response title is then empty.
+- **AND** The suggestion MUST NOT be stored until the operator confirms New stream.
 
 #### Scenario: Start a named stream
 - **WHEN** the operator posts `{"title":"Phantom Reapers"}` to `/api/sessions/start`
@@ -249,7 +286,15 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 - **THEN** `/api/sessions/title-suggestion` returns HTTP 200 with an empty title
 
 ### Requirement: Recap reads expose current state safely
-`GET /api/stream-recaps/current` SHALL return the open `session_id`, a bounded current-session `session` detail, runtime `visible`, nullable `window` (`session`, `all`, or null when hidden), stored current-session `snapshot` or null, and current `all_time` presentation. A visible session snapshot SHALL use the same bounded public wire shape sent to the overlay. `snapshot` MUST remain the immutable stored session recap when one exists, including while `window` is `all`. `all_time` SHALL be computed on read and MUST NOT be persisted. The current `session` detail MAY continue reflecting normalized activity after an immutable snapshot was captured. The read MUST NOT create or modify a snapshot.
+`GET /api/stream-recaps/current` SHALL return the open `session_id`, a bounded current-session `session` detail, runtime `visible`, nullable `window` (`session`, `all`, or null when hidden), stored current-session `snapshot` or null, and current `all_time` presentation.
+
+#### Scenario: Recap response fields
+- **WHEN** a client requests recap state
+- **THEN** A visible session snapshot SHALL use the same bounded public wire shape sent to the overlay.
+- **AND** `snapshot` MUST remain the immutable stored session recap when one exists, including while `window` is `all`.
+- **AND** `all_time` SHALL be computed on read and MUST NOT be persisted.
+- **AND** The current `session` detail MAY continue reflecting normalized activity after an immutable snapshot was captured.
+- **AND** The read MUST NOT create or modify a snapshot.
 
 #### Scenario: Current session not captured
 - **WHEN** the current session has no recap
@@ -261,7 +306,12 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 - **THEN** `visible` is true, `window` is `all`, `snapshot` matches the stored payload, and `all_time` is present
 
 ### Requirement: Recap mutations use POST actions
-`POST /api/stream-recaps/show` SHALL require JSON `session_id`, atomically create or reuse the current-session snapshot, make recap visible with `window` `session`, broadcast state, and return `visible` true, `window` `session`, and the snapshot. `POST /api/stream-recaps/hide` SHALL accept `{}`, make recap hidden with `window` null, broadcast state, and return `visible` false. Invalid JSON or ids SHALL return HTTP 400, stale/non-current session ids HTTP 409, unavailable storage HTTP 503, and unexpected failures HTTP 500 without leaking details.
+`POST /api/stream-recaps/show` SHALL require JSON `session_id`, atomically create or reuse the current-session snapshot, make recap visible with `window` `session`, broadcast state, and return `visible` true, `window` `session`, and the snapshot.
+
+#### Scenario: Recap actions
+- **WHEN** a client changes the recap
+- **THEN** `POST /api/stream-recaps/hide` SHALL accept `{}`, make recap hidden with `window` null, broadcast state, and return `visible` false.
+- **AND** Invalid JSON or ids SHALL return HTTP 400, stale/non-current session ids HTTP 409, unavailable storage HTTP 503, and unexpected failures HTTP 500 without leaking details.
 
 #### Scenario: Show current session
 - **WHEN** a valid current `session_id` is posted to `/api/stream-recaps/show`
@@ -288,7 +338,13 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 - **THEN** the server returns the recap document rather than the chat or alert page
 
 ### Requirement: Command catalog exposes social action fields
-`GET /api/commands` and successful `POST /api/commands/create` and `POST /api/commands/update` SHALL include `action` values `alert`, `show_leaderboard`, `like`, and `buff`. Like requests MUST include `award_id`; omitted or unknown ids SHALL return HTTP 400 with a field error on `award_id`. Buff requests MUST include `points` as an integer from 1 through 1000; omitted or out-of-range values SHALL return HTTP 400 with a field error on `points`. Alert and show-leaderboard saves MUST ignore or clear those social fields. Routes stay POST-action.
+`GET /api/commands` and successful `POST /api/commands/create` and `POST /api/commands/update` SHALL include `action` values `alert`, `show_leaderboard`, `like`, and `buff`. Like requests MUST include `award_id`; omitted or unknown ids SHALL return HTTP 400 with a field error on `award_id`.
+
+#### Scenario: Social command fields
+- **WHEN** a client reads or updates a social command
+- **THEN** Buff requests MUST include `points` as an integer from 1 through 1000; omitted or out-of-range values SHALL return HTTP 400 with a field error on `points`.
+- **AND** Alert and show-leaderboard saves MUST ignore or clear those social fields.
+- **AND** Routes stay POST-action.
 
 #### Scenario: Create like via API
 - **WHEN** the client posts `POST /api/commands/create` with `trigger` `like`, `action` `like`, and `award_id` `viewer_like`
@@ -310,7 +366,13 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 - **THEN** the save is rejected with a field error on `buff_max_unique_viewers`
 
 ### Requirement: Command JSON includes aliases
-`GET /api/commands` and successful `POST /api/commands/create` and `POST /api/commands/update` responses SHALL include `aliases` as a JSON array of slugs (empty array when none). Create and update requests MAY include `aliases`. Omitted `aliases` SHALL mean an empty list. Unknown fields MUST still be rejected. Duplicate, invalid, or colliding aliases MUST return HTTP 400 with a field error on `aliases`. A trigger that collides with another command's alias MUST return HTTP 400 with a field error on `trigger`. Routes stay POST-action; no new command endpoints.
+`GET /api/commands` and successful `POST /api/commands/create` and `POST /api/commands/update` responses SHALL include `aliases` as a JSON array of slugs (empty array when none). Create and update requests MAY include `aliases`. Omitted `aliases` SHALL mean an empty list. Unknown fields MUST still be rejected.
+
+#### Scenario: Alias representation
+- **WHEN** a client exchanges command data
+- **THEN** Duplicate, invalid, or colliding aliases MUST return HTTP 400 with a field error on `aliases`.
+- **AND** A trigger that collides with another command's alias MUST return HTTP 400 with a field error on `trigger`.
+- **AND** Routes stay POST-action; no new command endpoints.
 
 #### Scenario: List includes aliases
 - **WHEN** the operator saved `heat` with alias `heate`
@@ -333,7 +395,13 @@ The API SHALL provide `GET /api/progression/levels`, `GET /api/progression/achie
 - **THEN** the stored command has `aliases` `[]`
 
 ### Requirement: Recent messages include in-memory command outcomes
-`GET` recent-message responses SHALL include optional `command_outcome` on a message when the process still holds an outcome for that platform plus source id. The object SHALL use `trigger`, `status` (`fired`, `cooldown`, or `rejected`), and integer `cooldown_remaining_ms` matching the live `command_outcome` frame at read time. When `status` is `rejected`, the object SHALL include `reason` and MAY include `reason_label` as on the WebSocket frame. Messages without a stored outcome MUST omit the field. A process restart MUST NOT reconstruct outcomes from SQLite.
+`GET` recent-message responses SHALL include optional `command_outcome` on a message when the process still holds an outcome for that platform plus source id. The object SHALL use `trigger`, `status` (`fired`, `cooldown`, or `rejected`), and integer `cooldown_remaining_ms` matching the live `command_outcome` frame at read time.
+
+#### Scenario: Outcome history
+- **WHEN** a client retrieves recent messages
+- **THEN** When `status` is `rejected`, the object SHALL include `reason` and MAY include `reason_label` as on the WebSocket frame.
+- **AND** Messages without a stored outcome MUST omit the field.
+- **AND** A process restart MUST NOT reconstruct outcomes from SQLite.
 
 #### Scenario: Recent cooldown line
 - **WHEN** admin or dock loads recent messages during an active cooldown

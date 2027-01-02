@@ -1,0 +1,4 @@
+- [x] Persist and validate optional provider controls and a global opt-in switch.
+- [x] Share moderation, Decisions and full fallback between live and isolated requests.
+- [x] Explain controls and expose per-attempt diagnostics in settings, history and dock.
+- [x] Check defaults, status ordering, failures, cancellation, compatibility and rendered controls.

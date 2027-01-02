@@ -67,6 +67,9 @@ func planCharacters(pack *Pack, s *store.Store, existing []store.Command, opts A
 		kind := ActionCreate
 		if i, ok := positions[ch.ID]; ok {
 			kind = ActionUpdate
+			if ch.ChatAddress == nil {
+				ch.ChatAddress = next.Characters[i].ChatAddress
+			}
 			if ch.ChatName == "" {
 				ch.ChatName = next.Characters[i].ChatName
 				if bindings := newBindings[ch.ID]; len(bindings) > 0 {

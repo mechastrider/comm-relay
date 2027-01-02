@@ -21,14 +21,15 @@ var ErrGreetingReserved = errors.New("greeting already reserved")
 
 // AIRecord stores versioned opaque service data without coupling storage to providers.
 type AIRecord struct {
-	Greeting            bool
-	ViewerID, SessionID string
-	ID                  string
-	Revision            int
-	State               string
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	Payload             []byte
+	ExternalJob, Fingerprint *string
+	Greeting                 bool
+	ViewerID, SessionID      string
+	ID                       string
+	Revision                 int
+	State                    string
+	CreatedAt                time.Time
+	UpdatedAt                time.Time
+	Payload                  []byte
 }
 
 // CreateAIRecord atomically reserves a source identity and inserts a job.
@@ -45,7 +46,7 @@ func (s *Store) CreateAIRecord(ctx context.Context, r AIRecord, sourceKey string
 	if count >= 100000 {
 		return ErrAIConflict
 	}
-	result, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO ai_message_dedupe(source_key,created_at) VALUES (?,?)", sourceKey, r.CreatedAt.UTC().Format(time.RFC3339Nano))
+	result, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO ai_message_dedupe(source_key,created_at,external_job,fingerprint) VALUES (?,?,?,?)", sourceKey, r.CreatedAt.UTC().Format(time.RFC3339Nano), r.ExternalJob, r.Fingerprint)
 	if err != nil {
 		return errors.Errorf("insert AI dedupe: %w", err)
 	}
@@ -281,4 +282,21 @@ func (s *Store) DispatchAIResponse(ctx context.Context, r AIRecord, previous int
 		return nil, errors.Errorf("commit character reply: %w", err)
 	}
 	return result, nil
+}
+
+// ExternalAdmission checks replay before applying the rolling quota.
+func (s *Store) ExternalAdmission(ctx context.Context, key string, now time.Time) (id, fingerprint string, count int, oldest, last time.Time, err error) {
+	err = s.db.QueryRowContext(ctx, "SELECT external_job,fingerprint FROM ai_message_dedupe WHERE source_key=? AND external_job IS NOT NULL", key).Scan(&id, &fingerprint)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return
+	}
+	var first, latest string
+	err = s.db.QueryRowContext(ctx, "SELECT count(*),coalesce(min(created_at),''),coalesce(max(created_at),'') FROM ai_message_dedupe WHERE external_job IS NOT NULL AND created_at>?", now.UTC().Add(-time.Hour).Format(time.RFC3339Nano)).Scan(&count, &first, &latest)
+	if err == nil && count > 0 {
+		oldest, err = time.Parse(time.RFC3339Nano, first)
+		if err == nil {
+			last, err = time.Parse(time.RFC3339Nano, latest)
+		}
+	}
+	return
 }

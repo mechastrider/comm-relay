@@ -76,3 +76,42 @@ func TestChatAIInteraction_WhenTwitchPrependsThreadAuthor_ExpectCharacterAddress
 	require.Equal(t, "jake", target)
 	require.Equal(t, "I saw it too", text)
 }
+
+func TestExternalChatUsesVisiblePlatforms(t *testing.T) {
+	db := testViewerStore(t)
+	h := NewMessageHistory(0)
+	h.SetViewerStore(db)
+	now := time.Now().UTC()
+	require.NoError(t, db.StartSession(now.Add(-time.Minute)))
+	session, err := db.CurrentSessionID()
+	require.NoError(t, err)
+	for _, p := range []string{"twitch", "youtube", "vk"} {
+		h.record(bus.ChatMessage{Platform: p, ID: p, UserID: p, Message: "Hello", Hidden: p == "vk", Timestamp: now.Add(-time.Second)})
+	}
+	settings := config.AIChatContext{RecentMessages: 5, RecentWindowSeconds: 60}
+	at := time.Now().UTC()
+	h.record(bus.ChatMessage{Platform: "twitch", ID: "backfill", UserID: "other", Message: "Late", Timestamp: now.Add(-time.Second)})
+	recent := h.CharacterChatContext(t.Context(), "external", at.Format(time.RFC3339Nano), session, settings).Recent
+	require.Len(t, recent, 2)
+	require.Equal(t, "twitch", recent[0].Platform)
+	require.Equal(t, "youtube", recent[1].Platform)
+}
+
+func TestNaturalAddress_ThreadAndNonViewerMessages(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.AIMessages.ChatContext.TwitchQuote = true
+	cfg.AIMessages.Characters = []config.AICharacter{{ID: "jake", ChatAddress: &config.ChatAddress{Enabled: true, Names: []string{"Джейк"}}}}
+	msg := bus.ChatMessage{Platform: "twitch", ReplyToID: "parent", ReplyMention: "author", Message: "@author Джейк, привет"}
+	text, target, matched, natural := classifyChatInteraction(msg, *cfg, nil)
+	require.True(t, matched && natural)
+	require.Equal(t, "jake", target)
+	require.Equal(t, "привет", text)
+	msg.Badges = []string{"bot/1"}
+	_, _, matched = parseChatAIInteraction(msg, *cfg, nil)
+	require.False(t, matched)
+	msg.Badges = nil
+	msg.ServiceMessage = true
+	_, _, matched = parseChatAIInteraction(msg, *cfg, nil)
+	require.False(t, matched)
+}

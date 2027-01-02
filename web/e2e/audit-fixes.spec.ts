@@ -198,6 +198,8 @@ test("settings search uses localized field labels", async ({
         модель: "providers",
         пауза: "speech",
         "контекст стрима": "speech",
+        модерация: "speech", профиль: "speech",
+        "голосовой диалог": "speech", "окно продолжения": "speech",
         пароль: "proxy",
         порт: "network",
         XP: "data",

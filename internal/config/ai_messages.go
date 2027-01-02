@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -21,9 +22,16 @@ func (Features) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
 
 // AIProvider describes a non-secret provider connection.
 type AIProvider struct {
-	Preset  string `json:"preset"`
-	BaseURL string `json:"base_url"`
-	Model   string `json:"model"`
+	SpeechMode               string `json:"speech_mode,omitempty"`
+	WaitForComplete          bool   `json:"wait_for_complete,omitempty"`
+	BufferMS                 int    `json:"buffer_ms,omitempty"`
+	DecisionsModel           string `json:"decisions_model,omitempty"`
+	DisableDecisionsFallback bool   `json:"disable_decisions_fallback,omitempty"`
+	ServiceTier              string `json:"service_tier,omitempty"`
+	ReasoningEffort          string `json:"reasoning_effort,omitempty"`
+	Preset                   string `json:"preset"`
+	BaseURL                  string `json:"base_url"`
+	Model                    string `json:"model"`
 
 	OutputMode     string `json:"output_mode"`
 	OutputFormat   string `json:"output_format"`
@@ -49,17 +57,30 @@ type AIImage struct {
 	Description string       `json:"description"`
 }
 
+// ChatAddress stores the primary name followed by optional aliases.
+type ChatAddress struct {
+	Names   []string `json:"names"`
+	Enabled bool     `json:"enabled"`
+}
+
+// Matches reports whether a speaker token is a configured chat name.
+func (a *ChatAddress) Matches(token string) bool {
+	return a != nil && slices.ContainsFunc(a.Names, func(name string) bool { return strings.EqualFold(name, token) })
+}
+
 // AICharacter binds a selectable persona to a voice and image catalog.
 type AICharacter struct {
-	ChatName        string    `json:"chat_name,omitempty"`
-	UseWhen         string    `json:"use_when,omitempty"`
-	SpeechDisabled  bool      `json:"speech_disabled,omitempty"`
-	ID              string    `json:"id"`
-	Label           string    `json:"label"`
-	Description     string    `json:"description"`
-	VoiceID         string    `json:"voice_id"`
-	DefaultDelivery string    `json:"default_delivery"`
-	Images          []AIImage `json:"images"`
+	ChatAddress     *ChatAddress       `json:"chat_address,omitempty"`
+	External        *ExternalCharacter `json:"external,omitempty"`
+	ChatName        string             `json:"chat_name,omitempty"`
+	UseWhen         string             `json:"use_when,omitempty"`
+	SpeechDisabled  bool               `json:"speech_disabled,omitempty"`
+	ID              string             `json:"id"`
+	Label           string             `json:"label"`
+	Description     string             `json:"description"`
+	VoiceID         string             `json:"voice_id"`
+	DefaultDelivery string             `json:"default_delivery"`
+	Images          []AIImage          `json:"images"`
 }
 
 // AILimits bounds paid work and on-stream duration.
@@ -112,6 +133,11 @@ func ValidReaction(kind string) bool {
 
 // AIMessages contains shared provider and interaction settings.
 type AIMessages struct {
+	Moderation   ModerationSettings    `json:"moderation,omitzero"`
+	Dialogue     DialogueSettings      `json:"dialogue,omitzero"`
+	Episodes     []Episode             `json:"episodes,omitempty"`
+	ScenePolicy  ScenePolicy           `json:"scene_policy,omitzero"`
+	External     ExternalDialogue      `json:"external"`
 	Dictionaries []Dictionary          `json:"dictionaries,omitempty"`
 	Articles     []DictionaryArticle   `json:"articles,omitempty"`
 	KeywordRules []KeywordRule         `json:"keyword_rules,omitzero"`
@@ -119,6 +145,8 @@ type AIMessages struct {
 	Reactions    map[string]AIReaction `json:"reactions,omitempty"`
 	Paused       bool                  `json:"paused"`
 	Commands     []AICommand           `json:"commands,omitempty"`
+
+	SecondaryCheck bool `json:"secondary_check,omitempty"`
 
 	LLM           AIProvider    `json:"llm"`
 	TTS           AIProvider    `json:"tts"`
@@ -132,6 +160,7 @@ type AIMessages struct {
 // DefaultAIMessages returns conservative experiment defaults.
 func DefaultAIMessages() AIMessages {
 	return AIMessages{
+		External:    ExternalDialogue{Name: "Стример", Cooldown: 3, Hourly: 60},
 		LLM:         AIProvider{Preset: "openai", BaseURL: "https://api.openai.com/v1", OutputMode: "json_schema", TimeoutSeconds: 15},
 		TTS:         AIProvider{Preset: "elevenlabs", BaseURL: "https://api.elevenlabs.io/v1", Model: "eleven_v4", OutputFormat: "mp3_44100_128", TimeoutSeconds: 30},
 		Limits:      AILimits{InputMaxChars: 300, SpeechMaxChars: 600, AudioMaxSeconds: 30, BannerHoldSeconds: 4, ViewerCooldownSeconds: 60, GlobalIntervalSeconds: 10, KeywordAirPauseSeconds: 30, KeywordRequestsPerHour: 20, QueueCapacity: 3, LifetimeSeconds: 90, ReviewCapacity: 10, ReviewTTLSeconds: 300},
@@ -141,6 +170,8 @@ func DefaultAIMessages() AIMessages {
 }
 
 var aiImageExtension = regexp.MustCompile(`(?i)\.(png|jpe?g|webp)$`)
+var addressName = regexp.MustCompile(`^[\p{L}][\p{L}\p{M}\p{N}_-]{0,63}$`)
+
 var aiIdentifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 
 // ValidAIEndpoint permits TLS providers and explicit loopback development servers only.
@@ -156,6 +187,28 @@ func ValidAIEndpoint(raw string) bool {
 	return u.Scheme == "http" && (u.Hostname() == "localhost" || (ip != nil && ip.IsLoopback()))
 }
 
+// ModerationSettings are local to the operator profile.
+type ModerationSettings struct {
+	Profile string `json:"profile"`
+	Custom  string `json:"custom_instructions"`
+}
+
+// Effective preserves the standard profile for older configurations.
+func (m ModerationSettings) Effective() string {
+	if m.Profile == "" {
+		return "standard"
+	}
+	return m.Profile
+}
+
+// DialogueSettings controls live priority. Zero durations inherit defaults.
+type DialogueSettings struct {
+	Disabled   bool `json:"disabled"`
+	NoFollowup bool `json:"no_followup"`
+	Window     int  `json:"window_seconds"`
+	Warn       int  `json:"warn_seconds"`
+}
+
 // AIEnabled reports whether any speech-producing interaction is enabled.
 func (c Config) AIEnabled() bool {
 	return !c.AIMessages.Paused
@@ -163,7 +216,18 @@ func (c Config) AIEnabled() bool {
 
 func (c *Config) validateAI(fields FieldErrors) {
 	a := c.AIMessages
+	a.validateExternal(fields)
+	if !slices.Contains([]string{"standard", "family", "adult_no_obscenity", "custom"}, a.Moderation.Effective()) || utf8.RuneCountInString(a.Moderation.Custom) > 2000 {
+		fields["ai_messages.moderation"] = "Invalid moderation profile or instructions"
+	}
+	if a.Dialogue.Window < 0 || a.Dialogue.Window > 30 || a.Dialogue.Warn < 0 || a.Dialogue.Warn > 300 {
+		fields["ai_messages.dialogue"] = "Invalid dialogue timing"
+	}
 	a.validateDictionaries(fields)
+	if !a.ValidEpisodes() {
+		fields["ai_messages.episodes"] = "Invalid scene, cue or cast reference"
+	}
+	a.validateChatAddresses(fields)
 	// Zero-value configs used by legacy callers do not configure the experiment.
 	if !c.AIEnabled() && len(a.Commands) == 0 && a.LLM.BaseURL == "" && a.TTS.BaseURL == "" {
 		return
@@ -184,8 +248,36 @@ func (c *Config) validateAI(fields FieldErrors) {
 			fields["ai_messages."+name+".model"] = "Choose a model (maximum 200 characters)."
 		}
 	}
+	if utf8.RuneCountInString(a.LLM.DecisionsModel) > 200 {
+		fields["ai_messages.llm.decisions_model"] = "Choose a model (maximum 200 characters)."
+	}
+	switch a.LLM.ServiceTier {
+	case "", "default", "fast":
+	default:
+		fields["ai_messages.llm.service_tier"] = "Choose a supported processing tier."
+	}
+	switch a.LLM.ReasoningEffort {
+	case "", "none", "low", "medium", "high", "xhigh", "max":
+	default:
+		fields["ai_messages.llm.reasoning_effort"] = "Choose a supported reasoning effort."
+	}
 	if a.LLM.OutputMode != "json_schema" && a.LLM.OutputMode != "json_object" {
 		fields["ai_messages.llm.output_mode"] = "Choose json_schema or json_object."
+	}
+	switch a.TTS.SpeechMode {
+	case "":
+	case "stream", "turbo", "flash":
+		model := map[string]string{"stream": "eleven_v4", "turbo": "eleven_v4_turbo", "flash": "eleven_flash_v2_5"}[a.TTS.SpeechMode]
+		if a.TTS.Model != model {
+			fields["ai_messages.tts.model"] = "Choose the matching speech model."
+		}
+	default:
+		fields["ai_messages.tts.speech_mode"] = "Choose a supported speech mode."
+	}
+	switch a.TTS.BufferMS {
+	case 0, 100, 250, 500, 1000:
+	default:
+		fields["ai_messages.tts.buffer_ms"] = "Choose a supported audio buffer."
 	}
 	if a.TTS.OutputFormat != "mp3_44100_128" {
 		fields["ai_messages.tts.output_format"] = "Use mp3_44100_128 for this experiment."
@@ -279,6 +371,51 @@ func (c *Config) validateAI(fields FieldErrors) {
 	}
 }
 
+// addressKey uses the same Unicode equivalence classes as strings.EqualFold.
+func addressKey(name string) string {
+	return strings.Map(func(r rune) rune {
+		first := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			first = min(first, next)
+		}
+		return first
+	}, name)
+}
+
+func (a AIMessages) validateChatAddresses(fields FieldErrors) {
+	const key = "ai_messages.characters.chat_address"
+	owners := make(map[string]string)
+	for _, c := range a.Characters {
+		owners[addressKey(c.ChatName)] = c.ID
+	}
+	for _, b := range a.Commands {
+		owners[addressKey(b.Trigger)] = b.CharacterID
+	}
+	seen := make(map[string]bool)
+	for _, ch := range a.Characters {
+		addr := ch.ChatAddress
+		if addr == nil {
+			continue
+		}
+		if len(addr.Names) > 32 || (addr.Enabled && len(addr.Names) == 0) {
+			fields[key] = "Enter a primary name and up to 31 aliases."
+			return
+		}
+		for _, name := range addr.Names {
+			if !addressName.MatchString(name) {
+				fields[key] = "Use one word per chat name."
+				return
+			}
+			folded := addressKey(name)
+			if seen[folded] || (owners[folded] != "" && owners[folded] != ch.ID) {
+				fields[key] = "Choose a unique character chat name."
+				return
+			}
+			seen[folded] = true
+		}
+	}
+}
+
 // SetCharacterChatNames fills pre-upgrade names while preserving legacy command aliases.
 func (a *AIMessages) SetCharacterChatNames() bool {
 	used := make(map[string]bool)
@@ -290,6 +427,11 @@ func (a *AIMessages) SetCharacterChatNames() bool {
 		}
 	}
 	for _, ch := range a.Characters {
+		if ch.ChatAddress != nil {
+			for _, name := range ch.ChatAddress.Names {
+				used[strings.ToLower(name)] = true
+			}
+		}
 		if ch.ChatName != "" {
 			used[strings.ToLower(ch.ChatName)] = true
 		}
@@ -327,6 +469,17 @@ func ValidAIDelivery(s string) bool {
 
 // Clone returns a settings snapshot with independent slice storage.
 func (a AIMessages) Clone() AIMessages {
+	a.Episodes = slices.Clone(a.Episodes)
+	for i := range a.Episodes {
+		e := &a.Episodes[i]
+		e.Scenes = slices.Clone(e.Scenes)
+		for j := range e.Scenes {
+			sc := &e.Scenes[j]
+			sc.Cast = maps.Clone(sc.Cast)
+			sc.ScriptOnly = slices.Clone(sc.ScriptOnly)
+			sc.Cues = slices.Clone(sc.Cues)
+		}
+	}
 	a.Dictionaries = append([]Dictionary(nil), a.Dictionaries...)
 	a.Articles = append([]DictionaryArticle(nil), a.Articles...)
 	for i := range a.Articles {
@@ -338,6 +491,13 @@ func (a AIMessages) Clone() AIMessages {
 	a.Commands = append([]AICommand(nil), a.Commands...)
 	a.Characters = append([]AICharacter{}, a.Characters...)
 	for i := range a.Characters {
+		if v := a.Characters[i].ChatAddress; v != nil {
+			a.Characters[i].ChatAddress = &ChatAddress{Enabled: v.Enabled, Names: slices.Clone(v.Names)}
+		}
+		if v := a.Characters[i].External; v != nil {
+			copyValue := *v
+			a.Characters[i].External = &copyValue
+		}
 		a.Characters[i].Images = append([]AIImage{}, a.Characters[i].Images...)
 	}
 	return a

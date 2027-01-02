@@ -16,6 +16,8 @@ const (
 	KindPanel AssetKind = "panel"
 	// KindAlertImage is a static alert portrait (PNG/JPEG/WebP up to 4 MiB).
 	KindAlertImage AssetKind = "alert_image"
+	// KindSceneSound is an internal recording, unavailable to uploads.
+	KindSceneSound AssetKind = "scene_sound"
 	// KindAlertSound is an alert sound (MP3/WAV up to 5 MiB, 1–15 s).
 	KindAlertSound AssetKind = "alert_sound"
 	// KindViewerAvatar is a cached viewer portrait (PNG/JPEG/WebP up to 512 KiB).
@@ -60,7 +62,7 @@ func maxBytesForKind(kind AssetKind) int {
 	switch kind {
 	case KindAlertImage:
 		return MaxAlertImageBytes
-	case KindAlertSound:
+	case KindAlertSound, KindSceneSound:
 		return MaxAlertSoundBytes
 	case KindViewerAvatar:
 		return MaxViewerAvatarBytes

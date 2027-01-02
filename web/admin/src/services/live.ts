@@ -1,3 +1,12 @@
+let audioSocket: WebSocket | null = null;
+let monitoring = false;
+export function reportPlayback(event: string, job_id?: unknown) {
+  if (event === "register" || event === "off")
+    monitoring = event === "register";
+  if (audioSocket?.readyState === 1)
+    audioSocket.send(JSON.stringify({ type: "ai_player", event, job_id }));
+}
+
 export interface WireEvent {
   type: string;
   [key: string]: unknown;
@@ -42,6 +51,8 @@ export function connectLive(options: {
     active = socket;
     socket.addEventListener("open", () => {
       if (stopped || active !== socket) return;
+      audioSocket = socket;
+      if (monitoring) reportPlayback("register");
       delay = 1000;
       options.onState("connected");
       if (opened) options.onReconnect();
@@ -78,6 +89,7 @@ export function connectLive(options: {
     stopped = true;
     clearTimeout(timer);
     timer = undefined;
+    if (audioSocket === active) audioSocket = null;
     active?.close();
     active = null;
   };

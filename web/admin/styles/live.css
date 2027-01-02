@@ -301,3 +301,34 @@
     transform: none;
   }
 }
+
+.live-presentation {
+  display: grid;
+  gap: var(--primitive-space-2);
+  margin-block-end: var(--primitive-space-3);
+}
+
+.live-control-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--primitive-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--primitive-font-size-sm);
+}
+
+.live-control-row .btn-physical {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.live-control-row .btn-physical:is([aria-pressed="true"], [aria-checked="true"]) {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.live-voice {
+  max-height: 18vh;
+  overflow: auto;
+}

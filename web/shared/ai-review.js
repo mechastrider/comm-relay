@@ -49,7 +49,8 @@ export function createAIReview(platform, messageID, t, state = "review_pending",
       const spoken = document.createElement("p");
       spoken.textContent = t("ai.spoken") + ": " + job.prepared.segments.map(segment => segment.text).join(" ");
       const reason = document.createElement("p");
-      reason.textContent = job.reason || "";
+      reason.textContent = ["decision_review", "decision_reject", "verification_unavailable"].includes(job.reason_code)
+        ? t("ai." + job.reason_code) : job.reason || "";
       const details = document.createElement("details");
       const summary = document.createElement("summary");
       summary.textContent = t("ai.display");

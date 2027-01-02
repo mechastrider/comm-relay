@@ -19,7 +19,14 @@ Live SHALL offer an Events tab beside Messages. The feed SHALL show successful c
 - **AND** missing giver attribution and historical level transitions are not invented; a visible history hint explains the limitation
 
 ### Requirement: Bounded history and recovery
-GET `/api/live-events` SHALL return `session_id`, an `entries` array and an optional `next_cursor`, newest first by timestamp and stable id. Each entry SHALL contain `id`, `kind`, `viewer_name`, `recipient_name`, `label`, `points`, and `created_at`. Queries SHALL accept category `all`, `reactions`, `commands`, or `progress`, limit 1–100 (default 50), and an opaque session/category-bound cursor. Malformed or mismatched cursors SHALL return 400. Reads MUST NOT create sessions or mutate facts. Rows SHALL survive restart and viewer merge without changing session attribution.
+GET `/api/live-events` SHALL return `session_id`, an `entries` array and an optional `next_cursor`, newest first by timestamp and stable id. Each entry SHALL contain `id`, `kind`, `viewer_name`, `recipient_name`, `label`, `points`, and `created_at`.
+
+#### Scenario: History limits
+- **WHEN** the client loads or restores event history
+- **THEN** Queries SHALL accept category `all`, `reactions`, `commands`, or `progress`, limit 1–100 (default 50), and an opaque session/category-bound cursor.
+- **AND** Malformed or mismatched cursors SHALL return 400.
+- **AND** Reads MUST NOT create sessions or mutate facts.
+- **AND** Rows SHALL survive restart and viewer merge without changing session attribution.
 
 #### Scenario: Page while new events arrive
 - **WHEN** new events arrive between history page reads
@@ -30,7 +37,13 @@ GET `/api/live-events` SHALL return `session_id`, an `entries` array and an opti
 - **THEN** the next fresh read contains only the new session and the UI resets its history
 
 ### Requirement: Read without interruptions
-The tab SHALL offer labeled category filters, loading, empty and recoverable error states, and a Load older action. While visible it SHALL refresh within approximately two seconds after a completed request. New rows SHALL not move content while the operator is scrolled away from the newest rows; a New events action SHALL resume the latest view. Hidden or unmounted tabs MUST NOT keep polling. Request failures SHALL retain existing rows and offer retry. Keyboard users SHALL reach filters, scroll region, history and retry controls.
+The tab SHALL offer labeled category filters, loading, empty and recoverable error states, and a Load older action. While visible it SHALL refresh within approximately two seconds after a completed request. New rows SHALL not move content while the operator is scrolled away from the newest rows; a New events action SHALL resume the latest view.
+
+#### Scenario: Reading earlier events
+- **WHEN** the operator reviews previous events
+- **THEN** Hidden or unmounted tabs MUST NOT keep polling.
+- **AND** Request failures SHALL retain existing rows and offer retry.
+- **AND** Keyboard users SHALL reach filters, scroll region, history and retry controls.
 
 #### Scenario: Read older events
 - **WHEN** an operator scrolls away from newest entries and events arrive

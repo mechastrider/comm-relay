@@ -272,12 +272,14 @@ export function createAlertSplash(documentRef, alert, options = {}) {
   content.className = "alert-content";
   if (model.kind === "ai") {
     const translate = options.t || ((key) => key === "ai.banner.voicedBy" ? "voiced by" : "Viewer");
-    if (model.reply) {
+    if (model.reply && model.viewerText) {
       const question = documentRef.createElement("div");
       question.className = "alert-ai-question";
       appendTextElement(documentRef, question, "p", "alert-ai-label", "↳ " + model.name);
       appendTextElement(documentRef, question, "blockquote", "alert-ai-quote", model.viewerText);
       content.append(question);
+    }
+    if (model.reply) {
       appendTextElement(documentRef, content, "p", "alert-ai-label", model.characterName);
     } else {
       appendTextElement(documentRef, content, "p", "alert-ai-label", model.name + " · " + translate("ai.banner.voicedBy") + " " + model.characterName);
@@ -322,5 +324,11 @@ export function createAlertSplash(documentRef, alert, options = {}) {
     appendTextElement(documentRef, content, "p", "alert-text", model.text);
   }
   splash.append(content);
+  if (model.layout === "banner" && !options.reducedMotion) {
+    const line = documentRef.createElement("span");
+    line.className = "alert-opening-line";
+    line.setAttribute("aria-hidden", "true");
+    splash.append(line);
+  }
   return splash;
 }

@@ -18,7 +18,12 @@ The system SHALL maintain an operator-editable level catalog whose rows contain 
 - **THEN** the request fails with a field-safe validation error and the catalog is unchanged
 
 ### Requirement: Levels persist like and buff session quotas
-Each level row SHALL include integers `like_quota` and `buff_quota` in 0 through 100. Starter levels SHALL receive defaults recruit 1, regular 2, veteran 3, elite 4, and legend 5000-XP title 5 for both quotas when first inserted. Operator edits MUST persist. A viewer's current quotas SHALL be those of the level derived from all-time XP at the moment of the social action. Changing a level's quotas MUST NOT rewrite already consumed uses in the open session; remaining uses SHALL be `max(0, new_quota - uses_already_committed_this_session)`.
+Each level row SHALL include integers `like_quota` and `buff_quota` in 0 through 100. Starter levels SHALL receive defaults recruit 1, regular 2, veteran 3, elite 4, and legend 5000-XP title 5 for both quotas when first inserted. Operator edits MUST persist.
+
+#### Scenario: Quota persistence
+- **WHEN** the operator edits a level
+- **THEN** A viewer's current quotas SHALL be those of the level derived from all-time XP at the moment of the social action.
+- **AND** Changing a level's quotas MUST NOT rewrite already consumed uses in the open session; remaining uses SHALL be `max(0, new_quota - uses_already_committed_this_session)`.
 
 #### Scenario: Veteran likes
 - **WHEN** a viewer at veteran with `like_quota` 3 has not liked this session and sends a valid `!like`
@@ -29,7 +34,13 @@ Each level row SHALL include integers `like_quota` and `buff_quota` in 0 through
 - **THEN** further likes reject with reason `quota` until a new stream session
 
 ### Requirement: Starter social achievements
-On first social-catalog initialization, the system SHALL insert three deletable one-time announced non-secret achievements when those ids are absent: `cheerleader` (Болельщик / Cheerleader) targeting 10 successful fires of the like command id; `chat_favorite` (Любимец чата / Chat Favorite) targeting 10 grants of award `viewer_like`; `copilot` (Второй пилот / Copilot) targeting 10 successful fires of the buff command id. If the subject command or award is missing at insert time, that achievement SHALL still be created and SHALL gain progress only after the subject exists. Global achievement alerts remain independently gated. Deleted or edited seeds MUST NOT be restored later.
+On first social-catalog initialization, the system SHALL insert three deletable one-time announced non-secret achievements when those ids are absent: `cheerleader` (Болельщик / Cheerleader) targeting 10 successful fires of the like command id; `chat_favorite` (Любимец чата / Chat Favorite) targeting 10 grants of award `viewer_like`; `copilot` (Второй пилот / Copilot) targeting 10 successful fires of the buff command id.
+
+#### Scenario: Social achievement initialization
+- **WHEN** the application initializes starter achievements
+- **THEN** If the subject command or award is missing at insert time, that achievement SHALL still be created and SHALL gain progress only after the subject exists.
+- **AND** Global achievement alerts remain independently gated.
+- **AND** Deleted or edited seeds MUST NOT be restored later.
 
 #### Scenario: Cheerleader unlocks from giving likes
 - **WHEN** Alice's tenth successful `!like` commits
@@ -45,7 +56,13 @@ On first social-catalog initialization, the system SHALL insert three deletable 
 - **THEN** Cheerleader progress does not increase
 
 ### Requirement: Starter on-point achievement
-On first on-point catalog initialization of a database that does not already contain achievement id `achievement_on_point`, the system SHALL insert a deletable one-time announced non-secret achievement `achievement_on_point` named `Синхрон` for `ru-RU` and `In Sync` for `en-GB`, targeting 10 grants of award `on_point`. Descriptions SHALL be `Получите десять наград «В точку».` and `Receive ten On Point awards.` If award `on_point` is missing at insert time, the achievement SHALL still be created and SHALL gain progress only after that award exists. Global achievement alerts remain independently gated. Deleted or edited seeds MUST NOT be restored later.
+On first on-point catalog initialization of a database that does not already contain achievement id `achievement_on_point`, the system SHALL insert a deletable one-time announced non-secret achievement `achievement_on_point` named `Синхрон` for `ru-RU` and `In Sync` for `en-GB`, targeting 10 grants of award `on_point`.
+
+#### Scenario: On-point achievement initialization
+- **WHEN** the application initializes starter achievements
+- **THEN** Descriptions SHALL be `Получите десять наград «В точку».` and `Receive ten On Point awards.` If award `on_point` is missing at insert time, the achievement SHALL still be created and SHALL gain progress only after that award exists.
+- **AND** Global achievement alerts remain independently gated.
+- **AND** Deleted or edited seeds MUST NOT be restored later.
 
 #### Scenario: Fresh Russian database
 - **WHEN** on-point catalog initialization runs while `admin.time_locale` is `ru-RU` and `achievement_on_point` is absent
@@ -69,7 +86,7 @@ On first on-point catalog initialization of a database that does not already con
 - **THEN** a process restart MUST NOT recreate it
 
 ### Requirement: Achievement rules use bounded durable metrics
-Each achievement SHALL have a stable ID, localized name and description, flags for enabled, secret and announce, and a repeat mode. Its rule SHALL select one metric and a positive target. Metrics are all-time messages, XP, grants of one award, successful uses of one command, stream participation, contract wins, or dispatched replies counted across any character, for one selected ID, or once per member of a fixed list. Unlocks MUST NOT grant XP or recursively contribute to a metric.
+Each achievement SHALL have a stable ID, localized name and description, flags for enabled, secret and announce, and a repeat mode. Its rule SHALL select one metric and a positive target. Metrics cover all-time messages, XP, grants of one award, successful uses of one command, stream participation, contract wins, dispatched replies, filtered AI responses and collections. Unlocks MUST NOT grant XP. Only acyclic collections MAY count other unlocks.
 
 #### Scenario: Save an award or command rule
 - **WHEN** a new condition refers to an award or command
@@ -166,7 +183,16 @@ A live level crossing SHALL be announceable only when the level, global level al
 - **THEN** the viewer response does not reveal its name, description, subject, target, or numeric progress
 
 ### Requirement: Starter progression catalog is locale-aware and user-owned
-On first progression initialization, every fresh and upgraded database SHALL receive ordinary editable levels `recruit` (0), `regular` (100), `veteran` (500), `elite` (1500), and `legend` (5000), plus starter achievements First Contact (1 message), Intel Officer (5 `intel` awards), Spotter (10 `spotter` awards), Comedian (10 `joke` awards), Meme Lord (10 `meme` awards), Veteran (10 participating streams), Clutch (1 `clutch` award), and Contractor (1 contract win). Achievement `achievement_on_point` (Синхрон / In Sync, 10 `on_point` awards) SHALL be inserted by on-point catalog initialization when that id is absent, including on databases whose progression catalog already initialized. Starter achievements SHALL be enabled, non-secret, announced, and one-time; starter levels SHALL be announced. Global achievement and level alerts SHALL default disabled so upgrades cannot create an unsolicited on-stream behavior change. Display text SHALL use the persisted initialization locale. Stable ids and thresholds SHALL match across locales. Deleted or edited seeds MUST NOT be restored, translated, or reset later.
+On first progression initialization, every fresh and upgraded database SHALL receive ordinary editable levels `recruit` (0), `regular` (100), `veteran` (500), `elite` (1500), and `legend` (5000), plus starter achievements First Contact (1 message), Intel Officer (5 `intel` awards), Spotter (10 `spotter` awards), Comedian (10 `joke` awards), Meme Lord (10 `meme` awards), Veteran (10 participating streams), Clutch (1 `clutch` award), and Contractor (1 contract win).
+
+#### Scenario: Catalog ownership
+- **WHEN** the application initializes the progression catalog
+- **THEN** Achievement `achievement_on_point` (Синхрон / In Sync, 10 `on_point` awards) SHALL be inserted by on-point catalog initialization when that id is absent, including on databases whose progression catalog already initialized.
+- **AND** Starter achievements SHALL be enabled, non-secret, announced, and one-time; starter levels SHALL be announced.
+- **AND** Global achievement and level alerts SHALL default disabled so upgrades cannot create an unsolicited on-stream behavior change.
+- **AND** Display text SHALL use the persisted initialization locale.
+- **AND** Stable ids and thresholds SHALL match across locales.
+- **AND** Deleted or edited seeds MUST NOT be restored, translated, or reset later.
 
 #### Scenario: Upgrade creates the catalog once
 - **WHEN** an existing database without progression bootstrap metadata opens under `ru-RU`
@@ -290,3 +316,40 @@ New progression settings SHALL use the achievement motif and preserve the existi
 #### Scenario: Several simultaneous achievements
 - **WHEN** a single award unlocks two announced achievements
 - **THEN** the queued progression card plays its selected sound once after the award card
+
+### Requirement: All selected achievements
+The operator SHALL be able to select and reopen a nonempty distinct set of achievement IDs, including secrets and collections, with metric `achievement_all`, `subject_ids`, target equal to set size (derived if omitted or zero), no single subject or response filter and repeatable false. The active graph including disabled definitions MUST remain acyclic and complete.
+
+#### Scenario: Count historical requirements
+- **WHEN** a viewer has earned a requirement multiple times across sessions or revisions and it is now disabled
+- **THEN** it counts once toward the displayed received count and total
+- **AND** disabled rules cannot earn new unlocks until enabled
+
+#### Scenario: Complete nested collections
+- **WHEN** one fact completes multiple levels
+- **THEN** each newly satisfied enabled collection unlocks once per revision in the same operation regardless of catalog order
+- **AND** eligible unlocks share the existing alert without adding XP
+
+#### Scenario: Reconcile history
+- **WHEN** startup, import, editing, merge or reconciliation reveals an already complete set
+- **THEN** missing unlocks are backfilled silently and history is retained
+
+#### Scenario: Preserve secrecy
+- **WHEN** a public collection depends on hidden achievements
+- **THEN** viewer responses and events expose no dependency list or hidden metadata through the collection
+
+#### Scenario: Prevent broken requirements
+- **WHEN** a save introduces a missing dependency or cycle or a referenced definition is deleted
+- **THEN** the change fails without modifying the graph
+
+### Requirement: Progression editor focus and threshold recovery
+The admin SHALL focus the name when opening a new level or achievement without stealing focus from subsequent input. Creating or updating a level with another level's threshold SHALL return HTTP 400 with code `duplicate_level_xp` and leave the catalog unchanged.
+
+#### Scenario: Operator moves to XP
+- **WHEN** the operator opens a new level and immediately moves to XP
+- **THEN** the next input goes to XP and the title remains intact
+
+#### Scenario: Threshold already used
+- **WHEN** a level draft uses an existing threshold including zero
+- **THEN** the admin retains the draft and focuses XP with a localized error
+- **AND** the operator can correct the threshold and save

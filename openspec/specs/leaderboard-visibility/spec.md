@@ -37,7 +37,13 @@ The server SHALL maintain one runtime state of `hidden`, `timed`, or `pinned`, i
 - **THEN** the configured policy determines startup state and the pin is not restored
 
 ### Requirement: Manual controls override automatic gating
-Manual Show SHALL enter or extend timed state for the requested valid duration, defaulting to the configured duration. Pin SHALL enter pinned state. Hide SHALL enter hidden state and start the configured cooldown. Under `always`, Hide SHALL remain a manual hidden override until Resume clears it. Under `automatic` and `on_request`, Hide SHALL clear any Show or Pin override so it ends the current display without indefinitely blocking later eligible triggers; automatic triggers remain gated only until cooldown expires, while viewer-command requests retain their existing visibility-cooldown bypass. Resume SHALL clear the current manual override and immediately re-evaluate the configured policy. Manual Show and Pin SHALL bypass cooldown.
+Manual Show SHALL enter or extend timed state for the requested valid duration, defaulting to the configured duration. Pin SHALL enter pinned state. Hide SHALL enter hidden state and start the configured cooldown. Under `always`, Hide SHALL remain a manual hidden override until Resume clears it.
+
+#### Scenario: Manual visibility transitions
+- **WHEN** the operator overrides automatic display
+- **THEN** Under `automatic` and `on_request`, Hide SHALL clear any Show or Pin override so it ends the current display without indefinitely blocking later eligible triggers; automatic triggers remain gated only until cooldown expires, while viewer-command requests retain their existing visibility-cooldown bypass.
+- **AND** Resume SHALL clear the current manual override and immediately re-evaluate the configured policy.
+- **AND** Manual Show and Pin SHALL bypass cooldown.
 
 #### Scenario: Show during cooldown
 - **WHEN** automatic triggers are cooling down and the operator requests Show
@@ -56,7 +62,13 @@ Manual Show SHALL enter or extend timed state for the requested valid duration, 
 - **THEN** it becomes visible without a timed deadline
 
 ### Requirement: Automatic triggers are meaningful and rate-limited
-In `automatic`, an enabled award trigger SHALL request display after the triggering award's own `duration_ms`. An enabled rank-change trigger SHALL request display when an XP mutation changes the leader or ordered top-three membership. Other XP or rank changes SHALL mark the board dirty. After cooldown, an enabled dirty interval SHALL show the board when it has remained dirty for the configured interval. Message-count-only updates MUST NOT trigger or dirty automatic display. Eligible triggers during timed state SHALL extend the deadline from the newest trigger; triggers during pinned state SHALL not change state.
+In `automatic`, an enabled award trigger SHALL request display after the triggering award's own `duration_ms`. An enabled rank-change trigger SHALL request display when an XP mutation changes the leader or ordered top-three membership. Other XP or rank changes SHALL mark the board dirty.
+
+#### Scenario: Automatic display timing
+- **WHEN** an event can trigger leaderboard display
+- **THEN** After cooldown, an enabled dirty interval SHALL show the board when it has remained dirty for the configured interval.
+- **AND** Message-count-only updates MUST NOT trigger or dirty automatic display.
+- **AND** Eligible triggers during timed state SHALL extend the deadline from the newest trigger; triggers during pinned state SHALL not change state.
 
 #### Scenario: Award display
 - **WHEN** an award with a five-second alert duration succeeds in automatic mode and award triggering is enabled

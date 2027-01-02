@@ -14,6 +14,64 @@ async function credential(slot: string, endpoint: string, action: string, value 
   return response.json() as Promise<Status>;
 }
 
+export function SavedCredential({id, busy, replaceRef, onReplace}: {
+  id: string;
+  busy: boolean;
+  replaceRef: React.Ref<HTMLButtonElement>;
+  onReplace: () => void;
+}) {
+  const { t } = useLocale();
+  const replaceLabel = t("ai.credentialReplace");
+  return <>
+    <span id={id + "-status"} role="status" className="credential-saved"><span aria-hidden="true">✓</span> {t("ai.credentialSaved")}</span>
+    <IconButton ref={replaceRef} type="button" className="has-tooltip" aria-label={replaceLabel}
+      aria-describedby={id + "-status"} disabled={busy} onClick={onReplace}>
+      <svg className="icon-btn__icon" viewBox="0 0 24 24" aria-hidden="true"
+        fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m15 6 3 3M5 19l4-1L19 8a2.1 2.1 0 0 0-3-3L6 15z" />
+      </svg>
+      <span className="ui-tooltip" aria-hidden="true">{replaceLabel}</span>
+    </IconButton>
+  </>;
+}
+
+function CredentialHelpTooltip({ id }: { id: string }) {
+  const { t } = useLocale();
+  const tip = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const tooltip = tip.current;
+    const button = tooltip?.parentElement;
+    const heading = button?.closest(".credential-heading");
+    if (!tooltip || !button || !heading) return;
+    const place = () => {
+      if (!button.matches(":hover, :focus")) return;
+      let top = 0, bottom = window.innerHeight;
+      for (let parent = heading.parentElement; parent; parent = parent.parentElement) {
+        if (getComputedStyle(parent).overflowY === "visible") continue;
+        const bounds = parent.getBoundingClientRect();
+        top = Math.max(top, bounds.top + parent.clientTop);
+        bottom = Math.min(bottom, bounds.top + parent.clientTop + parent.clientHeight);
+      }
+      const bounds = heading.getBoundingClientRect();
+      const above = bounds.top - top;
+      const below = bottom - bounds.bottom;
+      const gap = parseFloat(getComputedStyle(heading).getPropertyValue("--primitive-space-3"));
+      tooltip.toggleAttribute("data-below", above < tooltip.offsetHeight + gap && below > above);
+    };
+    button.addEventListener("focus", place);
+    button.addEventListener("mouseenter", place);
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
+    return () => {
+      button.removeEventListener("focus", place);
+      button.removeEventListener("mouseenter", place);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
+    };
+  }, []);
+  return <span ref={tip} id={id} className="ui-tooltip" role="tooltip">{t("ai.keyHelpText")}</span>;
+}
+
 export function CredentialField({ kind, endpoint = "", connection = false, label, replacementLabel = "ai.credentialNewKey" }: {
   kind: string;
   endpoint?: string;
@@ -90,7 +148,6 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
       <span className="ui-tooltip" aria-hidden="true">{deleteLabel}</span>
     </IconButton>
   );
-  const replaceLabel = t("ai.credentialReplace");
   return <Field role={desktop ? "group" : undefined} aria-labelledby={desktop ? id + "-label" : undefined}>
     {(desktop || label || !connection) && (
       <div className="ai-actions credential-heading">
@@ -98,15 +155,7 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
           ? <label id={id + "-label"} htmlFor={id}>{editing ? t(replacementLabel) : fieldLabel}</label>
           : <span id={id + "-label"} className="form__label">{fieldLabel}</span>}
         {showSummary && <>
-          <span id={id + "-status"} role="status" className="credential-saved"><span aria-hidden="true">✓</span> {t("ai.credentialSaved")}</span>
-          <IconButton ref={replaceRef} type="button" className="has-tooltip" aria-label={replaceLabel}
-            aria-describedby={id + "-status"} disabled={busy} onClick={() => changeEditing(true)}>
-            <svg className="icon-btn__icon" viewBox="0 0 24 24" aria-hidden="true"
-              fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m15 6 3 3M5 19l4-1L19 8a2.1 2.1 0 0 0-3-3L6 15z" />
-            </svg>
-            <span className="ui-tooltip" aria-hidden="true">{replaceLabel}</span>
-          </IconButton>
+          <SavedCredential id={id} busy={busy} replaceRef={replaceRef} onReplace={() => changeEditing(true)} />
           {deleteButton}
         </>}
         {!connection && (
@@ -118,7 +167,7 @@ export function CredentialField({ kind, endpoint = "", connection = false, label
               <circle cx="12" cy="12" r="9" />
               <path d="M9.5 9a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.2.9-1.2 1.8m0 3h.01" />
             </svg>
-            <span id={id + "-help-tip"} className="ui-tooltip" role="tooltip">{t("ai.keyHelpText")}</span>
+            <CredentialHelpTooltip id={id + "-help-tip"} />
           </IconButton>
         )}
       </div>

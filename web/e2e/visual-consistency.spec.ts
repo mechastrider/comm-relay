@@ -143,11 +143,14 @@ for (const width of [390, 1100]) {
       const body = await editor.locator(".pult-scroll").evaluate(el => ({
         x: el.getBoundingClientRect().left,
         width: el.clientWidth, // Exclude the reserved scrollbar gutter.
+        overlay: document.documentElement.hasAttribute("data-overlay-scrollbars"),
       }));
       const inset = heading.x - body.x;
       expect(inset).toBeGreaterThan(0);
       expect(field.x).toBeCloseTo(heading.x, 0);
-      expect(body.x + body.width - field.x - field.width).toBeCloseTo(inset, 0);
+      // Overlay hosts reserve 16px plus 4px clearance even with a stable gutter.
+      const endInset = body.overlay ? Math.max(inset, 20) : inset;
+      expect(body.x + body.width - field.x - field.width).toBeCloseTo(endInset, 0);
       await editor.getByRole("button", { name: "Cancel", exact: true }).click();
     }
   });

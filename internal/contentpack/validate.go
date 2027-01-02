@@ -25,7 +25,7 @@ func validateRecords(b *bundle, scratch string) (map[key]config.FieldErrors, err
 		return nil, err
 	}
 	fields := make(map[key]config.FieldErrors)
-	for _, k := range orderedKeys(selection(b.rows, nil, Options{})) {
+	for _, k := range transferOrder(selection(b.rows, nil, Options{}), b.rows) {
 		v := b.rows[k]
 		if v == nil || b.issues[k] != "" {
 			continue
@@ -40,6 +40,8 @@ func validateRecords(b *bundle, scratch string) (map[key]config.FieldErrors, err
 			}
 			var subject any
 			switch dep.Section {
+			case "achievements":
+				subject = &achievement{ID: dep.ID, Name: "External", Metric: store.ProgressionMetricMessageCount, Target: 1}
 			case "dictionaries":
 				subject = &config.Dictionary{ID: dep.ID, Name: dep.ID}
 			case "awards":

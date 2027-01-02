@@ -193,3 +193,55 @@ test("Settings explains a rejected keyword group and imports the corrected pack"
     expect(config.ai_messages.keyword_rules[0]).toMatchObject({ enabled: true, groups: [phrases] });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("Export with replacement previews profile edits and resets on reopen", {tag: "@browser"}, async ({ page, runtime }, info) => {
+  const dir = await mkdtemp(join(tmpdir(), "relay-export-ui-"));
+  try {
+    await page.goto(runtime.url + "/#/settings/data");
+    const open = page.getByRole("button", { name: "Export…", exact: true });
+    const panel = page.getByRole("dialog");
+    const mode = panel.getByRole("checkbox", { name: "Export with replacement" });
+    const button = (name: string) => panel.getByRole("button", { name, exact: true });
+    await open.click();
+    await expect(mode).not.toBeChecked();
+    await panel.getByLabel("Absolute pack directory path").fill(dir);
+    await button("Preview").click();
+    await panel.getByRole("button", { name: "Apply plan" }).click();
+    await expect(panel.getByRole("status")).toContainText("Finished");
+    await button("Close").click();
+
+    const path = join(dir, "awards", "clutch.json");
+    const original = JSON.parse(await readFile(path, "utf8"));
+    const edit = (name: string) => writeFile(path, JSON.stringify({ ...original, name }));
+    await edit("Changed in Git");
+    await open.click();
+    await mode.focus();
+    await page.keyboard.press("Space");
+    await expect(mode).toBeChecked();
+    await page.screenshot({ path: info.outputPath("export.png") });
+    await button("Preview").click();
+    const row = panel.getByRole("listitem").filter({ hasText: "Award types · clutch" });
+    await row.getByText("Compare versions").click();
+    await expect(row.getByRole("cell", { name: "Changed in Git" })).toBeVisible();
+    await expect(row.getByRole("cell", { name: original.name, exact: true })).toBeVisible();
+    await expect(row.getByRole("button")).toHaveCount(0);
+    expect(JSON.parse(await readFile(path, "utf8")).name).toBe("Changed in Git");
+    const apply = button("Export with replacement (1)");
+    await edit("New Git edit");
+    await apply.click();
+    await expect(panel.getByRole("alert")).toContainText("preview");
+    expect(JSON.parse(await readFile(path, "utf8")).name).toBe("New Git edit");
+    await page.setViewportSize({ width: 420, height: 640 });
+    await expect(mode).toBeChecked();
+    await mode.focus();
+    await page.screenshot({ path: info.outputPath("export-narrow.png") });
+    await button("Preview").click();
+    await expect(apply).toBeInViewport();
+    await apply.click();
+    await expect(panel.getByRole("status")).toContainText("Finished");
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual(original);
+    await button("Close").click();
+    await open.click();
+    await expect(mode).not.toBeChecked();
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

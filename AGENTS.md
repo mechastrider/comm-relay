@@ -49,9 +49,11 @@ comm-relay/
 
 7. **Content pack compatibility**: when a feature changes a content data structure, adds fields to existing content, or introduces a content section, discuss the impact on Git backups during design. Use the [content pack specification](openspec/specs/content-packs/spec.md) to identify what should travel with the pack and what stays in the profile. If the boundary is unclear, ask the operator and record the decision in the proposal.
 
-8. **Live audio**: Every sound played by a CommRelay OBS source must also play in the application by default, even with OBS closed. Respect the app monitoring switch, event volume, silence, timing and cancellation. Verify both playback paths and avoid duplicating isolated previews.
+8. **Live audio**: Consult the [speech journal](docs/research/speech.md) before changing speech prompts, synthesis or playback. Record reusable positive and negative findings there, distinguishing listening observations from automated checks.
 
-For every new or changed live operator decision, the existing OBS messages dock must support discovery, full decision context, the action, and confirmation or failure recovery. Specify the dock scenario in OpenSpec and verify it in OBS.
+   Every sound played by a CommRelay OBS source must also play in the application by default, even with OBS closed. Respect the app monitoring switch, event volume, silence, timing and cancellation. Verify both playback paths and avoid duplicating isolated previews.
+
+9. **Operator controls**: CommRelay is the primary control surface. Every operator action must be discoverable through normal application navigation and usable with OBS closed. Include current state, decision context, execution, confirmation and failure recovery. A dock URL, API, preview or rehearsal cannot satisfy this requirement. The OBS messages dock is an optional shortcut for a subset of time-sensitive actions. Every shortcut must have an in-app equivalent with the same effects and safeguards.
 
 ## Language Conventions
 
@@ -116,7 +118,8 @@ visual reference and verify rendered consistency, not just functional behavior.
 
 | Skill | Use when |
 |-------|----------|
-| `changelog` | Preparing releases, editing `CHANGELOG.md`, or writing user-facing release notes |
+| [release-preparation](.agents/skills/release-preparation/SKILL.md) | Check release readiness, prepare a candidate on dev, and verify stream evidence before promotion to main |
+| `changelog` | Editing `CHANGELOG.md` or writing user-facing release notes |
 | `release-announce` | Short Russian social posts (Telegram/VK/Twitter) for a version — `CHANGELOG.md` as source, friendly meaning-first streamer wording |
 | `interactive-research` | Triage stream/session notes, maintain `docs/interactive/backlog.md`, and reconcile initiative status with OpenSpec |
 
@@ -209,9 +212,10 @@ Before reporting a task as done:
 - For frontend edits: `npm ci` (once), `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, and relevant Playwright regression (`npm run test:e2e`). Build before Go embeds the admin.
 - If you touched ingest, bus, commands, awards, connectors, or WebSocket delivery: verify logging and `pipeline` counters per skill `comm-relay-observability`.
 - If the change is user-visible product behavior (see Core Principle 6 and skill `changelog`): update `CHANGELOG.md` under `[Unreleased]`. Skip changelog for marketing assets, README promo images, and no-behavior refactors of admin/overlay code.
-- If preparing a release: move `[Unreleased]` into a versioned section, set the date, and keep README artifact names/install steps in sync.
+- When preparing a release, follow [release-preparation](.agents/skills/release-preparation/SKILL.md). Check `[Unreleased]` with `scripts/prepare-changelog.sh` in `--check-only` mode and verify both READMEs against the packages. The release workflow dates and promotes the section on main.
 - For React admin layout/styling changes: compare the rendered page with a named sibling surface at desktop and narrow widths; verify actual control styling, keyboard states, error visibility and scroll reachability per `comm-relay-admin-ui`. Experimental pages use the same gate.
 - If static UI changed: smoke-check overlay (transparent background, message limit) and admin forms.
+- For operator changes, specify the in-app path in OpenSpec and verify the full workflow with OBS closed. For any shared action, also specify and verify the shortcut in OBS and check state updates in both directions. See the [control inventory](docs/research/operator-controls.md).
 - If observable behavior changed: keep `openspec/specs/` in sync (change delta → archive or `openspec-sync-specs`).
 - State clearly if a check could not be run and why.
 

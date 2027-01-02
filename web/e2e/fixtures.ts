@@ -36,6 +36,7 @@ export const test = base.extend<{
   viewerCount: [3, { option: true }],
   runtime: async ({ viewerCount }, use, info) => {
     const dir = await mkdtemp(join(tmpdir(), "comm-relay-e2e-"));
+    const secrets = info.tags.includes("@external-key") ? await mkdtemp(join(tmpdir(), "comm-relay-test-secrets-")) : "";
     const bin = join(tmpdir(), "comm-relay-e2e-bin");
     const ext = process.platform === "win32" ? ".exe" : "";
     const config = join(dir, "config.json");
@@ -55,6 +56,7 @@ export const test = base.extend<{
     let logs = "";
     const start = async () => {
       const args = ["-config", config];
+      if (secrets) args.push("-secrets-dir", secrets);
       if (simulate) args.push("-simulate");
       else args.push("-addr", "127.0.0.1:" + port);
       if (info.tags.includes("@provider-key")) args.push("-secret-env", "llm-api-key=COMM_RELAY_E2E_PROVIDER_KEY");
@@ -135,6 +137,7 @@ export const test = base.extend<{
         });
       // Windows can briefly retain SQLite files after the server exits.
       await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+      if (secrets) await rm(secrets, { recursive: true, force: true, maxRetries: 3 });
     }
   },
   page: async ({ page, runtime }, use, info) => {

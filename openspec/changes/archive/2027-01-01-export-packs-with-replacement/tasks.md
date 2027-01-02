@@ -1,0 +1,3 @@
+- [x] Support replacement in shared export planning and CLI.
+- [x] Mirror import options and compare versions in Settings.
+- [x] Verify preservation, preview, stale data and confirmed writes.

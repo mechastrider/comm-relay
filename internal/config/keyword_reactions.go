@@ -12,14 +12,16 @@ import (
 
 // KeywordRule groups alternatives within a group and requires every group.
 type KeywordRule struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Enabled     bool       `json:"enabled"`
-	CharacterID string     `json:"character_id,omitempty"`
-	ImageIDs    []string   `json:"image_ids,omitempty"`
-	Groups      [][]string `json:"groups"`
-	Instruction string     `json:"instruction"`
-	AllowTypo   bool       `json:"allow_typo"`
+	ID                string     `json:"id"`
+	Name              string     `json:"name"`
+	Enabled           bool       `json:"enabled"`
+	CharacterID       string     `json:"character_id,omitempty"`
+	ImageIDs          []string   `json:"image_ids,omitempty"`
+	Groups            [][]string `json:"groups"`
+	Instruction       string     `json:"instruction"`
+	AllowTypo         bool       `json:"allow_typo"`
+	ExactMatch        bool       `json:"exact_match,omitempty"`
+	PriorityOverNames bool       `json:"priority_over_names,omitempty"`
 }
 
 // UnmarshalJSON replaces a rule, including omitted optional bindings, when a
@@ -62,6 +64,12 @@ func (a AIMessages) KeywordRuleErrors(rules []KeywordRule) FieldErrors {
 
 func (a AIMessages) keywordRuleError(r KeywordRule) (field, message string) {
 	switch {
+	case r.PriorityOverNames && !r.ExactMatch:
+		return "priority_over_names", "Priority requires whole-message matching."
+	case r.ExactMatch && r.AllowTypo:
+		return "allow_typo", "Whole-message matching requires exact spelling."
+	case r.ExactMatch && len(r.Groups) != 1:
+		return "groups", "Enter whole-message alternatives on one line."
 	case strings.TrimSpace(r.Name) == "" || utf8.RuneCountInString(r.Name) > 100:
 		return "name", "Enter a rule name of 1–100 characters."
 	case strings.TrimSpace(r.Instruction) == "" || utf8.RuneCountInString(r.Instruction) > 2000:

@@ -139,6 +139,10 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 				incoming.AIMessages.Characters = submitted.AIMessages.Characters
 				mergeSpeechEligibility(incoming.AIMessages.Characters, prev.AIMessages.Characters)
 			case "speech":
+				incoming.AIMessages.Moderation = submitted.AIMessages.Moderation
+				incoming.AIMessages.Dialogue = submitted.AIMessages.Dialogue
+				incoming.AIMessages.SecondaryCheck = submitted.AIMessages.SecondaryCheck
+				incoming.AIMessages.External = submitted.AIMessages.External
 				incoming.AIMessages.StreamContext = submitted.AIMessages.StreamContext
 				incoming.AIMessages.Denylist = submitted.AIMessages.Denylist
 				incoming.AIMessages.Limits = submitted.AIMessages.Limits
@@ -198,6 +202,8 @@ func (h *configHandler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		if incoming.YouTube.OAuth.TokenType == prev.YouTube.OAuth.TokenType {
 			incoming.YouTube.OAuth.TokenType = current.YouTube.OAuth.TokenType
 		}
+		incoming.AIMessages.Episodes = current.AIMessages.Episodes
+		incoming.AIMessages.ScenePolicy = current.AIMessages.ScenePolicy
 		*current = incoming
 		return nil
 	}); err != nil {

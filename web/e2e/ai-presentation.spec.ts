@@ -151,3 +151,99 @@ test("Studio rehearses a sample and replays a saved reply without another paid r
   await expect(page.frameLocator("#overlay-preview-frame").locator("body")).toHaveAttribute("data-rehearsal-audio-played", "true");
   expect(requests).toBe(1);
 });
+
+test("players reconnect during speech and release deferred sounds after timeout or estimated completion", async ({
+  page,
+  runtime,
+}) => {
+  for (const path of ["/#/live", "/overlay/alert"]) {
+    const player = await page.context().newPage();
+    const sockets: WebSocketRoute[] = [];
+    const reports: string[] = [];
+    await player.routeWebSocket("**/ws", (socket) => {
+      sockets.push(socket);
+      socket.onMessage((data) => {
+        const frame = JSON.parse(String(data));
+        if (frame.type === "ai_player") reports.push(frame.event + ":" + (frame.job_id || ""));
+      });
+    });
+    await player.route("**/overlay/assets/*.wav*", (route) =>
+      route.fulfill({
+        contentType: "audio/wav",
+        body: Buffer.from(silentWave(), "base64"),
+      }),
+    );
+    await player.goto(runtime.url + path);
+    if (path === "/#/live") await player.locator("#live-contracts-tab").click();
+    await expect.poll(() => reports).toContain("register:");
+    const send = (frame: object) => sockets.at(-1)!.send(JSON.stringify(frame));
+    const speech = (id: string, priority: number) => ({
+      type: "alert",
+      source: "ai_message",
+      kind: "character_reply",
+      name: "Jake",
+      text: id,
+      points: 0,
+      job_id: id,
+      priority,
+      sound_file: id + ".wav",
+      sound_volume: 70,
+      duration_ms: 1500,
+      expires_at: new Date(Date.now() + 30000).toISOString(),
+    });
+    send({ type: "ai_dialogue", active: true });
+    send(speech("host", 2));
+    await expect.poll(() => reports).toContain("started:host");
+    await sockets[0].close();
+    await expect.poll(() => reports.filter((r) => r === "register:").length).toBe(2);
+    send({ type: "ai_dialogue", active: true });
+    send(speech("viewer", 3));
+    send(speech("host", 2));
+    // Both server-side fallback paths release the same hold on the wire.
+    send({ type: "ai_dialogue", active: false });
+    await expect.poll(() => reports).toContain("ended:viewer");
+    expect(reports.filter((r) => r === "started:host")).toHaveLength(1);
+    await player.close();
+  }
+});
+
+test("dock clears a previous voice notice and wait warning on the next poll", async ({ page, runtime }) => {
+  // Deliver the notice before the configured locale, as on a slow cold start.
+  let releaseSettings!: () => void;
+  const settingsReady = new Promise<void>((resolve) => { releaseSettings = resolve; });
+  await page.route("**/api/config", async (route) => {
+    await settingsReady;
+    await route.continue();
+  });
+  let pending = true;
+  await page.route("**/api/ai-messages/external-control", (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        operator: pending
+          ? {
+              active: true,
+              waiting: 1,
+              warning: true,
+              notice: { id: "old", revision: 2, state: "rejected", stage: "denylist", character: "Jake" },
+            }
+          : { active: false, waiting: 0 },
+      },
+    }),
+  );
+  const notice = page.locator("#voice-feedback");
+  try {
+    await page.goto(runtime.url + "/dock/messages");
+    await expect(notice.locator("summary")).toContainText("Jake");
+    await notice.locator("summary").click();
+    await expect(notice).toHaveJSProperty("open", false);
+  } finally {
+    releaseSettings();
+  }
+  await expect(notice).toContainText("Denylist");
+  await expect(notice).toHaveJSProperty("open", false);
+  await expect(page.locator("#dialogue-wait")).toContainText("⚠ Voice dialogue");
+  pending = false;
+  await expect(page.locator("#voice-feedback")).toBeHidden();
+  await expect(page.locator("#dialogue-wait")).toBeHidden();
+});

@@ -74,43 +74,47 @@ type Presentation struct {
 
 // Job is the versioned local audit representation of one request.
 type Job struct {
-	Candidates      []KeywordCandidate     `json:"keyword_candidates,omitempty"`
-	Keyword         *config.KeywordRule    `json:"keyword,omitempty"`
-	ViewerContext   *store.GreetingContext `json:"viewer_context,omitempty"`
-	Reaction        string                 `json:"reaction,omitempty"`
-	SessionID       string                 `json:"session_id,omitempty"`
-	Dialogue        *Dialogue              `json:"dialogue,omitempty"`
-	Calls           []CallMetric           `json:"calls,omitempty"`
-	PublicText      string                 `json:"public_text,omitempty"`
-	CharacterName   string                 `json:"character_name,omitempty"`
-	TargetID        string                 `json:"target_id,omitempty"`
-	Kind            string                 `json:"kind,omitempty"`
-	ID              string                 `json:"id"`
-	Revision        int                    `json:"revision"`
-	State           string                 `json:"state"`
-	CreatedAt       time.Time              `json:"created_at"`
-	UpdatedAt       time.Time              `json:"updated_at"`
-	ExpiresAt       time.Time              `json:"expires_at"`
-	ReviewExpiresAt *time.Time             `json:"review_expires_at,omitempty"`
-	Platform        string                 `json:"platform"`
-	MessageID       string                 `json:"message_id"`
-	ViewerID        string                 `json:"viewer_id"`
-	Name            string                 `json:"name"`
-	OriginalText    string                 `json:"original_text"`
-	Prepared        *Prepared              `json:"prepared,omitempty"`
-	Decision        string                 `json:"decision,omitempty"`
-	ReasonCode      string                 `json:"reason_code,omitempty"`
-	Reason          string                 `json:"reason,omitempty"`
-	Failure         *Failure               `json:"failure,omitempty"`
-	Retryable       bool                   `json:"retryable,omitempty"`
-	ErrorCode       string                 `json:"error_code,omitempty"`
-	Presentation    Presentation           `json:"presentation"`
-	AudioAsset      string                 `json:"audio_asset,omitempty"`
-	AudioDurationMS int                    `json:"audio_duration_ms,omitempty"`
-	Usage           []json.RawMessage      `json:"usage"`
-	StageTimings    map[string]int64       `json:"stage_timings"`
-	ConfigRevision  string                 `json:"config_revision"`
-	Approved        bool                   `json:"approved"`
+	waitExtension     time.Duration
+	ModerationStage   string                 `json:"moderation_stage,omitempty"`
+	ModerationProfile string                 `json:"moderation_profile,omitempty"`
+	Streamer          bool                   `json:"streamer,omitempty"`
+	Candidates        []KeywordCandidate     `json:"keyword_candidates,omitempty"`
+	Keyword           *config.KeywordRule    `json:"keyword,omitempty"`
+	ViewerContext     *store.GreetingContext `json:"viewer_context,omitempty"`
+	Reaction          string                 `json:"reaction,omitempty"`
+	SessionID         string                 `json:"session_id,omitempty"`
+	Dialogue          *Dialogue              `json:"dialogue,omitempty"`
+	Calls             []CallMetric           `json:"calls,omitempty"`
+	PublicText        string                 `json:"public_text,omitempty"`
+	CharacterName     string                 `json:"character_name,omitempty"`
+	TargetID          string                 `json:"target_id,omitempty"`
+	Kind              string                 `json:"kind,omitempty"`
+	ID                string                 `json:"id"`
+	Revision          int                    `json:"revision"`
+	State             string                 `json:"state"`
+	CreatedAt         time.Time              `json:"created_at"`
+	UpdatedAt         time.Time              `json:"updated_at"`
+	ExpiresAt         time.Time              `json:"expires_at"`
+	ReviewExpiresAt   *time.Time             `json:"review_expires_at,omitempty"`
+	Platform          string                 `json:"platform"`
+	MessageID         string                 `json:"message_id"`
+	ViewerID          string                 `json:"viewer_id"`
+	Name              string                 `json:"name"`
+	OriginalText      string                 `json:"original_text"`
+	Prepared          *Prepared              `json:"prepared,omitempty"`
+	Decision          string                 `json:"decision,omitempty"`
+	ReasonCode        string                 `json:"reason_code,omitempty"`
+	Reason            string                 `json:"reason,omitempty"`
+	Failure           *Failure               `json:"failure,omitempty"`
+	Retryable         bool                   `json:"retryable,omitempty"`
+	ErrorCode         string                 `json:"error_code,omitempty"`
+	Presentation      Presentation           `json:"presentation"`
+	AudioAsset        string                 `json:"audio_asset,omitempty"`
+	AudioDurationMS   int                    `json:"audio_duration_ms,omitempty"`
+	Usage             []json.RawMessage      `json:"usage"`
+	StageTimings      map[string]int64       `json:"stage_timings"`
+	ConfigRevision    string                 `json:"config_revision"`
+	Approved          bool                   `json:"approved"`
 }
 
 func terminal(state string) bool {
@@ -129,6 +133,22 @@ func IsSpeechTrigger(name string) bool {
 // ParseInteraction matches an exact chat token before interpreting its payload.
 func ParseInteraction(line string, cfg config.Config) (text, target string, matched bool) {
 	line = strings.TrimSpace(line)
+	if !strings.HasPrefix(line, "!") {
+		i := strings.IndexFunc(line, addressSeparator)
+		if i <= 0 {
+			return "", "", false
+		}
+		payload := strings.TrimLeftFunc(line[i:], addressSeparator)
+		if payload == "" {
+			return "", "", false
+		}
+		for _, ch := range cfg.AIMessages.Characters {
+			if a := ch.ChatAddress; a != nil && a.Enabled && a.Matches(line[:i]) {
+				return payload, ch.ID, true
+			}
+		}
+		return "", "", false
+	}
 	token := line
 	if i := strings.IndexFunc(line, unicode.IsSpace); i >= 0 {
 		token, text = line[:i], strings.TrimSpace(line[i:])
@@ -142,6 +162,10 @@ func ParseInteraction(line string, cfg config.Config) (text, target string, matc
 		return text, "", true
 	}
 	return "", "", false
+}
+
+func addressSeparator(r rune) bool {
+	return unicode.IsSpace(r) || r == ',' || r == ':' || r == '!'
 }
 
 func (j Job) isGreeting() bool {
@@ -166,7 +190,7 @@ func speechTarget(c config.AIMessages, text string) (string, string, error) {
 		}
 	}
 	for _, ch := range c.Characters {
-		if (id == "" || ch.ID != id) && (ch.ChatName == "" || !strings.EqualFold(name, ch.ChatName)) {
+		if !ch.ChatAddress.Matches(name) && (id == "" || ch.ID != id) && (ch.ChatName == "" || !strings.EqualFold(name, ch.ChatName)) {
 			continue
 		}
 		if phrase == "" {

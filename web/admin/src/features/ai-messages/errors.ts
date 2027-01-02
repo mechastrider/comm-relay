@@ -3,6 +3,12 @@ import type { Translate } from "../../app/locale";
 import { ApiError } from "../../services/api";
 
 const messages: Record<string, string> = {
+  "Choose the matching speech model.": "speech.invalid",
+  "Choose a supported speech mode.": "speech.invalid",
+  "Choose a supported audio buffer.": "speech.invalid",
+  "Enter a primary name and up to 31 aliases.": "characters.addressCount",
+  "Use one word per chat name.": "characters.addressFormat",
+  "Choose a unique character chat name.": "characters.addressConflict",
   "Add at least one character before enabling.": "ai.error.charactersRequired",
   "Use HTTPS or an explicit loopback HTTP endpoint.": "ai.error.endpoint",
   "Timeout is outside the supported range.": "ai.error.timeout",
@@ -26,7 +32,7 @@ const messages: Record<string, string> = {
   "Connection unavailable": "ai.error.network"
 };
 
-const codes = new Set(["network_error", "provider_timeout", "model_refusal", "output_truncated", "incomplete_response", "invalid_json", "schema_mismatch", "invalid_envelope", "configuration", "missing_key", "network_or_timeout", "read_response", "response_too_large", "invalid_result", "canceled_or_timeout", "denylist", "catalog_changed", "audio_duration", "audio_storage", "review_full", "restart", "invalid_record", "storage_error", "settings_changed"]);
+const codes = new Set(["decisions_forbidden", "network_error", "provider_timeout", "model_refusal", "output_truncated", "incomplete_response", "invalid_json", "schema_mismatch", "invalid_envelope", "configuration", "missing_key", "network_or_timeout", "read_response", "response_too_large", "invalid_result", "canceled_or_timeout", "denylist", "catalog_changed", "audio_duration", "audio_storage", "review_full", "restart", "invalid_record", "storage_error", "settings_changed"]);
 
 export function translateAIError(message: string, t: Translate): string {
   if (Object.hasOwn(messages, message)) return t(messages[message]);
@@ -60,4 +66,9 @@ export function describeProviderTestError(cause: unknown, t: Translate): string 
     t("ai.testSchemaDetail", { field, reason: t("ai.rule." + rule) }),
   );
   return details.length ? details.join(" ") : summary;
+}
+
+export function describeReason(result: Pick<AIJob, "reason" | "reason_code">, t: Translate) {
+  return ["decision_review", "decision_reject", "verification_unavailable"].includes(result.reason_code ?? "")
+    ? t("ai." + result.reason_code) : result.reason;
 }

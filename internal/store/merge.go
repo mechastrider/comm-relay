@@ -102,19 +102,8 @@ func (s *Store) Merge(fromID, intoID string, dayResetHour int, now time.Time) er
 	if err := s.rewriteInteractionEventsLocked(tx, fromID, intoID); err != nil {
 		return err
 	}
-	for _, metric := range []ProgressionMetric{
-		ProgressionMetricMessageCount,
-		ProgressionMetricXP,
-		ProgressionMetricAwardCount,
-		ProgressionMetricCommandCount,
-		ProgressionMetricSessionCount,
-		ProgressionMetricCharacterReplyCount,
-		ProgressionMetricAIResponseCount,
-		ProgressionMetricContractWinCount,
-	} {
-		if _, err := s.evaluateProgressionLocked(tx, ProgressionEvaluationInput{ViewerID: intoID, CauseMetric: metric, Backfilled: true, Now: now}); err != nil {
-			return errors.Errorf("reconcile merged viewer progression: %w", err)
-		}
+	if err := s.backfillProgressionLocked(tx, intoID, now); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -308,6 +297,10 @@ func (s *Store) mergeProgressionHistoryLocked(tx *sql.Tx, fromID, intoID string)
 	if err := rows.Err(); err != nil {
 		return errors.Errorf("iterate source achievement unlocks: %w", err)
 	}
+	// Release source primary keys before reinserting the snapshots in this transaction.
+	if _, err := tx.Exec(`DELETE FROM viewer_achievement_unlocks WHERE viewer_id = ?`, fromID); err != nil {
+		return errors.Errorf("remove source achievement unlocks: %w", err)
+	}
 	for _, row := range source {
 		if _, err := tx.Exec(`INSERT INTO viewer_achievement_unlocks (id, viewer_id, session_id, achievement_id, revision, occurrence, progress_value, name, description, backfilled, unlocked_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -320,9 +313,6 @@ func (s *Store) mergeProgressionHistoryLocked(tx *sql.Tx, fromID, intoID string)
 				unlocked_at = CASE WHEN excluded.unlocked_at < viewer_achievement_unlocks.unlocked_at THEN excluded.unlocked_at ELSE viewer_achievement_unlocks.unlocked_at END`, row.id, intoID, row.sessionID, row.achievementID, row.revision, row.occurrence, row.progressValue, row.name, row.description, row.backfilled, row.unlockedAt); err != nil {
 			return errors.Errorf("merge achievement unlock: %w", err)
 		}
-	}
-	if _, err := tx.Exec(`DELETE FROM viewer_achievement_unlocks WHERE viewer_id = ?`, fromID); err != nil {
-		return errors.Errorf("remove source achievement unlocks: %w", err)
 	}
 	return nil
 }

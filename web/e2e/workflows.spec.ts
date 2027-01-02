@@ -180,8 +180,18 @@ test("React greetings and progression persist edits and protect the baseline lev
   );
   await expect(page.locator("#progression-level-delete")).toBeDisabled();
   await page.locator("#progression-level-new").click();
-  await page.locator("#progression-level-title").fill("React Level");
-  await page.locator("#progression-level-xp").fill("1234567");
+  const title = page.locator("#progression-level-title");
+  const xp = page.locator("#progression-level-xp");
+  await expect(title).toBeFocused();
+  await title.fill("React Level");
+  await xp.fill("100");
+  await expect(title).toHaveValue("React Level");
+  await page.locator("#progression-submit-1").click();
+  await expect(page.locator("#progression-level-error")).toContainText("already uses this XP threshold");
+  await expect(xp).toBeFocused();
+  await expect(xp).toHaveValue("100");
+  await expect(title).toHaveValue("React Level");
+  await xp.fill("1234567");
   await page.locator('#progression-submit-1').click();
   await expect(page.locator("#progression-level-list")).toContainText(
     "React Level",
@@ -193,6 +203,7 @@ test("React greetings and progression persist edits and protect the baseline lev
   );
   await page.locator("#progression-achievement-tab").click();
   await page.locator("#progression-achievement-new").click();
+  await expect(page.locator("#progression-achievement-name")).toBeFocused();
   await page.locator("#progression-achievement-name").fill("React Achievement");
   await page.locator("#progression-achievement-target").fill("3");
   await page

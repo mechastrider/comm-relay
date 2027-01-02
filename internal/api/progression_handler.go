@@ -244,6 +244,14 @@ func progressionMutationError(w http.ResponseWriter, r *http.Request, action str
 	switch {
 	case errors.Is(err, store.ErrProgressionLevelNotFound), errors.Is(err, store.ErrAchievementNotFound), errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "progression resource not found")
+	case errors.Is(err, store.ErrAchievementDependency):
+		code := "achievement_dependency"
+		if errors.Is(err, store.ErrAchievementCycle) {
+			code = "achievement_cycle"
+		}
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"code": code, "error": err.Error()})
+	case errors.Is(err, store.ErrDuplicateLevelXP):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "duplicate_level_xp", "error": err.Error()})
 	case errors.Is(err, store.ErrProgressionValidation), errors.Is(err, store.ErrBaselineLevel):
 		writeError(w, http.StatusBadRequest, "invalid progression request")
 	default:
@@ -419,6 +427,10 @@ func viewerProgressionFromStore(progress *store.ViewerProgression) viewerProgres
 		if item.Definition.Secret && item.Occurrences == 0 {
 			continue
 		}
+		if item.Definition.Revision.Metric == store.ProgressionMetricAchievementAll {
+			item.Definition.Revision.SubjectIDs = nil
+			item.Definition.Revision.SubjectLabel = ""
+		}
 		response.Achievements = append(response.Achievements, viewerProgressionAchievementResponse{
 			Achievement: achievementFromStore(item.Definition),
 			Value:       item.Value,
@@ -462,7 +474,7 @@ func (h *progressionHandler) validateAchievementMediaAndCharacter(w http.Respons
 		writeFieldErrors(w, http.StatusUnprocessableEntity, "Invalid reaction filter.", config.ValidationFields(err))
 		return false
 	}
-	if len(r.SubjectIDs) > 0 {
+	if r.Metric == string(store.ProgressionMetricCharacterReplyCount) && len(r.SubjectIDs) > 0 {
 		slices.Sort(r.SubjectIDs)
 		catalog := h.cfg.Snapshot().AIMessages.Characters
 		for _, id := range r.SubjectIDs {

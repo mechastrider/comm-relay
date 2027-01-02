@@ -3,7 +3,7 @@ import { aiSeverity } from "../../../../shared/ai-status";
 import { createAIReview } from "../../../../shared/ai-review";
 import { Button } from "../../components/Button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useLocale } from "../../app/locale";
 import { useRuntime } from "../../app/runtime";
 import { useResource } from "../../services/resource";
@@ -23,11 +23,13 @@ import { messageKey, type ChatMessage } from "./message-model";
 
 function MessageRow({
   message,
+  targeted,
   awards,
   previews,
   now,
 }: {
   message: ChatMessage;
+  targeted: boolean;
   awards: Award[];
   previews: PreviewSettings;
   now: number;
@@ -35,6 +37,12 @@ function MessageRow({
   const { t, locale } = useLocale();
   const [feedback, setFeedback] = useState({ text: "", error: false });
   const reviewHost = useRef<HTMLDivElement>(null);
+  const focusSource = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!targeted) return;
+    focusSource.current?.scrollIntoView({ block: "center" });
+    focusSource.current?.focus({ preventScroll: true });
+  }, [targeted]);
   const pendingReview = message.is_ai_message && ["review_pending", "failed", "rejected"].includes(message.ai_state || "");
   useEffect(() => {
     const host = reviewHost.current;
@@ -53,7 +61,7 @@ function MessageRow({
         hourCycle: "h23",
       }).format(date);
   return (
-    <li
+    <li ref={focusSource} tabIndex={-1}
       className={`message-list__item${kind ? " message-list__item--command-" + kind : ""}`}
       data-ai-severity={message.is_ai_message ? aiSeverity(message.ai_state) : undefined}
       data-message-key={messageKey(message)}
@@ -81,7 +89,7 @@ function MessageRow({
         <MessageContent message={message} previews={previews} />
         {message.is_ai_message && (
           <p className="message-list__ai-status" role="status">
-            {isSpeechCooldown(message.ai_state) ? t("ai.skip." + message.ai_state) + remainingLabel(message.ai_status?.cooldown_until_ms, now, t) : t("ai.state." + (message.ai_state || "queued"))}
+            {isSpeechCooldown(message.ai_state) ? t("ai.skip." + message.ai_state) + remainingLabel(message.ai_status?.cooldown_until_ms, now, t) : t("ai.state." + (message.ai_status?.cancellation_reason||message.ai_state || "queued"))}
             {isSpeechCooldown(message.ai_state) && message.ai_status?.kind !== "host_reaction" && <Button type="button" onClick={async () => {
               try { setFeedback({text: await forceSpeech(message.platform, message.id, t), error: false}); }
               catch (err) { setFeedback({text: String(err), error: true}); }
@@ -105,6 +113,15 @@ export function Messages() {
   const { t } = useLocale();
   const { config } = useRuntime();
   const { showHidden,messages, loading, error, refresh } = useMessages();
+  const [params] = useSearchParams();
+  const source = params.get("source");
+  const visible = messages.filter(message => showHidden || !message.hidden);
+  const target = source && visible.find(message => message.platform + "|" + message.id === source);
+  const missing = !!source && !target && !loading && !error;
+  const missingNotice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (missing) missingNotice.current?.scrollIntoView({ block: "nearest" });
+  }, [missing, source]);
   const needsSetup =
     !!config &&
     !config.twitch.enabled &&
@@ -155,17 +172,21 @@ export function Messages() {
     >
 
       <ul id="recent-messages" className="message-list" aria-live="polite">
-        {messages.filter(message=>showHidden || !message.hidden).map((message) => (
+        {visible.map((message) => (
           <MessageRow
             key={messageKey(message)}
             message={message}
+            targeted={message === target}
             awards={catalog?.awards ?? []}
             previews={previews}
             now={now}
           />
         ))}
       </ul>
-      {!loading && !error && messages.length === 0 && (
+      {missing && (
+        <p role="status" className="empty-state" ref={missingNotice}>{t("ai.sourceMissing")}</p>
+      )}
+      {!missing && !loading && !error && messages.length === 0 && (
         <div
           id="recent-messages-empty"
           className="empty-state live-region-empty"

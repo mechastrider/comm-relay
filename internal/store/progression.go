@@ -98,6 +98,9 @@ func progressionMetricValue(q rowQuerier, viewerID string, metric ProgressionMet
 			return 0, err
 		}
 		query = `SELECT COUNT(DISTINCT character_id) FROM character_reply_facts WHERE viewer_id=? AND character_id IN (SELECT value FROM json_each(?))`
+		if metric == ProgressionMetricAchievementAll {
+			query = `SELECT COUNT(DISTINCT achievement_id) FROM viewer_achievement_unlocks WHERE viewer_id=? AND achievement_id IN (SELECT value FROM json_each(?))`
+		}
 		args = []any{viewerID, string(ids)}
 	}
 	var value int
@@ -254,6 +257,22 @@ func (s *Store) ListProgressionLevels() ([]ProgressionLevel, error) {
 	return levels, nil
 }
 
+// checkLevelXPLocked runs under the same lock as the following catalog write.
+func (s *Store) checkLevelXPLocked(xp int, editingID string) error {
+	var owner string
+	err := s.db.QueryRow("SELECT id FROM progression_levels WHERE min_xp = ?", xp).Scan(&owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return errors.Errorf("check progression level threshold: %w", err)
+	}
+	if owner != editingID {
+		return ErrDuplicateLevelXP
+	}
+	return nil
+}
+
 // CreateProgressionLevel adds one unique XP threshold.
 func (s *Store) CreateProgressionLevel(input CreateProgressionLevelInput) (*ProgressionLevel, error) {
 	if !validLevelEmblem(input.Emblem) {
@@ -282,6 +301,9 @@ func (s *Store) CreateProgressionLevel(input CreateProgressionLevelInput) (*Prog
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err = s.checkLevelXPLocked(input.MinXP, ""); err != nil {
+		return nil, err
+	}
 	if _, err := s.db.Exec(`INSERT INTO progression_levels (id, title, min_xp, like_quota, buff_quota, announce, created_at, updated_at, emblem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, title, input.MinXP, input.LikeQuota, input.BuffQuota, boolInt(input.Announce), formatTime(now), formatTime(now), input.Emblem); err != nil {
 		return nil, errors.Errorf("insert progression level: %w", err)
 	}
@@ -319,6 +341,9 @@ func (s *Store) UpdateProgressionLevel(input UpdateProgressionLevelInput) (*Prog
 	}
 	if current.MinXP == 0 && input.MinXP != 0 {
 		return nil, ErrBaselineLevel
+	}
+	if err = s.checkLevelXPLocked(input.MinXP, id); err != nil {
+		return nil, err
 	}
 	if input.Emblem == "" {
 		input.Emblem = current.Emblem
@@ -461,110 +486,153 @@ func (s *Store) UpdateAchievement(input UpdateAchievementInput) (*AchievementDef
 }
 
 func (s *Store) saveAchievement(input CreateAchievementInput, create bool) (*AchievementDefinition, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.saveAchievementsLocked([]AchievementChange{{Input: input, Create: create}}); err != nil {
+		return nil, err
+	}
+	return s.getAchievementLocked(input.ID)
+}
+
+// AchievementChange preserves the create/update decision made during pack preview.
+type AchievementChange struct {
+	Input  CreateAchievementInput
+	Create bool
+}
+
+// SaveAchievements commits one import group after checking the resulting graph.
+func (s *Store) SaveAchievements(changes []AchievementChange) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.saveAchievementsLocked(changes)
+}
+
+func (s *Store) saveAchievementsLocked(changes []AchievementChange) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return errors.Errorf("begin achievement save: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, change := range changes {
+		if err := writeAchievement(tx, change.Input, change.Create); err != nil {
+			return err
+		}
+	}
+	if _, err := collectionOrder(tx, ""); err != nil {
+		return err
+	}
+	now := changes[0].Input.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if err := requestProgressionReconciliationLocked(tx, now); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func writeAchievement(tx *sql.Tx, input CreateAchievementInput, create bool) error {
+	if strings.TrimSpace(input.ID) == "" {
+		return ErrProgressionValidation
+	}
 	name, err := normalizeProgressionText(input.Name, maxProgressionNameRunes, true)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	description, err := normalizeProgressionText(input.Description, maxProgressionDescription, false)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if (input.ReactionFilter != (config.ReactionFilter{}) && input.Metric != ProgressionMetricAIResponseCount) ||
 		(input.ResponseType != "" && input.ResponseType != "keyword_reaction" && input.ResponseType != "character_reply") ||
 		(input.RuleID != "" && input.ResponseType == "character_reply") || (input.ImageID != "" && input.CharacterID == "") {
-		return nil, ErrProgressionValidation
+		return ErrProgressionValidation
 	}
 	var encodedIDs any
 	if input.SubjectIDs != nil {
 		ids := slices.Clone(input.SubjectIDs)
 		slices.Sort(ids)
-		if input.Metric != ProgressionMetricCharacterReplyCount || input.SubjectID != "" || input.Repeatable || len(ids) == 0 || (input.Target != 0 && input.Target != len(ids)) {
-			return nil, ErrProgressionValidation
+		if (input.Metric != ProgressionMetricCharacterReplyCount && input.Metric != ProgressionMetricAchievementAll) || input.SubjectID != "" || input.Repeatable || len(ids) == 0 || (input.Target != 0 && input.Target != len(ids)) {
+			return ErrProgressionValidation
 		}
 		for i, id := range ids {
 			if id == "" || strings.TrimSpace(id) != id || (i > 0 && id == ids[i-1]) {
-				return nil, ErrProgressionValidation
+				return ErrProgressionValidation
 			}
 		}
 		input.SubjectIDs = ids
 		input.Target = len(ids)
 		data, marshalErr := json.Marshal(ids)
 		if marshalErr != nil {
-			return nil, marshalErr
+			return marshalErr
 		}
 		encodedIDs = string(data)
 	}
-	if metricErr := validateProgressionMetric(input.Metric, input.SubjectID, input.Target); metricErr != nil {
-		return nil, metricErr
+	if input.Metric == ProgressionMetricAchievementAll {
+		if len(input.SubjectIDs) == 0 || input.SubjectLabel != "" {
+			return ErrProgressionValidation
+		}
+	} else if metricErr := validateProgressionMetric(input.Metric, input.SubjectID, input.Target); metricErr != nil {
+		return metricErr
 	}
 	now := input.Now
 	if now.IsZero() {
 		now = time.Now()
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.Begin()
-	if err != nil {
-		return nil, errors.Errorf("begin achievement save: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
 	if create {
 		var count int
 		if countErr := tx.QueryRow(`SELECT COUNT(*) FROM achievement_definitions WHERE deleted_at IS NULL`).Scan(&count); countErr != nil {
-			return nil, errors.Errorf("count achievements: %w", countErr)
+			return errors.Errorf("count achievements: %w", countErr)
 		}
 		if count >= maxProgressionDefinitions {
-			return nil, ErrProgressionValidation
+			return ErrProgressionValidation
 		}
 		if subjectErr := validateAchievementSubject(tx, input.Metric, input.SubjectID); subjectErr != nil {
-			return nil, subjectErr
+			return subjectErr
 		}
 		_, err = tx.Exec(`INSERT INTO achievement_definitions (id, name, description, enabled, secret, announce, active_revision, deleted_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, NULL, ?, ?)`, input.ID, name, description, boolInt(input.Enabled), boolInt(input.Secret), boolInt(input.Announce), formatTime(now), formatTime(now))
 		if err == nil {
 			_, err = tx.Exec(`INSERT INTO achievement_revisions (achievement_id, revision, metric, subject_id, subject_label, subject_ids, response_type, character_id, image_id, rule_id, target, repeatable, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, input.ID, input.Metric, nullString(input.SubjectID), strings.TrimSpace(input.SubjectLabel), encodedIDs, input.ResponseType, input.CharacterID, input.ImageID, input.RuleID, input.Target, boolInt(input.Repeatable), formatTime(now))
 		}
 		if err != nil {
-			return nil, errors.Errorf("insert achievement: %w", err)
+			return errors.Errorf("insert achievement: %w", err)
 		}
 	} else {
 		current, err := getAchievement(tx, input.ID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrAchievementNotFound
+			return ErrAchievementNotFound
 		}
 		if err != nil {
-			return nil, errors.Errorf("get achievement: %w", err)
+			return errors.Errorf("get achievement: %w", err)
 		}
 		if !current.DeletedAt.IsZero() {
-			return nil, ErrAchievementNotFound
+			return ErrAchievementNotFound
 		}
 		conditionChanged := current.Revision.ReactionFilter != input.ReactionFilter || !slices.Equal(current.Revision.SubjectIDs, input.SubjectIDs) || current.Revision.Metric != input.Metric || current.Revision.SubjectID != strings.TrimSpace(input.SubjectID) || current.Revision.Target != input.Target || current.Revision.Repeatable != input.Repeatable
 		if conditionChanged {
 			if err := validateAchievementSubject(tx, input.Metric, input.SubjectID); err != nil {
-				return nil, err
+				return err
 			}
 			next := current.ActiveRevision + 1
 			if _, err := tx.Exec(`INSERT INTO achievement_revisions (achievement_id, revision, metric, subject_id, subject_label, subject_ids, response_type, character_id, image_id, rule_id, target, repeatable, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, input.ID, next, input.Metric, nullString(input.SubjectID), strings.TrimSpace(input.SubjectLabel), encodedIDs, input.ResponseType, input.CharacterID, input.ImageID, input.RuleID, input.Target, boolInt(input.Repeatable), formatTime(now)); err != nil {
-				return nil, errors.Errorf("insert achievement revision: %w", err)
+				return errors.Errorf("insert achievement revision: %w", err)
 			}
 			if _, err := tx.Exec(`UPDATE achievement_definitions SET name = ?, description = ?, enabled = ?, secret = ?, announce = ?, active_revision = ?, updated_at = ? WHERE id = ?`, name, description, boolInt(input.Enabled), boolInt(input.Secret), boolInt(input.Announce), next, formatTime(now), input.ID); err != nil {
-				return nil, errors.Errorf("update achievement: %w", err)
+				return errors.Errorf("update achievement: %w", err)
 			}
 		} else if _, err := tx.Exec(`UPDATE achievement_definitions SET name = ?, description = ?, enabled = ?, secret = ?, announce = ?, updated_at = ? WHERE id = ?`, name, description, boolInt(input.Enabled), boolInt(input.Secret), boolInt(input.Announce), formatTime(now), input.ID); err != nil {
-			return nil, errors.Errorf("update achievement: %w", err)
+			return errors.Errorf("update achievement: %w", err)
 		}
 	}
 	if input.IconAsset != nil {
 		if _, err := tx.Exec("UPDATE achievement_definitions SET icon_asset=? WHERE id=?", *input.IconAsset, input.ID); err != nil {
-			return nil, errors.Errorf("save achievement icon: %w", err)
+			return errors.Errorf("save achievement icon: %w", err)
 		}
 	}
-	if err := requestProgressionReconciliationLocked(tx, now); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, errors.Errorf("commit achievement save: %w", err)
-	}
-	return s.getAchievementLocked(input.ID)
+	return nil
 }
 
 func validateAchievementSubject(q rowQuerier, metric ProgressionMetric, id string) error {
@@ -591,6 +659,9 @@ func (s *Store) DeleteAchievement(id string, now time.Time) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, err := collectionOrder(s.db, strings.TrimSpace(id)); err != nil {
+		return err
+	}
 	result, err := s.db.Exec(`UPDATE achievement_definitions SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, formatTime(now), formatTime(now), strings.TrimSpace(id))
 	if err != nil {
 		return errors.Errorf("delete achievement: %w", err)

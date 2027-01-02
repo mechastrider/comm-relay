@@ -6,6 +6,8 @@ import { createHashRouter, RouterProvider, Navigate } from "react-router";
 import { LocaleProvider } from "./app/locale";
 import { RuntimeProvider, useRuntime } from "./app/runtime";
 import { AIMessages } from "./features/ai-messages/AIMessages";
+import { Scenes } from "./features/scenes/Scenes";
+import { SceneDock } from "./features/scenes/SceneDock";
 import { Interactive } from "./features/ai-messages/Interactive";
 import { Shell } from "./app/Shell";
 import { Wordmark } from "./components/Wordmark";
@@ -113,6 +115,7 @@ const router = createHashRouter([
       </main>
     ),
   },
+  { path: "/dock-scenes", element: <SceneDock /> },
   { path: "/dock-queue", element: <DockQueue /> },
   {
     element: <Shell />,
@@ -143,6 +146,7 @@ const router = createHashRouter([
         path: "/interactive/settings/providers",
         element: <Navigate to="/settings/providers" replace />,
       },
+      { path: "/scenes", element: <Scenes /> },
       { path: "/interactive/:section?/:mode?", element: <Interactive /> },
       {
         path: "/settings/experimental",
@@ -192,6 +196,18 @@ router.subscribe(() => {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Admin root is missing");
+// A stable gutter only consumes layout space with classic scrollbars.
+// Measure the host WebView before rendering so hovering never moves an action.
+const probe = document.createElement("div");
+probe.style.cssText =
+  "position:fixed;visibility:hidden;width:64px;height:64px;overflow:scroll;scrollbar-width:thin";
+document.body.append(probe);
+document.documentElement.toggleAttribute(
+  "data-overlay-scrollbars",
+  probe.clientWidth === probe.offsetWidth,
+);
+probe.remove();
+
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>

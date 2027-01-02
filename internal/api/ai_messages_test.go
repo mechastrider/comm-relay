@@ -246,3 +246,90 @@ func TestAwardGrant_WhenSimulationPromotesViewer_ExpectBothBannerDurationsForHos
 	require.False(t, jobs[0].ExpiresAt.Before(before.Add(window)))
 	require.False(t, jobs[0].ExpiresAt.After(time.Now().Add(window)))
 }
+
+func TestAIIngest_NaturalAddressCountsOnceWithoutGreeting(t *testing.T) {
+	ingest, ai, cfg, db := testAIIngest(t)
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		c.AIMessages.Characters[0].ChatAddress = &config.ChatAddress{Enabled: true, Names: []string{"Мейсон", "Пилот"}}
+		c.AIMessages.Commands = []config.AICommand{{CharacterID: "mason", Trigger: "mason", Enabled: true}}
+		c.AIMessages.HostID = "mason"
+		c.AIMessages.Reactions = map[string]config.AIReaction{"new_viewer": {Enabled: true, Instruction: "Welcome."}}
+		c.ActivityXP = 3
+		c.ActivityIntervalSeconds = 60
+		c.ActivitySessionLimit = 5
+		return nil
+	}))
+	ctx := t.Context()
+	now := time.Now()
+	msg := bus.ChatMessage{ID: "first", Platform: "twitch", UserID: "one", Username: "Viewer", Message: "Пилот,как дела?", Timestamp: now}
+	ingest.handleMessage(ctx, msg)
+	jobs := ai.List(ctx, "", "", 10).Items
+	require.Len(t, jobs, 1)
+	require.Equal(t, "mason", jobs[0].TargetID)
+	require.Equal(t, "как дела?", jobs[0].OriginalText)
+	require.Empty(t, jobs[0].Reaction)
+	viewerID, ok := db.ViewerIDForIdentity("twitch", "one")
+	require.True(t, ok)
+	msg.ID, msg.Message = "second", "Мейсон, привет"
+	ingest.handleMessage(ctx, msg)
+	msg.ID, msg.Message = "legacy", "!mason привет"
+	ingest.handleMessage(ctx, msg)
+	viewer, err := db.Get(viewerID, 0, now)
+	require.NoError(t, err)
+	require.Equal(t, 2, viewer.MessageCount)
+	require.Equal(t, 3, viewer.XP)
+	require.Len(t, ai.List(ctx, "", "", 10).Items, 1)
+}
+
+func TestAIIngest_PriorityWholeMessage(t *testing.T) {
+	ingest, ai, cfg, db := testAIIngest(t)
+	rule := config.KeywordRule{ID: "winter-contract", Name: "Winter", CharacterID: "mason", ImageIDs: []string{"repair"}, Instruction: "Announce", Enabled: true, ExactMatch: true, PriorityOverNames: true, Groups: [][]string{{"Охотник Мороз"}}}
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		a := &c.AIMessages
+		a.Characters[0].ChatAddress = &config.ChatAddress{Enabled: true, Names: []string{"Охотник"}}
+		a.HostID = "mason"
+		a.Reactions = map[string]config.AIReaction{"new_viewer": {Enabled: true, Instruction: "Welcome."}}
+		a.KeywordRules = []config.KeywordRule{rule}
+		c.ActivityXP = 3
+		c.ActivitySessionLimit = 5
+		c.ActivityIntervalSeconds = 60
+		return nil
+	}))
+	ctx := t.Context()
+	msg := bus.ChatMessage{ID: "winter", Platform: "youtube", UserID: "one", Username: "Viewer", Message: "Охотник мороз!", Timestamp: time.Now()}
+	c := cfg.Snapshot()
+	_, _, matched := parseChatAIInteraction(msg, c, db)
+	require.False(t, matched)
+	require.False(t, ai.KeywordShadowed(msg.Message, c.AIMessages.KeywordRules))
+	candidates, err := ai.CheckKeywords(msg.Message, c.AIMessages.KeywordRules)
+	require.NoError(t, err)
+	ingest.handleMessage(ctx, msg)
+	jobs := ai.List(ctx, "", "", 10).Items
+	require.Len(t, jobs, 1)
+	require.Equal(t, "keyword_reaction", jobs[0].Kind)
+	require.Equal(t, msg.Message, jobs[0].OriginalText)
+	require.Equal(t, candidates, jobs[0].Candidates)
+	require.Len(t, candidates, 1)
+	require.Equal(t, rule.ID, candidates[0].RuleID)
+	require.Equal(t, rule.ImageIDs, candidates[0].ImageIDs)
+	id, ok := db.ViewerIDForIdentity(msg.Platform, msg.UserID)
+	require.True(t, ok)
+	viewer, err := db.Get(id, 0, msg.Timestamp)
+	require.NoError(t, err)
+	require.Equal(t, 1, viewer.MessageCount)
+	require.Equal(t, 3, viewer.XP)
+	msg.ID, msg.UserID = "busy", "two"
+	ingest.handleMessage(ctx, msg)
+	require.Len(t, ai.List(ctx, "", "", 10).Items, 1)
+	c.AIMessages.KeywordRules[0].PriorityOverNames = false
+	require.True(t, ai.KeywordShadowed(msg.Message, c.AIMessages.KeywordRules))
+	payload, target, matched := parseChatAIInteraction(msg, c, db)
+	require.True(t, matched)
+	require.Equal(t, "мороз!", payload)
+	require.Equal(t, "mason", target)
+	c.AIMessages.KeywordRules[0].PriorityOverNames = true
+	msg.Message = "Охотник, как дела?"
+	payload, _, matched = parseChatAIInteraction(msg, c, db)
+	require.True(t, matched)
+	require.Equal(t, "как дела?", payload)
+}

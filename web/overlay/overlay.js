@@ -1,4 +1,4 @@
-import { appendText, createChatRender, createRewardSlot, safeImageURL, setRewardSlot } from "/shared/chat-render.js?v=13";
+import { appendText, createChatRender, createRewardSlot, hashString, safeImageURL, setRewardSlot } from "/shared/chat-render.js?v=13";
 import { createLevelBadge, createAmmoRow, visualIdentityKey, sampleVisualStatus } from "/shared/viewer-visual-status.js";
 import { createViewerStatusClient } from "/shared/viewer-status-client.js";
 import { createAIChat } from "/shared/ai-status.js";
@@ -700,11 +700,23 @@ import {
     el.appendChild(svg);
   }
 
+  function applyPolarSnow(row, frame) {
+    if (row.style.getPropertyValue("--ice-offset")) return;
+    const key = messageKey(frame);
+    const pattern = key ? hashString(key) : Math.floor(Math.random() * 0x100000000);
+    row.style.setProperty("--ice-offset", (pattern % 160) + "px");
+    row.style.setProperty("--flake-offset", ((pattern >>> 16) % 187) + "px");
+    row.style.setProperty("--snow-offset", Math.round(Math.random() * 100) + "px");
+    row.style.setProperty("--snow-drift", Math.round(Math.random() * 14 - 7) + "px");
+    row.style.setProperty("--snow-duration", Math.round(900 + Math.random() * 400) + "ms");
+  }
+
   function fillMessageRow(row, frame, reward) {
     const user = messageDisplayName(frame);
     const text = typeof frame.message === "string" ? frame.message : "";
 
     row.className = "message";
+    if (config.theme === "polar_night") applyPolarSnow(row, frame);
     if (typeof frame.platform === "string" && frame.platform !== "") {
       row.dataset.platform = frame.platform;
     } else {
