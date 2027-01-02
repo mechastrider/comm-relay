@@ -244,8 +244,12 @@ func (s *Service) seekCue(paused bool) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.show.Revision == rev {
+			previous := s.show.Phase
 			s.show.complete()
 			s.runCue()
+			if previous != s.show.Phase {
+				clog.Info(context.Background(), "Scene advanced", "scene", s.show.ID, "phase", s.show.Phase)
+			}
 		}
 	})
 }
@@ -265,6 +269,7 @@ func (s *Service) Transition(ctx context.Context, action, id string, revision ui
 	if tr := s.voice.pending; tr != nil {
 		switch mode {
 		case "back":
+			clog.Info(ctx, "Scene transition canceled", "action", tr.action, "phase", s.show.Phase)
 			s.voice.pending = nil
 			s.show.Revision++
 			return nil

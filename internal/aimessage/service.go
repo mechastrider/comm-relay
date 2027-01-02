@@ -31,6 +31,8 @@ type Service struct {
 	recordings          RecordingQueue
 	episodes            map[string]episodeMemory
 	externalPaused      bool
+	externalEnabled     bool
+	aiPaused            bool
 	replyProgression    func(context.Context, store.ReplyProgression)
 	captureGeneration   uint64
 	capture             bool
@@ -112,7 +114,9 @@ func New(cfg *config.Store, db *store.Store, broadcast func([]byte), adapters ..
 		}
 	}
 	s.restoreRecordings()
-	s.revision = configRevision(cfg.Snapshot())
+	initial := cfg.Snapshot()
+	s.revision = configRevision(initial)
+	s.externalEnabled, s.aiPaused = initial.AIMessages.External.Enabled, initial.AIMessages.Paused
 	if s.paused == "" {
 		if err := s.ValidateConfig(cfg.Snapshot()); err != nil {
 			s.paused = "configuration"
@@ -342,7 +346,10 @@ func (s *Service) admit(ctx context.Context, platform, messageID, viewerID, name
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.syncLocked(ctx)
-	c := s.cfg.Snapshot()
+	return s.admitLocked(ctx, s.cfg.Snapshot(), platform, messageID, viewerID, name, text, target, kind, event, session, deadline, force)
+}
+
+func (s *Service) admitLocked(ctx context.Context, c config.Config, platform, messageID, viewerID, name, text, target, kind, event, session string, deadline time.Time, force bool) (Job, error) {
 	now := s.now()
 	streamer := kind == "external"
 	var fingerprint string
@@ -583,7 +590,12 @@ func (s *Service) keywordBlocked(limits config.AILimits, now time.Time) string {
 
 func (s *Service) syncLocked(ctx context.Context) {
 	cfg := s.cfg.Snapshot()
+	if s.externalEnabled != cfg.AIMessages.External.Enabled || s.aiPaused != cfg.AIMessages.Paused {
+		s.externalEnabled, s.aiPaused = cfg.AIMessages.External.Enabled, cfg.AIMessages.Paused
+		clog.Info(ctx, "External dialogue settings changed", "enabled", s.externalEnabled, "ai_paused", s.aiPaused, "external_paused", s.externalPaused, "phase", s.show.Phase)
+	}
 	if cfg.AIMessages.Paused && s.show.exclusive() {
+		clog.Info(ctx, "Scene closed by AI pause", "phase", s.show.Phase)
 		s.endShow(false)
 	}
 	revision := configRevision(cfg)
@@ -605,7 +617,10 @@ func (s *Service) cancelLocked(ctx context.Context, reason string) {
 	if s.voice.cancelHost != nil {
 		s.voice.cancelHost()
 	}
-	s.voice.pending = nil
+	if tr := s.voice.pending; tr != nil {
+		clog.Info(ctx, "Scene transition canceled", "action", tr.action, "phase", s.show.Phase, "reason", reason)
+		s.voice.pending = nil
+	}
 	s.voice.transitionFailed = false
 	s.voice.playing = playback{}
 	s.voice.until = time.Time{}
@@ -629,6 +644,9 @@ func (s *Service) CancelAll(ctx context.Context, reason string) {
 	defer s.mu.Unlock()
 	s.cancelLocked(ctx, reason)
 	if reason == "shutdown" || reason == "new_stream" {
+		if s.show.ID != "" {
+			clog.Info(ctx, "Scene closed", "phase", s.show.Phase, "reason", reason)
+		}
 		s.endShow(false)
 		s.episodes = nil
 	}
