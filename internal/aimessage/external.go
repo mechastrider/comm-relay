@@ -5,14 +5,42 @@ import (
 	"slices"
 	"time"
 
+	"github.com/muonsoft/clog"
 	"github.com/muonsoft/errors"
 
 	"github.com/mechastrider/comm-relay/internal/config"
+	"github.com/mechastrider/comm-relay/internal/observability"
 )
 
 // AdmitExternal reserves a streamer reply without creating a viewer.
 func (s *Service) AdmitExternal(ctx context.Context, id, target, text string) (Job, error) {
-	return s.admit(ctx, "external", id, "local-streamer", "", text, target, "external", "", "", time.Time{}, false)
+	decision, err := s.DecideExternal(ctx, id, target, text)
+	return decision.Job, err
+}
+
+// ExternalDecision pairs the job with the scene phase and known character at admission.
+type ExternalDecision struct {
+	Job         Job
+	Phase       string
+	CharacterID string
+}
+
+// DecideExternal resolves admission and its diagnostics before releasing the scene lock.
+func (s *Service) DecideExternal(ctx context.Context, id, target, text string) (ExternalDecision, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.syncLocked(ctx)
+	c := s.cfg.Snapshot()
+	decision := ExternalDecision{Phase: s.show.Phase}
+	for _, ch := range c.AIMessages.Characters {
+		if ch.ID == target {
+			decision.CharacterID = ch.ID
+			break
+		}
+	}
+	job, err := s.admitLocked(ctx, c, "external", id, "local-streamer", "", text, target, "external", "", "", time.Time{}, false)
+	decision.Job = job
+	return decision, err
 }
 
 func (s *Service) checkExternal(ctx context.Context, c config.Config, id, target, fingerprint string, now time.Time) (string, error) {
@@ -30,8 +58,15 @@ func (s *Service) checkExternal(ctx context.Context, c config.Config, id, target
 		}
 		return prior, nil
 	}
-	if s.externalPaused {
-		return "", decline(ErrUnavailable, "paused", 0)
+	if reason := s.externalBlockLocked(c); reason != "" {
+		if reason == "scene_busy" {
+			metric := reason
+			if s.voice.pending != nil {
+				metric = "scene_closing"
+			}
+			observability.Default.RecordAIMessage(metric)
+		}
+		return "", decline(ErrUnavailable, reason, 0)
 	}
 	if !slices.ContainsFunc(c.AIMessages.Characters, func(ch config.AICharacter) bool { return ch.ID == target && ch.External != nil && ch.External.Enabled }) {
 		return "", decline(ErrInvalid, "character_unavailable", 0)
@@ -65,19 +100,23 @@ type ExternalScene struct {
 func (s *Service) ExternalState(pause *bool) (string, *ExternalScene, []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	previous := s.externalPaused
 	if pause != nil {
 		s.externalPaused = *pause
+	}
+	state := s.externalStateLocked()
+	if previous != s.externalPaused {
+		clog.Info(context.Background(), "External voice pause changed", "source", "external-control", "previous_paused", previous, "paused", s.externalPaused, "state", state, "phase", s.show.Phase)
 	}
 	var scene *ExternalScene
 	p := &s.show
 	if p.ID != "" {
 		scene = &ExternalScene{Title: p.Title, Phase: p.Phase, Step: min(p.Index+1, p.Count), Count: p.Count}
 	}
-	return s.externalStateLocked(), scene, slices.Clone(p.scene.ScriptOnly)
+	return state, scene, slices.Clone(p.scene.ScriptOnly)
 }
 
-func (s *Service) externalStateLocked() string {
-	c := s.cfg.Snapshot()
+func (s *Service) externalBlockLocked(c config.Config) string {
 	if !c.AIMessages.External.Enabled {
 		return "disabled"
 	}
@@ -89,6 +128,14 @@ func (s *Service) externalStateLocked() string {
 	}
 	if s.show.exclusive() || s.voice.pending != nil {
 		return "scene_busy"
+	}
+	return ""
+}
+
+func (s *Service) externalStateLocked() string {
+	c := s.cfg.Snapshot()
+	if reason := s.externalBlockLocked(c); reason != "" {
+		return reason
 	}
 	if s.paused != "" {
 		return "not_configured"

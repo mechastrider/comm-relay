@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/muonsoft/clog"
+
 	"github.com/mechastrider/comm-relay/internal/aimessage"
 	"github.com/mechastrider/comm-relay/internal/config"
 	"github.com/mechastrider/comm-relay/internal/observability"
@@ -107,7 +109,7 @@ func externalCatalogue(c config.AIMessages, scriptOnly []string) ([]externalPers
 
 func (h *externalHandler) client(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	reject := func(status int, code string, wait int) {
+	reject := func(status int, code string, wait int, fields ...any) {
 		h.mu.Lock()
 		h.failure = code
 		if code == "scene_busy" {
@@ -118,6 +120,11 @@ func (h *externalHandler) client(w http.ResponseWriter, r *http.Request) {
 		body := map[string]any{"status": "rejected", "code": code}
 		if wait > 0 {
 			body["retry_after_ms"] = wait
+			fields = append(fields, "retry_after_ms", wait)
+		}
+		if r.Method == http.MethodPost {
+			fields = append(fields, "result", "rejected", "http_status", status, "code", code)
+			clog.Info(r.Context(), "External address", fields...)
 		}
 		writeJSON(w, status, body)
 	}
@@ -154,12 +161,13 @@ func (h *externalHandler) client(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"revision": revision, "characters": cast})
 		return
 	}
-	if state == "external_paused" {
-		state = "paused"
+	if state == "disabled" {
+		reject(403, "integration_disabled", 0)
+		return
 	}
 	writeJSON(w, 200, map[string]any{"api_version": 1, "application": "comm-relay", "capabilities": []string{"character_dialogue"}, "ready": state == "ready", "state": state, "scene": scene, "characters_revision": revision, "limits": map[string]int{"input_max_chars": a.Limits.InputMaxChars, "cooldown_seconds": e.Cooldown, "requests_per_hour": e.Hourly}})
 }
-func (h *externalHandler) address(w http.ResponseWriter, r *http.Request, reject func(int, string, int)) {
+func (h *externalHandler) address(w http.ResponseWriter, r *http.Request, reject func(int, string, int, ...any)) {
 	var in struct {
 		ID     string `json:"request_id"`
 		Target string `json:"character_id"`
@@ -171,7 +179,15 @@ func (h *externalHandler) address(w http.ResponseWriter, r *http.Request, reject
 		reject(400, "invalid_text", 0)
 		return
 	}
-	job, err := h.opts.AIMessages.AdmitExternal(r.Context(), in.ID, in.Target, in.Text)
+	decision, err := h.opts.AIMessages.DecideExternal(r.Context(), in.ID, in.Target, in.Text)
+	fields := []any{"request_id", in.ID}
+	if decision.CharacterID != "" {
+		fields = append(fields, "character_id", decision.CharacterID)
+	}
+	if decision.Phase != "" {
+		fields = append(fields, "phase", decision.Phase)
+	}
+	job := decision.Job
 	if err != nil {
 		code := aimessage.AdmissionReason(err)
 		status := 409
@@ -186,18 +202,22 @@ func (h *externalHandler) address(w http.ResponseWriter, r *http.Request, reject
 			code = "character_unavailable"
 		case "scene_closing":
 			code = "scene_busy"
-		case "request_conflict", "character_unavailable", "paused", "scene_busy":
+		case "request_conflict", "character_unavailable", "external_paused", "paused", "scene_busy":
 		default:
 			status = 503
 			code = "provider_unavailable"
 		}
-		reject(status, code, aimessage.AdmissionWaitMS(err))
+		reject(status, code, aimessage.AdmissionWaitMS(err), fields...)
 		return
 	}
+	result := "accepted"
 	if job.State == "duplicate" {
+		result = "duplicate"
 		observability.Default.RecordAIMessage("external_duplicate")
 	} else {
 		observability.Default.RecordAIMessage("external_accepted")
 	}
+	fields = append(fields, "result", result, "http_status", 202, "job_id", job.ID)
+	clog.Info(r.Context(), "External address", fields...)
 	writeJSON(w, 202, map[string]string{"status": "accepted", "job_id": job.ID, "character_id": in.Target})
 }

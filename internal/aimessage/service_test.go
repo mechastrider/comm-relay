@@ -718,7 +718,36 @@ func TestExternalDialogue(t *testing.T) {
 	pause := true
 	s.ExternalState(&pause)
 	_, err = s.AdmitExternal(ctx, "two", "jake", "new")
-	require.Equal(t, "paused", AdmissionReason(err))
+	require.Equal(t, "external_paused", AdmissionReason(err))
+}
+
+func TestExternalPauseKeepsViewerAdmission(t *testing.T) {
+	s, cfg, _ := fixture(t)
+	ctx := t.Context()
+	require.NoError(t, cfg.Mutate(func(c *config.Config) error {
+		c.AIMessages.External.Enabled = true
+		c.AIMessages.Characters[0].External = &config.ExternalCharacter{Enabled: true, VoiceNames: "Jake"}
+		return nil
+	}))
+	paused := true
+	s.ExternalState(&paused)
+	require.NoError(t, s.Stop(ctx))
+	require.NoError(t, s.Resume(ctx))
+	_, err := s.AdmitExternal(ctx, "refused", "jake", "question")
+	require.Equal(t, "external_paused", AdmissionReason(err))
+	viewer, err := s.AdmitInteraction(ctx, "twitch", "v", "viewer", "Viewer", "Hello", "jake")
+	require.NoError(t, err)
+	paused = false
+	s.ExternalState(&paused)
+	require.Equal(t, []string{viewer.ID}, s.queue)
+	job, err := s.AdmitExternal(ctx, "retry", "jake", "question")
+	require.NoError(t, err)
+	paused = true
+	s.ExternalState(&paused)
+	replay, err := s.AdmitExternal(ctx, "retry", "jake", "question")
+	require.NoError(t, err)
+	require.Equal(t, job.ID, replay.ID)
+	require.Len(t, s.queue, 2)
 }
 
 func TestConcurrentExternalReplay(t *testing.T) {
