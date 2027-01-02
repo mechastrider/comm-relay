@@ -6,9 +6,13 @@
 
 ![CommRelay v0.9 — the streamer asks Nora for full throttle. Vega reports a lost engine in chat, and Farad, the engineer, replies aloud.](docs/images/commrelay-v0.9-en.webp)
 
-**A local multichat app for livestreams with audience interactions and AI characters.**
+**A local multichat app for livestreams with audience interactions and voiced AI characters.**
 
-CommRelay brings **Twitch, YouTube Live, VK Video Live and GoodGame** chats together in one window. Read messages from every platform, overlay chat on your game in OBS and manage your stream from the OBS dock. The chat runs on your computer without a cloud relay server.
+Bring **Twitch, YouTube Live, VK Video Live and GoodGame** chats together in one window. Reward viewers, create characters and perform scripted scenes live. Chat runs on your computer without a cloud relay server.
+
+Viewers can talk to characters in chat while you speak to them through [MechComm](https://mechcomm.mechastrider.ru/) as you play. Manage your stream in CommRelay or use the OBS dock for quick actions.
+
+[Install](#download-and-install) · [First launch](#first-launch) · [OBS](#obs-browser-source) · [Characters](#characters) · [Scenes](#scenes) · [Updating](#updating)
 
 ## Chat writes. Your stream answers.
 
@@ -18,11 +22,15 @@ Give viewers a part to play in your stream. Reward helpful messages, set challen
 
 **[See it in action (Russian)](https://commrelay.mechastrider.ru/)** · [Download CommRelay](https://github.com/mechastrider/comm-relay/releases/latest) · [User guide (Russian)](docs/user-guide.md)
 
-Vega spots a red crate by the ramp. You click the reward next to her message and “Eagle Eye” appears in OBS. Vega earns 15 XP and asks the ship’s mechanic, `!farad Do you have to fix everything again?`
+### Characters
+
+Vega spots a red crate by the ramp. You reward her message and “Eagle Eye” appears in OBS. Vega earns 15 XP and turns to the ship’s mechanic.
+
+> **Vega** · Farad, do you have to fix everything again?
 
 ![Farad replies in OBS, “Yep. I hope that red crate had spare parts in it.”](site/assets/reply.webp)
 
-Farad is an example of a character you can create in **Interactive → Characters**. Give him a role, portrait, voice and chat command. Add “engine” as a keyword and he can join the conversation even when nobody calls him by name. [Character setup and moderation (Russian)](docs/experimental-ai-messages.md)
+To create your own Farad, open **Interactive → Characters**. Give him a role, portrait and voice. Enable **Reply when addressed by name** and enter his chat name. Add “engine” as a keyword and he can join the conversation even when nobody calls him by name. [Character setup and moderation (Russian)](docs/experimental-ai-messages.md)
 
 > [!IMPORTANT]
 > Spoken AI replies are experimental. They require a text model and speech synthesis. Providers receive text and selected chat context and may charge for requests. Back up your data and check the [changelog](CHANGELOG.md) before updating.
@@ -38,9 +46,12 @@ The best way to evaluate CommRelay is to see it running on the author's streams:
 ## Features
 
 - **Characters remember conversations.** Choose how much of the current stream to include in a reply. Add names, nicknames and inside jokes to shared dictionaries. Pick a host to greet viewers and celebrate level-ups.
-- **Rehearse before going live.** Preview the character reply banner in Studio and try commands and rewards in the test chat.
+- **[Scripted scenes](#scenes).** Write a dialogue, record lines in advance and rehearse from any step. After the performance, viewers can discuss what happened with the characters.
+- **Voice input for streamers.** In **Settings → Speech**, enable **Allow requests from this computer** and save. Connect MechComm using the API address and key under **External dialogue · experimental**. Share the key only with a trusted app.
+- **Before going live.** Preview the character reply banner in Studio and try commands and rewards in the [test chat](#manual-chat-testing).
 - **One chat feed.** Twitch, YouTube Live, GoodGame, and VK Live / VK Video, Twitch/FFZ/BTTV/7TV emotes, image previews, and automatic reconnection. Read messages and grant rewards from Live or the OBS dock.
 - **Viewer contribution and progress.** Operator rewards and configurable activity grants earn XP. Customize levels, titles, emblems, and achievements; compare session, day, and all-time stats and manually merge a viewer's platform accounts.
+- **Achievement collections.** Group achievements into nested collections in **Audience → Progression**. Viewers keep their progress across streams.
 - **Audience interaction.** Offer XP for a challenge, unlock an achievement for talking to every character or let chat launch fireworks. Viewers can thank each other with `!like nickname` and boost rewards with `!buff`.
 - **Five OBS sources.** Position chat, leaderboard, banners, effects and recap independently. Choose a theme, adjust sounds and preview the result in Studio.
 - **Stream history.** Named sessions, live events, reward history, archived streams, immutable session recaps, and shareable PNG images. An all-time presentation is also available.
@@ -139,7 +150,7 @@ CommRelay can show a separate chat feed directly in the OBS interface. This pane
 3. Enter a name, for example `CommRelay Messages`, and paste the copied URL.
 4. Click **Apply**, then place the new panel in a convenient part of the OBS interface.
 
-The dock has tabs for chat, tasks and approvals. Use the toolbar to control the leaderboard, stop speech and check the stream timer. Switch the active preset in Live.
+The dock has tabs for chat, tasks, scenes and approvals. Use the toolbar to control the leaderboard, stop speech and check the stream timer. Switch the active preset in Live.
 
 In **Always visible**, the leaderboard toolbar has one **Show leaderboard** switch. In **Automatic** and **On request**, it provides **Show for N seconds**, a **Pin** toggle, and **Hide**; while pinned, timed Show is unavailable but Hide remains immediate. The message body restores up to the last 100 entries and scrolls independently: new messages do not reset your position when you have scrolled up. **Delete** removes an entry from local history, the admin panel, the dock, and the active overlay. **Reward** grants an award from the **Awards** catalog — same as in Live.
 
@@ -256,11 +267,16 @@ Do not publish `config.pre-migration.json` if it contains an OAuth client secret
 
 ## Scenes
 
-Create voiced characters in **Interactive**, then create and save an episode in **Scenes**. Click **Add scene**. In **Participants**, select everyone present, including silent witnesses. Add lines, timed pauses and checkpoints. A streamer cue has a private prompt and a separate statement that enters the story when confirmed.
+1. Create voiced characters in **Interactive → Characters**, then create and save an episode in **Scenes**. Click **Add scene**. In **Participants**, select everyone present, including silent witnesses.
+2. Add lines, timed pauses and checkpoints. For a streamer cue, write a private prompt and a separate statement that enters the story when you confirm the cue. This step does not transcribe your voice.
+3. Save and choose **Generate missing takes**. Generation and retakes can incur TTS costs. Use ▶ to preview a line. **Listen after generating a single line** never applies to a batch. Choose **Rehearse** to try the script locally. Select a step to jump to it. A paused rehearsal resumes where you left off.
+4. Open **Scenes → Live** in CommRelay and select **Play**. For OBS, add the alert source at `/overlay/alert`. You can also use **Scenes** in the messages dock at `/dock/messages`. Playback uses local recordings. Seeking while paused keeps playback paused. Resuming live playback restarts the selected cue. Skipped and interrupted lines stay out of discussion. **Open without playback** assumes the full script has played.
+5. Leave the scene in **Discussion** to ask the characters questions. Participants share recent questions and answers. Enable **Scripted lines only** in **Participants** for characters who should stay silent during discussion.
+6. Choose **Next scene** to continue the episode. Closing a scene returns to ordinary chat. Returning to the episode restores recent lines and discussion. Use **Reset episode history** to clear that memory. Starting a new stream or restarting CommRelay clears all episode histories.
 
-Save and choose **Generate missing takes**. Generation and retakes can incur TTS costs. Use ▶ on a cue to listen while editing. **Listen after generating a single line** is optional and never applies to a batch. Local rehearsal resumes from the paused position. Previous and next move to the start of the adjacent step. Seeking while paused keeps playback paused until you press **Continue**. Rehearse locally before opening **Scenes** in the OBS messages dock at `/dock/messages`. Use the usual alert source at `/overlay/alert`. Playback uses local recordings. Resume restarts the current cue. Skipped and interrupted lines stay out of discussion. Opening without playback assumes the full script.
+**Recording queue.** Generate missing takes for each scene. You can edit while recording continues in the background. Open the queue from the status bar. Pause and cancel take effect after the current request. After a restart, choose **Resume queue**. Use **Retry failed lines** to resubmit failed requests and continue. Retries may incur charges.
 
-Direct questions share recent discussion across participants until close, a new stream or restart. The `episodes` pack section includes recordings and private author notes. Review them before sharing. [Episode format](docs/character-scenes.md).
+The `episodes` pack section includes recordings and private author notes. Review them before sharing. [Episode format](docs/character-scenes.md).
 
 ## Content packs in Git
 
@@ -285,13 +301,13 @@ To overwrite pack edits with profile versions, enable **Export with replacement*
 
 **Before launching the new version**, close CommRelay and copy the entire user-data directory, including `config.json`, `comm-relay.db`, any companion database files, and `overlay-assets`. The database holds viewers, XP, catalogs, and history; the assets folder holds images, audio, and portraits.
 
-The update after v0.5.0 changes the database, including `score` to `xp`. Launching an older version does not automatically downgrade the database: restoring the old installation requires the previous application and a backup made before upgrading.
+When upgrading from **v0.8.1 to v0.9**, CommRelay updates the database automatically on first launch. To roll back, restore the previous application and your pre-upgrade profile backup. Update both the app and CLI before importing packs with achievement collections.
 
 Download a new archive from [Releases](https://github.com/mechastrider/comm-relay/releases), close the old app, and replace the application files. The user profile is stored separately, so settings are preserved.
 
 Before updating check [`CHANGELOG.md`](CHANGELOG.md): it lists new features, fixes, and possible manual steps.
 
-On the first launch of a version with session history, the database is upgraded automatically. Legacy events are assigned to a session only when their timestamps identify it unambiguously, so historical summaries may remain incomplete in ambiguous cases. Existing viewer totals are not reset.
+If you upgrade from a version without session history, historical summaries include only events that timestamps can unambiguously assign to a stream. Existing viewer totals are preserved.
 
 More on typical overlay and OBS issues on Linux: [`docs/FAQ.en.md`](docs/FAQ.en.md).
 
