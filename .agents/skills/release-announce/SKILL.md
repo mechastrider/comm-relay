@@ -18,6 +18,8 @@ Russian. One post, ready to copy. Match this pattern:
 
 - [4–6 bullets]
 
+Подробнее о возможностях CommRelay — https://commrelay.mechastrider.ru/
+
 Обратная связь по приложениям — отдельная группа в Telegram: https://t.me/mechastrider_apps/2
 
 Скачать релиз: https://github.com/mechastrider/comm-relay/releases
@@ -25,11 +27,9 @@ Russian. One post, ready to copy. Match this pattern:
 
 - Headline: `Новый релиз CommRelay vX.Y.Z` plus an em dash and a short hook (what got easier or more useful). Use the `v` prefix.
 - Bullets: one friendly sentence each about **what this means on stream or in OBS**. Group related changelog items when they serve the same outcome.
-- Footer: always the Telegram group, then the GitHub Releases URL. Do not drop either.
-- If the user pastes a previous post, keep its layout and only update version, hook, and bullets.
-- For a Telegram caption accompanying a photo or video, aim for at most 1,000 characters, including the headline, links, and line breaks. Honor any explicit limit and count the finished caption before returning it. Cut repetition and merge related bullets. Use fewer than four bullets if needed to fit, while keeping both footer links.
-
-Say the Telegram group was *just created* only when that is actually the news of this release. Otherwise use the standing footer line above.
+- Always end with the three footer lines above in order, separated by blank lines.
+- If the user pastes a previous post, keep its body layout, update the version, hook and bullets, and use the current footer.
+- For a Telegram caption accompanying a photo or video, aim for at most 1,000 characters, including the headline, links, and line breaks. Honor any explicit limit and count the finished caption before returning it. Cut repetition and merge related bullets. Use fewer than four bullets if needed to fit, while keeping all three footer links.
 
 ## Tone
 
@@ -64,8 +64,9 @@ Do not hype. No emoji unless the user asks. No English dump of the changelog.
 
 ## Canonical links
 
-- Releases: `https://github.com/mechastrider/comm-relay/releases`
-- App feedback Telegram: `https://t.me/mechastrider_apps/2`
+- CommRelay landing page — `https://commrelay.mechastrider.ru/`
+- App feedback Telegram — `https://t.me/mechastrider_apps/2`
+- Releases — `https://github.com/mechastrider/comm-relay/releases`
 
 ## Example (v0.5.0 — canonical tone)
 
@@ -78,6 +79,8 @@ This is the target voice. Prefer it over older posts.
 - На панель чата можно поставить свою картинку и выбрать, как она ляжет и к чему привяжется — к сообщению или ко всей колонке
 - В превью проще проверить читаемость: белый фон, шахматка, игровой кадр или чёрный; темы MW5 и G-Rebels заполняют весь прямоугольник
 - Иконка платформы стоит сразу перед ником — сразу видно, откуда пришло сообщение
+
+Подробнее о возможностях CommRelay — https://commrelay.mechastrider.ru/
 
 Обратная связь по приложениям — отдельная группа в Telegram: https://t.me/mechastrider_apps/2
 
@@ -93,7 +96,7 @@ Same facts, **too dry** (do not write like this):
 
 ## Example (v0.3.0 — older layout)
 
-Layout only. Tone is drier than v0.5; do not copy the voice. Predates the Telegram footer; new posts always include it.
+Layout only. Tone is drier than v0.5; do not copy the voice.
 
 ```text
 Новый релиз CommRelay v0.3.0 — больше удобства для OBS.
@@ -104,12 +107,14 @@ Layout only. Tone is drier than v0.5; do not copy the voice. Predates the Telegr
 - Темы MW5 Mercs (Cockpit panel / popups)
 - Восстановление история чата после обновления Browser Source, удаление сообщений, выбор часового пояса
 
+Подробнее о возможностях CommRelay — https://commrelay.mechastrider.ru/
+
+Обратная связь по приложениям — отдельная группа в Telegram: https://t.me/mechastrider_apps/2
+
 Скачать релиз: https://github.com/mechastrider/comm-relay/releases
 ```
 
 ## Example (v0.4.0)
-
-Standing footer is the default. Use the “создана отдельная группа” line only when the group itself is the news of that release.
 
 ```text
 Новый релиз CommRelay v0.4.0 — проще YouTube, удобнее панель.
@@ -120,7 +125,9 @@ Standing footer is the default. Use the “создана отдельная г�
 - SOCKS5-прокси для YouTube и VK Live
 - Тема overlay G-Rebels Cockpit popups, окно «О программе» и FAQ по OBS
 
-Для обратной связи по приложениям создана отдельная группа в Telegram: https://t.me/mechastrider_apps/2
+Подробнее о возможностях CommRelay — https://commrelay.mechastrider.ru/
+
+Обратная связь по приложениям — отдельная группа в Telegram: https://t.me/mechastrider_apps/2
 
 Скачать релиз: https://github.com/mechastrider/comm-relay/releases
 ```
